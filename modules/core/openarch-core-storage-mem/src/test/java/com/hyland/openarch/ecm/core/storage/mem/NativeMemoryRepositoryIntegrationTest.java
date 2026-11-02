@@ -24,6 +24,8 @@ import static org.mockito.Mockito.mockStatic;
 import java.util.concurrent.atomic.AtomicReference;
 import java.time.Duration;
 import java.util.Set;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -40,6 +42,7 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskServiceImpl;
 import com.hyland.openarch.async.tasks.TaskStatus;
 import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
@@ -48,6 +51,9 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.ecm.core.api.trash.TrashService;
+import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
@@ -227,6 +233,64 @@ class NativeMemoryRepositoryIntegrationTest {
                       assertThat(observed).containsExactly("After commit");
                   });
         }
+    }
+
+    @Test
+    void nativeTrashPropagatesToDescendantsThroughItsRealBackgroundProcessor() {
+        runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
+                DefaultTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
+                CoreTaskProcessorsAutoConfiguration.class)).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var session = context.getBean(CoreSessionService.class).createCoreSession(null, new SystemPrincipal());
+                    var parent = new AtomicReference<String>();
+                    var child = new AtomicReference<String>();
+                    TransactionHelper.runInTransaction(() -> {
+                        var folder = session.createDocumentModel("/", "trash-parent", "SysFolder");
+                        folder.create();
+                        parent.set(folder.getId());
+                        var nested = session.createDocumentModel("/trash-parent", "child", "SysFolder");
+                        nested.create();
+                        child.set(nested.getId());
+                        session.save();
+                    });
+                    TransactionHelper.runInTransaction(() -> context.getBean(TrashService.class)
+                            .trashDocuments(List.of(session.getDocument(new IdRef(parent.get())))));
+                    assertThat(context.getBean(TaskService.class).awaitCompletion(Duration.ofSeconds(10))).isTrue();
+                    TransactionHelper.runInTransaction(() -> {
+                        assertThat(session.isTrashed(new IdRef(parent.get()))).isTrue();
+                        assertThat(session.isTrashed(new IdRef(child.get()))).isTrue();
+                    });
+                });
+    }
+
+    @Test
+    void nativeDeletionRemovesDeepDescendantsThroughItsRealBackgroundProcessor() {
+        runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
+                DefaultTaskProcessorsAutoConfiguration.class, CoreTaskProcessorsAutoConfiguration.class))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  var session = context.getBean(CoreSessionService.class).createCoreSession(null, new SystemPrincipal());
+                  var root = new AtomicReference<String>();
+                  var descendants = new ArrayList<String>();
+                  TransactionHelper.runInTransaction(() -> {
+                      var folder = session.createDocumentModel("/", "deletion-root", "SysFolder");
+                      folder.create();
+                      root.set(folder.getId());
+                      session.createDocumentModel("/deletion-root", "branch", "SysFolder").create();
+                      for (int i = 0; i < 25; i++) {
+                          var nested = session.createDocumentModel("/deletion-root/branch", "child-" + i, "SysFolder");
+                          nested.create();
+                          descendants.add(nested.getId());
+                      }
+                      session.save();
+                  });
+                  TransactionHelper.runInTransaction(() -> session.removeDocument(new IdRef(root.get())));
+                  assertThat(context.getBean(TaskService.class).awaitCompletion(Duration.ofSeconds(10))).isTrue();
+                  assertThat(context.getBean(TaskServiceImpl.class).getStatuses(SYSTEM_USERNAME)).allSatisfy(status ->
+                          assertThat(status.getErrorMessage()).as(status.getId()).isNull());
+                  TransactionHelper.runInTransaction(() -> descendants.forEach(id ->
+                          assertThat(session.exists(new IdRef(id))).isFalse()));
+              });
     }
 
     @Configuration(proxyBeanMethods = false)

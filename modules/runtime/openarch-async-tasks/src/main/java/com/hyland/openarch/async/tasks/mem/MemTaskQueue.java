@@ -208,7 +208,7 @@ public class MemTaskQueue<T extends Task> implements Runnable {
             }
         }
         if (suppressed != null) {
-            log.error("Error when processing the task {} after {} retries ", processor.getName(), retryCount);
+            log.error("Error when processing the task {} after {} retries", processor.getName(), retryCount, suppressed);
             // Update the status of the task
             var asyncTasksService = taskService == null ? Framework.getService(TaskService.class) : taskService;
             var status = asyncTasksService.getStatus(task.getTaskId());

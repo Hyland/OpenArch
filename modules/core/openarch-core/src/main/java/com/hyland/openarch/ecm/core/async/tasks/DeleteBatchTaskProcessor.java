@@ -29,12 +29,20 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 public class DeleteBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(DeleteBatchTaskProcessor.class);
 
     public static final String BATCH_DELETE_TASK_NAME = "deletion";
+
+    public DeleteBatchTaskProcessor() {
+    }
+
+    public DeleteBatchTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {

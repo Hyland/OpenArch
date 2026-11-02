@@ -28,9 +28,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -47,6 +48,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
@@ -57,6 +59,21 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
     public static final String SYSPROP_QUERY_TEMPLATE = "SELECT sys_id, sys_name, sys_parentId FROM SysContent WHERE sys_isTrashed=%s AND sys_id IN ('%s')";
 
     private static final Logger log = LoggerFactory.getLogger(TrashBatchTaskProcessor.class);
+
+    private final Supplier<TrashService> trash;
+
+    private final EventService events;
+
+    public TrashBatchTaskProcessor() {
+        trash = null;
+        events = null;
+    }
+
+    public TrashBatchTaskProcessor(TaskProcessorServices services, Supplier<TrashService> trash, EventService events) {
+        super(services);
+        this.trash = Objects.requireNonNull(trash);
+        this.events = Objects.requireNonNull(events);
+    }
 
     @Override
     public String getName() {
@@ -73,11 +90,11 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
         List<DocumentRef> updatedRefs = new ArrayList<>(ids.size());
         String query = String.format(SYSPROP_QUERY_TEMPLATE, value ? "0" : "1", String.join("', '", ids));
         try (IterableQueryResult result = session.queryAndFetch(query)) {
-            TrashService trashService = Framework.getService(TrashService.class);
+            TrashService trashService = trash == null ? Framework.getService(TrashService.class) : trash.get();
             for (Map<String, Object> map : result) {
                 DocumentRef ref = new IdRef((String) map.get(SYS_ID));
                 try {
-                    CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+                    doPrivileged(session.getRepositoryName(), systemSession -> {
                         systemSession.getDocument(ref).setPropertyValue(SYS_IS_TRASHED, value);
                     });
                     String docName = (String) map.get(SYS_NAME);
@@ -104,7 +121,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
     }
 
     protected void fireEvent(CoreSession session, String eventId, Collection<DocumentRef> refs) {
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = events == null ? Framework.getService(EventService.class) : events;
         DocumentModelList docs = session.getDocuments(refs.toArray(new DocumentRef[0]));
         docs.forEach(d -> {
             DocumentEventContext ctx = new DocumentEventContext(session, session.getPrincipal(), d);
