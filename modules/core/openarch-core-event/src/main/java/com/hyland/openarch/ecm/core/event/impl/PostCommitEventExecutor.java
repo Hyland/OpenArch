@@ -68,6 +68,8 @@ public class PostCommitEventExecutor {
 
     private Integer defaultTimeoutMs;
 
+    private final Long configuredBulkTimeoutMillis;
+
     public static final String DEFAULT_BULK_TIMEOUT_S = "600"; // 10min
 
     public static final String BULK_TIMEOUT_PROP = "com.hyland.openarch.ecm.core.event.tx.BulkExecutor.timeout";
@@ -76,16 +78,45 @@ public class PostCommitEventExecutor {
 
     private static final int MAX_POOL_SIZE = 100;
 
-    protected final ExecutorService executor;
+    protected volatile ExecutorService executor;
 
     public PostCommitEventExecutor() {
+        this(null, null);
+    }
+
+    public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis) {
+        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis));
+    }
+
+    private PostCommitEventExecutor(Integer timeoutMillis, Long bulkTimeoutMillis) {
+        if ((timeoutMillis != null && timeoutMillis < 0) || (bulkTimeoutMillis != null && bulkTimeoutMillis < 0)) {
+            throw new IllegalArgumentException("Event execution timeouts must not be negative");
+        }
+        defaultTimeoutMs = timeoutMillis;
+        configuredBulkTimeoutMillis = bulkTimeoutMillis;
+        executor = createExecutor();
+    }
+
+    private ExecutorService createExecutor() {
         // use as much thread as needed up to MAX_POOL_SIZE
         // keep them alive a moment for reuse
         // have all threads torn down when there is no work to do
         ThreadFactory threadFactory = newThreadFactory("Repository-Event-PostCommit");
-        executor = new ThreadPoolExecutor(0, MAX_POOL_SIZE, KEEP_ALIVE_TIME_SECOND, TimeUnit.SECONDS,
+        var pool = new ThreadPoolExecutor(0, MAX_POOL_SIZE, KEEP_ALIVE_TIME_SECOND, TimeUnit.SECONDS,
                 new SynchronousQueue<>(), threadFactory);
-        ((ThreadPoolExecutor) executor).allowCoreThreadTimeOut(true);
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    public synchronized void start() {
+        if (!executor.isShutdown()) {
+            return;
+        }
+        // Do not overlap restarted workers with a previous generation that ignored shutdown interruption.
+        if (!executor.isTerminated()) {
+            throw new IllegalStateException("Previous post-commit event executor has not terminated");
+        }
+        executor = createExecutor();
     }
 
     protected int getDefaultTimeoutMs() {
@@ -101,11 +132,14 @@ public class PostCommitEventExecutor {
         return defaultTimeoutMs;
     }
 
-    public void shutdown(long timeoutMillis) throws InterruptedException {
+    public synchronized void shutdown(long timeoutMillis) throws InterruptedException {
         executor.shutdown();
-        executor.awaitTermination(timeoutMillis, TimeUnit.MILLISECONDS);
-        if (!executor.isTerminated()) {
-            executor.shutdownNow();
+        try {
+            executor.awaitTermination(timeoutMillis, TimeUnit.MILLISECONDS);
+        } finally {
+            if (!executor.isTerminated()) {
+                executor.shutdownNow();
+            }
         }
     }
 
@@ -115,8 +149,14 @@ public class PostCommitEventExecutor {
     }
 
     public void runBulk(List<EventListenerDescriptor> listeners, EventBundle event) {
-        String timeoutSeconds = Framework.getProperty(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
-        run(listeners, event, Long.parseLong(timeoutSeconds) * 1000, true);
+        long timeoutMillis;
+        if (configuredBulkTimeoutMillis == null) {
+            String timeoutSeconds = Framework.getProperty(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
+            timeoutMillis = Long.parseLong(timeoutSeconds) * 1000;
+        } else {
+            timeoutMillis = configuredBulkTimeoutMillis;
+        }
+        run(listeners, event, timeoutMillis, true);
     }
 
     public void run(List<EventListenerDescriptor> listeners, EventBundle bundle, long timeoutMillis, boolean bulk) {

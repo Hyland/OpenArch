@@ -27,6 +27,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -42,7 +44,6 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import jakarta.transaction.RollbackException;
@@ -51,10 +52,9 @@ import jakarta.transaction.Synchronization;
 import jakarta.transaction.SystemException;
 
 /**
- * Event Service Component, allowing registration of contributions and doing the event service shutdown upon
- * deactivation.
+ * Dispatches inline and post-commit listeners while retaining the caller's imperative transaction semantics.
  */
-public class EventServiceImpl extends DefaultComponent implements EventService, Synchronization {
+public class EventServiceImpl implements EventService, Synchronization, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(EventServiceImpl.class);
 
@@ -68,7 +68,7 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
 
     public static final VMID VMID = new VMID();
 
-    protected static final ThreadLocal<CompositeEventBundle> threadBundles = ThreadLocal.withInitial(
+    protected final ThreadLocal<CompositeEventBundle> threadBundles = ThreadLocal.withInitial(
             CompositeEventBundle::new);
 
     private static class CompositeEventBundle {
@@ -91,19 +91,61 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
 
     protected boolean bulkModeEnabled = false;
 
+    private final EventListenerList configuredListeners;
+
+    private final Long shutdownTimeoutMillis;
+
+    private final AtomicBoolean closed = new AtomicBoolean();
+
+    private volatile boolean running;
+
     public EventServiceImpl() {
+        configuredListeners = null;
+        shutdownTimeoutMillis = null;
         postCommitExec = new PostCommitEventExecutor();
     }
 
-    @Override
-    public void start() {
+    public EventServiceImpl(EventListenerList listeners, PostCommitEventExecutor executor, long shutdownTimeoutMillis) {
+        if (shutdownTimeoutMillis < 0) {
+            throw new IllegalArgumentException("Event shutdown timeout must not be negative");
+        }
+        configuredListeners = Objects.requireNonNull(listeners);
+        postCommitExec = Objects.requireNonNull(executor);
+        this.shutdownTimeoutMillis = shutdownTimeoutMillis;
+    }
+
+    public synchronized void start() {
+        if (closed.get()) {
+            throw new IllegalStateException("Event service is closed");
+        }
+        if (running) {
+            return;
+        }
+        postCommitExec.start();
         init();
+        running = true;
     }
 
     @Override
-    public void deactivate() {
-        String s = Framework.getProperty("com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis");
-        long timeout = s == null ? DEFAULT_SHUTDOWN_TIMEOUT : Long.parseLong(s);
+    public synchronized void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        stop();
+    }
+
+    /**
+     * Drains post-commit workers while retaining listener registrations for a subsequent start.
+     */
+    public synchronized void stop() {
+        running = false;
+        long timeout;
+        if (shutdownTimeoutMillis == null) {
+            String value = Framework.getProperty("com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis");
+            timeout = value == null ? DEFAULT_SHUTDOWN_TIMEOUT : Long.parseLong(value);
+        } else {
+            timeout = shutdownTimeoutMillis;
+        }
         try {
             shutdown(timeout);
         } catch (InterruptedException e) {
@@ -112,9 +154,8 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
         }
     }
 
-    @Override
-    public int getApplicationStartedOrder() {
-        return APPLICATION_STARTED_ORDER;
+    public boolean isRunning() {
+        return running;
     }
 
     @SuppressWarnings("unchecked")
@@ -128,7 +169,9 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
     }
 
     public void init() {
-        listenerDescriptors = this.<EventListenerRegistry> getRegistry(EVENT_LISTENER_XP).getListeners();
+        listenerDescriptors = configuredListeners == null
+                ? this.<EventListenerRegistry> getRegistry(EVENT_LISTENER_XP).getListeners()
+                : configuredListeners;
     }
 
     public void shutdown(long timeoutMillis) throws InterruptedException {

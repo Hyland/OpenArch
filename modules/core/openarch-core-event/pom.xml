@@ -13,6 +13,10 @@
   </properties>
 
   <dependencies>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
    <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-core-api</artifactId>
@@ -82,6 +86,11 @@
       <artifactId>openarch-async-tasks</artifactId>
     </dependency>
     <!-- only for tests -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-test</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-test</artifactId>
