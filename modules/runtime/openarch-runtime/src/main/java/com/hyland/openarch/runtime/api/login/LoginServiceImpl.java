@@ -18,32 +18,22 @@ package com.hyland.openarch.runtime.api.login;
 
 import java.security.Principal;
 import java.util.Objects;
-import java.util.Optional;
 
 import javax.security.auth.login.LoginException;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.model.DefaultComponent;
-
-public class LoginServiceImpl extends DefaultComponent implements LoginService {
-
-    private static final Logger log = LogManager.getLogger(LoginServiceImpl.class);
-
-    private static final String XP_IMPL = "principalFactory";
+public class LoginServiceImpl implements LoginService {
 
     private PrincipalFactory principalFactory;
 
-    @Override
-    public void start() {
-        Optional<PrincipalFactoryDescriptor> descriptor = getRegistryContribution(XP_IMPL);
-        if (!descriptor.isEmpty()) {
-            try {
-                principalFactory = descriptor.get().klass.getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException e) {
-                log.error("Unable to instantiate LoginAs implementation", e);
-            }
-        }
+    public LoginServiceImpl() {
+    }
+
+    public LoginServiceImpl(PrincipalFactory principalFactory) {
+        this.principalFactory = Objects.requireNonNull(principalFactory);
+    }
+
+    void setPrincipalFactory(PrincipalFactory principalFactory) {
+        this.principalFactory = principalFactory;
     }
 
     @Override
