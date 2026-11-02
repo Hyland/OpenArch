@@ -18,19 +18,17 @@ package com.hyland.openarch.ecm.core.event.raiser;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
- * This component exposing the {@code raisers} extension point and implementing
- * {@link DocumentEventRaiserService}.
+ * Dispatches document modifications to injected or legacy-contributed raisers.
  * <p>
  * It acts as a central hub responsible for raising different kinds of document events (for example
  * {@code DOCUMENT_UPDATED} or {@code DOCUMENT_BLOB_MODIFIED}). Distributions contribute a
- * {@link DocumentEventRaiser} bound to an event name; when {@link #raiseEvent} is invoked the
- * component looks up the raiser that supports the requested event and delegates to it.
+ * {@link DocumentEventRaiser}; {@link #raiseEvent} invokes each raiser in configured order.
  *
  */
-public class DocumentEventRaiserComponent extends DefaultComponent implements DocumentEventRaiserService {
+public class DocumentEventRaiserComponent implements DocumentEventRaiserService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentEventRaiserComponent.class);
     protected static final String XP_RAISERS = "raisers";
@@ -38,24 +36,39 @@ public class DocumentEventRaiserComponent extends DefaultComponent implements Do
     @SuppressWarnings("java:S3077") // The list reference is guarded; entries are populated on start.
     private volatile List<DocumentEventRaiser> raisers = List.of();
 
+    private final List<DocumentEventRaiser> configuredRaisers;
+
+    public DocumentEventRaiserComponent() {
+        configuredRaisers = null;
+    }
+
+    public DocumentEventRaiserComponent(List<DocumentEventRaiser> raisers) {
+        configuredRaisers = List.copyOf(raisers);
+    }
+
     // ------------------------------------------------------------------
     // Lifecycle
     // ------------------------------------------------------------------
 
     /**
-     * Called by the OpenArch runtime when the component is started. Resolves the contributed
-     * {@link DocumentEventRaiserDescriptor}s into the raiser lookup list.
+     * Initializes the injected raisers, or resolves legacy descriptors on the compatibility path.
      */
-    @Override
     public void start() {
-        raisers = this.<DocumentEventRaiserDescriptor> getRegistryContributions(XP_RAISERS)
+        if (configuredRaisers != null) {
+            raisers = configuredRaisers;
+        } else {
+            DocumentEventRaiserRegistry registry = Framework.getRuntime().getComponentManager()
+                    .<DocumentEventRaiserRegistry> getExtensionPointRegistry(
+                            "com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService", XP_RAISERS)
+                    .orElseThrow(() -> new IllegalStateException("No document event raiser registry"));
+            raisers = registry.<DocumentEventRaiserDescriptor> getContributionValues()
                       .stream()
                       .map(DocumentEventRaiserDescriptor::getRaiser)
                       .toList();
+        }
         log.debug("Registered {} document event raiser(s)", raisers.size());
     }
 
-    @Override
     public void stop() {
         raisers = List.of();
     }

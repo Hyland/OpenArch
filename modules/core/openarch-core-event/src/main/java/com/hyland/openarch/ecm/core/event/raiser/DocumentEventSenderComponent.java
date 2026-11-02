@@ -26,21 +26,37 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 import java.io.Serializable;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
+import java.util.function.Function;
 
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventCategories.EVENT_DOCUMENT_CATEGORY;
 
 /**
- * OpenArch component implementing {@link DocumentEventSenderService}.
+ * Sends document events through an event service and a scoped system-session resolver.
  * <p>
  * The event sending logic was extracted from {@code DBSTransactionState} so that it can be reused
  * and unit-tested independently of the transaction state.
  */
-public class DocumentEventSenderComponent extends DefaultComponent implements DocumentEventSenderService {
+public class DocumentEventSenderComponent implements DocumentEventSenderService {
+
+    private final EventService eventService;
+
+    private final Function<String, CoreSession> systemSessions;
+
+    public DocumentEventSenderComponent() {
+        eventService = null;
+        systemSessions = CoreInstance::getCoreSessionSystem;
+    }
+
+    /** The resolver returns an existing scoped system session; this service does not close it. */
+    public DocumentEventSenderComponent(EventService eventService, Function<String, CoreSession> systemSessions) {
+        this.eventService = Objects.requireNonNull(eventService);
+        this.systemSessions = Objects.requireNonNull(systemSessions);
+    }
 
     @Override
     public void sendDocumentEvents(String repositoryName, String eventName, Set<String> ids, RepositoryPrincipal principal,
@@ -50,8 +66,8 @@ public class DocumentEventSenderComponent extends DefaultComponent implements Do
         }
         // send a core event for each document in the list
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService eventService = Framework.getService(EventService.class);
-        CoreSession coreSession = CoreInstance.getCoreSessionSystem(repositoryName);
+        EventService service = eventService == null ? Framework.getService(EventService.class) : eventService;
+        CoreSession coreSession = systemSessions.apply(repositoryName);
         for (String id : ids) {
             DocumentModel doc;
             try {
@@ -69,7 +85,7 @@ public class DocumentEventSenderComponent extends DefaultComponent implements Do
                 }
             }
             Event event = new EventImpl(eventName, context, Event.FLAG_NONE, time);
-            eventService.fireEvent(event);
+            service.fireEvent(event);
         }
     }
 }
