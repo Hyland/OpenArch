@@ -5,7 +5,7 @@
     Blob Manager, delegating logic to the appropriate Blob Provider.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.blob.BlobServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.blob.BlobServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.blob.BlobService" />

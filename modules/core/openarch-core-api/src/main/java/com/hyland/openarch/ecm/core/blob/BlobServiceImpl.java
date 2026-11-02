@@ -17,10 +17,15 @@ package com.hyland.openarch.ecm.core.blob;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -34,7 +39,7 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
 
 /**
  * Implementation of the service managing the storage and retrieval of {@link Blob}s, through internally-registered
@@ -42,7 +47,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
  *
  * @since 7.2
  */
-public class BlobServiceImpl extends DefaultComponent implements BlobService {
+public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(BlobServiceImpl.class);
 
@@ -73,31 +78,128 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
 
     protected Map<String, BlobProvider> blobProviders = new ConcurrentHashMap<>();
 
-    @Override
+    private final Map<String, BlobProviderConfiguration> configurations;
+
+    private final KeyValueService keyValueService;
+
+    private final Duration deletionDelay;
+
+    private final Clock clock;
+
+    private boolean closed;
+
+    /** Legacy construction path. Native contexts provide the catalog, key/value service, and deletion policy. */
+    public BlobServiceImpl() {
+        configurations = null;
+        keyValueService = null;
+        deletionDelay = null;
+        clock = Clock.systemUTC();
+    }
+
+    public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
+            Duration deletionDelay) {
+        this(configurations, keyValueService, deletionDelay, Clock.systemUTC());
+    }
+
+    public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
+            Duration deletionDelay, Clock clock) {
+        var byName = new HashMap<String, BlobProviderConfiguration>();
+        for (BlobProviderConfiguration configuration : configurations) {
+            if (byName.putIfAbsent(configuration.name(), configuration) != null) {
+                throw new IllegalArgumentException("Duplicate blob provider: " + configuration.name());
+            }
+        }
+        this.configurations = Map.copyOf(byName);
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.deletionDelay = Objects.requireNonNull(deletionDelay);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
     public void start() {
         synchronized (this) {
+            checkOpen();
             blobProvidersInitialized = false;
         }
     }
 
-    @Override
-    public void stop() throws InterruptedException {
-        // close each blob provider
+    public synchronized void stop() {
+        RuntimeException failure = null;
         for (BlobProvider blobProvider : blobProviders.values()) {
-            blobProvider.close();
+            try {
+                blobProvider.close();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = new RepositoryException("Failed to close blob providers", e);
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
         }
         blobProviders.clear();
-        synchronized (this) {
-            blobProvidersInitialized = false;
+        blobProvidersInitialized = false;
+        if (failure != null) {
+            throw failure;
         }
+    }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        stop();
+    }
+
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("Blob service is closed");
+        }
+    }
+
+    private MapRegistry legacyRegistry() {
+        return Framework.getRuntime().getComponentManager()
+                        .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.blob.BlobService", XP)
+                        .orElseThrow(() -> new IllegalStateException("No blob provider registry"));
+    }
+
+    private Optional<BlobProviderConfiguration> configuration(String id) {
+        return configurations == null
+                ? legacyRegistry().<BlobProviderDescriptor> getContribution(id).map(BlobServiceImpl::configuration)
+                : Optional.ofNullable(configurations.get(id));
+    }
+
+    private Collection<BlobProviderConfiguration> configurations() {
+        return configurations == null
+                ? legacyRegistry().<BlobProviderDescriptor> getContributionValues().stream()
+                                  .map(BlobServiceImpl::configuration).toList()
+                : configurations.values();
+    }
+
+    private static BlobProviderConfiguration configuration(BlobProviderDescriptor descriptor) {
+        Class<?> providerClass = descriptor.klass;
+        String name = descriptor.name;
+        return new BlobProviderConfiguration(name, () -> {
+            try {
+                return providerClass.asSubclass(BlobProvider.class).getDeclaredConstructor().newInstance();
+            } catch (ReflectiveOperationException | ClassCastException e) {
+                throw new RepositoryException("Cannot create blob provider: " + name, e);
+            }
+        }, descriptor.properties);
     }
 
     // public for tests
-    public void registerBlobProvider(BlobProviderDescriptor descr) {
+    public synchronized void registerBlobProvider(BlobProviderDescriptor descr) {
+        checkOpen();
         closeOldBlobProvider(descr.name);
         BlobProvider blobProvider = createBlobProvider(descr);
         blobProviders.put(descr.name, blobProvider);
         checkSharedStorage(descr.name, blobProvider);
+    }
+
+    public synchronized void registerBlobProvider(BlobProviderConfiguration configuration) {
+        checkOpen();
+        closeOldBlobProvider(configuration.name());
+        BlobProvider blobProvider = createBlobProvider(configuration);
+        blobProviders.put(configuration.name(), blobProvider);
+        checkSharedStorage(configuration.name(), blobProvider);
     }
 
     /**
@@ -129,7 +231,8 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
     }
 
     // public for tests
-    public void unregisterBlobProvider(BlobProviderDescriptor descr) {
+    public synchronized void unregisterBlobProvider(BlobProviderDescriptor descr) {
+        checkOpen();
         closeOldBlobProvider(descr.name);
         blobProviders.remove(descr.name);
     }
@@ -149,38 +252,40 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
      * registered yet.
      */
     protected BlobProvider createBlobProvider(BlobProviderDescriptor descr) {
-        BlobProvider blobProvider;
-        String providerId = descr.name;
-        Class<?> klass = descr.klass;
-        Map<String, String> properties = descr.properties;
-        try {
-            if (BlobProvider.class.isAssignableFrom(klass)) {
-                @SuppressWarnings("unchecked")
-                Class<? extends BlobProvider> blobProviderClass = (Class<? extends BlobProvider>) klass;
-                blobProvider = blobProviderClass.getDeclaredConstructor().newInstance();
-            } else {
-                throw new RuntimeException("Unknown class for blob provider: " + klass);
-            }
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
-        }
+        return createBlobProvider(configuration(descr));
+    }
+
+    private BlobProvider createBlobProvider(BlobProviderConfiguration configuration) {
+        BlobProvider blobProvider = Objects.requireNonNull(configuration.factory().get(),
+                "Blob provider factory returned null: " + configuration.name());
+        String providerId = configuration.name();
+        Map<String, String> properties = new HashMap<>(configuration.properties());
         // make it transient if needed
         if (providerId.startsWith(TRANSIENT_ID_PREFIX)) {
-            descr.properties.put(BlobProviderDescriptor.TRANSIENT, "true");
+            properties.put(BlobProviderDescriptor.TRANSIENT, "true");
         }
         try {
             blobProvider.initialize(providerId, properties);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        } catch (IOException | RuntimeException e) {
+            try {
+                blobProvider.close();
+            } catch (RuntimeException closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
+            if (e instanceof IOException) {
+                throw new RepositoryException("Cannot initialize blob provider: " + providerId, e);
+            }
+            throw (RuntimeException) e;
         }
         return blobProvider;
     }
 
     @Override
     public synchronized BlobProvider getBlobProvider(String providerId) {
+        checkOpen();
         BlobProvider blobProvider = blobProviders.get(providerId);
         if (blobProvider == null) {
-            this.<BlobProviderDescriptor> getRegistryContribution(XP, providerId)
+            configuration(providerId)
                 .ifPresent(descr -> blobProviders.put(providerId, createBlobProvider(descr)));
             return blobProviders.get(providerId);
         }
@@ -194,16 +299,13 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
             return blobProvider;
         }
         // create and register a blob provider from the "default" configuration
-        BlobProviderDescriptor defaultDescr = this.<BlobProviderDescriptor> getRegistryContribution(XP, defaultId)
+        BlobProviderConfiguration defaultConfiguration = configuration(defaultId)
                                                   .orElseThrow(() -> new RepositoryException(
                                                           "Missing configuration for blob provider: " + defaultId));
         // copy
-        BlobProviderDescriptor descr = new BlobProviderDescriptor(defaultDescr);
-        // set new name and namespace
-        descr.name = providerId;
-        descr.properties.put(BlobProviderDescriptor.NAMESPACE, providerId);
-        // register and return it
-        registerBlobProvider(descr);
+        var properties = new HashMap<>(defaultConfiguration.properties());
+        properties.put(BlobProviderDescriptor.NAMESPACE, providerId);
+        registerBlobProvider(new BlobProviderConfiguration(providerId, defaultConfiguration.factory(), properties));
         return getBlobProvider(providerId);
     }
 
@@ -244,10 +346,11 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
 
     @Override
     public synchronized Map<String, BlobProvider> getBlobProviders() {
+        checkOpen();
         if (!blobProvidersInitialized) {
-            this.<BlobProviderDescriptor> getRegistryContributions(XP)
+            configurations()
                 .stream()
-                .filter(desc -> !blobProviders.containsKey(desc.name))
+                .filter(configuration -> !blobProviders.containsKey(configuration.name()))
                 .forEach(this::registerBlobProvider);
             blobProvidersInitialized = true;
         }
@@ -255,7 +358,7 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
     }
 
     protected KeyValueStore getBlobKeyReplacementKeyValuestore() {
-        KeyValueService kvService = Framework.getService(KeyValueService.class);
+        KeyValueService kvService = configurations == null ? Framework.getService(KeyValueService.class) : keyValueService;
         return kvService == null ? null : kvService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV);
     }
 
@@ -279,7 +382,7 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
     }
 
     protected KeyValueStore getBlobDeletionKeyValueStore() {
-        KeyValueService kvService = Framework.getService(KeyValueService.class);
+        KeyValueService kvService = configurations == null ? Framework.getService(KeyValueService.class) : keyValueService;
         return kvService == null ? null : kvService.getKeyValueStore(BLOB_DELETION_KV);
     }
 
@@ -289,7 +392,7 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
         if (kvStore == null) {
             return;
         }
-        long now = System.currentTimeMillis();
+        long now = clock.millis();
         // to mark a blob for deletion, we store in the key/value store
         // a key which is the blob provider id + ":" + the blob key
         // and a value which is an epoch time of when the marking is done
@@ -302,8 +405,9 @@ public class BlobServiceImpl extends DefaultComponent implements BlobService {
         if (kvStore == null) {
             return;
         }
-        Duration delay = Framework.getDurationProperty(BLOB_DELETION_DELAY_PROP, BLOB_DELETION_DELAY_DEFAULT);
-        long maxTime = Instant.now().minus(delay).toEpochMilli();
+        Duration delay = configurations == null
+                ? Framework.getDurationProperty(BLOB_DELETION_DELAY_PROP, BLOB_DELETION_DELAY_DEFAULT) : deletionDelay;
+        long maxTime = Instant.now(clock).minus(delay).toEpochMilli();
         kvStore.keyStream().forEach(k -> {
             Long v = kvStore.getLong(k);
             if (v == null) {
