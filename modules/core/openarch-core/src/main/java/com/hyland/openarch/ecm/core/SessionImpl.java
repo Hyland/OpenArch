@@ -108,15 +108,16 @@ public class SessionImpl implements CoreSession {
 
     private static final Comparator<? super InternalDocument> PATH_COMPARATOR = new PathComparator();
 
-    private static final MetricRegistry METRIC_REGISTRY = SharedMetricRegistries.getOrCreate(
-            MetricsService.class.getName());
-
-    // static caches shared by all threads
-    private static final Map<String, Counter> DELETE_DOC_COUNT = new ConcurrentHashMap<>();
+    private static class LegacyMetrics {
+        private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+        private static final Map<String, Counter> DELETE_DOC_COUNT = new ConcurrentHashMap<>();
+    }
 
     private final String repositoryName;
 
     private final RepositoryPrincipal principal;
+
+    private final CoreSessionServices services;
 
     // lazily initialized counters
     private Counter deleteDocumentCount;
@@ -124,10 +125,18 @@ public class SessionImpl implements CoreSession {
     public SessionImpl(String repositoryName, RepositoryPrincipal principal) {
         this.repositoryName = repositoryName;
         this.principal = principal;
+        services = null;
+    }
+
+    public SessionImpl(String repositoryName, RepositoryPrincipal principal, CoreSessionServices services) {
+        this.repositoryName = requireNonNull(repositoryName);
+        this.principal = requireNonNull(principal);
+        this.services = requireNonNull(services);
     }
 
     public InternalSession getSession() {
-        RepositoryService repositoryService = Framework.getService(RepositoryService.class);
+        RepositoryService repositoryService = services == null ? Framework.getService(RepositoryService.class)
+                : services.repositories();
         return repositoryService.getSession(repositoryName);
     }
 
@@ -153,16 +162,23 @@ public class SessionImpl implements CoreSession {
 
     private void deleteDocumentCountInc() {
         if (deleteDocumentCount == null) {
-            deleteDocumentCount = DELETE_DOC_COUNT.computeIfAbsent(repositoryName,
-                    r -> METRIC_REGISTRY.counter(
-                            MetricName.build("nuxeo", "repositories", "repository", "documents", "delete")
-                                      .tagged("repository", r)));
+            if (services == null) {
+                deleteDocumentCount = LegacyMetrics.DELETE_DOC_COUNT.computeIfAbsent(repositoryName,
+                        r -> deletionCounter(LegacyMetrics.REGISTRY, r));
+            } else {
+                deleteDocumentCount = deletionCounter(services.metrics(), repositoryName);
+            }
         }
         deleteDocumentCount.inc();
     }
 
+    private static Counter deletionCounter(MetricRegistry registry, String repositoryName) {
+        return registry.counter(MetricName.build("nuxeo", "repositories", "repository", "documents", "delete")
+                                          .tagged("repository", repositoryName));
+    }
+
     private DocumentImpl readModel(InternalDocument doc) {
-        return new DocumentImpl(doc, principal);
+        return services == null ? new DocumentImpl(doc, principal) : new DocumentImpl(doc, principal, services);
     }
 
     private final void checkPermission(InternalDocument doc, String permission) {
@@ -891,7 +907,7 @@ public class SessionImpl implements CoreSession {
 
     @Override
     public boolean isTrashed(DocumentRef docRef) {
-        TrashService trashService = Framework.getService(TrashService.class);
+        TrashService trashService = services == null ? Framework.getService(TrashService.class) : services.trash().get();
         return trashService.isTrashed(this, docRef);
     }
 
@@ -957,7 +973,7 @@ public class SessionImpl implements CoreSession {
         if (inline) {
             event.setInline(true);
         }
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = services == null ? Framework.getService(EventService.class) : services.events();
         eventService.fireEvent(event);
     }
 

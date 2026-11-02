@@ -15,26 +15,49 @@
  */
 package com.hyland.openarch.ecm.core.api;
 
+import java.util.Objects;
+
 import com.hyland.openarch.ecm.core.SessionImpl;
+import com.hyland.openarch.ecm.core.CoreSessionServices;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
  * Implementation for the service managing the acquisition/release of {@link CoreSession} instances.
  *
  * @since 8.4
  */
-public class CoreSessionServiceImpl extends DefaultComponent implements CoreSessionService {
+public class CoreSessionServiceImpl implements CoreSessionService {
+
+    private final RepositoryManager repositoryManager;
+
+    private final CoreSessionServices services;
+
+    public CoreSessionServiceImpl() {
+        repositoryManager = null;
+        services = null;
+    }
+
+    public CoreSessionServiceImpl(RepositoryManager repositoryManager, CoreSessionServices services) {
+        this.repositoryManager = Objects.requireNonNull(repositoryManager);
+        this.services = Objects.requireNonNull(services);
+    }
 
     @Override
     public CoreSession createCoreSession(String repositoryName, RepositoryPrincipal principal) {
-        return new SessionImpl(repositoryName, principal);
+        if (services == null) {
+            return new SessionImpl(repositoryName, principal);
+        }
+        String name = repositoryName == null ? repositoryManager.getDefaultRepositoryName() : repositoryName;
+        return new SessionImpl(name, principal, services);
     }
 
     @Override
     public int getNumberOfOpenCoreSessions() {
-        return Framework.getService(RepositoryService.class).getActiveSessionsCount();
+        RepositoryService repositories = services == null ? Framework.getService(RepositoryService.class)
+                : services.repositories();
+        return repositories.getActiveSessionsCount();
     }
 
 }

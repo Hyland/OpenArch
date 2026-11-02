@@ -5,7 +5,7 @@
     Service managing the acquisition/release of CoreSession instances.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.api.CoreSessionServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.api.CoreSessionServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.api.CoreSessionService" />

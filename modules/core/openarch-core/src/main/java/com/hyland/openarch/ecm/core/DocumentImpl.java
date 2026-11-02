@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core;
 
 import static java.lang.Boolean.TRUE;
+import static java.util.Objects.requireNonNull;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ANCESTOR_IDS;
@@ -100,11 +101,20 @@ public class DocumentImpl implements DocumentModel {
 
     private final RepositoryPrincipal principal;
 
+    private final CoreSessionServices services;
+
     private Map<String, Serializable> contextData;
 
     public DocumentImpl(InternalDocument doc, RepositoryPrincipal principal) {
         this.doc = (DBSDocument) doc;
         this.principal = principal;
+        services = null;
+    }
+
+    public DocumentImpl(InternalDocument doc, RepositoryPrincipal principal, CoreSessionServices services) {
+        this.doc = (DBSDocument) doc;
+        this.principal = requireNonNull(principal);
+        this.services = requireNonNull(services);
     }
 
     public InternalDocument getInternalDocument() {
@@ -131,9 +141,8 @@ public class DocumentImpl implements DocumentModel {
             enrichOnCreate();
         }
         // security policies
-        Framework.getService(SecurityService.class)
-                .getSecurityPolicyService(getRepositoryName())
-                .setSecurityPolicies(this);
+        SecurityService security = services == null ? Framework.getService(SecurityService.class) : services.security();
+        security.getSecurityPolicyService(getRepositoryName()).setSecurityPolicies(this);
         doc.create();
 
         // check permission Write on doc itself
@@ -229,7 +238,8 @@ public class DocumentImpl implements DocumentModel {
     }
 
     private void enrichOnCreate() {
-        DocumentEnrichmentService service = Framework.getService(DocumentEnrichmentService.class);
+        DocumentEnrichmentService service = services == null ? Framework.getService(DocumentEnrichmentService.class)
+                : services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(getPrincipal(), Instant.now(), doc, Map.of());
             service.enrichOnCreate(context);
@@ -256,7 +266,8 @@ public class DocumentImpl implements DocumentModel {
 
     @Override
     public SessionImpl getCoreSession() {
-        return new SessionImpl(getRepositoryName(), principal);
+        return services == null ? new SessionImpl(getRepositoryName(), principal)
+                : new SessionImpl(getRepositoryName(), principal, services);
     }
 
     @Override
@@ -629,7 +640,8 @@ public class DocumentImpl implements DocumentModel {
     public void refresh() {
         // this gets called when the doc originates from a previous transaction
         // we must get a current session
-        RepositoryService repositoryService = Framework.getService(RepositoryService.class);
+        RepositoryService repositoryService = services == null ? Framework.getService(RepositoryService.class)
+                : services.repositories();
         InternalSession session = repositoryService.getSession(getRepositoryName());
         doc = (DBSDocument) session.getDocumentByUUID(getId());
     }
