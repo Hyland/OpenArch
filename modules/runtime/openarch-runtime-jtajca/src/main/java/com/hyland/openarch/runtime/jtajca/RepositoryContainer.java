@@ -170,10 +170,15 @@ public class RepositoryContainer {
     protected static TransactionManagerImpl createTransactionManager() {
         String prop = Framework.getProperty(TX_TIMEOUT_PROPERTY, TX_TIMEOUT_PROPERTY_DEFAULT);
         try {
-            int transactionTimeoutSeconds = Integer.parseInt(prop);
-            return new TransactionManagerImpl(transactionTimeoutSeconds);
+            return createTransactionManager(Integer.parseInt(prop));
         } catch (NumberFormatException e) {
             throw new RuntimeException("Invalid transaction timeout", e);
+        }
+    }
+
+    protected static TransactionManagerImpl createTransactionManager(int transactionTimeoutSeconds) {
+        try {
+            return new TransactionManagerImpl(transactionTimeoutSeconds);
         } catch (XAException e) {
             // failed in recovery somewhere
             throw new RuntimeException(e.toString(), e);

@@ -1,0 +1,151 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.runtime.jtajca.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+
+import javax.transaction.xa.XAResource;
+import javax.transaction.xa.Xid;
+
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionManager;
+import jakarta.transaction.TransactionSynchronizationRegistry;
+import jakarta.transaction.UserTransaction;
+import jakarta.transaction.RollbackException;
+import jakarta.transaction.SystemException;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
+import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
+
+class ImperativeTransactionAutoConfigurationTest {
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class));
+
+    @Test
+    void ownsTheExistingHelperFacilityWithoutRuntimePropertyAcquisitionAndCommitsRealXaResources() {
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.withPropertyValues("nuxeo.db.transactiontimeout=42").run(context -> {
+                assertThat(context).hasNotFailed();
+                var manager = context.getBean(TransactionManager.class);
+                assertThat(manager).isSameAs(RepositoryContainer.getTransactionManager());
+                assertThat(context.getBean(UserTransaction.class)).isSameAs(RepositoryContainer.getUserTransaction());
+                assertThat(context.getBean(TransactionSynchronizationRegistry.class)).isSameAs(manager);
+                assertThat(context.getBean(RepositoryTransactionProperties.class).transactionTimeout()).isEqualTo(42);
+                var resource = mock(XAResource.class);
+                var synchronization = mock(Synchronization.class);
+                TransactionHelper.runInTransaction(() -> {
+                    try {
+                        assertThat(manager.getStatus()).isEqualTo(Status.STATUS_ACTIVE);
+                        assertThat(TransactionHelper.getTransactionTimeToLive()).isBetween(40, 42);
+                        assertThat(manager.getTransaction().enlistResource(resource)).isTrue();
+                        manager.getTransaction().registerSynchronization(synchronization);
+                    } catch (RollbackException | SystemException e) {
+                        throw new AssertionError(e);
+                    }
+                });
+                var order = inOrder(resource, synchronization);
+                order.verify(synchronization).beforeCompletion();
+                order.verify(resource).commit(any(Xid.class), eq(true));
+                order.verify(synchronization).afterCompletion(Status.STATUS_COMMITTED);
+                assertThat(manager.getStatus()).isEqualTo(Status.STATUS_NO_TRANSACTION);
+            });
+            assertThat(RepositoryContainer.getTransactionManager()).isNull();
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void contextClosureKeepsTheFacilityUntilItsLastNativeOwnerCloses() {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(first -> runner.run(second -> {
+                var manager = first.getBean(TransactionManager.class);
+                assertThat(second.getBean(TransactionManager.class)).isSameAs(manager);
+                first.getSourceApplicationContext().close();
+                assertThat(RepositoryContainer.getTransactionManager()).isSameAs(manager);
+                TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
+            }));
+            assertThat(RepositoryContainer.getTransactionManager()).isNull();
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void borrowedLegacyInstallationIsNotUninstalledByANativeContext() {
+        var legacyOwner = new JtaActivator();
+        try (var legacyProperties = mockStatic(Framework.class)) {
+            legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
+                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
+            legacyOwner.activate();
+        }
+        try {
+            var manager = RepositoryContainer.getTransactionManager();
+            try (var legacy = mockStatic(Framework.class)) {
+                runner.run(context -> assertThat(context.getBean(TransactionManager.class)).isSameAs(manager));
+                assertThat(RepositoryContainer.getTransactionManager()).isSameAs(manager);
+                legacy.verifyNoInteractions();
+            }
+        } finally {
+            legacyOwner.deactivate();
+        }
+    }
+
+    @Test
+    void closingANativeLeaseDoesNotClearAnExternalReplacement() {
+        var lease = ImperativeTransactionFacility.open(300);
+        var external = new JtaActivator();
+        external.deactivate();
+        try {
+            try (var legacyProperties = mockStatic(Framework.class)) {
+                legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
+                        RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
+                external.activate();
+            }
+            var replacement = RepositoryContainer.getTransactionManager();
+            lease.close();
+            lease.close();
+            assertThat(RepositoryContainer.getTransactionManager()).isSameAs(replacement);
+        } finally {
+            lease.close();
+            external.deactivate();
+        }
+    }
+
+    @Test
+    void invalidConfigurationAndExplicitApplicationManagersCreateNoNativeFacility() {
+        runner.withPropertyValues("nuxeo.db.transactiontimeout=0").run(context -> assertThat(context).hasFailed());
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+        runner.withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ImperativeTransactionFacility.class));
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+    }
+}

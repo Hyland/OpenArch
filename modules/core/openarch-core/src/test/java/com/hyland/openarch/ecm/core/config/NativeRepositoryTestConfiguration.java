@@ -24,6 +24,7 @@ import jakarta.transaction.TransactionManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
@@ -81,6 +82,7 @@ public class NativeRepositoryTestConfiguration {
     }
 
     @Bean(destroyMethod = "")
+    @ConditionalOnMissingBean(TransactionManager.class)
     TransactionManager existingImperativeTransactionManager() {
         return Objects.requireNonNull(RepositoryContainer.getTransactionManager(),
                 "The test must install the existing imperative transaction facility");
