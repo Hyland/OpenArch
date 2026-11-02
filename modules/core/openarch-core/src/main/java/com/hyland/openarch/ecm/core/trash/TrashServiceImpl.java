@@ -30,7 +30,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
@@ -41,6 +43,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.Path;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
@@ -48,6 +51,7 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.Lock;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
 import com.hyland.openarch.ecm.core.api.event.DocumentEventCategories;
@@ -64,14 +68,37 @@ import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.api.login.LoginService;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-public class TrashServiceImpl extends DefaultComponent implements TrashService {
+public class TrashServiceImpl implements TrashService {
 
     private static final Logger log = LogManager.getLogger(TrashServiceImpl.class);
+
+    private final EventService events;
+
+    private final Supplier<TaskService> tasks;
+
+    private final Supplier<CoreSessionService> sessions;
+
+    private final Supplier<LoginService> logins;
+
+    public TrashServiceImpl() {
+        events = null;
+        tasks = null;
+        sessions = null;
+        logins = null;
+    }
+
+    public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, Supplier<CoreSessionService> sessions,
+            Supplier<LoginService> logins) {
+        this.events = Objects.requireNonNull(events);
+        this.tasks = Objects.requireNonNull(tasks);
+        this.sessions = Objects.requireNonNull(sessions);
+        this.logins = Objects.requireNonNull(logins);
+    }
 
     /** The documents in the trash directly under a parent. */
     private static Statement trashedQuery(String parentId) {
@@ -179,15 +206,26 @@ public class TrashServiceImpl extends DefaultComponent implements TrashService {
         return docRefs;
     }
 
-    private static void setTrashed(CoreSession session, DocumentRef docRef, boolean value) {
-        CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
-            systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
-        });
+    private void setTrashed(CoreSession session, DocumentRef docRef, boolean value) {
+        if (sessions == null) {
+            CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+                systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
+            });
+        } else {
+            RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
+            String originatingUserId = principal == null ? null : principal.getId();
+            try (var login = Objects.requireNonNull(logins.get().loginSystem(originatingUserId),
+                    "System login context must not be null")) {
+                CoreSession systemSession = sessions.get().createCoreSession(session.getRepositoryName(),
+                        new SystemPrincipal(originatingUserId));
+                systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
+            }
+        }
     }
 
     private void trashDescendants(DocumentModel model, Boolean value) {
         CoreSession session = model.getCoreSession();
-        TaskService service = Framework.getService(TaskService.class);
+        TaskService service = tasks == null ? Framework.getService(TaskService.class) : tasks.get();
         String nxql = "SELECT * FROM SysContent where sys_ancestorIds='%s'".formatted(model.getId());
         String user = session.getPrincipal().getId();
         service.submitTask(
@@ -210,7 +248,7 @@ public class TrashServiceImpl extends DefaultComponent implements TrashService {
         Event event = ctx.newEvent(eventId);
         event.setInline(false);
         event.setImmediate(immediate);
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = events == null ? Framework.getService(EventService.class) : events;
         eventService.fireEvent(event);
     }
 
