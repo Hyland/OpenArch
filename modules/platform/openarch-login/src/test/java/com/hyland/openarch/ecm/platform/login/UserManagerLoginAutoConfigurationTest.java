@@ -1,0 +1,92 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.platform.login;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import javax.security.auth.login.LoginException;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.usermanager.UserManager;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+
+class UserManagerLoginAutoConfigurationTest {
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class));
+
+    @Test
+    void resolvesUsersUnderASystemScopeAndRestoresTheCaller() {
+        var manager = mock(UserManager.class);
+        var user = mock(RepositoryPrincipal.class);
+        when(manager.getPrincipal("user")).thenAnswer(invocation -> {
+            assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
+            return user;
+        });
+        runner.withBean(UserManager.class, () -> manager).run(context -> {
+            var logins = context.getBean(LoginService.class);
+            try (var caller = logins.loginPrincipal(() -> "caller")) {
+                try (var loggedIn = logins.loginUser("user")) {
+                    assertThat(loggedIn.getPrincipal()).isSameAs(user);
+                    assertThat(LoginContext.getCurrentPrincipal()).isSameAs(user);
+                }
+                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
+            }
+            assertThat(LoginContext.getCurrentPrincipal()).isNull();
+            assertThat(Framework.isInitialized()).isFalse();
+        });
+    }
+
+    @Test
+    void rejectsUnknownUsersWithoutLeakingTheSystemScope() {
+        runner.withBean(UserManager.class, () -> mock(UserManager.class)).run(context -> {
+            var logins = context.getBean(LoginService.class);
+            try (var caller = logins.loginPrincipal(() -> "caller")) {
+                assertThatThrownBy(() -> logins.loginUser("missing"))
+                        .isInstanceOf(LoginException.class).hasMessage("principal missing does not exist");
+                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
+            }
+            assertThat(LoginContext.getCurrentPrincipal()).isNull();
+        });
+    }
+
+    @Test
+    void doesNotInventAPrincipalWhenNativeUserManagerConfigurationIsMissing() {
+        runner.run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    void respectsAnApplicationPrincipalFactoryWithoutRequiringAUserManager() {
+        PrincipalFactory supplied = name -> () -> name;
+        runner.withBean(PrincipalFactory.class, () -> supplied).run(context -> {
+            assertThat(context).hasSingleBean(PrincipalFactory.class);
+            assertThat(context.getBean(PrincipalFactory.class)).isSameAs(supplied);
+        });
+    }
+}
