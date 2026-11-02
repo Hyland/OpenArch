@@ -35,6 +35,7 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.ConstraintUtils;
 import com.hyland.openarch.ecm.core.schema.types.constraints.LengthConstraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.NotNullConstraint;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -221,5 +222,10 @@ public record ConstraintsDTO( //
     /** Builds the schema layer's {@link Constraint} objects from this constraint set. */
     public Set<Constraint> toConstraints() {
         return ConstraintUtils.constraintsFromMap(toMap());
+    }
+
+    /** Builds constraints using the owning context's resolver dependency rather than legacy service lookup. */
+    public Set<Constraint> toConstraints(ObjectResolverService resolverService) {
+        return ConstraintUtils.constraintsFromMap(toMap(), resolverService);
     }
 }

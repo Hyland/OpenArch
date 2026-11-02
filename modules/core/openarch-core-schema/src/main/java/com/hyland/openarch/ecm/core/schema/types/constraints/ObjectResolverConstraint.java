@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
@@ -46,17 +47,25 @@ public final class ObjectResolverConstraint extends AbstractConstraint {
         this.resolver = resolver;
     }
 
-    @SuppressWarnings({ "unchecked", "rawtypes" })
     public static ObjectResolverConstraint fromMap(Map<String, Object> map) {
-        if (!(map.get(RESOLVER) instanceof Map resolverMap)) {
+        return fromMap(map, () -> Framework.getService(ObjectResolverService.class));
+    }
+
+    public static ObjectResolverConstraint fromMap(Map<String, Object> map, ObjectResolverService resolverService) {
+        Objects.requireNonNull(resolverService, "Object resolver service must not be null");
+        return fromMap(map, () -> resolverService);
+    }
+
+    private static ObjectResolverConstraint fromMap(Map<String, Object> map,
+            Supplier<ObjectResolverService> resolverServices) {
+        if (!(map.get(RESOLVER) instanceof Map<?, ?> resolverMap)) {
             return null;
         }
         Map<String, String> parameters = new HashMap<>();
         resolverMap.forEach((k, v) -> parameters.put(Objects.toString(k, null), Objects.toString(v, null)));
         String name = parameters.remove(NAME_KEY);
 
-        var objectResolverService = Framework.getService(ObjectResolverService.class);
-        ObjectResolver resolver = objectResolverService.getResolver(name, parameters);
+        ObjectResolver resolver = resolverServices.get().getResolver(name, parameters);
         return new ObjectResolverConstraint(resolver);
     }
 

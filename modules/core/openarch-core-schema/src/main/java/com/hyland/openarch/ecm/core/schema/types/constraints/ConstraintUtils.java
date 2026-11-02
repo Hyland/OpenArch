@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.schema.types.TypeException;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.primitives.DateType;
 import com.hyland.openarch.runtime.RuntimeServiceException;
 
@@ -124,21 +125,35 @@ public final class ConstraintUtils {
             NumericIntervalConstraint::fromMap, //
             DateIntervalConstraint::fromMap, //
             EnumConstraint::fromMap, //
-            PatternConstraint::fromMap, //
-            ObjectResolverConstraint::fromMap));
+            PatternConstraint::fromMap));
+
+    public static Set<Constraint> constraintsFromMap(Object o) {
+        return buildConstraints(o, ObjectResolverConstraint::fromMap);
+    }
+
+    public static Set<Constraint> constraintsFromMap(Object o, ObjectResolverService resolverService) {
+        Objects.requireNonNull(resolverService, "Object resolver service must not be null");
+        return buildConstraints(o, map -> ObjectResolverConstraint.fromMap(map, resolverService));
+    }
 
     @SuppressWarnings("unchecked")
-    public static Set<Constraint> constraintsFromMap(Object o) {
+    private static Set<Constraint> buildConstraints(Object o,
+            Function<Map<String, Object>, ObjectResolverConstraint> resolverFactory) {
         if (o == null) {
             return Set.of();
         }
         if (!(o instanceof Map map)) {
             throw new RuntimeServiceException("Invalid constraints: " + o);
         }
-        return MAP_TO_CONSTRAINTS_FUNCS.stream() //
-                                       .map(f -> f.apply(map))
-                                       .filter(Objects::nonNull)
-                                       .collect(toSet());
+        Set<Constraint> constraints = MAP_TO_CONSTRAINTS_FUNCS.stream()
+                                                          .map(f -> f.apply(map))
+                                                          .filter(Objects::nonNull)
+                                                          .collect(toSet());
+        ObjectResolverConstraint resolver = resolverFactory.apply(map);
+        if (resolver != null) {
+            constraints.add(resolver);
+        }
+        return constraints;
     }
 
 }

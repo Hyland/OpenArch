@@ -63,6 +63,7 @@ import com.hyland.openarch.ecm.core.schema.types.SimpleTypeImpl;
 import com.hyland.openarch.ecm.core.schema.types.Type;
 import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.ObjectResolverConstraint;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
@@ -89,14 +90,27 @@ public class SchemaManagerDTO extends SchemaManagerBase {
 
     private final boolean bootstrap;
 
+    private final ObjectResolverService objectResolvers;
+
     public SchemaManagerDTO(ContentModelDTO model, List<ValidationViolation> violations, boolean validateOnly) {
         this(model, violations, validateOnly, false);
     }
 
     SchemaManagerDTO(ContentModelDTO model, List<ValidationViolation> violations, boolean validateOnly,
             boolean bootstrap) {
+        this(model, violations, validateOnly, bootstrap, null);
+    }
+
+    public SchemaManagerDTO(ContentModelDTO model, List<ValidationViolation> violations, boolean validateOnly,
+            ObjectResolverService objectResolvers) {
+        this(model, violations, validateOnly, false, Objects.requireNonNull(objectResolvers));
+    }
+
+    SchemaManagerDTO(ContentModelDTO model, List<ValidationViolation> violations, boolean validateOnly,
+            boolean bootstrap, ObjectResolverService objectResolvers) {
         this.violations = violations == null ? new ArrayList<>() : violations;
         this.bootstrap = bootstrap;
+        this.objectResolvers = objectResolvers;
         validateManagedCharacteristics(model);
         registerTypes(model.types());
         registerSchemas(model.schemas());
@@ -478,7 +492,7 @@ public class SchemaManagerDTO extends SchemaManagerBase {
         }
         Set<Constraint> constraints;
         try {
-            constraints = dto.toConstraints();
+            constraints = objectResolvers == null ? dto.toConstraints() : dto.toConstraints(objectResolvers);
         } catch (IllegalArgumentException e) {
             violations.add(new InvalidObjectViolation(path.withValue(dto.toMap()), PRIMARY_TYPES, CONSTRAINTS));
             return Set.of();
