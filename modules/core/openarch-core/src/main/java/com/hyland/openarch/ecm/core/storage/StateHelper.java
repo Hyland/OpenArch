@@ -567,13 +567,21 @@ public class StateHelper {
      * @since 6.0
      */
     public static void resetDeltas(State state) {
-        if (Boolean.parseBoolean(Framework.getProperty(DISABLED_DELTA_PROP, "false"))) {
+        resetDeltas(state, isDeltaDisabled());
+    }
+
+    public static boolean isDeltaDisabled() {
+        return Boolean.parseBoolean(Framework.getProperty(DISABLED_DELTA_PROP, "false"));
+    }
+
+    public static void resetDeltas(State state, boolean disabled) {
+        if (disabled) {
             return;
         }
         for (Entry<String, Object> en : state.entrySet()) {
             Object value = en.getValue();
             if (value instanceof State valueState) {
-                resetDeltas(valueState);
+                resetDeltas(valueState, disabled);
             } else if (value instanceof Delta delta) {
                 state.put(en.getKey(), delta.getFullValue());
             }

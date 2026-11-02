@@ -222,14 +222,17 @@ public class DBSDocument implements InternalDocument {
 
     private final SecurityPolicyService securityPolicyService;
 
+    private final DBSRepositoryServices services;
+
     public DBSDocument(DBSDocumentState docState, DocumentType type, DBSSession session, boolean readonly) {
         this.docState = docState;
         this.type = type;
         this.session = session;
         schemaManager = session.getSchemaManager();
         this.readonly = readonly;
-        securityPolicyService = Framework.getService(SecurityService.class)
-                                         .getSecurityPolicyService(session.getRepositoryName());
+        services = session.getServices();
+        SecurityService security = services == null ? Framework.getService(SecurityService.class) : services.security();
+        securityPolicyService = security.getSecurityPolicyService(session.getRepositoryName());
     }
 
     @Override
@@ -883,7 +886,7 @@ public class DBSDocument implements InternalDocument {
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return Framework.getService(DocumentBlobService.class);
+        return services == null ? Framework.getService(DocumentBlobService.class) : services.blobs();
     }
 
     @Override
@@ -1603,7 +1606,7 @@ public class DBSDocument implements InternalDocument {
 
     protected Blob getValueBlob(State state, String xpath) throws PropertyException {
         BlobInfo blobInfo = getBlobInfo(state);
-        DocumentBlobService blobService = Framework.getService(DocumentBlobService.class);
+        DocumentBlobService blobService = getDocumentBlobService();
         try {
             return blobService.readBlob(blobInfo, this, xpath);
         } catch (IOException e) {
@@ -1898,7 +1901,7 @@ public class DBSDocument implements InternalDocument {
 
     protected void setValueBlob(State state, Blob blob, String xpath) throws PropertyException {
         BlobInfo blobInfo = new BlobInfo();
-        DocumentBlobService blobService = Framework.getService(DocumentBlobService.class);
+        DocumentBlobService blobService = getDocumentBlobService();
         try {
             blobInfo.setKey(blobService.writeBlob(blob, this, xpath));
         } catch (IOException e) {
@@ -1925,7 +1928,7 @@ public class DBSDocument implements InternalDocument {
 
     protected void setPropertyBlobData(String xpath, String string) {
         Blob blob = string == null ? null : Blobs.createBlob(string);
-        DocumentBlobService blobService = Framework.getService(DocumentBlobService.class);
+        DocumentBlobService blobService = getDocumentBlobService();
         String key;
         try {
             key = blobService.writeBlob(blob, this, xpath);

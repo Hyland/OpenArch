@@ -41,6 +41,8 @@ public abstract class DBSRepositoryBase implements DBSRepository {
 
     protected final String repositoryName;
 
+    private final DBSRepositoryServices services;
+
     protected boolean fulltextDisabled;
 
     protected boolean fulltextStoredInBlob;
@@ -53,7 +55,17 @@ public abstract class DBSRepositoryBase implements DBSRepository {
      * Constructor. Callers must still call {@link #initialize}.
      */
     protected DBSRepositoryBase(String repositoryName, DBSRepositoryDescriptor descriptor) {
+        this(repositoryName, descriptor, null);
+    }
+
+    protected DBSRepositoryBase(String repositoryName, DBSRepositoryDescriptor descriptor, DBSRepositoryServices services) {
         this.repositoryName = repositoryName;
+        this.services = services;
+    }
+
+    @Override
+    public DBSRepositoryServices getServices() {
+        return services;
     }
 
     protected void initialize(DBSRepositoryDescriptor descriptor) {
@@ -64,7 +76,8 @@ public abstract class DBSRepositoryBase implements DBSRepository {
 
     @Override
     public SchemaManager getSchemaManager() {
-        return Framework.getService(TypeService.class).getSchemaManager(repositoryName);
+        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        return types.getSchemaManager(repositoryName);
     }
 
     @Override

@@ -101,6 +101,7 @@ import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.PartialList;
 import com.hyland.openarch.ecm.core.api.ScrollResult;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
@@ -164,11 +165,13 @@ public class DBSSession implements InternalSession {
 
     private final Repository repository;
 
+    private final DBSRepositoryServices services;
+
     protected final DBSTransactionState transaction;
 
     protected final boolean fulltextStoredInBlob;
 
-    protected final MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    protected final MetricRegistry registry;
 
     private final Timer saveTimer;
 
@@ -192,21 +195,48 @@ public class DBSSession implements InternalSession {
 
     public DBSSession(DBSRepository repository) {
         this.repository = repository;
+        services = repository.getServices();
+        registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
+                : services.metrics();
         transaction = new DBSTransactionState(repository, this);
-        FulltextConfiguration fulltextConfiguration = repository.getFulltextConfiguration();
-        fulltextStoredInBlob = fulltextConfiguration != null && fulltextConfiguration.storedInBlob();
+        try {
+            FulltextConfiguration fulltextConfiguration = repository.getFulltextConfiguration();
+            fulltextStoredInBlob = fulltextConfiguration != null && fulltextConfiguration.storedInBlob();
+            saveTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "save")
+                                                 .tagged("repository", repository.getName()));
+            queryTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "query")
+                                                  .tagged("repository", repository.getName()));
+            logMinDurationNs = services == null
+                    ? Long.parseLong(Framework.getProperty(LOG_MIN_DURATION_KEY, "-1")) * 1000000
+                    : services.queryLogMinDurationNanos();
+            securityPolicyService = getSecurityService().getSecurityPolicyService(repository.getName());
+        } catch (RuntimeException | Error e) {
+            try {
+                transaction.close();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
+        }
+    }
 
-        saveTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "save")
-                                             .tagged("repository", repository.getName()));
-        queryTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "query")
-                                              .tagged("repository", repository.getName()));
-        logMinDurationNs = Long.parseLong(Framework.getProperty(LOG_MIN_DURATION_KEY, "-1")) * 1000000;
-        securityPolicyService = Framework.getService(SecurityService.class)
-                                         .getSecurityPolicyService(repository.getName());
+    DBSRepositoryServices getServices() {
+        return services;
+    }
+
+    private SecurityService getSecurityService() {
+        return services == null ? Framework.getService(SecurityService.class) : services.security();
+    }
+
+    CoreSession getSystemSession() {
+        return services == null ? CoreInstance.getCoreSessionSystem(repository.getName())
+                : services.coreSessions().get().createCoreSession(repository.getName(), new SystemPrincipal());
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return Framework.getService(DocumentBlobService.class);
+        return services == null ? Framework.getService(DocumentBlobService.class) : services.blobs();
     }
 
     protected void notifyAfterCopy(InternalDocument doc) {
@@ -949,11 +979,12 @@ public class DBSSession implements InternalSession {
 
             if (removedIds.size() < DELETE_ASYNC_THRESHOLD) {
                 DeleteBatchTaskProcessor processor = new DeleteBatchTaskProcessor();
-                processor.process(null, List.copyOf(removedIds), CoreInstance.getCoreSessionSystem(repository.getName()));
+                processor.process(null, List.copyOf(removedIds), getSystemSession());
             } else {
                 String nxql = String.format("SELECT * FROM SysContent, SysRelation WHERE sys_ancestorIds = '%s'", rootId);
                 ScrollerTask command = new ScrollerTask.Builder(BATCH_DELETE_TASK_NAME, nxql, getRepositoryName(), SYSTEM_USERNAME).build();
-                Framework.getService(TaskService.class).submitTask(command);
+                TaskService tasks = services == null ? Framework.getService(TaskService.class) : services.taskService().get();
+                tasks.submitTask(command);
             }
         }
     }
@@ -1531,8 +1562,8 @@ public class DBSSession implements InternalSession {
 
         // send a core event for all sub/child documents
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService eventService = Framework.getService(EventService.class);
-        CoreSession coreSession = CoreInstance.getCoreSessionSystem(repository.getName());
+        EventService eventService = services == null ? Framework.getService(EventService.class) : services.events();
+        CoreSession coreSession = getSystemSession();
         List<String> docIdsList = new ArrayList<>(docIds);
         for (List<String> batch : ListUtils.partition(docIdsList, BATCH_SIZE)){
             List<DeletedChildDocumentRecord> docsData = new ArrayList<>();

@@ -35,6 +35,7 @@ import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryBase;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 
 /**
  * In-memory implementation of a {@link DBSRepository}.
@@ -59,7 +60,11 @@ public class MemRepository extends DBSRepositoryBase {
     protected Map<String, State> states;
 
     public MemRepository(MemRepositoryDescriptor descriptor) {
-        super(descriptor.name, descriptor);
+        this(descriptor, null);
+    }
+
+    public MemRepository(MemRepositoryDescriptor descriptor, DBSRepositoryServices services) {
+        super(descriptor.name, descriptor, services);
         initialize(descriptor);
         initRepository();
     }

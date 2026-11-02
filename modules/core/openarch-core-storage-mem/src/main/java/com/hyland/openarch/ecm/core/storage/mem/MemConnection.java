@@ -165,7 +165,8 @@ public class MemConnection extends DBSConnectionBase {
             throw new RepositoryException("Already exists: " + id);
         }
         state = StateHelper.deepCopy(state, true); // thread-safe
-        StateHelper.resetDeltas(state);
+        var services = repository.getServices();
+        StateHelper.resetDeltas(state, services == null ? StateHelper.isDeltaDisabled() : services.deltasDisabled());
         states.put(id, state);
     }
 

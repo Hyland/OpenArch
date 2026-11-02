@@ -84,8 +84,12 @@ public class DBSDocumentState {
     }
 
     public void setNotDirty() {
+        setNotDirty(StateHelper.isDeltaDisabled());
+    }
+
+    public void setNotDirty(boolean deltaDisabled) {
         originalState = null;
-        StateHelper.resetDeltas(state);
+        StateHelper.resetDeltas(state, deltaDisabled);
         // reset the generation delta even if delta processing is disabled in StateHelper.resetDeltas
         Object value = state.get(SYS_GENERATION);
         if (value instanceof Delta delta) {
