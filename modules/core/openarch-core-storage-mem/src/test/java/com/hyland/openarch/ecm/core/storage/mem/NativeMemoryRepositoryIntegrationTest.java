@@ -32,6 +32,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
@@ -60,6 +61,7 @@ import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
 import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.config.DBSRepositoryServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
@@ -107,36 +109,38 @@ class NativeMemoryRepositoryIntegrationTest {
     @Test
     void createsReadsUpdatesAndRollsBackAgainstARealMemoryBackendWithoutRuntimeLookups() {
         try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
-            runner.run(context -> {
-                assertThat(context).hasNotFailed();
-                var sessions = context.getBean(CoreSessionService.class);
-                CoreSession session = sessions.createCoreSession(null, new SystemPrincipal());
-                var id = new AtomicReference<String>();
-                TransactionHelper.runInTransaction(() -> {
-                    var document = session.createDocumentModel("/", "folder", "SysFolder");
-                    document.create();
-                    document.setPropertyValue(SYS_TITLE, "Created");
-                    session.save();
-                    id.set(document.getId());
+            for (boolean caching : new boolean[] { false, true }) {
+                runner.withPropertyValues("native.memory.cache=" + caching).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var sessions = context.getBean(CoreSessionService.class);
+                    CoreSession session = sessions.createCoreSession(null, new SystemPrincipal());
+                    var id = new AtomicReference<String>();
+                    TransactionHelper.runInTransaction(() -> {
+                        var document = session.createDocumentModel("/", "folder", "SysFolder");
+                        document.create();
+                        document.setPropertyValue(SYS_TITLE, "Created");
+                        session.save();
+                        id.set(document.getId());
+                    });
+                    var ref = new IdRef(id.get());
+                    TransactionHelper.runInTransaction(() -> {
+                        var document = session.getDocument(ref);
+                        assertThat(document.getPropertyValue(SYS_TITLE)).isEqualTo("Created");
+                        document.setPropertyValue(SYS_TITLE, "Committed");
+                        session.save();
+                    });
+                    TransactionHelper.startTransaction();
+                    try {
+                        session.getDocument(ref).setPropertyValue(SYS_TITLE, "Rolled back");
+                        session.save();
+                    } finally {
+                        TransactionHelper.setTransactionRollbackOnly();
+                        TransactionHelper.commitOrRollbackTransaction();
+                    }
+                    TransactionHelper.runInTransaction(() ->
+                            assertThat(session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("Committed"));
                 });
-                var ref = new IdRef(id.get());
-                TransactionHelper.runInTransaction(() -> {
-                    var document = session.getDocument(ref);
-                    assertThat(document.getPropertyValue(SYS_TITLE)).isEqualTo("Created");
-                    document.setPropertyValue(SYS_TITLE, "Committed");
-                    session.save();
-                });
-                TransactionHelper.startTransaction();
-                try {
-                    session.getDocument(ref).setPropertyValue(SYS_TITLE, "Rolled back");
-                    session.save();
-                } finally {
-                    TransactionHelper.setTransactionRollbackOnly();
-                    TransactionHelper.commitOrRollbackTransaction();
-                }
-                TransactionHelper.runInTransaction(() ->
-                        assertThat(session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("Committed"));
-            });
+            }
             legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
@@ -189,12 +193,20 @@ class NativeMemoryRepositoryIntegrationTest {
         }
 
         @Bean
-        Repository memoryRepository(ObjectProvider<DBSRepositoryServices> services) {
+        Repository memoryRepository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
+            boolean caching = environment.getProperty("native.memory.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
                 descriptor.name = "native";
                 descriptor.isFulltextDisabled = true;
-                return new MemRepository(descriptor, services.getObject());
+                var repository = new MemRepository(descriptor, services.getObject());
+                if (!caching) {
+                    return repository;
+                }
+                descriptor.cacheTTL = 20L;
+                descriptor.cacheMaxSize = 10000L;
+                descriptor.cacheConcurrencyLevel = 16;
+                return new DBSCachingRepository(repository, descriptor);
             };
             return new Repository("native", "Native memory repository", true, false, factory, new PoolConfiguration());
         }

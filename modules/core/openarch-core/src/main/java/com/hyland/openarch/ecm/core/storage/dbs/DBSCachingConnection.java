@@ -54,6 +54,8 @@ public class DBSCachingConnection implements DBSConnection {
 
     protected final DBSConnection connection;
 
+    private final ClusterService clusterService;
+
     private final Cache<String, State> cache;
 
     private final Cache<String, String> childCache;
@@ -97,6 +99,8 @@ public class DBSCachingConnection implements DBSConnection {
 
     public DBSCachingConnection(DBSConnection connection, DBSCachingRepository repository) {
         this.connection = connection;
+        var services = repository.getServices();
+        clusterService = services == null ? null : services.cluster();
         // Init caches
         if (repository.supportsTransactions()) {
             // connection-local cache
@@ -142,7 +146,7 @@ public class DBSCachingConnection implements DBSConnection {
         // Send invalidations
         if (clusterInvalidator != null) {
             var invalidation = new DBSInvalidations(true);
-            invalidation.setClusterProperties();
+            setClusterProperties(invalidation);
             var list = new DBSInvalidationsList();
             list.add(invalidation);
             clusterInvalidator.sendInvalidations(list);
@@ -317,7 +321,7 @@ public class DBSCachingConnection implements DBSConnection {
         if (invalidations != null) {
             var invalidation = new DBSInvalidations();
             invalidation.addAll(ids);
-            invalidation.setClusterProperties();
+            setClusterProperties(invalidation);
             invalidations.add(invalidation);
         }
     }
@@ -411,19 +415,27 @@ public class DBSCachingConnection implements DBSConnection {
         }
     }
 
+    private void setClusterProperties(DBSInvalidations invalidations) {
+        if (clusterService == null) {
+            invalidations.setClusterProperties();
+        } else {
+            invalidations.setClusterProperties(clusterService);
+        }
+    }
+
     /** Records that the invalidations sent by that cluster node have been applied here. */
     protected void updateCachesStatus(DBSInvalidations inv) {
         var nodeId = inv.nodeId;
         if (nodeId == null) {
             return;
         }
-        var clusterService = Framework.getService(ClusterService.class);
-        if (clusterService == null) {
+        ClusterService cluster = clusterService == null ? Framework.getService(ClusterService.class) : clusterService;
+        if (cluster == null) {
             // the runtime is shutting down, there is nobody left to read the status
             log.debug("No cluster service available, skipping the caches status for node {}", nodeId);
             return;
         }
-        clusterService.updateCachesStatusPerNode(nodeId, inv.timestamp);
+        cluster.updateCachesStatusPerNode(nodeId, inv.timestamp);
     }
 
     @Override

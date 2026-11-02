@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 import java.io.IOException;
 
 import com.hyland.openarch.runtime.pubsub.AbstractPubSubInvalidationsAccumulator;
+import com.hyland.openarch.runtime.pubsub.PubSubService;
 
 /**
  * PubSub implementation of {@link DBSClusterInvalidator}.
@@ -25,6 +26,13 @@ import com.hyland.openarch.runtime.pubsub.AbstractPubSubInvalidationsAccumulator
  * @since 9.1
  */
 public class DBSPubSubInvalidator extends AbstractPubSubInvalidationsAccumulator<DBSInvalidationsList> implements DBSClusterInvalidator {
+
+    public DBSPubSubInvalidator() {
+    }
+
+    public DBSPubSubInvalidator(PubSubService pubSubService) {
+        super(pubSubService);
+    }
 
     @Override
     public DBSInvalidationsList newInvalidations() {

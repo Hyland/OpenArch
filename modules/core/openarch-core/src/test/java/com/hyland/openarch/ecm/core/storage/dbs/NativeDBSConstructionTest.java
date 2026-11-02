@@ -103,6 +103,7 @@ class NativeDBSConstructionTest {
 
     static class Fixture {
         final TaskService tasks = mock(TaskService.class);
+        final PubSubService pubSub = mock(PubSubService.class);
         final DBSRepository repository = mock(DBSRepository.class);
         final DBSConnection connection = mock(DBSConnection.class);
         final DBSRepositoryServices services = new DBSRepositoryServices(mock(TypeService.class),
@@ -110,7 +111,7 @@ class NativeDBSConstructionTest {
                 mock(DocumentValidationService.class), mock(RepositoryManager.class), mock(ClusterService.class),
                 mock(EventService.class), () -> tasks, () -> mock(CoreSessionService.class),
                 () -> mock(DocumentEventRaiserService.class), () -> mock(DocumentEventSenderService.class),
-                () -> mock(PubSubService.class), new MetricRegistry(), false, -1,
+                () -> pubSub, new MetricRegistry(), false, -1,
                 new DBSRepositoryServices.TaskBuffer());
 
         Fixture() {

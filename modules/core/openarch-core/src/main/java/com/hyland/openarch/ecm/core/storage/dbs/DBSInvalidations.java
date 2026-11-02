@@ -80,7 +80,11 @@ public class DBSInvalidations implements SerializableAccumulableInvalidations {
     }
 
     public void setClusterProperties() {
-        this.nodeId = Framework.getService(ClusterService.class).getNodeId();
+        setClusterProperties(Framework.getService(ClusterService.class));
+    }
+
+    public void setClusterProperties(ClusterService clusterService) {
+        this.nodeId = clusterService.getNodeId();
         var timestampTransaction = TransactionHelper.getTransactionStartTime();
         if (timestampTransaction != null) {
             this.timestamp = timestampTransaction.toEpochMilli();

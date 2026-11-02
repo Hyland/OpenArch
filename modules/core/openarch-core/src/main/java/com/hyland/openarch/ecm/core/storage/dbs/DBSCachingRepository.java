@@ -16,9 +16,13 @@
 package com.hyland.openarch.ecm.core.storage.dbs;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
@@ -36,6 +40,8 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 
 import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.Metric;
+import io.dropwizard.metrics5.MetricSet;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
@@ -72,28 +78,58 @@ public class DBSCachingRepository implements DBSRepository {
 
     protected final DBSClusterInvalidator clusterInvalidator;
 
-    protected final MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    protected final MetricRegistry registry;
+
+    private final Map<MetricName, Metric> ownedMetrics = new LinkedHashMap<>();
+
+    private final Supplier<DBSClusterInvalidator> invalidatorFactory;
+
+    private boolean closed;
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
+        this(repository, descriptor, null);
+    }
+
+    public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
+            Supplier<DBSClusterInvalidator> invalidatorFactory) {
         this.repository = repository;
         this.descriptor = descriptor;
-        // Init caches
-        if (supportsTransactions()) {
-            // each connection will have its own cache
-            cache = null;
-            childCache = null;
-            writeClock = null;
-        } else {
-            // one global cache held by the repository
-            cache = newCache(true);
-            childCache = newChildCache(true);
-            writeClock = new AtomicLong();
+        this.invalidatorFactory = invalidatorFactory;
+        var services = repository.getServices();
+        registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName()) : services.metrics();
+        try {
+            if (supportsTransactions()) {
+                // Each connection will have its own cache.
+                cache = null;
+                childCache = null;
+                writeClock = null;
+            } else {
+                // One global cache is held by the repository.
+                cache = newCache(true);
+                childCache = newChildCache(true);
+                writeClock = new AtomicLong();
+            }
+            if (log.isInfoEnabled()) {
+                log.info(String.format("DBS cache activated on '%s' repository", getName()));
+            }
+            invalidationsPropagator = initInvalidationsPropagator();
+            clusterInvalidator = initClusterInvalidator(descriptor);
+        } catch (RuntimeException | Error e) {
+            removeCacheMetrics();
+            try {
+                repository.shutdown();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
         }
-        if (log.isInfoEnabled()) {
-            log.info(String.format("DBS cache activated on '%s' repository", getName()));
-        }
-        invalidationsPropagator = initInvalidationsPropagator();
-        clusterInvalidator = initClusterInvalidator(descriptor);
+    }
+
+    @Override
+    public DBSRepositoryServices getServices() {
+        return repository.getServices();
     }
 
     protected Cache<String, State> getCache() {
@@ -123,7 +159,7 @@ public class DBSCachingRepository implements DBSRepository {
     protected Cache<String, State> newCache(boolean metrics) {
         Cache<String, State> c = newCache(descriptor);
         if (metrics) {
-            registry.registerAll(GuavaCacheMetric.of(c,
+            registerMetrics(GuavaCacheMetric.of(c,
                     MetricName.build(METRIC_CACHE_NAME).tagged("repository", repository.getName())));
         }
         return c;
@@ -132,15 +168,26 @@ public class DBSCachingRepository implements DBSRepository {
     protected Cache<String, String> newChildCache(boolean metrics) {
         Cache<String, String> c = newCache(descriptor);
         if (metrics) {
-            registry.registerAll(GuavaCacheMetric.of(c,
+            registerMetrics(GuavaCacheMetric.of(c,
                     MetricName.build(METRIC_CHILD_CACHE_NAME).tagged("repository", repository.getName())));
         }
         return c;
     }
 
     protected void removeCacheMetrics() {
-        registry.removeMatching((name, metric) -> name.getKey().startsWith(METRIC_CACHE_NAME)
-                || name.getKey().startsWith(METRIC_CHILD_CACHE_NAME));
+        ownedMetrics.forEach((name, metric) -> {
+            if (registry.getMetrics().get(name) == metric) {
+                registry.remove(name);
+            }
+        });
+        ownedMetrics.clear();
+    }
+
+    private void registerMetrics(MetricSet metrics) {
+        metrics.getMetrics().forEach((name, metric) -> {
+            registry.register(name, metric);
+            ownedMetrics.put(name, metric);
+        });
     }
 
     protected <T> Cache<String, T> newCache(DBSRepositoryDescriptor descriptor) {
@@ -168,10 +215,22 @@ public class DBSCachingRepository implements DBSRepository {
     }
 
     protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryDescriptor descriptor) {
-        ClusterService clusterService = Framework.getService(ClusterService.class);
+        var services = getServices();
+        ClusterService clusterService = services == null ? Framework.getService(ClusterService.class) : services.cluster();
         if (clusterService.isEnabled()) {
             DBSClusterInvalidator ci = createClusterInvalidator(descriptor);
-            ci.initialize(clusterService.getNodeId(), getName());
+            try {
+                ci.initialize(clusterService.getNodeId(), getName());
+            } catch (RuntimeException | Error e) {
+                try {
+                    ci.close();
+                } catch (RuntimeException | Error cleanup) {
+                    if (cleanup != e) {
+                        e.addSuppressed(cleanup);
+                    }
+                }
+                throw e;
+            }
             return ci;
         } else {
             return null;
@@ -179,10 +238,20 @@ public class DBSCachingRepository implements DBSRepository {
     }
 
     protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryDescriptor descriptor) {
+        if (invalidatorFactory != null) {
+            return Objects.requireNonNull(invalidatorFactory.get(), "Cluster invalidator must not be null");
+        }
         Class<? extends DBSClusterInvalidator> klass = descriptor.clusterInvalidatorClass;
         if (klass == null) {
             throw new RepositoryException(
                     "Unable to get cluster invalidator class from descriptor whereas clustering is enabled");
+        }
+        var services = getServices();
+        if (services != null) {
+            if (klass == DBSPubSubInvalidator.class) {
+                return new DBSPubSubInvalidator(services.pubSub().get());
+            }
+            throw new RepositoryException("Native cluster invalidators require an injected factory: " + klass.getName());
         }
         try {
             return klass.getDeclaredConstructor().newInstance();
@@ -192,16 +261,39 @@ public class DBSCachingRepository implements DBSRepository {
     }
 
     @Override
-    public void shutdown() {
-        repository.shutdown();
-        if (cache != null) {
-            // Clear caches
-            cache.invalidateAll();
-            childCache.invalidateAll();
+    public synchronized void shutdown() {
+        if (closed) {
+            return;
         }
-        removeCacheMetrics();
+        closed = true;
+        RuntimeException failure = null;
+        if (clusterInvalidator != null) {
+            try {
+                clusterInvalidator.close();
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+        }
+        try {
+            repository.shutdown();
+        } catch (RuntimeException e) {
+            if (failure == null) {
+                failure = e;
+            } else if (e != failure) {
+                failure.addSuppressed(e);
+            }
+        } finally {
+            if (cache != null) {
+                cache.invalidateAll();
+                childCache.invalidateAll();
+            }
+            removeCacheMetrics();
+        }
         if (log.isInfoEnabled()) {
             log.info(String.format("DBS cache deactivated on '%s' repository", getName()));
+        }
+        if (failure != null) {
+            throw failure;
         }
     }
 
@@ -209,7 +301,18 @@ public class DBSCachingRepository implements DBSRepository {
     @SuppressWarnings("resource") // connection closed by DBSCachingConnection.close
     public DBSConnection getConnection() {
         DBSConnection connection = repository.getConnection();
-        return new DBSCachingConnection(connection, this);
+        try {
+            return new DBSCachingConnection(connection, this);
+        } catch (RuntimeException | Error e) {
+            try {
+                connection.close();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
+        }
     }
 
     @Override
