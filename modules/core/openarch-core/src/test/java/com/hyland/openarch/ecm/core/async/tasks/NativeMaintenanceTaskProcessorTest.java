@@ -41,6 +41,7 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
+import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.Framework;
@@ -96,6 +97,27 @@ class NativeMaintenanceTaskProcessorTest {
             verify(session).setRetainUntil(ref, null);
             verify(events).fireEvent(argThat(event -> RETENTION_EXPIRED.equals(event.getName())));
             verify(session).save();
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void digestTaskUsesItsInjectedHelperAndReportsProcessedStatus() {
+        var fixture = new Fixture();
+        var helper = mock(ComputeDigestHelper.class);
+        var task = mock(ComputeDigestTask.class);
+        when(task.getTaskId()).thenReturn("task");
+        when(task.getBlobProviderId()).thenReturn("provider");
+        when(task.getKey()).thenReturn("key");
+        try (var legacy = mockStatic(Framework.class)) {
+            new ComputeDigestTaskProcessor(fixture.services, (provider, key) -> {
+                assertThat(provider).isEqualTo("provider");
+                assertThat(key).isEqualTo("key");
+                return helper;
+            }).process(task);
+            verify(helper).computeAndReplaceDigest();
+            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+            assertThat(fixture.status.getProcessed()).isEqualTo(1);
             legacy.verifyNoInteractions();
         }
     }

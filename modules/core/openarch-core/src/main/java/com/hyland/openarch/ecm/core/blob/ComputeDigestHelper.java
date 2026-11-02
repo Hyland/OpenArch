@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -31,6 +32,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -60,13 +62,32 @@ public class ComputeDigestHelper {
 
     public String digest;
 
+    private final BlobService blobs;
+    private final RepositoryManager repositories;
+    private final CoreSessionAccess sessions;
+    private final Path temporaryDirectory;
+
     public ComputeDigestHelper(String blobProviderId, String key) {
         this.blobProviderId = blobProviderId;
         this.key = key;
+        blobs = null;
+        repositories = null;
+        sessions = null;
+        temporaryDirectory = null;
+    }
+
+    public ComputeDigestHelper(String blobProviderId, String key, BlobService blobs, RepositoryManager repositories,
+            CoreSessionAccess sessions, Path temporaryDirectory) {
+        this.blobProviderId = Objects.requireNonNull(blobProviderId);
+        this.key = Objects.requireNonNull(key);
+        this.blobs = Objects.requireNonNull(blobs);
+        this.repositories = Objects.requireNonNull(repositories);
+        this.sessions = Objects.requireNonNull(sessions);
+        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
     }
 
     public void computeAndReplaceDigest() {
-        BlobService blobService = Framework.getService(BlobService.class);
+        BlobService blobService = blobs == null ? Framework.getService(BlobService.class) : blobs;
         BlobProvider blobProvider = blobService.getBlobProvider(blobProviderId);
         if (blobProvider == null) {
             throw new RepositoryException("Unknown blob provider");
@@ -118,7 +139,8 @@ public class ComputeDigestHelper {
 
         Path tmp = null;
         try {
-            tmp = Framework.createTempFilePath("blobdigest_", ".tmp");
+            tmp = temporaryDirectory == null ? Framework.createTempFilePath("blobdigest_", ".tmp")
+                    : Files.createTempFile(temporaryDirectory, "blobdigest_", ".tmp");
             if (!blobStore.readBlob(key, tmp)) {
                 return null;
             }
@@ -137,7 +159,8 @@ public class ComputeDigestHelper {
     }
 
     protected void replaceDigestAllRepositories() {
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = repositories == null ? Framework.getService(RepositoryManager.class)
+                : repositories;
         if (repositoryManager == null) {
             // happens in tests
             return;
@@ -147,8 +170,13 @@ public class ComputeDigestHelper {
 
     protected void replaceDigest(String repositoryName) {
         log.debug("Replacing blob key: {} with: {} in repository: {}", key, newKey, repositoryName);
-        TransactionHelper.runInTransaction(
-                () -> CoreInstance.doPrivileged(repositoryName, (CoreSession session) -> replaceDigest(session))); // NOSONAR (two methods with the same name)
+        TransactionHelper.runInTransaction(() -> {
+            if (sessions == null) {
+                CoreInstance.doPrivileged(repositoryName, (CoreSession session) -> replaceDigest(session));
+            } else {
+                sessions.doPrivileged(repositoryName, this::replaceDigest);
+            }
+        });
     }
 
     protected void replaceDigest(CoreSession session) {

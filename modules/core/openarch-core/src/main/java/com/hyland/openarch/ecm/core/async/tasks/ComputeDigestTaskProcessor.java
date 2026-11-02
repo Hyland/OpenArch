@@ -25,12 +25,30 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import java.util.Objects;
+import java.util.function.BiFunction;
 
 public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTask> {
 
     public static final String COMPUTE_DIGEST_TASK_NAME = "computeDigest";
 
     private static final Logger log = LoggerFactory.getLogger(ComputeDigestTaskProcessor.class);
+
+    private final TaskProcessorServices services;
+
+    private final BiFunction<String, String, ComputeDigestHelper> digests;
+
+    public ComputeDigestTaskProcessor() {
+        services = null;
+        digests = null;
+    }
+
+    public ComputeDigestTaskProcessor(TaskProcessorServices services,
+            BiFunction<String, String, ComputeDigestHelper> digests) {
+        this.services = Objects.requireNonNull(services);
+        this.digests = Objects.requireNonNull(digests);
+    }
 
     @Override
     public String getName() {
@@ -46,13 +64,15 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
     public void process(ComputeDigestTask task) {
         log.debug("Start compute digest task");
         try {
-            new ComputeDigestHelper(task.getBlobProviderId(), task.getKey()).computeAndReplaceDigest();
+            ComputeDigestHelper helper = digests == null ? new ComputeDigestHelper(task.getBlobProviderId(), task.getKey())
+                    : digests.apply(task.getBlobProviderId(), task.getKey());
+            helper.computeAndReplaceDigest();
         } catch (RepositoryException e) {
             e.addInfo("For blob provider: " + task.getBlobProviderId() + " and key: " + task.getKey());
             throw e;
         }
         // Update the status of the indexing task
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
         var status = asyncTasksService.getStatus(task.getTaskId());
         status.addProcessed(1);
         status.setState(COMPLETED);

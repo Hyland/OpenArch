@@ -18,6 +18,8 @@ package com.hyland.openarch.ecm.core.config;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.annotation.Value;
+import java.nio.file.Path;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -31,6 +33,12 @@ import com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTaskProcess
 import com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
+import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTaskProcessor;
+import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 
 @AutoConfiguration
 public class CoreTaskProcessorsAutoConfiguration {
@@ -64,5 +72,15 @@ public class CoreTaskProcessorsAutoConfiguration {
     @ConditionalOnMissingBean(name = "retentionExpiredTask")
     public TaskProcessorConfiguration<BatchTask> retentionExpiredTask(TaskProcessorServices services, EventService events) {
         return new TaskProcessorConfiguration<>(new RetentionExpiredBatchTaskProcessor(services, events));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "computeDigestTask")
+    public TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask(TaskProcessorServices services,
+            BlobService blobs, RepositoryManager repositories, CoreSessionAccess sessions,
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+        return new TaskProcessorConfiguration<>(new ComputeDigestTaskProcessor(services,
+                (provider, key) -> new ComputeDigestHelper(provider, key, blobs, repositories, sessions,
+                        temporaryDirectory)));
     }
 }
