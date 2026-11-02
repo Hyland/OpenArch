@@ -27,12 +27,13 @@ public interface KeyValueService {
     /**
      * Gets the Key/Value store with the given name.
      * <p>
-     * If the store is not found, the default store is returned.
+     * If the store has no explicit configuration, a separate store is created from the default configuration, with the
+     * requested name as its namespace. Subsequent calls with the same name return the same store.
      * <p>
      * The returned store is transactional if it was contributed with {@code transactional="true"}.
      *
      * @param name the store name
-     * @return the store with the given name, or the default store
+     * @return the store with the given name
      * @see KeyValueStoreDescriptor#transactional
      */
     KeyValueStore getKeyValueStore(String name);

@@ -15,14 +15,10 @@
  */
 package com.hyland.openarch.runtime.kv;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
- * Implementation for the Key/Value Service.
+ * Legacy component adapter for the Key/Value Service.
  *
  * @since 9.1
  */
@@ -30,11 +26,11 @@ public class KeyValueServiceImpl extends DefaultComponent implements KeyValueSer
 
     public static final String XP_CONFIG = "configuration";
 
-    public static final String DEFAULT_STORE_ID = "default";
+    public static final String DEFAULT_STORE_ID = DefaultKeyValueService.DEFAULT_STORE_ID;
 
     public static final int APPLICATION_STARTED_ORDER = -500;
 
-    protected Map<String, KeyValueStoreProvider> providers = new ConcurrentHashMap<>();
+    private DefaultKeyValueService service;
 
     @Override
     public int getApplicationStartedOrder() {
@@ -42,40 +38,40 @@ public class KeyValueServiceImpl extends DefaultComponent implements KeyValueSer
     }
 
     @Override
-    public void stop() throws InterruptedException {
-        providers.values().forEach(KeyValueStoreProvider::close);
-        providers.clear();
+    public synchronized void start() {
+        service = new DefaultKeyValueService(this.<KeyValueStoreDescriptor> getRegistryContributions(XP_CONFIG)
+                                                .stream()
+                                                .map(KeyValueServiceImpl::configuration)
+                                                .toList());
     }
 
-    // ===== KeyValueService =====
+    private static KeyValueStoreConfiguration configuration(KeyValueStoreDescriptor descriptor) {
+        return new KeyValueStoreConfiguration(descriptor.name, () -> {
+            try {
+                return descriptor.klass.getDeclaredConstructor().newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Cannot create key/value store provider: " + descriptor.name, e);
+            }
+        }, descriptor.namespace, descriptor.properties, descriptor.transactional);
+    }
+
+    @Override
+    public synchronized void stop() throws InterruptedException {
+        if (service != null) {
+            try {
+                service.close();
+            } finally {
+                service = null;
+            }
+        }
+    }
 
     @Override
     public synchronized KeyValueStore getKeyValueStore(String name) {
-        KeyValueStoreProvider provider = providers.get(name);
-        if (provider == null) {
-            KeyValueStoreDescriptor desc;
-            Optional<KeyValueStoreDescriptor> optDesc = getRegistryContribution(XP_CONFIG, name);
-            if (optDesc.isEmpty()) {
-                // instantiate a copy of the default descriptor
-                optDesc = getRegistryContribution(XP_CONFIG, DEFAULT_STORE_ID);
-                if (optDesc.isEmpty()) {
-                    throw new RuntimeException("Missing configuration for default key/value store");
-                }
-                desc = new KeyValueStoreDescriptor(optDesc.get()); // copy
-                desc.name = name;
-                desc.namespace = name; // set new namespace in copy
-            } else {
-                desc = optDesc.get();
-            }
-            try {
-                provider = desc.klass.getDeclaredConstructor().newInstance();
-                provider.initialize(desc);
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
-            }
-            providers.put(name, provider);
+        if (service == null) {
+            throw new IllegalStateException("Key/value component is not started");
         }
-        return provider;
+        return service.getKeyValueStore(name);
     }
 
 }
