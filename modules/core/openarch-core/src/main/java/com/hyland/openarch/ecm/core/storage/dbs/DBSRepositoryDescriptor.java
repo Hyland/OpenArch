@@ -64,6 +64,10 @@ public class DBSRepositoryDescriptor {
         return fulltextFieldSizeLimit == null ? FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT : fulltextFieldSizeLimit.intValue();
     }
 
+    public void setFulltextFieldSizeLimit(int limit) {
+        fulltextFieldSizeLimit = limit;
+    }
+
     /** @since 11.1 */
     @XNode("fulltext@storedInBlob")
     public Boolean fulltextStoredInBlob;
@@ -82,7 +86,7 @@ public class DBSRepositoryDescriptor {
     }
 
     /** @since 8.10 */
-    protected void setCacheEnabled(boolean enabled) {
+    public void setCacheEnabled(boolean enabled) {
         cacheEnabled = Boolean.valueOf(enabled);
     }
 

@@ -1,0 +1,184 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.storage.mongodb;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+
+import java.util.List;
+import java.util.UUID;
+
+import javax.security.auth.login.LoginException;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.mongodb.client.MongoClients;
+
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.IdRef;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.repository.RepositoryService;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
+import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
+import com.hyland.openarch.ecm.core.storage.mongodb.config.MongoDBRepositoriesProperties;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
+
+class DefaultMongoDBRepositoriesTest {
+
+    private final ApplicationContextRunner metadata = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(DefaultMongoDBRepositoriesAutoConfiguration.class))
+            .withBean(ConfigurationService.class, () -> mock(ConfigurationService.class))
+            .withBean(MongoDBConnectionService.class, () -> mock(MongoDBConnectionService.class));
+
+    @Test
+    void defaultDefinitionsRetainXmlNamesLabelsPoolsCachingAndPerRepositoryLimits() {
+        try (var legacy = mockStatic(Framework.class)) {
+            metadata.run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBeansOfType(Repository.class)).containsOnlyKeys(
+                        "defaultRepository", "vocabulariesRepository", "configurationRepository");
+                var properties = context.getBean(MongoDBRepositoriesProperties.class);
+                for (String name : List.of("default", "default_vocabularies", "default_configuration")) {
+                    var descriptor = properties.descriptor(name, name.equals("default") ? 15728640 : 131072);
+                    assertThat(descriptor.label).isEqualTo("label." + name + ".repository");
+                    assertThat(descriptor.pool.getMinPoolSize()).isZero();
+                    assertThat(descriptor.pool.getMaxPoolSize()).isEqualTo(20);
+                    assertThat(descriptor.pool.getBlockingTimeoutMillis()).isEqualTo(100);
+                    assertThat(descriptor.isFulltextSearchDisabled()).isFalse();
+                    assertThat(descriptor.isFullTextStoredInBlob()).isFalse();
+                    assertThat(descriptor.getFulltextFieldSizeLimit()).isEqualTo(name.equals("default") ? 15728640 : 131072);
+                    assertThat(descriptor.isCacheEnabled()).isTrue();
+                    assertThat(descriptor.cacheMaxSize).isEqualTo(1000);
+                    assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(10);
+                    assertThat(descriptor.cacheTTL).isEqualTo(10);
+                    assertThat(descriptor.clusterInvalidatorClass).isEqualTo(DBSPubSubInvalidator.class);
+                }
+                assertThat(context.getBean("defaultRepository", Repository.class).getDefault()).isNull();
+            });
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced() {
+        var custom = new Repository();
+        metadata.withBean("defaultRepository", Repository.class, () -> custom)
+                .withPropertyValues("nuxeo.dbs.min-pool-size=2", "nuxeo.dbs.max-pool-size=7",
+                        "nuxeo.dbs.blocking-timeout-millis=650", "nuxeo.dbs.fulltext.disabled=true",
+                        "nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.dbs.fulltext.fieldSizeLimit=4096",
+                        "nuxeo.dbs.cache.maxSize=300", "nuxeo.dbs.cache.concurrencyLevel=4", "nuxeo.dbs.cache.ttl=55")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("defaultRepository")).isSameAs(custom);
+                    assertThat(context).hasBean("vocabulariesRepository").hasBean("configurationRepository");
+                    var descriptor = context.getBean(MongoDBRepositoriesProperties.class).descriptor("default", 15728640);
+                    assertThat(descriptor.pool.getMinPoolSize()).isEqualTo(2);
+                    assertThat(descriptor.pool.getMaxPoolSize()).isEqualTo(7);
+                    assertThat(descriptor.pool.getBlockingTimeoutMillis()).isEqualTo(650);
+                    assertThat(descriptor.isFulltextSearchDisabled()).isTrue();
+                    assertThat(descriptor.isFullTextStoredInBlob()).isTrue();
+                    assertThat(descriptor.getFulltextFieldSizeLimit()).isEqualTo(4096);
+                    assertThat(descriptor.cacheMaxSize).isEqualTo(300);
+                    assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(4);
+                    assertThat(descriptor.cacheTTL).isEqualTo(55);
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    @EnabledIfSystemProperty(named = "native.mongodb.server", matches = ".+")
+    void productionDefaultsBootAllThreeCachedRepositoriesAndRetainCommitRollbackAndClustering(boolean transactions) {
+        String server = System.getProperty("native.mongodb.server");
+        String database = "native_defaults_" + UUID.randomUUID().toString().replace("-", "");
+        try (var legacy = mockStatic(Framework.class)) {
+            new ApplicationContextRunner().withUserConfiguration(Authentication.class)
+                    .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class,
+                            DefaultMongoDBRepositoriesAutoConfiguration.class))
+                    .withPropertyValues("nuxeo.mongodb.server=" + server, "nuxeo.mongodb.dbname=" + database,
+                            MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + transactions,
+                            "nuxeo.dbs.fulltext.disabled=true", "repository.clustering.enabled=true",
+                            "repository.clustering.id=native-defaults").run(context -> {
+                                assertThat(context).hasNotFailed();
+                                var manager = context.getBean(RepositoryManager.class);
+                                assertThat(manager.getRepositoryNames()).containsExactlyInAnyOrder(
+                                        "default", "default_vocabularies", "default_configuration");
+                                assertThat(manager.getDefaultRepositoryName()).isEqualTo("default");
+                                var repositories = context.getBean(RepositoryService.class);
+                                var sessions = context.getBean(CoreSessionAccess.class);
+                                for (String name : manager.getRepositoryNames()) {
+                                    assertThat(repositories.getRepository(name)).isInstanceOf(DBSCachingRepository.class);
+                                    assertThat(((DBSCachingRepository) repositories.getRepository(name)).supportsTransactions())
+                                            .isEqualTo(transactions);
+                                    var session = sessions.getSystemSession(name);
+                                    TransactionHelper.runInTransaction(() -> {
+                                        var document = session.createDocumentModel("/", "committed", "SysFolder");
+                                        document.create();
+                                        session.save();
+                                    });
+                                    TransactionHelper.runInTransaction(() -> {
+                                        assertThat(session.getChildren(session.getRootDocument().getRef())).hasSize(1);
+                                        var document = session.createDocumentModel("/", "rolled-back", "SysFolder");
+                                        document.create();
+                                        session.save();
+                                        TransactionHelper.setTransactionRollbackOnly();
+                                    });
+                                    TransactionHelper.runInTransaction(() -> {
+                                        var children = session.getChildren(session.getRootDocument().getRef());
+                                        assertThat(children).hasSize(1);
+                                        assertThat(session.getDocument(new IdRef(children.getFirst().getId())).getName())
+                                                .isEqualTo("committed");
+                                    });
+                                }
+                            });
+            legacy.verifyNoInteractions();
+        } finally {
+            try (var client = MongoClients.create(server)) {
+                client.getDatabase(database).drop();
+            }
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class Authentication {
+        @Bean
+        PrincipalFactory principalFactory() {
+            return name -> {
+                throw new LoginException("Only system login is enabled in this fixture");
+            };
+        }
+
+        @Bean
+        LoginServiceImpl loginService(PrincipalFactory principals) {
+            return new LoginServiceImpl(principals);
+        }
+    }
+}
