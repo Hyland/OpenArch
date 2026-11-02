@@ -1,0 +1,110 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.config;
+
+import static com.hyland.openarch.ecm.core.async.tasks.UpdateACEStatusTaskProcessor.UPDATE_ACE_STATUS_TASK_NAME;
+import static com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor.BLOB_GC_TASK_NAME;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.message.RepositoryTask;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
+import com.hyland.openarch.runtime.api.Framework;
+
+class CoreSchedulesAutoConfigurationTest {
+
+    @Test
+    void preservesScheduleIdsAndCreatesInjectedJobsForEachFiring() {
+        var tasks = mock(TaskService.class);
+        var repositories = mock(RepositoryManager.class);
+        var blobs = mock(BlobService.class);
+        when(repositories.getRepositoryNames()).thenReturn(List.of("first", "second"));
+        try (var legacy = mockStatic(Framework.class)) {
+            runner().withBean(TaskService.class, () -> tasks)
+                    .withBean(RepositoryManager.class, () -> repositories)
+                    .withBean(BlobService.class, () -> blobs).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBeansOfType(ScheduleDefinition.class)).hasSize(3);
+                        var ace = context.getBean("aceScheduler", ScheduleDefinition.class);
+                        var gc = context.getBean("blobGarbageCollectorScheduler", ScheduleDefinition.class);
+                        var deletion = context.getBean("blobManagerDeleteMarkedBlobsSchedule", ScheduleDefinition.class);
+                        assertThat(ace.id()).isEqualTo("aceScheduler");
+                        assertThat(ace.cronExpression()).isEqualTo("0 0/5 * * * ?");
+                        assertThat(gc.cronExpression()).isEqualTo("0 0 2 * * ?");
+                        assertThat(deletion.cronExpression()).isEqualTo("0 0/15 * * * ?");
+                        assertThat(ace.jobs().get()).isNotSameAs(ace.jobs().get());
+                        ace.jobs().get().run();
+                        gc.jobs().get().run();
+                        deletion.jobs().get().run();
+                        var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
+                        verify(tasks, times(3)).submitTask(submitted.capture());
+                        assertThat(submitted.getAllValues()).extracting(RepositoryTask::getTaskName)
+                                .containsExactly(UPDATE_ACE_STATUS_TASK_NAME, UPDATE_ACE_STATUS_TASK_NAME,
+                                        BLOB_GC_TASK_NAME);
+                        assertThat(submitted.getAllValues()).extracting(RepositoryTask::getRepository)
+                                .containsExactly("first", "second", null);
+                        verify(blobs).deleteBlobsMarkedForDeletion();
+                    });
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void preservesExistingCronKeysAndSupportsExplicitNativeDisablement() {
+        runner().withPropertyValues("hxpr.ace.scheduler.cron=0 0 1 * * ?",
+                "hxpr.blob.gc.scheduler.cron=0 0 3 * * ?").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("aceScheduler", ScheduleDefinition.class).cronExpression())
+                            .isEqualTo("0 0 1 * * ?");
+                    assertThat(context.getBean("blobGarbageCollectorScheduler", ScheduleDefinition.class)
+                            .cronExpression()).isEqualTo("0 0 3 * * ?");
+                });
+        runner().withPropertyValues("hxpr.ace.scheduler.enabled=false", "hxpr.blob.gc.scheduler.enabled=false",
+                "hxpr.blob.delete.scheduler.enabled=false").run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean(ScheduleDefinition.class);
+                });
+    }
+
+    @Test
+    void explicitScheduleBeanReplacesTheDefaultContribution() {
+        var replacement = new ScheduleDefinition("aceScheduler", "0 0 0 1 1 ? 2099", () -> () -> { });
+        runner().withBean("aceScheduler", ScheduleDefinition.class, () -> replacement)
+                .withPropertyValues("hxpr.ace.scheduler.cron=not-used").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("aceScheduler", ScheduleDefinition.class)).isSameAs(replacement);
+                    assertThat(context.getBeansOfType(ScheduleDefinition.class)).hasSize(3);
+                });
+    }
+
+    private ApplicationContextRunner runner() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(CoreSchedulesAutoConfiguration.class));
+    }
+}
