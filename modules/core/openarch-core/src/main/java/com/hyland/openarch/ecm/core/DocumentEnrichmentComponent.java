@@ -22,14 +22,13 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
- * Default {@link DocumentEnrichmentService} implementation. Collects the {@link DocumentEnricher}
- * contributions registered against the {@code enrichers} extension point and fans create/update
- * calls out to each one in registration order.
+ * Invokes ordered {@link DocumentEnricher} hooks within the caller's transaction. Native contexts inject the hooks;
+ * the no-argument construction path retains legacy registry access.
  */
-public class DocumentEnrichmentComponent extends DefaultComponent implements DocumentEnrichmentService {
+public class DocumentEnrichmentComponent implements DocumentEnrichmentService {
 
     private static final Logger log = LogManager.getLogger(DocumentEnrichmentComponent.class);
 
@@ -38,16 +37,34 @@ public class DocumentEnrichmentComponent extends DefaultComponent implements Doc
     @SuppressWarnings("java:S3077") // Using volatile to guard the reference; the list is always immutable.
     private volatile List<DocumentEnricher> enrichers = List.of();
 
-    @Override
+    private final List<DocumentEnricher> configuredEnrichers;
+
+    public DocumentEnrichmentComponent() {
+        configuredEnrichers = null;
+    }
+
+    public DocumentEnrichmentComponent(List<DocumentEnricher> enrichers) {
+        configuredEnrichers = List.copyOf(enrichers);
+    }
+
     public void start() {
-        enrichers = this.<DocumentEnricherDescriptor> getRegistryContributions(XP_ENRICHERS)
-                        .stream()
-                        .map(DocumentEnricherDescriptor::getEnricher)
-                        .toList();
+        if (configuredEnrichers != null) {
+            enrichers = configuredEnrichers;
+        } else {
+            DocumentEnricherRegistry registry = Framework.getRuntime().getComponentManager()
+                                                        .<DocumentEnricherRegistry> getExtensionPointRegistry(
+                                                                "com.hyland.openarch.ecm.core.DocumentEnrichmentService",
+                                                                XP_ENRICHERS)
+                                                        .orElseThrow(() -> new IllegalStateException(
+                                                                "No document enricher registry"));
+            enrichers = registry.<DocumentEnricherDescriptor> getContributionValues()
+                                .stream()
+                                .map(DocumentEnricherDescriptor::getEnricher)
+                                .toList();
+        }
         log.debug("Registered {} document enricher(s)", enrichers.size());
     }
 
-    @Override
     public void stop() {
         enrichers = List.of();
     }

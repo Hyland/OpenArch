@@ -18,10 +18,14 @@ package com.hyland.openarch.ecm.core.api.validation;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.BaseValuesVisitor;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.ValuesVisitor;
@@ -29,24 +33,46 @@ import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation.PathNode;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.api.Framework;
 
-public class DocumentValidationServiceImpl extends DefaultComponent implements DocumentValidationService {
+public class DocumentValidationServiceImpl implements DocumentValidationService {
 
     protected static final String XP = "activations";
 
     private Map<String, Boolean> validationActivations;
 
-    @Override
+    private final Map<String, Boolean> configuredActivations;
+
+    public DocumentValidationServiceImpl() {
+        configuredActivations = null;
+    }
+
+    public DocumentValidationServiceImpl(Collection<ValidationActivation> activations) {
+        var byContext = new HashMap<String, Boolean>();
+        for (ValidationActivation activation : activations) {
+            if (byContext.putIfAbsent(activation.context(), activation.activated()) != null) {
+                throw new IllegalArgumentException("Duplicate validation context: " + activation.context());
+            }
+        }
+        configuredActivations = Collections.unmodifiableMap(byContext);
+    }
+
     public void start() {
-        validationActivations = this.<DocumentValidationDescriptor> getRegistryContributions(XP)
+        if (configuredActivations != null) {
+            validationActivations = configuredActivations;
+            return;
+        }
+        MapRegistry registry = Framework.getRuntime().getComponentManager()
+                                       .<MapRegistry> getExtensionPointRegistry(
+                                               "com.hyland.openarch.ecm.core.api.DocumentValidationService", XP)
+                                       .orElseThrow(() -> new IllegalStateException("No validation activation registry"));
+        validationActivations = registry.<DocumentValidationDescriptor> getContributionValues()
                                     .stream()
                                     .collect(Collectors.toMap(DocumentValidationDescriptor::getContext,
                                             DocumentValidationDescriptor::isActivated));
     }
 
-    @Override
-    public void stop() throws InterruptedException {
+    public void stop() {
         validationActivations = null;
     }
 

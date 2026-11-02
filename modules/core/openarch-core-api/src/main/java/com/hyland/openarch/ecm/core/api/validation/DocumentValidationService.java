@@ -42,8 +42,9 @@ public interface DocumentValidationService {
     }
 
     /**
-     * To activate validation in some context, for example "CoreSession.saveDocument", you have to contribute to
-     * component "com.hyland.openarch.ecm.core.api.DocumentValidationService" with extension point "activations".
+     * Spring-native contexts contribute {@link ValidationActivation} beans to activate validation by context.
+     * Legacy applications contribute to component "com.hyland.openarch.ecm.core.api.DocumentValidationService"
+     * with extension point "activations", as illustrated below.
      * <p>
      * Example :
      * </p>
