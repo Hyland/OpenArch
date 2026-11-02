@@ -206,7 +206,7 @@ public class TransactionalBlobStore extends AbstractBlobStore implements Synchro
                 return OptionalOrUnknown.missing();
             } else if (transientKey != null) {
                 OptionalOrUnknown<InputStream> streamOpt = transientStore.getStream(transientKey);
-                if (!streamOpt.isPresent()) {
+                if (streamOpt.isKnown() && !streamOpt.isPresent()) {
                     log.error("Missing blob from transient blob store: {}", transientKey);
                 }
                 return streamOpt;

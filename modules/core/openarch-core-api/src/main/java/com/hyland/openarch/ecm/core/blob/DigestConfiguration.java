@@ -17,6 +17,9 @@ package com.hyland.openarch.ecm.core.blob;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Configuration for the digest.
@@ -44,7 +47,12 @@ public class DigestConfiguration extends PropertyBasedConfiguration {
     }
 
     public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        super(systemPropertyPrefix, properties);
+        this(systemPropertyPrefix, properties, Framework::getProperty);
+    }
+
+    public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties,
+            Function<String, String> deploymentProperties) {
+        super(systemPropertyPrefix, properties, deploymentProperties);
         digestAlgorithm = getDigestAlgorithm();
         digestAsync = getBooleanProperty(DIGEST_ASYNC_PROPERTY);
     }

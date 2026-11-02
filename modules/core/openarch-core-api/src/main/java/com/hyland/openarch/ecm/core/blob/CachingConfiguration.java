@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.blob;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.hyland.openarch.common.utils.SizeUtils;
 import com.hyland.openarch.runtime.api.Framework;
@@ -54,7 +55,12 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
     }
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir) {
-        super(systemPropertyPrefix, properties);
+        this(systemPropertyPrefix, properties, dir, Framework::getProperty);
+    }
+
+    public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir,
+            Function<String, String> deploymentProperties) {
+        super(systemPropertyPrefix, properties, deploymentProperties);
         this.dir = dir;
         String maxSizeProp = getProperty(CACHE_SIZE_PROPERTY, DEFAULT_CACHE_SIZE);
         String maxCountProp = getProperty(CACHE_COUNT_PROPERTY, DEFAULT_CACHE_COUNT);

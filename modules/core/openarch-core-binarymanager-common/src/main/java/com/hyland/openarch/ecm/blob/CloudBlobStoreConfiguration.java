@@ -16,11 +16,17 @@
 package com.hyland.openarch.ecm.blob;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Function;
+
+import org.apache.commons.io.FileUtils;
 
 import com.hyland.openarch.ecm.core.blob.AbstractBlobStoreConfiguration;
 import com.hyland.openarch.ecm.core.blob.CachingConfiguration;
 import com.hyland.openarch.ecm.core.blob.DigestConfiguration;
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Abstract blob store configuration for cloud providers.
@@ -47,14 +53,39 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
 
     public final long directUploadExpire;
 
+    private final Path ownedCacheDirectory;
+
     protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
-        super(systemPropertyPrefix, properties);
+        this(systemPropertyPrefix, properties, Framework::getProperty, null);
+    }
 
-        digestConfiguration = new DigestConfiguration(systemPropertyPrefix, properties);
-        cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties);
+    protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
+            Function<String, String> deploymentProperties, Path temporaryDirectory) throws IOException {
+        super(systemPropertyPrefix, properties, deploymentProperties);
 
-        directDownloadExpire = parseDirectDownloadExpire();
-        directUploadExpire = parseDirectUploadExpire();
+        digestConfiguration = new DigestConfiguration(systemPropertyPrefix, properties, deploymentProperties);
+        ownedCacheDirectory = temporaryDirectory == null ? null
+                : Files.createTempDirectory(temporaryDirectory, "nxbincache.");
+        Path cache = ownedCacheDirectory == null ? Framework.createTempDirectory("nxbincache.") : ownedCacheDirectory;
+        try {
+            cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties, cache,
+                    deploymentProperties);
+            directDownloadExpire = parseDirectDownloadExpire();
+            directUploadExpire = parseDirectUploadExpire();
+        } catch (RuntimeException | Error failure) {
+            try {
+                closeCache();
+            } catch (IOException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+    }
+
+    protected void closeCache() throws IOException {
+        if (ownedCacheDirectory != null) {
+            FileUtils.deleteDirectory(ownedCacheDirectory.toFile());
+        }
     }
 
     protected long parseDirectDownloadExpire() {

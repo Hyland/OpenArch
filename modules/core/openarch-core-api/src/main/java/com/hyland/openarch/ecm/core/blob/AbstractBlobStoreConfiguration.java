@@ -17,6 +17,9 @@ package com.hyland.openarch.ecm.core.blob;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
+
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Basic configuration for a blob store.
@@ -28,7 +31,12 @@ public abstract class AbstractBlobStoreConfiguration extends PropertyBasedConfig
     public final String namespace;
 
     protected AbstractBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        super(systemPropertyPrefix, properties);
+        this(systemPropertyPrefix, properties, Framework::getProperty);
+    }
+
+    protected AbstractBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
+            Function<String, String> deploymentProperties) {
+        super(systemPropertyPrefix, properties, deploymentProperties);
         namespace = getProperty(BlobProviderDescriptor.NAMESPACE);
     }
 

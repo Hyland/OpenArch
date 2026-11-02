@@ -19,6 +19,8 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -37,9 +39,17 @@ public class PropertyBasedConfiguration {
 
     public final Map<String, String> properties;
 
+    protected final Function<String, String> deploymentProperties;
+
     public PropertyBasedConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
+        this(systemPropertyPrefix, properties, Framework::getProperty);
+    }
+
+    public PropertyBasedConfiguration(String systemPropertyPrefix, Map<String, String> properties,
+            Function<String, String> deploymentProperties) {
         this.systemPropertyPrefix = systemPropertyPrefix;
         this.properties = properties;
+        this.deploymentProperties = Objects.requireNonNull(deploymentProperties);
     }
 
     /** Gets a string property. */
@@ -54,7 +64,7 @@ public class PropertyBasedConfiguration {
             return propValue;
         }
         if (systemPropertyPrefix != null) {
-            propValue = Framework.getProperty(systemPropertyPrefix + "." + propertyName);
+            propValue = deploymentProperties.apply(systemPropertyPrefix + "." + propertyName);
             if (isNotBlank(propValue)) {
                 return propValue;
             }
