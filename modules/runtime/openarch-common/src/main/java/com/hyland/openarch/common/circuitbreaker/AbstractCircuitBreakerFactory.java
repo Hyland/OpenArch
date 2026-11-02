@@ -66,6 +66,21 @@ public abstract class AbstractCircuitBreakerFactory {
      */
     protected CircuitBreaker createCircuitBreaker(float failureRateThreshold, int slidingWindowSize,
             int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
+        return Resilience4jRegistries.createCircuitBreakerWithListener(getCircuitBreakerName(),
+                createConfig(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls, waitDurationInOpenStateMs),
+                this::attachStateTransitionListener);
+    }
+
+    protected CircuitBreaker createIsolatedCircuitBreaker(float failureRateThreshold, int slidingWindowSize,
+            int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
+        var circuitBreaker = CircuitBreaker.of(getCircuitBreakerName(),
+                createConfig(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls, waitDurationInOpenStateMs));
+        attachStateTransitionListener(circuitBreaker);
+        return circuitBreaker;
+    }
+
+    private CircuitBreakerConfig createConfig(float failureRateThreshold, int slidingWindowSize,
+            int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
         CircuitBreakerConfig.Builder builder = CircuitBreakerConfig.custom()
                                                                     .failureRateThreshold(failureRateThreshold)
                                                                     .slidingWindowType(
@@ -78,14 +93,13 @@ public abstract class AbstractCircuitBreakerFactory {
                                                                             DEFAULT_PERMITTED_CALLS_IN_HALF_OPEN_STATE);
         customizeConfig(builder);
 
-        // Use thread-safe createCircuitBreakerWithListener to atomically check-create-attach.
-        // This prevents race conditions where two threads could both see isNew=true and attach duplicate listeners.
-        return Resilience4jRegistries.createCircuitBreakerWithListener(getCircuitBreakerName(), builder.build(),
-                circuitBreaker -> {
-                    circuitBreaker.getEventPublisher().onStateTransition(event -> log.info(
-                            "{} circuit breaker transitioning from {} to {}", getServiceLabel(),
-                            event.getStateTransition().getFromState(), event.getStateTransition().getToState()));
-                });
+        return builder.build();
+    }
+
+    private void attachStateTransitionListener(CircuitBreaker circuitBreaker) {
+        circuitBreaker.getEventPublisher().onStateTransition(event -> log.info(
+                "{} circuit breaker transitioning from {} to {}", getServiceLabel(),
+                event.getStateTransition().getFromState(), event.getStateTransition().getToState()));
     }
 
 }
