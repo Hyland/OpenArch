@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.repository.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -28,8 +29,11 @@ import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.cluster.ClusterService;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
+import jakarta.transaction.TransactionManager;
 
 @AutoConfiguration
+@ImportAutoConfiguration(ImperativeTransactionAutoConfiguration.class)
 public class RepositoryServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
@@ -39,7 +43,8 @@ public class RepositoryServiceAutoConfiguration {
         @Bean(initMethod = "start", destroyMethod = "close")
         RepositoryService repositoryService(RepositoryManager manager, ClusterService cluster,
                 RepositoryStartupProperties properties, ObjectProvider<RepositoryContentInitializer> initializers,
-                ObjectProvider<LoginService> logins) {
+                ObjectProvider<LoginService> logins, TransactionManager transactions) {
+            // The dependency initializes the helper facility before the service's start callback opens transactions.
             return new RepositoryService(manager, cluster, properties.getDuration(), initializers.orderedStream().toList(),
                     () -> logins.getObject().loginSystem());
         }

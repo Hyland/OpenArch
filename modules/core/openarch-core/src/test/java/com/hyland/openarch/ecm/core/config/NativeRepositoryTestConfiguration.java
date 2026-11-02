@@ -23,51 +23,17 @@ import jakarta.transaction.TransactionManager;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
-import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
-import com.hyland.openarch.ecm.core.SessionImpl;
-import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
-import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
-import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
-import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.storage.config.DBSRepositoryServicesAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
-import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 
-/** Reusable native core assembly; a backend and the existing imperative transaction facility are supplied by the test. */
+/** Test authentication and optional borrowed-manager wiring around the production native core assembly. */
 @Configuration(proxyBeanMethods = false)
-@Import({ KeyValueAutoConfiguration.class, ConfigurationPersistenceAutoConfiguration.class,
-        SchemaAutoConfiguration.class, RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
-        SecurityServiceAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class,
-        CoreDocumentEnrichersAutoConfiguration.class,
-        DocumentValidationAutoConfiguration.class, BlobServiceAutoConfiguration.class,
-        DocumentBlobServiceAutoConfiguration.class, EventServiceAutoConfiguration.class,
-        DocumentEventSenderAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class,
-        MetricsRegistryAutoConfiguration.class, RepositoryServiceAutoConfiguration.class,
-        CoreSessionServiceAutoConfiguration.class, TrashServiceAutoConfiguration.class,
-        CoreSessionAccessAutoConfiguration.class,
-        DBSRepositoryServicesAutoConfiguration.class })
+@ImportAutoConfiguration(NativeCoreServicesAutoConfiguration.class)
 public class NativeRepositoryTestConfiguration {
-
-    @Bean
-    ContentModelResource bootstrapModel() {
-        return new ContentModelResource("openarch-core:bootstrap-model",
-                Objects.requireNonNull(SessionImpl.class.getResource("/model/bootstrap-model.json")), false, 0);
-    }
 
     @Bean
     PrincipalFactory principalFactory() {
