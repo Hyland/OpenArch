@@ -36,6 +36,7 @@ import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -117,9 +118,10 @@ class NativeLocalBlobProviderTest {
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
-                        BlobServiceAutoConfiguration.class))
+                        DefaultLocalBlobProviderAutoConfiguration.class, BlobServiceAutoConfiguration.class))
                 .withUserConfiguration(Assembly.class)
-                .withPropertyValues("native.local.root=" + directory);
+                .withPropertyValues("native.local.root=" + directory, "nuxeo.binarystores.root=" + directory,
+                        "nuxeo.data.dir=" + directory);
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -133,10 +135,33 @@ class NativeLocalBlobProviderTest {
             }, keys, Path.of(environment.getRequiredProperty("native.local.root")));
         }
 
-        @Bean
-        BlobProviderConfiguration blobProvider(BlobStoreServices services, Environment environment) {
-            Path root = Path.of(environment.getRequiredProperty("native.local.root"));
-            return new BlobProviderConfiguration("default", () -> new LocalBlobProvider(services, root), Map.of());
-        }
+    }
+
+    @Test
+    void preservesDefaultContributionPropertiesAndExplicitlyRejectsUnconvertedBackendSelection() {
+        runner().withPropertyValues("nuxeo.core.binarymanager_key=legacy-key").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean("defaultBlobProvider", BlobProviderConfiguration.class).properties())
+                    .containsEntry("path", directory.resolve("binaries").toString()).containsEntry("key", "legacy-key");
+        });
+        runner().withPropertyValues("nuxeo.core.binarymanager=custom.Backend").run(context -> {
+            assertThat(context).hasFailed().getFailure().hasRootCauseMessage(
+                    "Native default blob provider does not support custom.Backend; supply a defaultBlobProvider "
+                            + "BlobProviderConfiguration bean for this backend");
+        });
+    }
+
+    @Test
+    void explicitProviderBeanReplacesTheDefaultWithoutConstructingLocalStorage() {
+        var provider = org.mockito.Mockito.mock(BlobProvider.class);
+        var custom = new BlobProviderConfiguration("default", () -> provider, Map.of());
+        runner().withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> custom)
+                .withPropertyValues("nuxeo.core.binarymanager=custom.Backend").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("defaultBlobProvider")).isSameAs(custom);
+                    assertThat(context.getBean(BlobService.class).getBlobProvider("default"))
+                            .isSameAs(provider);
+                    assertThat(directory.resolve("binaries")).doesNotExist();
+                });
     }
 }

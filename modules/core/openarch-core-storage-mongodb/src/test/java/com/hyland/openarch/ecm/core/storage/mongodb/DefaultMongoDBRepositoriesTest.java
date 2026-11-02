@@ -18,13 +18,17 @@ package com.hyland.openarch.ecm.core.storage.mongodb;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
 import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,10 +41,13 @@ import com.mongodb.client.MongoClients;
 
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
@@ -53,6 +60,9 @@ import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class DefaultMongoDBRepositoriesTest {
+
+    @TempDir
+    Path blobs;
 
     private final ApplicationContextRunner metadata = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(DefaultMongoDBRepositoriesAutoConfiguration.class))
@@ -122,11 +132,13 @@ class DefaultMongoDBRepositoriesTest {
         try (var legacy = mockStatic(Framework.class)) {
             new ApplicationContextRunner().withUserConfiguration(Authentication.class)
                     .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class,
-                            DefaultMongoDBRepositoriesAutoConfiguration.class))
+                            DefaultMongoDBRepositoriesAutoConfiguration.class,
+                            DefaultLocalBlobProviderAutoConfiguration.class))
                     .withPropertyValues("nuxeo.mongodb.server=" + server, "nuxeo.mongodb.dbname=" + database,
                             MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + transactions,
                             "nuxeo.dbs.fulltext.disabled=true", "repository.clustering.enabled=true",
-                            "repository.clustering.id=native-defaults").run(context -> {
+                            "repository.clustering.id=native-defaults", "nuxeo.binarystores.root=" + blobs,
+                            "nuxeo.data.dir=" + blobs).run(context -> {
                                 assertThat(context).hasNotFailed();
                                 var manager = context.getBean(RepositoryManager.class);
                                 assertThat(manager.getRepositoryNames()).containsExactlyInAnyOrder(
@@ -140,8 +152,12 @@ class DefaultMongoDBRepositoriesTest {
                                             .isEqualTo(transactions);
                                     var session = sessions.getSystemSession(name);
                                     TransactionHelper.runInTransaction(() -> {
-                                        var document = session.createDocumentModel("/", "committed", "SysFolder");
+                                        var document = session.createDocumentModel("/", "committed",
+                                                name.equals("default") ? "SysFile" : "SysFolder");
                                         document.create();
+                                        if (name.equals("default")) {
+                                            document.setPropertyValue(SYSFILE_BLOB, new StringBlob("native production " + name));
+                                        }
                                         session.save();
                                     });
                                     TransactionHelper.runInTransaction(() -> {
@@ -154,8 +170,13 @@ class DefaultMongoDBRepositoriesTest {
                                     TransactionHelper.runInTransaction(() -> {
                                         var children = session.getChildren(session.getRootDocument().getRef());
                                         assertThat(children).hasSize(1);
-                                        assertThat(session.getDocument(new IdRef(children.getFirst().getId())).getName())
-                                                .isEqualTo("committed");
+                                        var document = session.getDocument(new IdRef(children.getFirst().getId()));
+                                        assertThat(document.getName()).isEqualTo("committed");
+                                        if (name.equals("default")) {
+                                            Blob blob = (Blob) document.getPropertyValue(SYSFILE_BLOB);
+                                            assertThat(assertDoesNotThrow(blob::getString))
+                                                    .isEqualTo("native production " + name);
+                                        }
                                     });
                                 }
                             });
