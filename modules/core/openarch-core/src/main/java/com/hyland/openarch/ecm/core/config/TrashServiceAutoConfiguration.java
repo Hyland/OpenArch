@@ -21,19 +21,18 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.trash.TrashServiceImpl;
-import com.hyland.openarch.runtime.api.login.LoginService;
 
-@AutoConfiguration
+@AutoConfiguration(after = CoreSessionAccessAutoConfiguration.class)
 public class TrashServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(TrashService.class)
-    public TrashServiceImpl trashService(EventService events, ObjectProvider<TaskService> tasks,
-            ObjectProvider<CoreSessionService> sessions, ObjectProvider<LoginService> logins) {
-        return new TrashServiceImpl(events, tasks::getObject, sessions::getObject, logins::getObject);
+    public TrashServiceImpl trashService(EventService events, ObjectProvider<TaskService> tasks, CoreSessionAccess sessions) {
+        return new TrashServiceImpl(events, tasks::getObject, sessions);
     }
 }

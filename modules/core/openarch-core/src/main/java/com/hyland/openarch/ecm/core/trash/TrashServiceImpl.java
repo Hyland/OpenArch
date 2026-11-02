@@ -43,6 +43,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.Path;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -51,7 +52,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.Lock;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
 import com.hyland.openarch.ecm.core.api.event.DocumentEventCategories;
@@ -81,23 +81,23 @@ public class TrashServiceImpl implements TrashService {
 
     private final Supplier<TaskService> tasks;
 
-    private final Supplier<CoreSessionService> sessions;
-
-    private final Supplier<LoginService> logins;
+    private final CoreSessionAccess sessions;
 
     public TrashServiceImpl() {
         events = null;
         tasks = null;
         sessions = null;
-        logins = null;
     }
 
     public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, Supplier<CoreSessionService> sessions,
             Supplier<LoginService> logins) {
+        this(events, tasks, new CoreSessionAccess(sessions, logins));
+    }
+
+    public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, CoreSessionAccess sessions) {
         this.events = Objects.requireNonNull(events);
         this.tasks = Objects.requireNonNull(tasks);
         this.sessions = Objects.requireNonNull(sessions);
-        this.logins = Objects.requireNonNull(logins);
     }
 
     /** The documents in the trash directly under a parent. */
@@ -212,14 +212,9 @@ public class TrashServiceImpl implements TrashService {
                 systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
             });
         } else {
-            RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
-            String originatingUserId = principal == null ? null : principal.getId();
-            try (var login = Objects.requireNonNull(logins.get().loginSystem(originatingUserId),
-                    "System login context must not be null")) {
-                CoreSession systemSession = sessions.get().createCoreSession(session.getRepositoryName(),
-                        new SystemPrincipal(originatingUserId));
+            sessions.doPrivileged(session.getRepositoryName(), systemSession -> {
                 systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
-            }
+            });
         }
     }
 

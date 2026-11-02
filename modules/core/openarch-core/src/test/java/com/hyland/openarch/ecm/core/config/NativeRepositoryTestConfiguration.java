@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
@@ -56,6 +57,7 @@ import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfigurati
         DocumentEventSenderAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class,
         MetricsRegistryAutoConfiguration.class, RepositoryServiceAutoConfiguration.class,
         CoreSessionServiceAutoConfiguration.class, TrashServiceAutoConfiguration.class,
+        CoreSessionAccessAutoConfiguration.class,
         DBSRepositoryServicesAutoConfiguration.class })
 public class NativeRepositoryTestConfiguration {
 
