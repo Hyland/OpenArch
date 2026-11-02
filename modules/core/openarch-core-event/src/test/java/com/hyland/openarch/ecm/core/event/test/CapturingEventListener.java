@@ -58,15 +58,22 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
 
     protected List<Event> results = Collections.synchronizedList(new ArrayList<>());
 
+    private final EventService eventService;
+
     /**
      * @param events The events to catch, leave empty to catch them all
      */
     public CapturingEventListener(String... events) {
+        this(Framework.getService(EventService.class), events);
+    }
+
+    public CapturingEventListener(EventService eventService, String... events) {
         this.name = DEFAULT_NAME;
         this.className = getClass().getName();
         this.events = events.length == 0 ? null : new HashSet<>(Arrays.asList(events)); // null to meet acceptEvent
         // add listener to event bus
-        Framework.getService(EventService.class).addEventListener(this);
+        this.eventService = eventService;
+        eventService.addEventListener(this);
     }
 
     public List<Event> getCapturedEvents() {
@@ -147,6 +154,6 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
 
     @Override
     public void close() {
-        Framework.getService(EventService.class).removeEventListener(this);
+        eventService.removeEventListener(this);
     }
 }
