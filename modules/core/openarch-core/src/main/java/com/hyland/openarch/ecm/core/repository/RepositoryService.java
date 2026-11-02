@@ -23,7 +23,9 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
@@ -46,15 +48,13 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.runtime.model.ComponentManager;
-import com.hyland.openarch.runtime.model.ComponentStartOrders;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
- * Component and service managing low-level repository instances.
+ * Owns low-level repository instances and transaction-bound session pools.
  */
-public class RepositoryService extends DefaultComponent implements ComponentManager.Listener {
+public class RepositoryService implements AutoCloseable {
 
     /** @since 11.1 */
     public static final String CLUSTER_START_DURATION_PROP = "com.hyland.openarch.repository.cluster.start.duration";
@@ -75,37 +75,112 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
 
     protected KeyedObjectPool<String, InternalSession> pool;
 
+    private final RepositoryManager repositoryManager;
+
+    private final ClusterService clusterService;
+
+    private final Duration clusterStartDuration;
+
+    private final List<RepositoryContentInitializer> initializers;
+
+    private final Supplier<LoginContext> systemLogin;
+
+    private boolean started;
+
+    public RepositoryService() {
+        repositoryManager = null;
+        clusterService = null;
+        clusterStartDuration = null;
+        initializers = null;
+        systemLogin = null;
+    }
+
+    public RepositoryService(RepositoryManager repositoryManager, ClusterService clusterService,
+            Duration clusterStartDuration, List<RepositoryContentInitializer> initializers,
+            Supplier<LoginContext> systemLogin) {
+        this.repositoryManager = Objects.requireNonNull(repositoryManager);
+        this.clusterService = Objects.requireNonNull(clusterService);
+        this.clusterStartDuration = Objects.requireNonNull(clusterStartDuration);
+        if (clusterStartDuration.isNegative() || clusterStartDuration.isZero()) {
+            throw new IllegalArgumentException("Repository cluster startup duration must be positive");
+        }
+        this.initializers = List.copyOf(initializers);
+        this.systemLogin = Objects.requireNonNull(systemLogin);
+    }
+
     public void shutdown() {
         log.debug("Shutting down repository manager");
-        repositories.values().forEach(com.hyland.openarch.ecm.core.model.Repository::shutdown);
-        repositories.clear();
+        var owned = List.copyOf(repositories.values());
+        RuntimeException failure = null;
+        for (var repository : owned) {
+            try {
+                repository.shutdown();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else if (e != failure) {
+                    failure.addSuppressed(e);
+                }
+            }
+            repositories.clear();
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
+        try {
+            initPool();
+            TransactionHelper.runInTransaction(this::doCreateRepositories);
+        } catch (RuntimeException | Error e) {
+            try {
+                stop();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
+        }
     }
 
     @Override
-    public int getApplicationStartedOrder() {
-        return ComponentStartOrders.REPOSITORY;
+    public void close() {
+        stop();
     }
 
-    @Override
-    public void start() {
-        initPool();
-        TransactionHelper.runInTransaction(this::doCreateRepositories);
-    }
-
-    @Override
-    public void afterRuntimeStart(ComponentManager mgr) {
-        initRepositories(); // call all RepositoryInitializationHandler
-    }
-
-    @Override
-    public void stop() {
-        TransactionHelper.runInTransaction(this::shutdown);
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
+        try {
+            TransactionHelper.runInTransaction(this::shutdown);
+        } catch (RuntimeException | Error e) {
+            try {
+                shutdownPool();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
+        }
         shutdownPool();
+    }
+
+    private RepositoryManager getRepositoryManager() {
+        return repositoryManager == null ? Framework.getService(RepositoryManager.class) : repositoryManager;
     }
 
     protected void initPoolConfig() {
         PoolConfiguration poolConfig = null; // NOSONAR
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = getRepositoryManager();
         if (repositoryManager != null) {
             Repository repo = repositoryManager.getDefaultRepository();
             if (repo != null) {
@@ -132,7 +207,11 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
     }
 
     protected void shutdownPool() {
-        pool.close();
+        if (pool != null) {
+            pool.close();
+        } else if (basePool != null) {
+            basePool.close();
+        }
     }
 
     public void resetPool() {
@@ -171,11 +250,16 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
     }
 
     protected void createRepository(String repositoryName, RepositoryFactory factory) {
-        ClusterService clusterService = Framework.getService(ClusterService.class);
-        String prop = Framework.getProperty(CLUSTER_START_DURATION_PROP);
-        Duration duration = DurationUtils.parsePositive(prop, CLUSTER_START_DURATION_DEFAULT);
+        ClusterService service = clusterService == null ? Framework.getService(ClusterService.class) : clusterService;
+        Duration duration;
+        if (clusterStartDuration == null) {
+            String prop = Framework.getProperty(CLUSTER_START_DURATION_PROP);
+            duration = DurationUtils.parsePositive(prop, CLUSTER_START_DURATION_DEFAULT);
+        } else {
+            duration = clusterStartDuration;
+        }
         Duration pollDelay = Duration.ofSeconds(1);
-        clusterService.runAtomically("start-repository-" + repositoryName, duration, pollDelay, () -> {
+        service.runAtomically("start-repository-" + repositoryName, duration, pollDelay, () -> {
             com.hyland.openarch.ecm.core.model.Repository repository = (com.hyland.openarch.ecm.core.model.Repository) factory.call();
             repositories.put(repositoryName, repository);
         });
@@ -187,6 +271,16 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
      * @since 9.3
      */
     protected void doInitRepositories() {
+        if (initializers != null) {
+            if (!initializers.isEmpty()) {
+                for (String name : getRepositoryNames()) {
+                    try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
+                        initializers.forEach(initializer -> initializer.initialize(name));
+                    }
+                }
+            }
+            return;
+        }
         // give up if no handler configured
         RepositoryInitializationHandler handler = RepositoryInitializationHandler.getInstance();
         if (handler == null) {
@@ -196,14 +290,6 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
         for (String name : getRepositoryNames()) {
             initializeRepository(handler, name);
         }
-    }
-
-    @Override
-    public <T> T getAdapter(Class<T> adapter) {
-        if (adapter.isAssignableFrom(getClass())) {
-            return adapter.cast(this);
-        }
-        return null;
     }
 
     protected void initializeRepository(final RepositoryInitializationHandler handler, String name) {
@@ -228,7 +314,7 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
     }
 
     protected RepositoryFactory getFactory(String repositoryName) {
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = getRepositoryManager();
         if (repositoryManager == null) {
             // tests with no high-level repository manager
             return null;
@@ -245,7 +331,7 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
     }
 
     public List<String> getRepositoryNames() {
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = getRepositoryManager();
         return repositoryManager.getRepositoryNames();
     }
 
@@ -260,7 +346,7 @@ public class RepositoryService extends DefaultComponent implements ComponentMana
     /**
      * Thread-local sessions allocated, per repository.
      */
-    protected static final Map<String, ThreadLocal<InternalSession>> SESSIONS = new ConcurrentHashMap<>(1);
+    protected final Map<String, ThreadLocal<InternalSession>> SESSIONS = new ConcurrentHashMap<>(1);
 
     /**
      * Gets a session.

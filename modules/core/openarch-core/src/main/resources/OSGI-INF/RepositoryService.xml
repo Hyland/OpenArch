@@ -7,7 +7,7 @@
   <require>com.hyland.openarch.ecm.core.api.repository.RepositoryManager</require>
   <require>com.hyland.openarch.runtime.cluster.ClusterService</require>
 
-  <implementation class="com.hyland.openarch.ecm.core.repository.RepositoryService" />
+  <implementation class="com.hyland.openarch.ecm.core.repository.RepositoryServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.repository.RepositoryService" />
