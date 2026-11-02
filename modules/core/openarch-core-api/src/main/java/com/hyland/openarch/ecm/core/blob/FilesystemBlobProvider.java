@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -57,10 +58,24 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
     /** The root ending with /, or an empty string. */
     protected String root;
 
+    private final Path configuredRoot;
+
+    public FilesystemBlobProvider() {
+        configuredRoot = null;
+    }
+
+    public FilesystemBlobProvider(Path root) {
+        configuredRoot = Objects.requireNonNull(root).toAbsolutePath().normalize();
+    }
+
     @Override
     public void initialize(String blobProviderId, Map<String, String> properties) throws IOException {
         super.initialize(blobProviderId, properties);
-        root = properties.get(ROOT_PROP);
+        root = configuredRoot == null ? properties.get(ROOT_PROP) : configuredRoot.toString();
+        if (configuredRoot != null && properties.containsKey(ROOT_PROP)
+                && !Paths.get(properties.get(ROOT_PROP)).toAbsolutePath().normalize().equals(configuredRoot)) {
+            throw new RepositoryException("Conflicting configured filesystem roots for " + blobProviderId);
+        }
         if (StringUtils.isBlank(root)) {
             throw new RepositoryException(
                     "Missing property '" + ROOT_PROP + "' for " + getClass().getSimpleName() + ": " + blobProviderId);
@@ -79,7 +94,7 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
 
     @Override
     public Blob readBlob(BlobInfo blobInfo) throws IOException {
-        return new SimpleManagedBlob(blobInfo);
+        return managedBlob(blobInfo);
     }
 
     protected String stripBlobKeyPrefix(String key) {
@@ -167,7 +182,12 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
                 blobInfo.setDigest(DigestUtils.sha256Hex(in));
             }
         }
-        return new SimpleManagedBlob(blobInfo);
+        return managedBlob(blobInfo);
+    }
+
+    private SimpleManagedBlob managedBlob(BlobInfo info) {
+        return configuredRoot == null ? new SimpleManagedBlob(info)
+                : new SimpleManagedBlob(getBlobProviderId(), info, this);
     }
 
 }

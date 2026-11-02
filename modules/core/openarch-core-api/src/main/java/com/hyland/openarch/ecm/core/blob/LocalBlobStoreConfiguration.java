@@ -56,8 +56,18 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
 
     public final DigestConfiguration digestConfiguration;
 
+    private final Path dataDirectory;
+
     public LocalBlobStoreConfiguration(Map<String, String> properties) throws IOException {
+        this(properties, null);
+    }
+
+    /**
+     * Uses an explicit data directory and already-resolved properties; a null directory selects the legacy environment.
+     */
+    public LocalBlobStoreConfiguration(Map<String, String> properties, Path dataDirectory) throws IOException {
         super(null, properties);
+        this.dataDirectory = dataDirectory;
         Path base = getStorageBase();
         storageDir = base.resolve(DATA);
         tmpDir = base.resolve(TMP);
@@ -72,7 +82,9 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
      */
     public Path getStorageBase() {
         String path = getProperty(PROP_PATH, DEFAULT_PATH);
-        path = Framework.expandVars(path);
+        if (dataDirectory == null) {
+            path = Framework.expandVars(path);
+        }
         path = path.trim();
         Path base;
         if (path.startsWith("/") || path.startsWith("\\") || path.contains("://") || path.contains(":\\")
@@ -81,7 +93,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
             base = Paths.get(path);
         } else {
             // relative
-            Path home = Environment.getDefault().getData().toPath();
+            Path home = dataDirectory == null ? Environment.getDefault().getData().toPath() : dataDirectory;
             base = home.resolve(path).normalize();
         }
         // take namespace into account
@@ -102,7 +114,9 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
         if (Files.exists(configFile)) { // NOSONAR (squid:S3725)
             XMap xmap = new XMap();
             xmap.register(BinaryManagerRootDescriptor.class);
-            desc = (BinaryManagerRootDescriptor) xmap.load(Files.newInputStream(configFile));
+            try (var stream = Files.newInputStream(configFile)) {
+                desc = (BinaryManagerRootDescriptor) xmap.load(stream);
+            }
         } else {
             desc = new BinaryManagerRootDescriptor();
             desc.digest = DigestConfiguration.DEFAULT_DIGEST_ALGORITHM;

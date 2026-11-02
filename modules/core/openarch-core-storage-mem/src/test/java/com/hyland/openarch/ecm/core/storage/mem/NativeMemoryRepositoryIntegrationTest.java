@@ -32,12 +32,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -63,6 +66,8 @@ import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
+import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
@@ -88,15 +93,20 @@ class NativeMemoryRepositoryIntegrationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
             NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
 
-    @Test
-    void storesAndRollsBackRealBlobsWithoutRuntimeLookup(@TempDir Path temporary)
+    @ParameterizedTest
+    @ValueSource(strings = { "memory", "local" })
+    void storesAndRollsBackRealBlobsWithoutRuntimeLookup(String backend, @TempDir Path temporary,
+            @TempDir Path dataDirectory)
             throws Exception {
         try (var legacy = mockStatic(Framework.class)) {
             for (boolean transactional : new boolean[] { false, true }) {
-                for (boolean caching : new boolean[] { false, true }) {
+                boolean[] cacheOptions = "local".equals(backend) ? new boolean[] { false }
+                        : new boolean[] { false, true };
+                for (boolean caching : cacheOptions) {
                     runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
                             .withUserConfiguration(BlobAssembly.class)
-                            .withPropertyValues("nuxeo.tmp.dir=" + temporary,
+                            .withPropertyValues("nuxeo.tmp.dir=" + temporary, "native.blob.backend=" + backend,
+                                    "native.blob.data=" + dataDirectory,
                                     "native.blob.transactional=" + transactional, "native.blob.cache=" + caching)
                             .run(context -> {
                                 assertThat(context).hasNotFailed();
@@ -383,7 +393,13 @@ class NativeMemoryRepositoryIntegrationTest {
 
         @Bean
         BlobProviderConfiguration nativeBlobProvider(BlobStoreServices services, Environment environment) {
-            return new BlobProviderConfiguration("native", () -> new InMemoryBlobProvider(services),
+            Supplier<? extends BlobProvider> factory = switch (environment.getProperty("native.blob.backend", "memory")) {
+                case "memory" -> () -> new InMemoryBlobProvider(services);
+                case "local" -> () -> new LocalBlobProvider(services,
+                        Path.of(environment.getRequiredProperty("native.blob.data")));
+                default -> throw new IllegalArgumentException("Unknown native blob backend");
+            };
+            return new BlobProviderConfiguration("native", factory,
                     Map.of("transactional", environment.getProperty("native.blob.transactional", "false"),
                             "test-caching", environment.getProperty("native.blob.cache", "false")));
         }

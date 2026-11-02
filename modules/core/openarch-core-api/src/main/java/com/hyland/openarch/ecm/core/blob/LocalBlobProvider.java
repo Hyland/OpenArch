@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.blob;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -33,9 +34,21 @@ public class LocalBlobProvider extends BlobStoreBlobProvider {
 
     protected LocalBlobStoreConfiguration config;
 
+    private final Path dataDirectory;
+
+    public LocalBlobProvider() {
+        dataDirectory = null;
+    }
+
+    public LocalBlobProvider(BlobStoreServices services, Path dataDirectory) {
+        super(services);
+        this.dataDirectory = Objects.requireNonNull(dataDirectory);
+    }
+
     @Override
     protected BlobStore getBlobStore(String blobProviderId, Map<String, String> properties) throws IOException {
-        config = new LocalBlobStoreConfiguration(properties);
+        config = dataDirectory == null ? new LocalBlobStoreConfiguration(properties)
+                : new LocalBlobStoreConfiguration(properties, dataDirectory);
         log.debug("Registering blob provider '{}' using directory: {}", blobProviderId, config.storageDir.getParent());
         KeyStrategy keyStrategy = getKeyStrategy();
         PathStrategy pathStrategy;
@@ -48,15 +61,15 @@ public class LocalBlobProvider extends BlobStoreBlobProvider {
         if (isTransactional()) {
             PathStrategy transientPathStrategy = new PathStrategyFlat(config.tmpDir);
             BlobStore transientStore = new LocalBlobStore(blobProviderId + ":tmp", "File_tmp", keyStrategy,
-                    transientPathStrategy);
-            store = new TransactionalBlobStore(blobProviderId, store, transientStore);
+                    transientPathStrategy, services);
+            store = new TransactionalBlobStore(blobProviderId, store, transientStore, services);
         }
         return store;
     }
 
     protected BlobStore newBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy,
             PathStrategy pathStrategy) {
-        return new LocalBlobStore(blobProviderId, name, keyStrategy, pathStrategy);
+        return new LocalBlobStore(blobProviderId, name, keyStrategy, pathStrategy, services);
     }
 
     @Override
