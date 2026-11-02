@@ -101,18 +101,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, AutoClose
                 log.debug("Registered persistence engine: {} for repo: {}", engine, repositoryName);
 
                 // now flush pending config written before engine was registered
-                pendingConfig.forEach((configName, config) -> {
-                    log.debug("Flushing pending config: {} to persistence engine for repo: {}", configName,
-                            repositoryName);
-                    engine.writeConfiguration(configName, config);
-                });
-                pendingConfig.clear();
+                try {
+                    pendingConfig.forEach((configName, config) -> {
+                        log.debug("Flushing pending config: {} to persistence engine for repo: {}", configName,
+                                repositoryName);
+                        engine.writeConfiguration(configName, config);
+                    });
+                    pendingConfig.clear();
+                } catch (RuntimeException | Error e) {
+                    this.engine = null;
+                    throw e;
+                }
             }
         }
 
         public void unregisterConfigurationServiceIO() {
-            log.debug("Unregistered persistence engine: {} for repo: {}", engine, repositoryName);
+            unregisterConfigurationServiceIO(null);
+        }
+
+        private void unregisterConfigurationServiceIO(ConfigurationServiceIO expected) {
             synchronized (this) {
+                if (expected != null && engine != expected) {
+                    return;
+                }
+                log.debug("Unregistered persistence engine: {} for repo: {}", engine, repositoryName);
                 engine = null;
             }
         }
@@ -196,15 +208,20 @@ public class ConfigurationServiceImpl implements ConfigurationService, AutoClose
         synchronized (this) {
             actualConfigurables = new ArrayList<>(configurables.values());
         }
-        actualConfigurables.forEach(configurable -> {
-            if (!readConfigurationAndSetLocally(repositoryName, configurable)) {
-                // no existing persisted config, persist bootstrap one
-                // We write the config without sending global invalidations because at startup all pods will read the
-                // same configuration and there is no need to invalidate their local configuration
-                service.writeConfiguration(configurable.getConfigurableConfigName(),
-                        localConfigMap(repositoryName, configurable));
-            }
-        });
+        try {
+            actualConfigurables.forEach(configurable -> {
+                if (!readConfigurationAndSetLocally(repositoryName, configurable)) {
+                    // no existing persisted config, persist bootstrap one
+                    // We write the config without sending global invalidations because at startup all pods will read the
+                    // same configuration and there is no need to invalidate their local configuration
+                    service.writeConfiguration(configurable.getConfigurableConfigName(),
+                            localConfigMap(repositoryName, configurable));
+                }
+            });
+        } catch (RuntimeException | Error e) {
+            service.unregisterConfigurationServiceIO(engine);
+            throw e;
+        }
     }
 
     @Override

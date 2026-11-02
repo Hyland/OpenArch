@@ -127,6 +127,72 @@ public class TestConfigurationService {
         }
     }
 
+    @Test
+    void failedEngineFlushRetainsPendingConfigurationAndAllowsRetry() {
+        try (var service = new ConfigurationServiceImpl()) {
+            service.writeConfiguration("retry", "bootstrap", Map.of("value", "pending"));
+            var failed = new IO();
+            failed.onWrite = () -> {
+                throw new IllegalStateException("flush failed");
+            };
+            assertThrows(IllegalStateException.class, () -> service.registerConfigurationServiceIO("retry", failed));
+            var recovered = new IO();
+            service.registerConfigurationServiceIO("retry", recovered);
+            assertEquals(Map.of("value", "pending"), recovered.data.get("bootstrap"));
+        }
+    }
+
+    @Test
+    void failedConfigurableInitializationReleasesItsEngineRegistration() {
+        try (var service = new ConfigurationServiceImpl()) {
+            var dummy = new DummyServiceImpl(service);
+            dummy.start();
+            var failed = new IO() {
+                @Override
+                public ConfigurationWithVersion readConfiguration(String name) {
+                    throw new IllegalStateException("read failed");
+                }
+            };
+            assertThrows(IllegalStateException.class, () -> service.registerConfigurationServiceIO("retry", failed));
+            var recovered = new IO();
+            service.registerConfigurationServiceIO("retry", recovered);
+            assertTrue(recovered.data.containsKey(CONFIG_DUMMY));
+            dummy.stop();
+        }
+    }
+
+    @Test
+    void rejectedDuplicateEngineDoesNotUnregisterItsCurrentOwner() {
+        try (var service = new ConfigurationServiceImpl()) {
+            var owner = new IO();
+            service.registerConfigurationServiceIO("owned", owner);
+            assertThrows(RuntimeException.class, () -> service.registerConfigurationServiceIO("owned", new IO()));
+            service.writeConfiguration("owned", "value", Map.of("owner", "original"));
+            assertEquals(Map.of("owner", "original"), owner.data.get("value"));
+        }
+    }
+
+    @Test
+    void failedRegistrationDoesNotUnregisterAnEngineThatReplacedIt() {
+        try (var service = new ConfigurationServiceImpl()) {
+            var dummy = new DummyServiceImpl(service);
+            dummy.start();
+            var replacement = new IO();
+            var failed = new IO() {
+                @Override
+                public ConfigurationWithVersion readConfiguration(String name) {
+                    service.unregisterConfigurationServiceIO("replaced");
+                    service.registerConfigurationServiceIO("replaced", replacement);
+                    throw new IllegalStateException("old read failed");
+                }
+            };
+            assertThrows(IllegalStateException.class, () -> service.registerConfigurationServiceIO("replaced", failed));
+            service.writeConfiguration("replaced", "value", Map.of("owner", "replacement"));
+            assertEquals(Map.of("owner", "replacement"), replacement.data.get("value"));
+            dummy.stop();
+        }
+    }
+
     /**
      * How long a test waits for the other side to break in. Nothing should come through, so this elapses in full when the
      * code is correct; a violation, if it can happen at all, happens as soon as the other side is let go.
