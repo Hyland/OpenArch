@@ -16,12 +16,15 @@
 package com.hyland.openarch.ecm.core.storage.mem;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
+import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_CREATED;
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
 
 import java.util.concurrent.atomic.AtomicReference;
 import java.time.Duration;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +48,10 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.ecm.core.event.EventServiceImpl;
+import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
+import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
@@ -187,6 +194,38 @@ class NativeMemoryRepositoryIntegrationTest {
                                 session.getDocument(new IdRef(id.get())).getPropertyValue(SYS_TITLE)).isEqualTo("After"));
                     });
             legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void reconnectsRealDocumentsForNativePostCommitListenersInBothExecutionModes() {
+        for (boolean bulk : new boolean[] { false, true }) {
+            var observed = new ConcurrentLinkedQueue<String>();
+            PostCommitEventListener listener = bundle -> {
+                try (var legacy = mockStatic(Framework.class)) {
+                    var event = bundle.peek();
+                    var context = (DocumentEventContext) event.getContext();
+                    String title = (String) context.getSourceDocument().getPropertyValue(SYS_TITLE);
+                    assertThat(context.getCoreSession().getPrincipal()).isInstanceOf(SystemPrincipal.class);
+                    legacy.verifyNoInteractions();
+                    observed.add(title);
+                }
+            };
+            runner.withPropertyValues("com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=5000")
+                  .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("native-post", 0,
+                          Set.of(DOCUMENT_CREATED), listener, null, null, false))
+                  .run(context -> {
+                      context.getBean(EventServiceImpl.class).setBulkModeEnabled(bulk);
+                      var session = context.getBean(CoreSessionService.class)
+                                           .createCoreSession(null, new SystemPrincipal());
+                      TransactionHelper.runInTransaction(() -> {
+                          var document = session.createDocumentModel("/", "post-commit", "SysFolder");
+                          document.create();
+                          document.setPropertyValue(SYS_TITLE, "After commit");
+                          session.save();
+                      });
+                      assertThat(observed).containsExactly("After commit");
+                  });
         }
     }
 

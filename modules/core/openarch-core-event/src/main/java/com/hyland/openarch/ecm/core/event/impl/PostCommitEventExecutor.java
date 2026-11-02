@@ -20,6 +20,7 @@ import static com.hyland.openarch.common.concurrent.ThreadFactories.newThreadFac
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -30,10 +31,12 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.event.EventBundle;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.ReconnectedEventBundle;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -70,6 +73,8 @@ public class PostCommitEventExecutor {
 
     private final Long configuredBulkTimeoutMillis;
 
+    private final Supplier<CoreSessionAccess> sessions;
+
     public static final String DEFAULT_BULK_TIMEOUT_S = "600"; // 10min
 
     public static final String BULK_TIMEOUT_PROP = "com.hyland.openarch.ecm.core.event.tx.BulkExecutor.timeout";
@@ -81,19 +86,24 @@ public class PostCommitEventExecutor {
     protected volatile ExecutorService executor;
 
     public PostCommitEventExecutor() {
-        this(null, null);
+        this(null, null, null);
     }
 
     public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis) {
-        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis));
+        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis), null);
     }
 
-    private PostCommitEventExecutor(Integer timeoutMillis, Long bulkTimeoutMillis) {
+    public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
+        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis), Objects.requireNonNull(sessions));
+    }
+
+    private PostCommitEventExecutor(Integer timeoutMillis, Long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
         if ((timeoutMillis != null && timeoutMillis < 0) || (bulkTimeoutMillis != null && bulkTimeoutMillis < 0)) {
             throw new IllegalArgumentException("Event execution timeouts must not be negative");
         }
         defaultTimeoutMs = timeoutMillis;
         configuredBulkTimeoutMillis = bulkTimeoutMillis;
+        this.sessions = sessions;
         executor = createExecutor();
     }
 
@@ -176,8 +186,8 @@ public class PostCommitEventExecutor {
         log.debug("Events postcommit execution starting with timeout {}ms{}", () -> Long.valueOf(timeoutMillis),
                 () -> bulk ? " in bulk mode" : "");
 
-        Callable<Boolean> callable = !bulk ? new EventBundleRunner(listeners, bundle)
-                : new EventBundleBulkRunner(listeners, bundle);
+        Callable<Boolean> callable = !bulk ? new EventBundleRunner(listeners, bundle, sessions)
+                : new EventBundleBulkRunner(listeners, bundle, sessions);
         FutureTask<Boolean> futureTask = new FutureTask<>(callable);
         try {
             executor.execute(futureTask);
@@ -233,9 +243,17 @@ public class PostCommitEventExecutor {
 
         protected String callerThread;
 
+        private final Supplier<CoreSessionAccess> sessions;
+
         public EventBundleRunner(List<EventListenerDescriptor> listeners, EventBundle bundle) {
+            this(listeners, bundle, null);
+        }
+
+        public EventBundleRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
+                Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
+            this.sessions = sessions;
             callerThread = Thread.currentThread().getName();
             traceContext = Tracing.getPropagationComponent()
                                   .getBinaryFormat()
@@ -261,7 +279,8 @@ public class PostCommitEventExecutor {
                     // transaction timeout is managed by the FutureTask
                     boolean tx = TransactionHelper.startTransaction();
                     try {
-                        reconnected = new ReconnectedEventBundleImpl(filtered, listeners.toString());
+                        reconnected = sessions == null ? new ReconnectedEventBundleImpl(filtered, listeners.toString())
+                                : new ReconnectedEventBundleImpl(filtered, listeners.toString(), sessions.get());
 
                         listener.asPostCommitListener().handleEvent(reconnected);
 
@@ -345,9 +364,17 @@ public class PostCommitEventExecutor {
 
         protected final byte[] traceContext;
 
+        private final Supplier<CoreSessionAccess> sessions;
+
         public EventBundleBulkRunner(List<EventListenerDescriptor> listeners, EventBundle bundle) {
+            this(listeners, bundle, null);
+        }
+
+        public EventBundleBulkRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
+                Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
+            this.sessions = sessions;
             callerThread = Thread.currentThread().getName();
             traceContext = Tracing.getPropagationComponent()
                                   .getBinaryFormat()
@@ -367,7 +394,8 @@ public class PostCommitEventExecutor {
             // transaction timeout is managed by the FutureTask
             boolean tx = TransactionHelper.startTransaction();
             try (Scope scope = Tracing.getTracer().withSpan(span)) {
-                reconnected = new ReconnectedEventBundleImpl(bundle, listeners.toString());
+                reconnected = sessions == null ? new ReconnectedEventBundleImpl(bundle, listeners.toString())
+                        : new ReconnectedEventBundleImpl(bundle, listeners.toString(), sessions.get());
                 for (EventListenerDescriptor listener : listeners) {
                     EventBundle filtered = listener.filterBundle(reconnected);
                     if (filtered.isEmpty()) {

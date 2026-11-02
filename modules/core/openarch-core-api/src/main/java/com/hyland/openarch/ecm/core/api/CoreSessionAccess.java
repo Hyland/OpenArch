@@ -39,6 +39,10 @@ public final class CoreSessionAccess {
         return Objects.requireNonNull(logins.get().loginUserOrSystem(username), "Login context must not be null");
     }
 
+    public LoginContext loginSystem() {
+        return Objects.requireNonNull(logins.get().loginSystem(), "System login context must not be null");
+    }
+
     public CoreSession getSession(String repositoryName) {
         RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
         if (principal == null) {
@@ -48,7 +52,11 @@ public final class CoreSessionAccess {
     }
 
     public CoreSession getSystemSession(String repositoryName) {
-        return sessions.get().createCoreSession(repositoryName, new SystemPrincipal());
+        return getSystemSession(repositoryName, null);
+    }
+
+    public CoreSession getSystemSession(String repositoryName, String originatingUserId) {
+        return sessions.get().createCoreSession(repositoryName, new SystemPrincipal(originatingUserId));
     }
 
     public void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {

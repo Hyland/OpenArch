@@ -24,11 +24,13 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -61,6 +63,10 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
 
     protected transient CoreSession reconnectedCoreSession;
 
+    private transient CoreSessionAccess sessions;
+
+    private boolean nativeSessionAccess;
+
     private static final Logger log = LogManager.getLogger(ReconnectedEventBundleImpl.class);
 
     protected ReconnectedEventBundleImpl() {
@@ -76,10 +82,26 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
         this.listenerName = listenerName;
     }
 
+    public ReconnectedEventBundleImpl(EventBundle sourceEventBundle, String listenerName, CoreSessionAccess sessions) {
+        this(sourceEventBundle, listenerName);
+        this.sessions = Objects.requireNonNull(sessions);
+        nativeSessionAccess = true;
+    }
+
     protected CoreSession getReconnectedCoreSession(String repoName, String originatingUserId) {
         if (reconnectedCoreSession == null) {
-            loginCtx = Framework.loginSystem();
-            reconnectedCoreSession = CoreInstance.getCoreSessionSystem(repoName, originatingUserId);
+            if (nativeSessionAccess && sessions == null) {
+                throw new IllegalStateException("Native event bundles must be reconnected with their receiving context");
+            }
+            loginCtx = sessions == null ? Framework.loginSystem() : sessions.loginSystem();
+            try {
+                reconnectedCoreSession = sessions == null ? CoreInstance.getCoreSessionSystem(repoName, originatingUserId)
+                        : sessions.getSystemSession(repoName, originatingUserId);
+            } catch (RuntimeException | Error e) {
+                loginCtx.close();
+                loginCtx = null;
+                throw e;
+            }
         } else {
             // Sanity Check
             if (repoName != null && !reconnectedCoreSession.getRepositoryName().equals(repoName)) {
