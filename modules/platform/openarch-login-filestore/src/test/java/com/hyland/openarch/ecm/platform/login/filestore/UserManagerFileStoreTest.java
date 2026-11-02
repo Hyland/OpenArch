@@ -21,7 +21,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
@@ -30,19 +29,15 @@ import com.hyland.openarch.ecm.platform.login.filestore.store.GroupEntry;
 import com.hyland.openarch.ecm.platform.login.filestore.store.UserEntry;
 import com.hyland.openarch.ecm.platform.login.filestore.store.UserStore;
 import com.hyland.openarch.ecm.platform.login.filestore.store.UsersFileModel;
-import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
-import org.springframework.context.ApplicationContext;
 
 /**
  * Unit tests for {@link UserManagerFileStore}.
  * <p>
  * The {@link UserStoreLoader} is mocked; the {@link UserStore} is built from a small fixture model.
- * {@link ApplicationContextHelper} is seeded with a mock {@link ApplicationContext} that returns the mocked loader.
+ * The loader is injected directly without a static Spring context bridge.
  * </p>
  */
 class UserManagerFileStoreTest {
-
-    private ApplicationContext previousContext;
 
     private UserManagerFileStore userManager;
 
@@ -67,14 +62,8 @@ class UserManagerFileStoreTest {
         return u;
     }
 
-    @AfterEach
-    void tearDown() {
-        ApplicationContextHelper.setApplicationContext(previousContext);
-    }
-
     @BeforeEach
     void setUp() {
-        previousContext = ApplicationContextHelper.getApplicationContext();
         GroupEntry adminGroup = group("group-admin-id", "administrators");
         GroupEntry membersGroup = group("group-members-id", "members");
 
@@ -92,11 +81,7 @@ class UserManagerFileStoreTest {
         UserStoreLoader loaderMock = mock(UserStoreLoader.class);
         when(loaderMock.getStore()).thenReturn(store);
 
-        ApplicationContext ctxMock = mock(ApplicationContext.class);
-        when(ctxMock.getBean(UserStoreLoader.class)).thenReturn(loaderMock);
-        ApplicationContextHelper.setApplicationContext(ctxMock);
-
-        userManager = new UserManagerFileStore();
+        userManager = new UserManagerFileStore(loaderMock);
     }
 
     @Test

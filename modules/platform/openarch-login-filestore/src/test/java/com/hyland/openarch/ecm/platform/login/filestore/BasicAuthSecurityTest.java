@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.platform.login.filestore;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -25,7 +27,12 @@ import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
+import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
+import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -62,10 +69,17 @@ class BasicAuthSecurityTest {
 
     private MockMvc mockMvc;
 
+    @Autowired
+    private RepositoryLoginFilter repositoryLoginFilter;
+
+    @Autowired
+    private UserStoreLoader userStoreLoader;
+
     @BeforeEach
     void setUp() {
         this.mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
                                       .apply(SecurityMockMvcConfigurers.springSecurity())
+                                      .addFilters(repositoryLoginFilter)
                                       .build();
     }
 
@@ -99,6 +113,22 @@ class BasicAuthSecurityTest {
                .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void authenticatedRequestHasARepositoryPrincipalOnlyForItsScope() throws Exception {
+        String id = userStoreLoader.getStore().findByUsername("alice").getId();
+        mockMvc.perform(get("/principal").header(HttpHeaders.AUTHORIZATION, basicAuth("alice", "secret")))
+               .andExpect(status().isOk()).andExpect(content().string(id));
+        assertThat(LoginContext.getCurrentPrincipal()).isNull();
+    }
+
+    @Test
+    void requestFailureDoesNotLeakTheRepositoryPrincipal() {
+        assertThatThrownBy(() ->
+                mockMvc.perform(get("/failing").header(HttpHeaders.AUTHORIZATION, basicAuth("alice", "secret"))))
+                .hasRootCauseInstanceOf(IllegalStateException.class).hasStackTraceContaining("request failed");
+        assertThat(LoginContext.getCurrentPrincipal()).isNull();
+    }
+
     /** Streamed downloads need the security headers in place before the body is written from another thread. */
     @Test
     void securityHeadersAreWrittenBeforeTheHandlerRuns() throws Exception {
@@ -117,7 +147,8 @@ class BasicAuthSecurityTest {
     @SpringBootConfiguration
     @EnableWebMvc
     @EnableConfigurationProperties(FileStoreUsersProperties.class)
-    @Import({ FileStoreSecurityConfiguration.class })
+    @Import({ FileStoreSecurityConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
+            UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class, RepositoryLoginFilter.class })
     static class TestApp {
 
         @Bean
@@ -130,6 +161,16 @@ class BasicAuthSecurityTest {
             @GetMapping("/ping")
             String ping() {
                 return "pong";
+            }
+
+            @GetMapping("/principal")
+            String principal() {
+                return ((RepositoryPrincipal) LoginContext.getCurrentPrincipal()).getId();
+            }
+
+            @GetMapping("/failing")
+            String failing() {
+                throw new IllegalStateException("request failed");
             }
 
             @GetMapping("/security-headers")

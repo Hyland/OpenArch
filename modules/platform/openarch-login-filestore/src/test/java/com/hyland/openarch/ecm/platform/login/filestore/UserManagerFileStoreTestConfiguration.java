@@ -63,8 +63,8 @@ public class UserManagerFileStoreTestConfiguration {
     }
 
     @Bean
-    public UserManager userManagerFileStore() {
-        return new UserManagerFileStore();
+    public UserManager userManagerFileStore(UserStoreLoader loader) {
+        return new UserManagerFileStore(loader);
     }
 
     @Bean
