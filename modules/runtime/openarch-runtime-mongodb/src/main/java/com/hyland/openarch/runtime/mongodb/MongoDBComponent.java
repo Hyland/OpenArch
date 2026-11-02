@@ -15,17 +15,24 @@
  */
 package com.hyland.openarch.runtime.mongodb;
 
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import javax.transaction.xa.XAException;
 import javax.transaction.xa.XAResource;
 import javax.transaction.xa.Xid;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.model.ComponentStartOrders;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
+import jakarta.transaction.RollbackException;
+import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
+import jakarta.transaction.SystemException;
+import jakarta.transaction.Transaction;
+import jakarta.transaction.TransactionManager;
 
 import com.mongodb.MongoException;
 import com.mongodb.client.ClientSession;
@@ -33,12 +40,12 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoDatabase;
 
 /**
- * Component used to get a database connection to MongoDB. Don't expose {@link MongoClient} directly, because it's this
- * component which is responsible for creating and closing it.
+ * Owns a MongoDB client and its transaction-bound sessions. The historical class name is retained during migration;
+ * legacy component registration is handled by {@link MongoDBConnectionComponent}.
  *
  * @since 9.1
  */
-public class MongoDBComponent extends DefaultComponent implements MongoDBConnectionService {
+public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(MongoDBComponent.class);
 
@@ -46,31 +53,63 @@ public class MongoDBComponent extends DefaultComponent implements MongoDBConnect
 
     private MongoDatabase database;
 
+    private final Supplier<MongoDBConnectionConfig> configuration;
+
+    private final TransactionManager transactionManager;
+
+    /**
+     * Legacy construction path; native contexts supply configuration and their own transaction manager.
+     */
+    public MongoDBComponent() {
+        configuration = MongoDBConnectionHelper::getMongoClientConfig;
+        transactionManager = null;
+    }
+
+    public MongoDBComponent(MongoDBConnectionConfig configuration, TransactionManager transactionManager) {
+        Objects.requireNonNull(configuration, "MongoDB configuration must not be null");
+        this.configuration = () -> configuration;
+        this.transactionManager = Objects.requireNonNull(transactionManager, "Transaction manager must not be null");
+    }
+
     /**
      * The MongoDB session shared by all the MongoDB-based stores taking part in the transaction of the current thread.
      */
     private final ThreadLocal<ClientSession> currentSession = new ThreadLocal<>();
 
-    @Override
-    public void start() {
-        MongoDBConnectionConfig config = MongoDBConnectionHelper.getMongoClientConfig();
+    public synchronized void start() {
+        if (client != null) {
+            throw new IllegalStateException("MongoDB connection service is already started");
+        }
+        MongoDBConnectionConfig config = configuration.get();
         client = MongoDBConnectionHelper.newMongoClient(config);
-        database = client.getDatabase(config.dbname);
+        try {
+            database = client.getDatabase(config.dbname);
+        } catch (RuntimeException e) {
+            try {
+                close();
+            } catch (RuntimeException closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
+            throw e;
+        }
         log.debug("Initializing MongoClient for server {}", () -> maskSecrets(config.server));
     }
 
-    @Override
-    public void stop() throws InterruptedException {
+    public synchronized void stop() {
         log.debug("Closing MongoClient");
         database = null;
-        client.close();
-        client = null;
+        if (client != null) {
+            try {
+                client.close();
+            } finally {
+                client = null;
+            }
+        }
     }
 
     @Override
-    public int getApplicationStartedOrder() {
-        // start before repository and directories
-        return ComponentStartOrders.REPOSITORY - 10;
+    public void close() {
+        stop();
     }
 
     @Override
@@ -106,7 +145,8 @@ public class MongoDBComponent extends DefaultComponent implements MongoDBConnect
             return session;
         }
         // a transaction marked rollback-only is rejected, as no synchronization can be registered on it anymore
-        if (!TransactionHelper.isTransactionActive()) {
+        Transaction transaction = transactionManager == null ? null : requireActiveTransaction();
+        if (transaction == null && !TransactionHelper.isTransactionActive()) {
             throw new IllegalStateException("No active transaction to create a MongoDB session for");
         }
         session = getClient().startSession();
@@ -114,15 +154,54 @@ public class MongoDBComponent extends DefaultComponent implements MongoDBConnect
             session.startTransaction();
             // the session is enlisted as an XA resource, so that the MongoDB commit happens after all the
             // beforeCompletion callbacks have validated the transaction, and before any afterCompletion callback
-            TransactionHelper.enlistResource(new MongoDBSessionXAResource(session));
-            // the synchronization only takes care of the cleanup, once the XA resource has committed or rolled back
-            TransactionHelper.registerSynchronization(new MongoDBSessionSynchronization(session));
+            enlistSession(transaction, session);
         } catch (RuntimeException e) {
-            session.close();
+            try {
+                session.close();
+            } catch (RuntimeException closeFailure) {
+                e.addSuppressed(closeFailure);
+            }
             throw e;
         }
         currentSession.set(session);
         return session;
+    }
+
+    private Transaction requireActiveTransaction() {
+        try {
+            Transaction transaction = transactionManager.getTransaction();
+            if (transaction == null || transaction.getStatus() != Status.STATUS_ACTIVE) {
+                throw new IllegalStateException("No active transaction to create a MongoDB session for");
+            }
+            return transaction;
+        } catch (SystemException e) {
+            throw new TransactionRuntimeException("Cannot obtain the MongoDB transaction context", e);
+        }
+    }
+
+    private void enlistSession(Transaction transaction, ClientSession session) {
+        if (transaction == null) {
+            TransactionHelper.enlistResource(new MongoDBSessionXAResource(session));
+            TransactionHelper.registerSynchronization(new MongoDBSessionSynchronization(session));
+            return;
+        }
+        boolean enlisted = false;
+        try {
+            if (!transaction.enlistResource(new MongoDBSessionXAResource(session))) {
+                throw new TransactionRuntimeException("Transaction rejected the MongoDB session resource");
+            }
+            enlisted = true;
+            transaction.registerSynchronization(new MongoDBSessionSynchronization(session));
+        } catch (RollbackException | SystemException | RuntimeException e) {
+            if (enlisted) {
+                try {
+                    transaction.setRollbackOnly();
+                } catch (SystemException | RuntimeException rollbackFailure) {
+                    e.addSuppressed(rollbackFailure);
+                }
+            }
+            throw new TransactionRuntimeException("Cannot enlist the MongoDB session in the transaction", e);
+        }
     }
 
     /**
