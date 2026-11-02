@@ -52,6 +52,7 @@ import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfigurati
 @Import({ KeyValueAutoConfiguration.class, ConfigurationPersistenceAutoConfiguration.class,
         SchemaAutoConfiguration.class, RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
         SecurityServiceAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class,
+        CoreDocumentEnrichersAutoConfiguration.class,
         DocumentValidationAutoConfiguration.class, BlobServiceAutoConfiguration.class,
         DocumentBlobServiceAutoConfiguration.class, EventServiceAutoConfiguration.class,
         DocumentEventSenderAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class,

@@ -16,6 +16,10 @@
 package com.hyland.openarch.ecm.core.storage.mem;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATED;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATOR;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_LAST_CONTRIBUTOR;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CONTRIBUTORS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_CREATED;
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
@@ -163,6 +167,49 @@ class NativeMemoryRepositoryIntegrationTest {
     void stopTransactionFacility() {
         TransactionHelper.commitOrRollbackTransaction();
         transactions.deactivate();
+    }
+
+    @Test
+    void defaultMetadataRetainsActingUsersAndRollsBackContributorChangesWithTheDocument() {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(context -> {
+                assertThat(context).hasNotFailed();
+                var sessions = context.getBean(CoreSessionService.class);
+                var creator = sessions.createCoreSession(null, new SystemPrincipal("first-actor"));
+                var updater = sessions.createCoreSession(null, new SystemPrincipal("second-actor"));
+                var rollback = sessions.createCoreSession(null, new SystemPrincipal("rollback-actor"));
+                var id = new AtomicReference<String>();
+                TransactionHelper.runInTransaction(() -> {
+                    var document = creator.createDocumentModel("/", "metadata", "SysFolder");
+                    document.create();
+                    creator.save();
+                    id.set(document.getId());
+                });
+                var reference = new IdRef(id.get());
+                TransactionHelper.runInTransaction(() -> {
+                    updater.getDocument(reference).setPropertyValue(SYS_TITLE, "committed");
+                    updater.save();
+                });
+                TransactionHelper.startTransaction();
+                try {
+                    rollback.getDocument(reference).setPropertyValue(SYS_TITLE, "rolled back");
+                    rollback.save();
+                } finally {
+                    TransactionHelper.setTransactionRollbackOnly();
+                    TransactionHelper.commitOrRollbackTransaction();
+                }
+                TransactionHelper.runInTransaction(() -> {
+                    var document = creator.getDocument(reference);
+                    assertThat(document.getPropertyValue(SYS_CREATED)).isNotNull();
+                    assertThat(document.getPropertyValue(SYS_CREATOR)).isEqualTo("first-actor");
+                    assertThat(document.getPropertyValue(SYS_LAST_CONTRIBUTOR)).isEqualTo("second-actor");
+                    assertThat(document.getPropertyValue(SYS_CONTRIBUTORS))
+                            .isEqualTo(List.of("first-actor", "second-actor"));
+                    assertThat(document.getPropertyValue(SYS_TITLE)).isEqualTo("committed");
+                });
+            });
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test
