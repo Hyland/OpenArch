@@ -78,14 +78,23 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
 
     private final ACLDenormalizer aclDenormalizer;
 
+    private final SecurityPolicyServices services;
+
     public SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
             List<SecurityPolicy> securityPolicies) {
+        this(securityService, repositoryName, securityPolicies, null);
+    }
+
+    private SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
+            List<SecurityPolicy> securityPolicies, SecurityPolicyServices services) {
         this.securityService = securityService;
         this.repositoryName = repositoryName;
         this.securityPolicies = securityPolicies;
         securityPolicyConfigMap = securityPolicies.stream()
                                                   .collect(toMap(SecurityPolicy::getName, SecurityPolicy::getConfig));
-        aclDenormalizer = new ACLDenormalizer(securityService);
+        this.services = services;
+        aclDenormalizer = services == null ? new ACLDenormalizer(securityService)
+                : new ACLDenormalizer(securityService, services.tasks());
     }
 
     /** Constructor for default instantiation. */
@@ -96,7 +105,21 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
     /** Constructor instantiating via a Map. */
     public SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
             Map<String, SecurityPolicyConfig> config, List<ValidationViolation> violations) {
-        this(securityService, repositoryName, build(repositoryName, config, violations));
+        this(securityService, repositoryName, build(repositoryName, config, violations, null));
+    }
+
+    public SecurityPolicyServiceImpl(SecurityPolicyServices services, String repositoryName) {
+        this(services.security(), repositoryName, List.of(
+                new ACLSecurityPolicyConfig().newSecurityPolicy(repositoryName, "acl", null, services),
+                new LockSecurityPolicyConfig().newSecurityPolicy(repositoryName, "lock", null, services),
+                new RetentionSecurityPolicyConfig().newSecurityPolicy(repositoryName, "retention", null, services),
+                new UserAttributeExpressionSecurityPolicyConfig().newSecurityPolicy(repositoryName,
+                        "userAttributeExpression", null, services)), services);
+    }
+
+    public SecurityPolicyServiceImpl(SecurityPolicyServices services, String repositoryName,
+            Map<String, SecurityPolicyConfig> config, List<ValidationViolation> violations) {
+        this(services.security(), repositoryName, build(repositoryName, config, violations, services), services);
     }
 
     private static List<SecurityPolicy> getDef(String repositoryName) {
@@ -124,7 +147,7 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
     }
 
     private void registerConfigurable(SecurityPolicy policy) {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        ConfigurationService configService = getConfigurationService();
         if (configService != null) {
             if (policy instanceof Configurable configurable) {
                 configService.registerConfigurable(configurable);
@@ -133,12 +156,16 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
     }
 
     private void  unregisterConfigurable(SecurityPolicy policy) {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        ConfigurationService configService = getConfigurationService();
         if (configService != null) {
             if (policy instanceof Configurable configurable) {
                 configService.unregisterConfigurable(configurable);
             }
         }
+    }
+
+    private ConfigurationService getConfigurationService() {
+        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
     }
 
     @Override
@@ -188,19 +215,21 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
             newConfigMap.putAll(hidden);
 
             // construct all policies (could add further violations)
-            newSecurityPolicies = build(repositoryName, newConfigMap, violations);
+            newSecurityPolicies = build(repositoryName, newConfigMap, violations, services);
         } else {
             newSecurityPolicies = securityPolicies;
         }
 
-        return new SecurityPolicyServiceImpl(securityService, repositoryName, newSecurityPolicies);
+        return new SecurityPolicyServiceImpl(securityService, repositoryName, newSecurityPolicies, services);
     }
 
     private static List<SecurityPolicy> build(String repositoryName, Map<String, SecurityPolicyConfig> configMap,
-            List<ValidationViolation> violations) {
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
         return configMap.entrySet()
                         .stream()
-                        .map(e -> e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations))
+                        .map(e -> services == null
+                                ? e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations)
+                                : e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations, services))
                         .toList();
     }
 
@@ -270,7 +299,8 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
 
     @Override
     public void setSecurityPolicies(DocumentModel doc) {
-        SchemaManager schemaManager = Framework.getService(TypeService.class).getSchemaManager(repositoryName);
+        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        SchemaManager schemaManager = types.getSchemaManager(repositoryName);
         Set<String> docTypes = schemaManager.getDocumentTypeNamesExtendedBy(doc.getType());
         if (docTypes == null) {
             // unknown type, shouldn't happen

@@ -2,7 +2,7 @@
 
 <component name="com.hyland.openarch.ecm.core.security.SecurityService">
 
-  <implementation class="com.hyland.openarch.ecm.core.security.SecurityServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.security.SecurityServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.security.SecurityService" />
@@ -24,8 +24,6 @@
     @author <a href="mailto:og@nuxeo.com">Olivier Grisel</a>
     @author <a href="mailto:at@nuxeo.com">Anahide Tchertchian</a>
   </documentation>
-
-  <implementation class="com.hyland.openarch.ecm.core.security.SecurityService" />
 
   <extension-point name="permissions">
 

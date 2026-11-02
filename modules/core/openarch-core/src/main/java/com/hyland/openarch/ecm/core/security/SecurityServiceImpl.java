@@ -20,29 +20,32 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYO
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.AbstractSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.ComponentStartOrders;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -51,9 +54,9 @@ import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationWithVersion;
 
 /**
- * Component for permissions-related contributions.
+ * Owns permission composition and repository-specific persisted security policies.
  */
-public class SecurityServiceImpl extends DefaultComponent implements SecurityService, Configurable<SecurityPolicyService> {
+public class SecurityServiceImpl implements SecurityService, Configurable<SecurityPolicyService>, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(SecurityServiceImpl.class);
 
@@ -74,54 +77,131 @@ public class SecurityServiceImpl extends DefaultComponent implements SecuritySer
 
     private final Map<String, SecurityPolicyService> securityPolicyServices = new ConcurrentHashMap<>();
 
-    @Override
-    public int getApplicationStartedOrder() {
-        // security service needed by repository
-        return ComponentStartOrders.REPOSITORY - 1;
+    private final Map<String, PermissionConfiguration> configuredPermissions;
+
+    private final SecurityPolicyServices services;
+
+    private boolean started;
+
+    public SecurityServiceImpl() {
+        configuredPermissions = null;
+        services = null;
     }
 
-    @Override
-    public void start() {
+    public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
+            TypeService types, Supplier<TaskService> tasks) {
+        var definitions = new LinkedHashMap<String, PermissionConfiguration>();
+        for (PermissionConfiguration permission : permissions) {
+            if (definitions.putIfAbsent(permission.name(), permission) != null) {
+                throw new IllegalArgumentException("Duplicate permission: " + permission.name());
+            }
+        }
+        configuredPermissions = Collections.unmodifiableMap(definitions);
+        services = new SecurityPolicyServices(this, types, configurations, tasks);
+    }
+
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
         securityPolicyServices.clear();
-        Map<String, PermissionDescriptor> permissions = this.<MapRegistry> getExtensionPointRegistry(
-                PERMISSIONS_EXTENSION_POINT).getContributions();
+        Map<String, PermissionConfiguration> permissions = configuredPermissions;
+        if (permissions == null) {
+            MapRegistry registry = Framework.getRuntime().getComponentManager()
+                    .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.security.SecurityService",
+                            PERMISSIONS_EXTENSION_POINT)
+                    .orElseThrow(() -> new IllegalStateException("No permission registry"));
+            permissions = new LinkedHashMap<>();
+            for (PermissionDescriptor descriptor : registry.<PermissionDescriptor> getContributionValues()) {
+                permissions.put(descriptor.getName(), new PermissionConfiguration(descriptor.getName(),
+                        descriptor.getSubPermissions()));
+            }
+        }
         verifyPermissions(permissions);
         computePermissionGroups(permissions);
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        started = true;
+        ConfigurationService configService = getConfigurationService();
         if (configService != null) {
-            configService.registerConfigurable(this);
+            try {
+                configService.registerConfigurable(this);
+            } catch (RuntimeException | Error e) {
+                try {
+                    stop();
+                } catch (RuntimeException | Error cleanup) {
+                    if (cleanup != e) {
+                        e.addSuppressed(cleanup);
+                    }
+                }
+                throw e;
+            }
         }
     }
 
     @Override
-    public void stop() throws InterruptedException {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
-        if (configService != null) {
-            configService.unregisterConfigurable(this);
+    public void close() {
+        stop();
+    }
+
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
+        RuntimeException failure = null;
+        for (SecurityPolicyService policyService : securityPolicyServices.values()) {
+            try {
+                policyService.unregisterConfigurables();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else if (e != failure) {
+                    failure.addSuppressed(e);
+                }
+            }
         }
         securityPolicyServices.clear();
+        ConfigurationService configService = getConfigurationService();
+        if (configService != null) {
+            try {
+                configService.unregisterConfigurable(this);
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else if (e != failure) {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+    }
+
+    @Override
+    public ConfigurationService getConfigurationService() {
+        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
     }
 
     // check that all included permissions are defined
-    private void verifyPermissions(Map<String, PermissionDescriptor> permissions) {
-        for (PermissionDescriptor p : permissions.values()) {
-            List<String> unknownPermissions = p.getSubPermissions()
+    private void verifyPermissions(Map<String, PermissionConfiguration> permissions) {
+        for (PermissionConfiguration p : permissions.values()) {
+            List<String> unknownPermissions = p.subPermissions()
                                                .stream()
                                                .filter(k -> !permissions.containsKey(k))
                                                .toList();
             if (!unknownPermissions.isEmpty()) {
                 throw new RepositoryException(String.format("Permission(s) %s included by '%s' are unknown",
-                        unknownPermissions, p.getName()));
+                        unknownPermissions, p.name()));
             }
         }
     }
 
-    private void computePermissionGroups(Map<String, PermissionDescriptor> permissions) {
+    private void computePermissionGroups(Map<String, PermissionConfiguration> permissions) {
         // scanning sub permissions to collect direct group membership
         Map<String, Set<String>> permissionGroups = new HashMap<>();
-        for (PermissionDescriptor mpd : permissions.values()) {
-            String perm = mpd.getName();
-            for (String subPermission : mpd.getSubPermissions()) {
+        for (PermissionConfiguration mpd : permissions.values()) {
+            String perm = mpd.name();
+            for (String subPermission : mpd.subPermissions()) {
                 permissionGroups.computeIfAbsent(subPermission, k -> new TreeSet<>()).add(perm);
             }
             // add entry (maybe with empty set) for perm itself
@@ -198,7 +278,8 @@ public class SecurityServiceImpl extends DefaultComponent implements SecuritySer
 
     @Override
     public SecurityPolicyService getSecurityPolicyService(String repositoryName) {
-        return securityPolicyServices.computeIfAbsent(repositoryName, k -> new SecurityPolicyServiceImpl(this, k));
+        return securityPolicyServices.computeIfAbsent(repositoryName, k -> services == null
+                ? new SecurityPolicyServiceImpl(this, k) : new SecurityPolicyServiceImpl(services, k));
     }
 
     @Override
@@ -253,7 +334,7 @@ public class SecurityServiceImpl extends DefaultComponent implements SecuritySer
 
     @Override
     public PoliciesWithVersion getSecurityPoliciesWithVersion(String repositoryName) {
-        ConfigurationWithVersion snapshot = Framework.getService(ConfigurationService.class)
+        ConfigurationWithVersion snapshot = getConfigurationService()
                                                     .readConfigurationForUpdate(repositoryName, this);
         // reading the persisted policies may fail, and is then left to fail: an update computed from the local policies
         // instead would be persisted under a version describing different content, overwriting what this node has not seen
@@ -308,7 +389,9 @@ public class SecurityServiceImpl extends DefaultComponent implements SecuritySer
         Map<String, SecurityPolicyConfig> config = AbstractSecurityPolicyConfig.toSecurityPolicyConfigMap(
                 MAPPER.writeValueAsString(map));
         List<ValidationViolation> violations = new ArrayList<>();
-        SecurityPolicyService service = new SecurityPolicyServiceImpl(this, repositoryName, config, violations);
+        SecurityPolicyService service = services == null
+                ? new SecurityPolicyServiceImpl(this, repositoryName, config, violations)
+                : new SecurityPolicyServiceImpl(services, repositoryName, config, violations);
         logViolations(violations);
         return service;
     }
