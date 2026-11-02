@@ -45,7 +45,12 @@ public class LocalBlobStore extends AbstractPathBlobStore {
     protected final LocalBlobGarbageCollector gc;
 
     public LocalBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, PathStrategy pathStrategy) {
-        super(blobProviderId, name, keyStrategy, pathStrategy);
+        this(blobProviderId, name, keyStrategy, pathStrategy, null);
+    }
+
+    public LocalBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, PathStrategy pathStrategy,
+            BlobStoreServices services) {
+        super(blobProviderId, name, keyStrategy, pathStrategy, services);
         gc = new LocalBlobGarbageCollector();
     }
 

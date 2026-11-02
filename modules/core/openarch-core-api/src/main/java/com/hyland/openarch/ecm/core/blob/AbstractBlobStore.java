@@ -35,6 +35,7 @@ import com.hyland.openarch.ecm.core.blob.KeyStrategy.WriteObserver;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
+import com.hyland.openarch.runtime.kv.KeyValueStore;
 
 /**
  * Basic helper implementations for a {@link BlobStore}.
@@ -60,11 +61,18 @@ public abstract class AbstractBlobStore implements BlobStore {
 
     protected final KeyStrategy keyStrategy;
 
+    protected final BlobStoreServices services;
+
     /** @since 11.5 */
     protected AbstractBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy) {
+        this(blobProviderId, name, keyStrategy, null);
+    }
+
+    protected AbstractBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, BlobStoreServices services) {
         this.blobProviderId = blobProviderId;
         this.name = name;
         this.keyStrategy = keyStrategy;
+        this.services = services;
     }
 
     @Override
@@ -156,7 +164,7 @@ public abstract class AbstractBlobStore implements BlobStore {
         if (!(blob instanceof ManagedBlob managedBlob)) {
             return null;
         }
-        BlobProvider blobProvider = Framework.getService(BlobService.class).getBlobProvider(managedBlob);
+        BlobProvider blobProvider = getBlobService().getBlobProvider(managedBlob);
         if (!(blobProvider instanceof BlobStoreBlobProvider)) {
             return null;
         }
@@ -167,7 +175,8 @@ public abstract class AbstractBlobStore implements BlobStore {
         // optimized copy is possible
         // now check what the destination key should be
         String sourceKey = stripBlobKeyPrefix(managedBlob.getKey());
-        sourceKey = getBlobKeyReplacement(sourceKey);
+        sourceKey = services != null && sourceStore instanceof AbstractBlobStore source
+                ? source.getBlobKeyReplacement(sourceKey) : getBlobKeyReplacement(sourceKey);
         String key = blobWriteContext.getKey();
         if (key == null) {
             if (!keyStrategy.useDeDuplication()) {
@@ -328,6 +337,10 @@ public abstract class AbstractBlobStore implements BlobStore {
     }
 
     protected void notifyAsyncDigest(String key) {
+        if (services != null) {
+            services.digestRequests().accept(blobProviderId, key);
+            return;
+        }
         // due to dependency issues between openarch-core-api and openarch-core,
         // we have to use a "runtime" event instead of a core event for dependency inversion
         // to trigger code living in openarch-core (because it needs to access the repository)
@@ -345,7 +358,11 @@ public abstract class AbstractBlobStore implements BlobStore {
             // old blob store not using new constructor
             return key;
         }
-        return Framework.getService(BlobService.class).getBlobKeyReplacement(blobProviderId, key);
+        return getBlobService().getBlobKeyReplacement(blobProviderId, key);
+    }
+
+    private BlobService getBlobService() {
+        return services == null ? Framework.getService(BlobService.class) : services.blobs().get();
     }
 
     /**
@@ -353,6 +370,12 @@ public abstract class AbstractBlobStore implements BlobStore {
      * {@link #blobProviderId}, common to all concrete blob store implementations.
      */
     protected abstract class AbstractGarbageCollector extends AbstractBlobGarbageCollector {
+
+        @Override
+        protected KeyValueStore getKVStore() {
+            return services == null ? super.getKVStore()
+                    : services.keyValues().getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId());
+        }
 
         @Override
         protected String getId() {

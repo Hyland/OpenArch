@@ -50,8 +50,12 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
     public final long minAge;
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
+        this(systemPropertyPrefix, properties, Framework.createTempDirectory("nxbincache."));
+    }
+
+    public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir) {
         super(systemPropertyPrefix, properties);
-        dir = Framework.createTempDirectory("nxbincache.");
+        this.dir = dir;
         String maxSizeProp = getProperty(CACHE_SIZE_PROPERTY, DEFAULT_CACHE_SIZE);
         String maxCountProp = getProperty(CACHE_COUNT_PROPERTY, DEFAULT_CACHE_COUNT);
         String minAgeProp = getProperty(CACHE_MIN_AGE_PROPERTY, DEFAULT_CACHE_MIN_AGE);

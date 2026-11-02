@@ -82,7 +82,12 @@ public class TransactionalBlobStore extends AbstractBlobStore implements Synchro
 
     /** @since 11.5 */
     public TransactionalBlobStore(String blobProviderId, BlobStore store, BlobStore transientStore) {
-        super(blobProviderId, "tx", store.getKeyStrategy());
+        this(blobProviderId, store, transientStore, null);
+    }
+
+    public TransactionalBlobStore(String blobProviderId, BlobStore store, BlobStore transientStore,
+            BlobStoreServices services) {
+        super(blobProviderId, "tx", store.getKeyStrategy(), services);
         this.store = store;
         this.transientStore = transientStore;
         if (store.hasVersioning() && transientStore != store) {

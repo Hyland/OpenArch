@@ -18,6 +18,11 @@ package com.hyland.openarch.ecm.core.blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Objects;
+
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 
 /**
  * Simple managed blob implementation holding just a key and delegating to its provider for implementation.
@@ -34,8 +39,22 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
 
     private Long length;
 
+    private final boolean contextBound;
+
+    private final transient BlobProvider provider;
+
     public SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo) {
+        this(blobProviderId, blobInfo, null, false);
+    }
+
+    public SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider) {
+        this(blobProviderId, blobInfo, Objects.requireNonNull(provider), true);
+    }
+
+    private SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider, boolean contextBound) {
         this.blobProviderId = blobProviderId;
+        this.provider = provider;
+        this.contextBound = contextBound;
         key = blobInfo.getKey();
         setMimeType(blobInfo.getMimeType());
         setEncoding(blobInfo.getEncoding());
@@ -61,7 +80,7 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
         blobInfo.setFilename(filename);
         blobInfo.setLength(length);
         blobInfo.setDigest(newDigest);
-        return new SimpleManagedBlob(blobProviderId, blobInfo);
+        return new SimpleManagedBlob(blobProviderId, blobInfo, provider, contextBound);
     }
 
     @Override
@@ -84,8 +103,24 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
     }
 
     @Override
+    public InputStream getStream() throws IOException {
+        return contextBound ? getContextProvider().getStream(this) : ManagedBlob.super.getStream();
+    }
+
+    boolean isContextBound() {
+        return contextBound;
+    }
+
+    BlobProvider getContextProvider() {
+        if (provider == null) {
+            throw new RepositoryException("Native managed blob requires a receiving provider context");
+        }
+        return provider;
+    }
+
+    @Override
     public File getFile() {
-        return ManagedBlob.super.getFile();
+        return contextBound ? getContextProvider().getFile(this) : ManagedBlob.super.getFile();
     }
 
     @Override

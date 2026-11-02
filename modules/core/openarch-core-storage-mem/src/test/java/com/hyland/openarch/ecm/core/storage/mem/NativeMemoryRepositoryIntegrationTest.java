@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.storage.mem;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_CREATED;
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,11 +28,16 @@ import java.util.Set;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -53,6 +59,12 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
+import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
@@ -75,6 +87,56 @@ class NativeMemoryRepositoryIntegrationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
             NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
+
+    @Test
+    void storesAndRollsBackRealBlobsWithoutRuntimeLookup(@TempDir Path temporary)
+            throws Exception {
+        try (var legacy = mockStatic(Framework.class)) {
+            for (boolean transactional : new boolean[] { false, true }) {
+                for (boolean caching : new boolean[] { false, true }) {
+                    runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
+                            .withUserConfiguration(BlobAssembly.class)
+                            .withPropertyValues("nuxeo.tmp.dir=" + temporary,
+                                    "native.blob.transactional=" + transactional, "native.blob.cache=" + caching)
+                            .run(context -> {
+                                assertThat(context).hasNotFailed();
+                                var session = context.getBean(CoreSessionService.class)
+                                        .createCoreSession(null, new SystemPrincipal());
+                                var id = new AtomicReference<String>();
+                                TransactionHelper.runInTransaction(() -> {
+                                    var document = session.createDocumentModel("/", "file", "SysFile");
+                                    document.create();
+                                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("committed blob"));
+                                    session.save();
+                                    id.set(document.getId());
+                                });
+                                var ref = new IdRef(id.get());
+                                TransactionHelper.startTransaction();
+                                try {
+                                    var document = session.getDocument(ref);
+                                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("rolled back blob"));
+                                    session.save();
+                                } finally {
+                                    TransactionHelper.setTransactionRollbackOnly();
+                                    TransactionHelper.commitOrRollbackTransaction();
+                                }
+                                TransactionHelper.runInTransaction(() -> {
+                                    Blob blob = (Blob) session.getDocument(ref).getPropertyValue(SYSFILE_BLOB);
+                                    try {
+                                        assertThat(blob.getString()).isEqualTo("committed blob");
+                                    } catch (IOException e) {
+                                        throw new AssertionError(e);
+                                    }
+                                });
+                            });
+                    try (var files = Files.list(temporary)) {
+                        assertThat(files).isEmpty();
+                    }
+                }
+            }
+            legacy.verifyNoInteractions();
+        }
+    }
 
     @BeforeEach
     void startExistingImperativeTransactionFacility() {
@@ -314,5 +376,16 @@ class NativeMemoryRepositoryIntegrationTest {
             return new Repository("native", "Native memory repository", true, false, factory, new PoolConfiguration());
         }
 
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class BlobAssembly {
+
+        @Bean
+        BlobProviderConfiguration nativeBlobProvider(BlobStoreServices services, Environment environment) {
+            return new BlobProviderConfiguration("native", () -> new InMemoryBlobProvider(services),
+                    Map.of("transactional", environment.getProperty("native.blob.transactional", "false"),
+                            "test-caching", environment.getProperty("native.blob.cache", "false")));
+        }
     }
 }

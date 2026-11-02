@@ -16,8 +16,13 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
+import org.apache.commons.io.FileUtils;
+
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 /**
  * Blob storage in memory, mostly for unit tests.
  *
@@ -27,32 +32,54 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
 
     protected DigestConfiguration digestConfiguration;
 
+    private Path ownedCacheDirectory;
+
+    public InMemoryBlobProvider() {
+    }
+
+    public InMemoryBlobProvider(BlobStoreServices services) {
+        super(services);
+    }
+
     @Override
     protected BlobStore getBlobStore(String blobProviderId, Map<String, String> properties) throws IOException {
         digestConfiguration = new DigestConfiguration(null, properties);
         PropertyBasedConfiguration config = new PropertyBasedConfiguration(null, properties);
         KeyStrategy keyStrategy = getKeyStrategy();
-        BlobStore store = new InMemoryBlobStore(blobProviderId, "mem", config, keyStrategy);
+        BlobStore store = new InMemoryBlobStore(blobProviderId, "mem", config, keyStrategy, services);
         if (isTransactional()) {
             BlobStore transientStore;
             if (store.hasVersioning()) {
                 // if versioning is used, we don't need a separate transient store for transactions
                 transientStore = store;
             } else {
-                transientStore = new InMemoryBlobStore(blobProviderId + ":tmp", "mem_tmp", keyStrategy);
+                transientStore = new InMemoryBlobStore(blobProviderId + ":tmp", "mem_tmp", null, keyStrategy, services);
             }
-            store = new TransactionalBlobStore(blobProviderId, store, transientStore);
+            store = new TransactionalBlobStore(blobProviderId, store, transientStore, services);
         }
         if (config.getBooleanProperty("test-caching")) { // for tests
-            CachingConfiguration cachingConfiguration = new CachingConfiguration(null, properties);
-            store = new CachingBlobStore(blobProviderId, "Cache", store, cachingConfiguration);
+            CachingConfiguration cachingConfiguration;
+            if (services == null) {
+                cachingConfiguration = new CachingConfiguration(null, properties);
+            } else {
+                ownedCacheDirectory = Files.createTempDirectory(services.temporaryDirectory(), "nxbincache.");
+                cachingConfiguration = new CachingConfiguration(null, properties, ownedCacheDirectory);
+            }
+            store = new CachingBlobStore(blobProviderId, "Cache", store, cachingConfiguration, services);
         }
         return store;
     }
 
     @Override
     public void close() {
-        // nothing
+        if (ownedCacheDirectory != null) {
+            try {
+                FileUtils.deleteDirectory(ownedCacheDirectory.toFile());
+                ownedCacheDirectory = null;
+            } catch (IOException e) {
+                throw new RepositoryException("Cannot delete owned blob cache directory " + ownedCacheDirectory, e);
+            }
+        }
     }
 
     @Override

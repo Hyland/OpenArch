@@ -76,11 +76,16 @@ public class CachingBlobStore extends AbstractBlobStore {
 
     /** @since 11.5 */
     public CachingBlobStore(String blobProviderId, String name, BlobStore store, CachingConfiguration config) {
-        super(blobProviderId, name, store.getKeyStrategy());
+        this(blobProviderId, name, store, config, null);
+    }
+
+    public CachingBlobStore(String blobProviderId, String name, BlobStore store, CachingConfiguration config,
+            BlobStoreServices services) {
+        super(blobProviderId, name, store.getKeyStrategy(), services);
         this.store = store;
         this.cacheConfig = config;
         cacheStore = new LocalBlobStore(blobProviderId + ":cache", name, store.getKeyStrategy(),
-                new PathStrategyFlat(config.dir));
+                new PathStrategyFlat(config.dir), services);
         gc = new CachingBinaryGarbageCollector();
     }
 

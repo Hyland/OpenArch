@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -49,6 +50,16 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
     public static final String DIGEST_KEY_STRATEGY = "digest";
 
     private BlobStore store;
+
+    protected final BlobStoreServices services;
+
+    protected BlobStoreBlobProvider() {
+        services = null;
+    }
+
+    protected BlobStoreBlobProvider(BlobStoreServices services) {
+        this.services = Objects.requireNonNull(services);
+    }
 
     @Override
     public void initialize(String blobProviderId, Map<String, String> properties) throws IOException {
@@ -141,7 +152,8 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
             // underlying store is low-level and doesn't have a stream available
             // this should only happen in test situations, in real life there's a cache in front
             boolean returned = false;
-            Path tmp = Framework.createTempFilePath("bin_", ".tmp");
+            Path tmp = services == null ? Framework.createTempFilePath("bin_", ".tmp")
+                    : Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
             try { // NOSONAR
                 boolean found = store.readBlob(key, tmp);
                 if (!found) {
@@ -199,7 +211,8 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
 
     @Override
     public Blob readBlob(BlobInfo blobInfo) throws IOException {
-        ManagedBlob blob = new SimpleManagedBlob(getBlobProviderId(), blobInfo); // calls back to #getStream
+        ManagedBlob blob = services == null ? new SimpleManagedBlob(getBlobProviderId(), blobInfo)
+                : new SimpleManagedBlob(getBlobProviderId(), blobInfo, this);
         fixupDigest(blob, blob.getKey());
         return blob;
     }

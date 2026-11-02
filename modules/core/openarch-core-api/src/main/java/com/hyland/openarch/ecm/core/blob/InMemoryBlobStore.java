@@ -87,7 +87,17 @@ public class InMemoryBlobStore extends AbstractBlobStore {
 
     protected InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
             KeyStrategy keyStrategy, boolean emulateNoStream, boolean emulateLocalFile) {
-        super(blobProviderId, name, keyStrategy);
+        this(blobProviderId, name, config, keyStrategy, emulateNoStream, emulateLocalFile, null);
+    }
+
+    public InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
+            KeyStrategy keyStrategy, BlobStoreServices services) {
+        this(blobProviderId, name, config, keyStrategy, false, false, services);
+    }
+
+    private InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
+            KeyStrategy keyStrategy, boolean emulateNoStream, boolean emulateLocalFile, BlobStoreServices services) {
+        super(blobProviderId, name, keyStrategy, services);
         this.emulateNoStream = emulateNoStream;
         this.emulateLocalFile = emulateLocalFile;
         emulateVersioning = config != null && config.getBooleanProperty("emulateVersioning");
@@ -161,7 +171,8 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return putBytes(key, bytes);
         }
         // else use readBlobTo
-        Path tmp = Files.createTempFile("bin_", ".tmp");
+        Path tmp = services == null ? Files.createTempFile("bin_", ".tmp")
+                : Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
         try {
             boolean found = sourceStore.readBlob(sourceKey, tmp);
             if (!found) {
