@@ -15,88 +15,105 @@
  */
 package com.hyland.openarch.runtime.pubsub;
 
-import com.hyland.openarch.runtime.RuntimeServiceException;
-import com.hyland.openarch.runtime.model.DefaultComponent;
-
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * Implementation for the Publish/Subscribe Service.
  *
  * @since 9.1
  */
-public class PubSubServiceImpl extends DefaultComponent implements PubSubService {
+public class PubSubServiceImpl implements PubSubService, AutoCloseable {
 
     public static final String XP_CONFIG = "configuration";
 
     /** The currently-configured provider. */
-    protected PubSubProvider provider;
+    protected volatile PubSubProvider provider;
+
+    private final Supplier<? extends PubSubProvider> providerFactory;
+
+    private volatile boolean closed;
+
+    public PubSubServiceImpl() {
+        this(MemPubSubProvider::new);
+    }
+
+    public PubSubServiceImpl(Supplier<? extends PubSubProvider> providerFactory) {
+        this.providerFactory = Objects.requireNonNull(providerFactory);
+    }
 
     /** List of subscribers for each topic. */
     protected Map<String, List<BiConsumer<String, String>>> subscribers = new ConcurrentHashMap<>();
 
     @Override
-    public void deactivate() {
-        subscribers.clear();
-        provider.close();
-        provider = null;
+    public synchronized void close() {
+        closed = true;
+        try {
+            stop();
+        } finally {
+            subscribers.clear();
+        }
     }
 
-    @Override
-    public void start() {
+    public synchronized void start() {
+        checkOpen();
         if (provider != null) {
-            provider.close();
+            throw new IllegalStateException("Publish/subscribe service is already started");
         }
-        List<PubSubProviderDescriptor> descs = getRegistryContributions(XP_CONFIG);
-        PubSubProviderDescriptor providerDescriptor = descs.isEmpty() ? null : descs.get(descs.size() - 1);
-        if (providerDescriptor == null) {
-            provider = new MemPubSubProvider(); // default implementation
-        } else {
+        PubSubProvider candidate = Objects.requireNonNull(providerFactory.get(), "PubSub provider factory returned null");
+        try {
+            candidate.initialize(subscribers);
+        } catch (RuntimeException e) {
             try {
-                Class<?> klass = Class.forName(providerDescriptor.klass);
-                // dynamic class check, the generics aren't enough
-                if (!PubSubProvider.class.isAssignableFrom(klass)) {
-                    throw new RuntimeServiceException("Class does not implement PubSubProvider: " + klass.getName());
-                }
-                provider = (PubSubProvider) klass.getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeServiceException(e);
+                candidate.close();
+            } catch (RuntimeException closeFailure) {
+                e.addSuppressed(closeFailure);
             }
+            throw e;
         }
-        provider.initialize(subscribers);
+        provider = candidate;
     }
 
-    @Override
-    public void stop() throws InterruptedException {
-        if (provider == null) {
-            return;
+    public synchronized void stop() {
+        PubSubProvider current = provider;
+        provider = null;
+        if (current != null) {
+            current.close();
         }
-        provider.close();
     }
 
-    @Override
-    public int getApplicationStartedOrder() {
-        return -500 + 10;
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("Publish/subscribe service is closed");
+        }
     }
 
     // ===== delegation to actual implementation =====
 
     @Override
     public void publish(String topic, String message) {
-        provider.publish(topic, message);
+        checkOpen();
+        PubSubProvider current = provider;
+        if (current == null) {
+            throw new IllegalStateException("Publish/subscribe service is not started");
+        }
+        current.publish(topic, message);
     }
 
     @Override
     public void registerSubscriber(String topic, BiConsumer<String, String> subscriber) {
+        checkOpen();
         subscribers.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(subscriber);
     }
 
     @Override
     public void unregisterSubscriber(String topic, BiConsumer<String, String> subscriber) {
+        checkOpen();
         // use computeIfAbsent also for removal to avoid thread-safety issues
         subscribers.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).remove(subscriber);
     }

@@ -31,6 +31,13 @@ public abstract class AbstractPubSubInvalidationsAccumulator<T extends Serializa
     // used synchronized
     protected T bufferedInvalidations;
 
+    protected AbstractPubSubInvalidationsAccumulator() {
+    }
+
+    protected AbstractPubSubInvalidationsAccumulator(PubSubService pubSubService) {
+        super(pubSubService);
+    }
+
     /** Constructs new empty invalidations, of type {@link T}. */
     public abstract T newInvalidations();
 

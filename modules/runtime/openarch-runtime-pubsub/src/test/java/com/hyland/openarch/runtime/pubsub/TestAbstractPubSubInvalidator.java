@@ -34,19 +34,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import com.hyland.openarch.common.utils.TooLargeException;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeService;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.core.exc.StreamReadException;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({RuntimeFeature.class, MockitoFeature.class})
+@ExtendWith(MockitoExtension.class)
 public class TestAbstractPubSubInvalidator {
 
     @Mock
-    @RuntimeService
     protected PubSubService pubSubService;
 
     @Test
@@ -69,7 +63,7 @@ public class TestAbstractPubSubInvalidator {
 
     @SuppressWarnings("resource") // StringBuilderWriter doesn't need to be closed
     protected DummyInvalidations roundTrip(DummyInvalidations invalidations) throws IOException {
-        DummyInvalidator invalidator = new DummyInvalidator();
+        DummyInvalidator invalidator = new DummyInvalidator(pubSubService);
         StringBuilderWriter writer = new StringBuilderWriter();
         invalidations.serialize(writer);
         return invalidator.deserialize(writer.toString());
@@ -77,7 +71,7 @@ public class TestAbstractPubSubInvalidator {
 
     @Test
     public void testScanDiscriminator() {
-        DummyInvalidator invalidator = new DummyInvalidator();
+        DummyInvalidator invalidator = new DummyInvalidator(pubSubService);
         invalidator.initialize("topic", "di");
 
         assertEquals(-1, invalidator.scanDiscriminator(null));
@@ -108,7 +102,7 @@ public class TestAbstractPubSubInvalidator {
 
     @Test
     public void invalidDiscriminatorThrowsExceptionAtInit() {
-        DummyInvalidator invalidator = new DummyInvalidator();
+        DummyInvalidator invalidator = new DummyInvalidator(pubSubService);
         var exception = assertThrows(IllegalArgumentException.class, () -> invalidator.initialize("topic", "invalid" + DISCRIMINATOR_SEP));
         assertTrue(exception.getMessage().startsWith("Invalid discriminator, must not contain separator '" + DISCRIMINATOR_SEP + "': "));
         exception = assertThrows(IllegalArgumentException.class, () -> invalidator.initialize("topic", DISCRIMINATOR_SEP + "invalid"));
@@ -119,7 +113,7 @@ public class TestAbstractPubSubInvalidator {
 
     @Test
     public void testSubscriberDiscriminatorComparison() {
-        DummyInvalidator invalidator = new DummyInvalidator();
+        DummyInvalidator invalidator = new DummyInvalidator(pubSubService);
         invalidator.initialize("topic", "d");
         DummyInvalidations invals;
 
@@ -136,7 +130,7 @@ public class TestAbstractPubSubInvalidator {
 
     @Test
     public void testSentInvalidationsMinimizedIfTooLarge() {
-        DummyInvalidator invalidator = new DummyInvalidator();
+        DummyInvalidator invalidator = new DummyInvalidator(pubSubService);
         invalidator.initialize("topic", "d");
         DummyInvalidations invals = new DummyInvalidations();
         invals.inval();
@@ -194,7 +188,7 @@ public class TestAbstractPubSubInvalidator {
 
     @Test
     public void testSubscriberSwallowsJacksonException() {
-        ThrowingDummyInvalidator invalidator = new ThrowingDummyInvalidator();
+        ThrowingDummyInvalidator invalidator = new ThrowingDummyInvalidator(pubSubService);
         invalidator.initialize("topic", "d");
 
         // must not propagate: JacksonException extends RuntimeException in Jackson 3 and would crash the subscriber thread
@@ -204,6 +198,10 @@ public class TestAbstractPubSubInvalidator {
     }
 
     public static class DummyInvalidator extends AbstractPubSubInvalidationsAccumulator<DummyInvalidations> {
+
+        public DummyInvalidator(PubSubService pubSubService) {
+            super(pubSubService);
+        }
 
         @Override
         public DummyInvalidations newInvalidations() {
@@ -217,6 +215,10 @@ public class TestAbstractPubSubInvalidator {
     }
 
     public static class ThrowingDummyInvalidator extends DummyInvalidator {
+
+        public ThrowingDummyInvalidator(PubSubService pubSubService) {
+            super(pubSubService);
+        }
 
         @Override
         public DummyInvalidations deserialize(String message) throws IOException {

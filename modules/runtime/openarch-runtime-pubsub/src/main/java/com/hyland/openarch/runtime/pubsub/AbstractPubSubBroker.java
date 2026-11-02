@@ -16,6 +16,8 @@
 package com.hyland.openarch.runtime.pubsub;
 
 import java.io.IOException;
+import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import org.apache.commons.io.output.StringBuilderWriter;
 import com.hyland.openarch.common.utils.TooLargeException;
@@ -47,6 +49,22 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
 
     protected String discriminatorAndSep;
 
+    private final PubSubService pubSubService;
+
+    private final BiConsumer<String, String> subscriber = this::subscriber;
+
+    protected AbstractPubSubBroker() {
+        pubSubService = null;
+    }
+
+    protected AbstractPubSubBroker(PubSubService pubSubService) {
+        this.pubSubService = Objects.requireNonNull(pubSubService);
+    }
+
+    private PubSubService getPubSubService() {
+        return pubSubService == null ? Framework.getService(PubSubService.class) : pubSubService;
+    }
+
     /** Deserializes a message, or returns {@code null}. */
     public abstract T deserialize(String message) throws IOException;
 
@@ -63,16 +81,14 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
                     "Invalid discriminator, must not contain separator '" + DISCRIMINATOR_SEP + "': " + discriminator);
         }
         this.discriminatorAndSep = discriminator + DISCRIMINATOR_SEP;
-        PubSubService pubSubService = Framework.getService(PubSubService.class);
-        pubSubService.registerSubscriber(topic, this::subscriber);
+        getPubSubService().registerSubscriber(topic, subscriber);
     }
 
     /**
      * Closes this broker and releases resources.
      */
     public void close() {
-        PubSubService pubSubService = Framework.getService(PubSubService.class);
-        pubSubService.unregisterSubscriber(topic, this::subscriber);
+        getPubSubService().unregisterSubscriber(topic, subscriber);
     }
 
     /**
@@ -83,7 +99,7 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
         if (messageString == null) {
             return;
         }
-        PubSubService pubSubService = Framework.getService(PubSubService.class);
+        PubSubService pubSubService = getPubSubService();
         try {
             pubSubService.publish(topic, messageString);
         } catch (TooLargeException e) {

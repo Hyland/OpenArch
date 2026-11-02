@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.pubsub;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.Collections;
@@ -29,15 +30,12 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.pubsub")
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
+
+@SpringJUnitConfig(PubSubAutoConfiguration.class)
 public class TestMemPubSubProvider {
 
     @Inject
@@ -49,6 +47,7 @@ public class TestMemPubSubProvider {
 
     @BeforeEach
     public void setUp() {
+        assertFalse(Framework.isInitialized());
         messages.clear();
     }
 

@@ -9,7 +9,7 @@
     <provide interface="com.hyland.openarch.runtime.pubsub.PubSubService" />
   </service>
 
-  <implementation class="com.hyland.openarch.runtime.pubsub.PubSubServiceImpl" />
+  <implementation class="com.hyland.openarch.runtime.pubsub.PubSubServiceComponent" />
 
   <extension-point name="configuration">
     <documentation>
