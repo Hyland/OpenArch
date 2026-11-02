@@ -29,6 +29,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
@@ -94,6 +95,27 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
 
     protected MongoCollection<Document> coll;
 
+    private final MongoDBConnectionService mongoService;
+
+    /**
+     * Legacy XML construction path. Spring-native factories should use the dependency-injecting constructor.
+     */
+    public MongoDBKeyValueStore() {
+        mongoService = null;
+    }
+
+    public MongoDBKeyValueStore(MongoDBConnectionService mongoService) {
+        this.mongoService = Objects.requireNonNull(mongoService, "MongoDB connection service must not be null");
+    }
+
+    private MongoDBConnectionService getMongoService() {
+        if (mongoService != null) {
+            return mongoService;
+        }
+        return Objects.requireNonNull(Framework.getService(MongoDBConnectionService.class),
+                "MongoDB connection service is not registered");
+    }
+
     @Override
     protected boolean supportsTransactions() {
         return true;
@@ -110,8 +132,7 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
         }
         collectionName += "." + name;
         // get a connection to MongoDB
-        MongoDBConnectionService mongoService = Framework.getService(MongoDBConnectionService.class);
-        MongoDatabase database = mongoService.getDatabase();
+        MongoDatabase database = getMongoService().getDatabase();
         coll = database.getCollection(collectionName);
         // make sure TTL works by creating the appropriate index
         IndexOptions indexOptions = new IndexOptions().expireAfter(Long.valueOf(0), TimeUnit.SECONDS);
@@ -144,7 +165,7 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
             return null;
         }
         try {
-            return Framework.getService(MongoDBConnectionService.class).getOrCreateSession();
+            return getMongoService().getOrCreateSession();
         } catch (IllegalStateException e) {
             throw new IllegalStateException(
                     "No active MongoDB transaction to take part in for key/value store: " + name, e);
