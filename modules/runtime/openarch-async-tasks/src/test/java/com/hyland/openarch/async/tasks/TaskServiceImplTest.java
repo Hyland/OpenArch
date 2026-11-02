@@ -72,7 +72,8 @@ class TaskServiceImplTest {
         runnersField.setAccessible(true);
         @SuppressWarnings("unchecked")
         var runners = (Map<String, TaskRunner<?>>) runnersField.get(service);
-        runners.put(DummyBatchTaskProcessor.DUMMY_TASK_NAME, new ThrowingTaskRunner<>());
+        TaskRunner<?> previous = runners.put(DummyBatchTaskProcessor.DUMMY_TASK_NAME, new ThrowingTaskRunner<>());
+        previous.stopRunner();
     }
 
     @AfterEach

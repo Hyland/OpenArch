@@ -17,21 +17,39 @@ package com.hyland.openarch.async.tasks.mem;
 
 import static java.util.concurrent.Executors.newSingleThreadExecutor;
 
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskRunner;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.Task;
 
 public class MemTaskRunner<T extends Task> implements TaskRunner<T> {
+
+    private static final Logger log = LoggerFactory.getLogger(MemTaskRunner.class);
+
+    private final TaskService taskService;
 
     protected ExecutorService threadQueue;
 
     private MemTaskQueue<T> queue;
 
+    public MemTaskRunner() {
+        taskService = null;
+    }
+
+    public MemTaskRunner(TaskService taskService) {
+        this.taskService = Objects.requireNonNull(taskService);
+    }
+
     @Override
     public void initTaskProcessor(TaskProcessor<T> processor) {
-        this.queue = new MemTaskQueue<>(processor);
+        this.queue = taskService == null ? new MemTaskQueue<>(processor) : new MemTaskQueue<>(processor, taskService);
         threadQueue = newSingleThreadExecutor();
         threadQueue.submit(queue);
         threadQueue.shutdown();
@@ -45,6 +63,20 @@ public class MemTaskRunner<T extends Task> implements TaskRunner<T> {
 
     @Override
     public void stopRunner() {
-        queue.stop();
+        if (queue != null) {
+            queue.stop();
+        }
+        if (threadQueue != null) {
+            try {
+                if (!threadQueue.awaitTermination(10, TimeUnit.SECONDS)) {
+                    threadQueue.shutdownNow();
+                    log.warn("Timed out waiting for memory task runner to stop");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                threadQueue.shutdownNow();
+                log.warn("Interrupted while stopping memory task runner", e);
+            }
+        }
     }
 }

@@ -13,7 +13,7 @@
     <provide interface="com.hyland.openarch.async.tasks.TaskService" />
   </service>
 
-  <implementation class="com.hyland.openarch.async.tasks.TaskServiceImpl" />
+  <implementation class="com.hyland.openarch.async.tasks.TaskServiceComponent" />
 
   <extension-point name="asyncTasks">
     <documentation>

@@ -55,6 +55,8 @@ public class MemTaskQueue<T extends Task> implements Runnable {
 
     private final TaskProcessor<T> processor;
 
+    private final TaskService taskService;
+
     protected volatile boolean stop;
 
     private boolean recordActivity;
@@ -63,6 +65,12 @@ public class MemTaskQueue<T extends Task> implements Runnable {
 
     public MemTaskQueue(TaskProcessor<T> processor) {
         this.processor = processor;
+        taskService = null;
+    }
+
+    public MemTaskQueue(TaskProcessor<T> processor, TaskService taskService) {
+        this.processor = Objects.requireNonNull(processor);
+        this.taskService = Objects.requireNonNull(taskService);
     }
 
     @Override
@@ -202,7 +210,7 @@ public class MemTaskQueue<T extends Task> implements Runnable {
         if (suppressed != null) {
             log.error("Error when processing the task {} after {} retries ", processor.getName(), retryCount);
             // Update the status of the task
-            var asyncTasksService = Framework.getService(TaskService.class);
+            var asyncTasksService = taskService == null ? Framework.getService(TaskService.class) : taskService;
             var status = asyncTasksService.getStatus(task.getTaskId());
             status.setState(COMPLETED);
             status.setErrorMessage(suppressed.getMessage());

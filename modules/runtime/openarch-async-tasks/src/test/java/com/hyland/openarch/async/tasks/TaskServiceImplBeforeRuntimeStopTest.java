@@ -29,7 +29,7 @@ import com.hyland.openarch.async.tasks.message.Task;
 
 /**
  * Plain unit test (no OpenArch runtime bootstrap) for the runner-shutdown fan-out in
- * {@link TaskServiceImpl#beforeRuntimeStop}.
+ * {@link TaskServiceImpl#close}.
  */
 class TaskServiceImplBeforeRuntimeStopTest {
 
@@ -56,7 +56,7 @@ class TaskServiceImplBeforeRuntimeStopTest {
         }
 
         long start = System.nanoTime();
-        service.beforeRuntimeStop(null);
+        service.close();
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
         assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
@@ -77,7 +77,7 @@ class TaskServiceImplBeforeRuntimeStopTest {
             runners.put("queue-" + i, new SlowTaskRunner(new CountDownLatch(0), stoppedCount));
         }
 
-        service.beforeRuntimeStop(null);
+        service.close();
 
         assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
     }

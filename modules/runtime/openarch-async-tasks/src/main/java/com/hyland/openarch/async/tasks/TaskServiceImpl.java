@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -52,8 +54,6 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
-import com.hyland.openarch.runtime.model.ComponentManager;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,7 +66,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-public class TaskServiceImpl extends DefaultComponent implements TaskService, ComponentManager.Listener {
+public class TaskServiceImpl implements TaskService, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(TaskServiceImpl.class);
 
@@ -118,15 +118,63 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
 
     private TaskRunnerDescriptor runnerDescriptor;
 
-    private final Map<String, TaskProcessorDescriptor> descriptors = new HashMap<>();
+    private final Map<String, Integer> batchSizes = new HashMap<>();
 
-    @Override
-    public void start() {
-        // Load the runner contribution
-        runnerDescriptor = getTasksRunnerContribution();
+    private final List<TaskProcessorConfiguration<?>> configuredProcessors;
 
-        // Load the contributions for the async tasks
-        getEnabledDescriptors().forEach(this::initTaskProcessor);
+    private final TaskRunnerFactory runnerFactory;
+
+    private final KeyValueService keyValueService;
+
+    private final Supplier<RepositoryManager> repositoryManager;
+
+    private final ClusterService clusterService;
+
+    private volatile boolean running;
+
+    public TaskServiceImpl() {
+        configuredProcessors = null;
+        runnerFactory = null;
+        keyValueService = null;
+        repositoryManager = null;
+        clusterService = null;
+    }
+
+    public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
+            KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService) {
+        configuredProcessors = List.copyOf(processors);
+        Set<String> names = new HashSet<>();
+        for (TaskProcessorConfiguration<?> processor : configuredProcessors) {
+            if (!names.add(processor.name())) {
+                throw new IllegalArgumentException("Duplicate async task: " + processor.name());
+            }
+        }
+        this.runnerFactory = Objects.requireNonNull(runnerFactory);
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.repositoryManager = Objects.requireNonNull(repositoryManager);
+        this.clusterService = clusterService;
+    }
+
+    public synchronized void start() {
+        if (running) {
+            return;
+        }
+        running = true;
+        try {
+            if (configuredProcessors == null) {
+                runnerDescriptor = getTasksRunnerContribution();
+                getEnabledDescriptors().forEach(this::initTaskProcessor);
+            } else {
+                configuredProcessors.forEach(this::initTaskProcessor);
+            }
+        } catch (RuntimeException | Error e) {
+            close();
+            throw e;
+        }
+    }
+
+    public boolean isRunning() {
+        return running;
     }
 
     private TaskRunnerDescriptor getTasksRunnerContribution() {
@@ -143,9 +191,12 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
      * time doesn't scale with the number of runners.
      */
     @Override
-    public void beforeRuntimeStop(ComponentManager mgr) {
+    public synchronized void close() {
+        running = false;
         List<Thread> stoppers = runners.entrySet().stream().map(this::startStopperThread).toList();
         joinAllWithDeadline(stoppers, System.currentTimeMillis() + STOP_RUNNERS_TIMEOUT_MS);
+        runners.clear();
+        batchSizes.clear();
     }
 
     /**
@@ -238,7 +289,8 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
         }
 
         // Check that the repository exists
-        RepositoryManager repoManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repoManager = configuredProcessors == null ? Framework.getService(RepositoryManager.class)
+                : repositoryManager.get();
         if (repoManager != null) {
             // It is possible to have a task triggered with a null repository because it's not related to documents
             if (repositoryName != null && repoManager.getRepository(repositoryName) == null) {
@@ -311,7 +363,14 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
         var runner = runnerDescriptor.createTaskRunner();
         runners.put(descriptor.getName(), runner);
         runner.initTaskProcessor((TaskProcessor) descriptor.createTaskProcessor());
-        descriptors.put(descriptor.getName(), descriptor);
+        batchSizes.put(descriptor.getName(), descriptor.getBatchSize());
+    }
+
+    private <T extends Task> void initTaskProcessor(TaskProcessorConfiguration<T> configuration) {
+        TaskRunner<T> runner = Objects.requireNonNull(runnerFactory.createRunner(this), "Task runner must not be null");
+        runners.put(configuration.name(), runner);
+        runner.initTaskProcessor(configuration.processor());
+        batchSizes.put(configuration.name(), configuration.batchSize());
     }
 
     // public for tests
@@ -388,7 +447,7 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     }
 
     private int getBatchSize(String action) {
-        return descriptors.get(action).getBatchSize();
+        return batchSizes.get(action);
     }
 
     private TaskStatus deserializeStatus(String serializedStatus) {
@@ -403,7 +462,9 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     }
 
     private KeyValueStore getKvStore() {
-        return Framework.getService(KeyValueService.class).getKeyValueStore(ASYNC_TASKS_KV_STORE_NAME);
+        KeyValueService service = configuredProcessors == null ? Framework.getService(KeyValueService.class)
+                : keyValueService;
+        return service.getKeyValueStore(ASYNC_TASKS_KV_STORE_NAME);
     }
 
     private String serializeStatus(TaskStatus status) {
@@ -498,9 +559,10 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     @Override
     public void addExtraInfoToTaskMessage(Task task) {
         if (task.getNodeId() == null && task instanceof AbstractTask abstractTask) {
-            var clusterService = Framework.getService(ClusterService.class);
-            if (clusterService != null) {
-                abstractTask.setNodeId(clusterService.getNodeId());
+            ClusterService service = configuredProcessors == null ? Framework.getService(ClusterService.class)
+                    : clusterService;
+            if (service != null) {
+                abstractTask.setNodeId(service.getNodeId());
             }
         }
     }
