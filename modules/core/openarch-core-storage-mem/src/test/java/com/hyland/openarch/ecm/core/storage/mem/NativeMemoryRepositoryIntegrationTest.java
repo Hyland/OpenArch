@@ -39,7 +39,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -86,16 +85,14 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeMemoryRepositoryIntegrationTest {
 
-    private final JtaActivator transactions = new JtaActivator();
-
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
-            NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
+            ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
 
     @ParameterizedTest
     @ValueSource(strings = { "memory", "local" })
@@ -153,20 +150,9 @@ class NativeMemoryRepositoryIntegrationTest {
     }
 
     @BeforeEach
-    void startExistingImperativeTransactionFacility() {
+    void assertRuntimeIsNotInitialized() {
         assertThat(Framework.isInitialized()).isFalse();
-        // Keep the existing manager/helper; only replace its legacy deployment-property source.
-        try (var legacyProperties = mockStatic(Framework.class)) {
-            legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            transactions.activate();
-        }
-    }
-
-    @AfterEach
-    void stopTransactionFacility() {
-        TransactionHelper.commitOrRollbackTransaction();
-        transactions.deactivate();
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test

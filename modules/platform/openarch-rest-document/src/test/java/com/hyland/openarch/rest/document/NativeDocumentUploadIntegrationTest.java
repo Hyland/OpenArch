@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -79,7 +78,7 @@ import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -87,22 +86,10 @@ import tools.jackson.databind.ObjectMapper;
 
 class NativeDocumentUploadIntegrationTest {
 
-    private final JtaActivator facility = new JtaActivator();
-
     @BeforeEach
-    void startExistingImperativeTransactionFacility() {
+    void assertRuntimeIsNotInitialized() {
         assertThat(Framework.isInitialized()).isFalse();
-        try (var legacy = mockStatic(Framework.class)) {
-            legacy.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            facility.activate();
-        }
-    }
-
-    @AfterEach
-    void stopTransactionFacility() {
-        TransactionHelper.commitOrRollbackTransaction();
-        facility.deactivate();
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
@@ -213,7 +200,8 @@ class NativeDocumentUploadIntegrationTest {
             List<String> ids = invocation.getArgument(0);
             return ids.stream().map(RepositoryPrincipalImpl::new).toList();
         });
-        return new ApplicationContextRunner().withUserConfiguration(NativeRepositoryTestConfiguration.class,
+        return new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                NativeRepositoryTestConfiguration.class,
                 Storage.class, DocumentMapper.class, DocumentManager.class, ACEMapper.class, ACLMapper.class,
                 ACLChangesHandler.class, UploadHandlerConfig.class, UploadHandlerCleaner.class, UploadServiceImpl.class)
                 .withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class,

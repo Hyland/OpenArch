@@ -28,7 +28,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -57,7 +56,7 @@ import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -65,22 +64,10 @@ import tools.jackson.databind.ObjectMapper;
 
 class NativeDocumentServicesTest {
 
-    private final JtaActivator facility = new JtaActivator();
-
     @BeforeEach
-    void startExistingImperativeTransactionFacility() {
+    void assertRuntimeIsNotInitialized() {
         assertThat(Framework.isInitialized()).isFalse();
-        try (var legacy = mockStatic(Framework.class)) {
-            legacy.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            facility.activate();
-        }
-    }
-
-    @AfterEach
-    void stopTransactionFacility() {
-        TransactionHelper.commitOrRollbackTransaction();
-        facility.deactivate();
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
@@ -93,7 +80,8 @@ class NativeDocumentServicesTest {
             viewed.add(context.getCoreSession().getRepositoryName() + ":" + context.getSourceDocument().getId()
                     + ":" + context.getPrincipal().getActingId());
         };
-        var runner = new ApplicationContextRunner().withUserConfiguration(NativeRepositoryTestConfiguration.class,
+        var runner = new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                NativeRepositoryTestConfiguration.class,
                 Assembly.class, DocumentMapper.class, DocumentManager.class)
                 .withBean(UserManager.class, () -> users)
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))

@@ -56,7 +56,7 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
@@ -64,24 +64,20 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeMongoDBRepositoryIntegrationTest {
 
-    private final JtaActivator transactions = new JtaActivator();
     private final List<String> databases = new ArrayList<>();
     private final String databasePrefix = "native_repo_" + UUID.randomUUID().toString().replace("-", "");
     private final String server = server();
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(RepositoryMongoDBAutoConfiguration.class))
-            .withUserConfiguration(NativeRepositoryTestConfiguration.class, MongoAssembly.class)
+            .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                    MongoAssembly.class)
             .withPropertyValues("nuxeo.mongodb.server=" + server);
 
     @BeforeEach
-    void startExistingImperativeTransactionFacility() {
+    void assertRuntimeIsNotInitialized() {
         assertThat(Framework.isInitialized()).isFalse();
-        try (var legacyProperties = mockStatic(Framework.class)) {
-            legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            transactions.activate();
-        }
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @AfterEach
@@ -89,7 +85,6 @@ class NativeMongoDBRepositoryIntegrationTest {
         try {
             TransactionHelper.commitOrRollbackTransaction();
         } finally {
-            transactions.deactivate();
             try (var client = MongoClients.create(server)) {
                 databases.forEach(name -> client.getDatabase(name).drop());
             }
