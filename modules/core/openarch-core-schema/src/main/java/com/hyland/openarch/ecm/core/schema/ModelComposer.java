@@ -24,9 +24,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.flipkart.zjsonpatch.CompatibilityFlags;
@@ -36,6 +40,7 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.RuntimeServiceException;
 
 import tools.jackson.core.JacksonException;
@@ -58,24 +63,52 @@ final class ModelComposer {
     }
 
     static SchemaManagerDTO compose(ContentModelDTO base, List<ModelDescriptor> contributions) {
+        List<ContentModelResource> resources = contributions.stream().map(contribution -> {
+            URL resource = contribution.resource == null ? null : contribution.resource.toURL();
+            if (resource == null) {
+                throw invalid(contribution.src, "resource not found");
+            }
+            return new ContentModelResource(String.valueOf(contribution.src), resource, contribution.patch);
+        }).toList();
+        return composeModel(base, resources, null);
+    }
+
+    static SchemaManagerDTO compose(ContentModelDTO base, Collection<ContentModelResource> contributions,
+            ObjectResolverService objectResolvers) {
+        Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
+        var ids = new HashSet<String>();
+        for (ContentModelResource contribution : contributions) {
+            if (!ids.add(contribution.id())) {
+                throw invalid(contribution.id(), "duplicate contribution id");
+            }
+        }
+        List<ContentModelResource> ordered = contributions.stream()
+                                                         .sorted(Comparator.comparingInt(ContentModelResource::order)
+                                                                           .thenComparing(ContentModelResource::id))
+                                                         .toList();
+        return composeModel(base, ordered, objectResolvers);
+    }
+
+    private static SchemaManagerDTO composeModel(ContentModelDTO base, List<ContentModelResource> contributions,
+            ObjectResolverService objectResolvers) {
         ObjectNode model = MAPPER.valueToTree(base);
-        for (ModelDescriptor contribution : contributions) {
-            if (!contribution.patch) {
-                merge(model, read(contribution), contribution.src);
+        for (ContentModelResource contribution : contributions) {
+            if (!contribution.patch()) {
+                merge(model, read(contribution), contribution.id());
             }
         }
         JsonNode patched = model;
-        for (ModelDescriptor contribution : contributions) {
-            if (contribution.patch) {
+        for (ContentModelResource contribution : contributions) {
+            if (contribution.patch()) {
                 JsonNode patch = read(contribution);
                 if (!patch.isArray()) {
-                    throw invalid(contribution.src, "a JSON Patch must be an array");
+                    throw invalid(contribution.id(), "a JSON Patch must be an array");
                 }
                 try {
                     patched = Jackson3JsonPatch.apply(patch, patched,
                             EnumSet.of(CompatibilityFlags.FORBID_REMOVE_MISSING_OBJECT));
                 } catch (JsonPatchApplicationException | IllegalArgumentException e) {
-                    throw new RuntimeServiceException("Cannot apply content-model patch " + contribution.src, e);
+                    throw new RuntimeServiceException("Cannot apply content-model patch " + contribution.id(), e);
                 }
             }
         }
@@ -90,21 +123,17 @@ final class ModelComposer {
             throw invalid(sources(contributions), "the composed model must retain SysContent");
         }
         try {
-            return new SchemaManagerDTO(dto, violations, false, true);
+            return new SchemaManagerDTO(dto, violations, false, true, objectResolvers);
         } catch (SchemaValidationException e) {
             throw new RuntimeServiceException("Invalid composed content model from " + sources(contributions), e);
         }
     }
 
-    private static JsonNode read(ModelDescriptor contribution) {
-        URL url = contribution.resource == null ? null : contribution.resource.toURL();
-        if (url == null) {
-            throw invalid(contribution.src, "resource not found");
-        }
-        try (InputStream stream = url.openStream()) {
+    private static JsonNode read(ContentModelResource contribution) {
+        try (InputStream stream = contribution.resource().openStream()) {
             return MAPPER.readTree(stream);
         } catch (IOException | JacksonException e) {
-            throw new RuntimeServiceException("Cannot read content-model resource " + contribution.src, e);
+            throw new RuntimeServiceException("Cannot read content-model resource " + contribution.id(), e);
         }
     }
 
@@ -136,8 +165,8 @@ final class ModelComposer {
         });
     }
 
-    private static String sources(List<ModelDescriptor> contributions) {
-        return contributions.stream().map(c -> c.src).toList().toString();
+    private static String sources(List<ContentModelResource> contributions) {
+        return contributions.stream().map(ContentModelResource::id).toList().toString();
     }
 
     private static RuntimeServiceException invalid(String source, String message) {

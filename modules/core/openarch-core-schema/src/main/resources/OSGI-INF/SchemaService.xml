@@ -10,7 +10,7 @@
     <provide interface="com.hyland.openarch.ecm.core.schema.TypeService" />
   </service>
 
-  <implementation class="com.hyland.openarch.ecm.core.schema.TypeServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.schema.TypeServiceComponent" />
 
   <extension-point name="model">
     <documentation>

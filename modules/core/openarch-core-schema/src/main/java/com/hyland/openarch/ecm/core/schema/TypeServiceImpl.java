@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
 import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
@@ -37,14 +37,15 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * The TypeService is the component dealing with registration of schemas and document types (and mixins).
  * <p>
  * The implementation is delegated to the SchemaManager.
  */
-public class TypeServiceImpl extends DefaultComponent
-        implements TypeService, Configurable<SchemaManager> {
+public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(TypeServiceImpl.class);
 
@@ -60,29 +61,58 @@ public class TypeServiceImpl extends DefaultComponent
 
     private final Map<String, SchemaManager> schemaManagers = new ConcurrentHashMap<>();
 
-    @Override
-    public int getApplicationStartedOrder() {
-        return -100;
+    private final Supplier<SchemaManagerBase> bootstrapModel;
+
+    private final Supplier<ConfigurationService> configurationServices;
+
+    private final ObjectResolverService objectResolvers;
+
+    /** Legacy construction path; native contexts supply model resources and service dependencies explicitly. */
+    public TypeServiceImpl() {
+        bootstrapModel = () -> {
+            ModelRegistry registry = Framework.getRuntime().getComponentManager()
+                                              .<ModelRegistry> getExtensionPointRegistry(COMPONENT_NAME, XP_MODEL)
+                                              .orElseThrow(() -> new IllegalStateException("No model registry"));
+            return ModelComposer.compose(ContentModelDTO.empty(), registry.getModels());
+        };
+        configurationServices = () -> Framework.getService(ConfigurationService.class);
+        objectResolvers = null;
+    }
+
+    public TypeServiceImpl(List<ContentModelResource> resources, ConfigurationService configurationService,
+            ObjectResolverService objectResolvers) {
+        List<ContentModelResource> modelResources = List.copyOf(resources);
+        Objects.requireNonNull(configurationService, "Configuration service must not be null");
+        this.objectResolvers = Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
+        bootstrapModel = () -> ModelComposer.compose(ContentModelDTO.empty(), modelResources, objectResolvers);
+        configurationServices = () -> configurationService;
     }
 
     @Override
+    public ConfigurationService getConfigurationService() {
+        return configurationServices.get();
+    }
+
     public void start() {
-        ModelRegistry modelReg = getExtensionPointRegistry(XP_MODEL);
-        defaultSchemaManager = ModelComposer.compose(ContentModelDTO.empty(), modelReg.getModels());
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        defaultSchemaManager = bootstrapModel.get();
+        ConfigurationService configService = getConfigurationService();
         if (configService != null) {
             configService.registerConfigurable(this);
         }
     }
 
-    @Override
     public void stop() {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        ConfigurationService configService = getConfigurationService();
         if (configService != null) {
             configService.unregisterConfigurable(this);
         }
         defaultSchemaManager = null;
         schemaManagers.clear();
+    }
+
+    @Override
+    public void close() {
+        stop();
     }
 
     @Override
@@ -120,8 +150,7 @@ public class TypeServiceImpl extends DefaultComponent
 
     @Override
     public ModelWithVersion getModelWithVersion(String repositoryName) {
-        ConfigurationWithVersion snapshot = Framework.getService(ConfigurationService.class)
-                                                    .readConfigurationForUpdate(repositoryName, this);
+        ConfigurationWithVersion snapshot = getConfigurationService().readConfigurationForUpdate(repositoryName, this);
         // shape violations are not reported here: this is a read of already-persisted configuration, and the caller
         // validates the update it computes from it
         ContentModelDTO model = ModelMapCodec.read(snapshot.config(), new ArrayList<>());
@@ -162,7 +191,8 @@ public class TypeServiceImpl extends DefaultComponent
             log.warn("Content model for repository {} is stored in the legacy shape; "
                     + "it will be rewritten in the current shape the next time the model is updated", repositoryName);
         }
-        return new SchemaManagerDTO(model, violations, false);
+        return objectResolvers == null ? new SchemaManagerDTO(model, violations, false)
+                : new SchemaManagerDTO(model, violations, false, objectResolvers);
     }
 
     /**
@@ -173,7 +203,9 @@ public class TypeServiceImpl extends DefaultComponent
      * the time it gets here, and the rebuilt one is validated again on construction.
      */
     private SchemaManager withCoreSystemDefinitions(SchemaManager schemaManager) {
-        return new SchemaManagerDTO(withCoreSystemDefinitions(schemaManager.toContentModel()), new ArrayList<>(), false);
+        ContentModelDTO model = withCoreSystemDefinitions(schemaManager.toContentModel());
+        return objectResolvers == null ? new SchemaManagerDTO(model, new ArrayList<>(), false)
+                : new SchemaManagerDTO(model, new ArrayList<>(), false, objectResolvers);
     }
 
     /**

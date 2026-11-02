@@ -1,0 +1,142 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.schema;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
+import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
+import com.hyland.openarch.runtime.api.Framework;
+
+class SchemaAutoConfigurationTest {
+
+    @TempDir
+    Path directory;
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(ConfigurationPersistenceAutoConfiguration.class, SchemaAutoConfiguration.class));
+
+    @Test
+    void preservesOriginsAndOrdersPatchesBeforeStartingTheService() throws Exception {
+        var firstDirectory = Files.createDirectory(directory.resolve("first-module"));
+        var secondDirectory = Files.createDirectory(directory.resolve("second-module"));
+        var first = resource(firstDirectory.resolve("shared.json"), """
+                {"primaryTypes":{"SysContent":{}},"mixinTypes":{"First":{}}}
+                """, "first-module", false, 0);
+        var second = resource(secondDirectory.resolve("shared.json"), """
+                {"mixinTypes":{"Second":{}}}
+                """, "second-module", false, 0);
+        var patch = resource(directory.resolve("add.json"), """
+                [{"op":"add","path":"/mixinTypes/Patched","value":{}}]
+                """, "add-marker", true, 10);
+        var verifyPatch = resource(directory.resolve("verify.json"), """
+                [{"op":"test","path":"/mixinTypes/Patched","value":{}}]
+                """, "verify-marker", true, 20);
+        var service = new AtomicReference<TypeServiceImpl>();
+        runner.withBean("verifyPatch", ContentModelResource.class, () -> verifyPatch)
+              .withBean("secondModule", ContentModelResource.class, () -> second)
+              .withBean("addPatch", ContentModelResource.class, () -> patch)
+              .withBean("firstModule", ContentModelResource.class, () -> first)
+              .run(context -> {
+                  assertThat(context).hasNotFailed().hasSingleBean(TypeService.class);
+                  service.set(context.getBean(TypeServiceImpl.class));
+                  var manager = service.get().getDefaultSchemaManager();
+                  assertThat(manager.getMixin("First")).isNotNull();
+                  assertThat(manager.getMixin("Second")).isNotNull();
+                  assertThat(manager.getMixin("Patched")).isNotNull();
+                  service.get().setSchemaManager("repository", manager);
+                  assertThat(service.get().getModelWithVersion("repository").model())
+                          .isEqualTo(service.get().getSchemaManager("repository").toContentModel());
+                  assertThat(Framework.isInitialized()).isFalse();
+              });
+        assertThat(service.get().getDefaultSchemaManager()).isNull();
+    }
+
+    @Test
+    void suppliesResolverFactoriesThroughTheSameContext() throws Exception {
+        var model = resource(directory.resolve("model.json"), """
+                {"types":{"color":{"extends":"string",
+                  "constraints":{"resolver":{"name":"colors","mode":"PRIMARY"}}}},
+                 "primaryTypes":{"SysContent":{}}}
+                """, "model", false, 0);
+        runner.withBean(ContentModelResource.class, () -> model)
+              .withBean(ObjectResolverFactory.class, () -> new ObjectResolverFactory("colors", TestingColorResolver::new))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  var service = context.getBean(TypeService.class);
+                  var manager = service.getDefaultSchemaManager();
+                  assertThat(manager.getType("color").getObjectResolver().validate("RED")).isTrue();
+                  service.setSchemaManager("repository", manager);
+                  assertThat(service.getSchemaManager("repository").getType("color")
+                                    .getObjectResolver().validate("VIOLET")).isFalse();
+                  assertThat(Framework.isInitialized()).isFalse();
+              });
+    }
+
+    @Test
+    void rejectsDuplicateContributionIdentities() throws Exception {
+        var root = resource(directory.resolve("root.json"), """
+                {"primaryTypes":{"SysContent":{}}}
+                """, "duplicate", false, 0);
+        runner.withBean("first", ContentModelResource.class, () -> root)
+              .withBean("second", ContentModelResource.class, () -> root).run(context -> {
+                  assertThat(context).hasFailed();
+                  assertThat(context.getStartupFailure()).hasStackTraceContaining("duplicate contribution id");
+              });
+    }
+
+    @Test
+    void rejectsMissingBootstrapResourcesInsteadOfCreatingAnEmptyModel() {
+        runner.run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("the composed model must retain SysContent");
+        });
+    }
+
+    @Test
+    void resolverCatalogRejectsDuplicatesAndCreatesIndependentConfiguredInstances() {
+        var factory = new ObjectResolverFactory("colors", TestingColorResolver::new);
+        assertThrows(IllegalArgumentException.class, () -> new DefaultObjectResolverService(List.of(factory, factory)));
+        var service = new DefaultObjectResolverService(List.of(factory));
+        var parameters = Map.of("mode", "PRIMARY");
+        var first = service.getResolver("colors", parameters);
+        var second = service.getResolver("colors", parameters);
+        assertThat(first).isNotSameAs(second);
+        assertThat(parameters).doesNotContainKey("name");
+        assertThat(service.getResolver("missing", Map.of())).isNull();
+        assertThat(service.getResolver(null, Map.of())).isNull();
+    }
+
+    private ContentModelResource resource(Path path, String content, String id, boolean patch, int order)
+            throws Exception {
+        return new ContentModelResource(id, Files.writeString(path, content).toUri().toURL(), patch, order);
+    }
+}
