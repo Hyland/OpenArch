@@ -25,6 +25,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
@@ -42,7 +43,7 @@ public record DBSRepositoryServices(TypeService types, SecurityService security,
         ClusterService cluster, EventService events, Supplier<TaskService> taskService,
         Supplier<CoreSessionService> coreSessions, Supplier<DocumentEventRaiserService> eventRaisers,
         Supplier<DocumentEventSenderService> documentEvents, Supplier<PubSubService> pubSub, MetricRegistry metrics,
-        boolean deltasDisabled, long queryLogMinDurationNanos, TaskBuffer bufferedTasks) {
+        boolean deltasDisabled, long queryLogMinDurationNanos, RetentionAccessPolicy retention, TaskBuffer bufferedTasks) {
 
     public DBSRepositoryServices {
         Objects.requireNonNull(types);
@@ -59,6 +60,7 @@ public record DBSRepositoryServices(TypeService types, SecurityService security,
         Objects.requireNonNull(documentEvents);
         Objects.requireNonNull(pubSub);
         Objects.requireNonNull(metrics);
+        Objects.requireNonNull(retention);
         Objects.requireNonNull(bufferedTasks);
     }
 

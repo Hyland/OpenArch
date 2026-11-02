@@ -20,8 +20,11 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.config.RetentionAccessPolicyAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcher;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher;
@@ -30,6 +33,7 @@ import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 
 @AutoConfiguration
+@Import(RetentionAccessPolicyAutoConfiguration.class)
 public class DocumentBlobServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
@@ -37,14 +41,15 @@ public class DocumentBlobServiceAutoConfiguration {
     static class DefaultDocumentBlobConfiguration {
         @Bean
         @ConditionalOnMissingBean(BlobDispatcher.class)
-        DefaultBlobDispatcher blobDispatcher(BlobService blobs, RepositoryManager repositories) {
-            return new DefaultBlobDispatcher(blobs, repositories);
+        DefaultBlobDispatcher blobDispatcher(BlobService blobs, RepositoryManager repositories,
+                RetentionAccessPolicy retention) {
+            return new DefaultBlobDispatcher(blobs, repositories, retention);
         }
 
         @Bean(initMethod = "start", destroyMethod = "stop")
         DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
-                ObjectProvider<RepositoryService> repositories) {
-            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject);
+                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention) {
+            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention);
         }
     }
 }

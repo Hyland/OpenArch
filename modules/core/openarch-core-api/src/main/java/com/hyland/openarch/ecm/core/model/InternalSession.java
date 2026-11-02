@@ -28,6 +28,7 @@ import com.hyland.openarch.ecm.core.api.ScrollResult;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
 import com.hyland.openarch.ecm.core.api.lock.LockManager;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
@@ -241,9 +242,8 @@ public interface InternalSession {
             return true;
         }
         Objects.requireNonNull(principal);
-        boolean governanceMode = !Framework.isBooleanPropertyTrue(PROP_RETENTION_COMPLIANCE_MODE_ENABLED);
-        boolean recordCleaner = principal.isMemberOf(SecurityConstants.RECORDS_CLEANER_GROUP);
-        return governanceMode && recordCleaner;
+        boolean compliance = Framework.isBooleanPropertyTrue(PROP_RETENTION_COMPLIANCE_MODE_ENABLED);
+        return new RetentionAccessPolicy(false, compliance).canDeleteUndeletable(principal);
     }
 
     List<String> getDirtyBinariesPaths(String id);

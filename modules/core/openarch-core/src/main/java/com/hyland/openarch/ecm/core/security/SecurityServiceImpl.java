@@ -40,6 +40,7 @@ import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
@@ -90,6 +91,11 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
 
     public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
             TypeService types, Supplier<TaskService> tasks) {
+        this(permissions, configurations, types, tasks, RetentionAccessPolicy.DEFAULT);
+    }
+
+    public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
+            TypeService types, Supplier<TaskService> tasks, RetentionAccessPolicy retention) {
         var definitions = new LinkedHashMap<String, PermissionConfiguration>();
         for (PermissionConfiguration permission : permissions) {
             if (definitions.putIfAbsent(permission.name(), permission) != null) {
@@ -97,7 +103,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
             }
         }
         configuredPermissions = Collections.unmodifiableMap(definitions);
-        services = new SecurityPolicyServices(this, types, configurations, tasks);
+        services = new SecurityPolicyServices(this, types, configurations, tasks, retention);
     }
 
     public synchronized void start() {

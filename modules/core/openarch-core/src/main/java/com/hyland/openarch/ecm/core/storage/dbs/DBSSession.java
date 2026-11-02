@@ -230,6 +230,11 @@ public class DBSSession implements InternalSession {
         return services == null ? Framework.getService(SecurityService.class) : services.security();
     }
 
+    private boolean canDeleteUndeletable(RepositoryPrincipal principal) {
+        return services == null ? InternalSession.canDeleteUndeletable(principal)
+                : services.retention().canDeleteUndeletable(principal);
+    }
+
     CoreSession getSystemSession() {
         return services == null ? CoreInstance.getCoreSessionSystem(repository.getName())
                 : services.coreSessions().get().createCoreSession(repository.getName(), new SystemPrincipal());
@@ -955,7 +960,7 @@ public class DBSSession implements InternalSession {
 
         // if a subdocument is under retention / hold, removal fails
         if (!undeletableIds.isEmpty()) {
-            if (!InternalSession.canDeleteUndeletable(principal)) {
+            if (!canDeleteUndeletable(principal)) {
                 if (undeletableIds.contains(rootId)) {
                     throw new DocumentSecurityException(CANNOT_REMOVE_UNDER_RETENTION.formatted(rootId));
                 } else {
@@ -1019,7 +1024,7 @@ public class DBSSession implements InternalSession {
         }
 
         DBSDocumentState docState = transaction.getStateForUpdate(id);
-        if (!InternalSession.canDeleteUndeletable(principal)) {
+        if (!canDeleteUndeletable(principal)) {
             Instant retainUntil = (Instant) docState.get(SYSGOV_RETAIN_UNTIL);
             if (retainUntil != null && Instant.now().isBefore(retainUntil)) {
                 throw new DocumentSecurityException(CANNOT_REMOVE_UNDER_RETENTION.formatted(id));

@@ -25,7 +25,6 @@ import java.util.Set;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.RetentionSecurityPolicyConfig;
@@ -91,7 +90,7 @@ public class RetentionSecurityPolicy extends AbstractSecurityPolicy {
     public boolean hasPermission(InternalDocument doc, RepositoryPrincipal principal, Set<String> principals,
                                  String permission, Set<String> permissions) {
         // a document cannot be deleted if under retention or legal hold
-        return !doc.isUnderRetentionOrLegalHold() || InternalSession.canDeleteUndeletable(principal);
+        return !doc.isUnderRetentionOrLegalHold() || canDeleteUndeletable(principal);
     }
 
     @Override

@@ -32,6 +32,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
+import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
@@ -151,6 +152,11 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
 
     private SecurityService getSecurityService() {
         return services == null ? Framework.getService(SecurityService.class) : services.security();
+    }
+
+    protected boolean canDeleteUndeletable(RepositoryPrincipal principal) {
+        return services == null ? InternalSession.canDeleteUndeletable(principal)
+                : services.retention().canDeleteUndeletable(principal);
     }
 
     protected ConfigurationService getPolicyConfigurationService() {

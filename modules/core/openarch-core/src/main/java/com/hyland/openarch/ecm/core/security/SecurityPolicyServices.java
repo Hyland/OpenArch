@@ -21,15 +21,22 @@ import java.util.function.Supplier;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 
 /** Context-owned dependencies shared by dynamically constructed repository policies. */
 public record SecurityPolicyServices(SecurityService security, TypeService types, ConfigurationService configurations,
-        Supplier<TaskService> tasks) {
+        Supplier<TaskService> tasks, RetentionAccessPolicy retention) {
 
     public SecurityPolicyServices {
         Objects.requireNonNull(security);
         Objects.requireNonNull(types);
         Objects.requireNonNull(configurations);
         Objects.requireNonNull(tasks);
+        Objects.requireNonNull(retention);
+    }
+
+    public SecurityPolicyServices(SecurityService security, TypeService types, ConfigurationService configurations,
+            Supplier<TaskService> tasks) {
+        this(security, types, configurations, tasks, RetentionAccessPolicy.DEFAULT);
     }
 }

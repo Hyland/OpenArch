@@ -39,6 +39,7 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcher.BlobDispatch;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
@@ -85,17 +86,26 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     private final Supplier<RepositoryService> repositories;
 
+    private final RetentionAccessPolicy retention;
+
     public DocumentBlobServiceImpl() {
         blobService = null;
         configuredDispatcher = null;
         repositories = null;
+        retention = null;
     }
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories) {
+        this(blobService, dispatcher, repositories, RetentionAccessPolicy.DEFAULT);
+    }
+
+    public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
         this.blobService = Objects.requireNonNull(blobService);
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
+        this.retention = Objects.requireNonNull(retention);
     }
 
     public void start() {
@@ -183,7 +193,10 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     public String writeBlob(Blob blob, InternalDocument doc, String xpath) throws IOException {
         if (blob == null) {
             if (SYSFILE_BLOB.equals(xpath) && doc.isUnderRetentionOrLegalHold()) {
-                if (!InternalSession.canDeleteUndeletable(RepositoryPrincipal.getCurrent())) {
+                RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
+                boolean allowed = retention == null ? InternalSession.canDeleteUndeletable(principal)
+                        : retention.canDeleteUndeletable(principal);
+                if (!allowed) {
                     throw new DocumentSecurityException(
                             "Cannot delete blob FROM SysContent " + doc.getId() + ", it is under retention / hold");
                 }

@@ -36,21 +36,26 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.config.RetentionAccessPolicyAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.security.PermissionConfiguration;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.SecurityServiceImpl;
 
 @AutoConfiguration
+@Import(RetentionAccessPolicyAutoConfiguration.class)
 public class SecurityServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(SecurityService.class)
     public SecurityServiceImpl securityService(ObjectProvider<PermissionConfiguration> permissions,
-            ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks) {
+            ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,
+            RetentionAccessPolicy retention) {
         var overrides = new LinkedHashMap<String, PermissionConfiguration>();
         permissions.orderedStream().forEach(permission -> {
             if (overrides.putIfAbsent(permission.name(), permission) != null) {
@@ -64,6 +69,6 @@ public class SecurityServiceAutoConfiguration {
         definitions.put(READ_WRITE, new PermissionConfiguration(READ_WRITE, List.of(CREATE_CHILD, CREATE_VERSION,
                 DELETE, DELETE_CHILD, READ, READ_VERSION, WRITE, WRITE_VERSION)));
         definitions.putAll(overrides);
-        return new SecurityServiceImpl(definitions.values(), configurations, types, tasks::getObject);
+        return new SecurityServiceImpl(definitions.values(), configurations, types, tasks::getObject, retention);
     }
 }

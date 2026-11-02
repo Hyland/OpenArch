@@ -46,6 +46,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
@@ -166,14 +167,23 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
 
     private final RepositoryManager repositoryManager;
 
+    private final RetentionAccessPolicy retention;
+
     public DefaultBlobDispatcher() {
         blobService = null;
         repositoryManager = null;
+        retention = null;
     }
 
     public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager) {
+        this(blobService, repositoryManager, RetentionAccessPolicy.DEFAULT);
+    }
+
+    public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager,
+            RetentionAccessPolicy retention) {
         this.blobService = Objects.requireNonNull(blobService);
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
+        this.retention = Objects.requireNonNull(retention);
     }
 
     @Override
@@ -506,7 +516,10 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
 
     protected void checkBlobCanBeDeleted(InternalDocument doc, String xpath) {
         if (SYSFILE_BLOB.equals(xpath) && doc.isUnderRetentionOrLegalHold()) {
-            if (!InternalSession.canDeleteUndeletable(RepositoryPrincipal.getCurrent())) {
+            RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
+            boolean allowed = retention == null ? InternalSession.canDeleteUndeletable(principal)
+                    : retention.canDeleteUndeletable(principal);
+            if (!allowed) {
                 throw new DocumentSecurityException(
                         "Cannot remove main blob FROM SysContent " + doc.getId() + ", it is under retention / hold");
             }

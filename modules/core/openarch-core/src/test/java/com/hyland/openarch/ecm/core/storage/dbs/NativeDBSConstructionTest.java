@@ -38,6 +38,7 @@ import com.hyland.openarch.async.tasks.message.DocumentTask;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
@@ -111,7 +112,7 @@ class NativeDBSConstructionTest {
                 mock(DocumentValidationService.class), mock(RepositoryManager.class), mock(ClusterService.class),
                 mock(EventService.class), () -> tasks, () -> mock(CoreSessionService.class),
                 () -> mock(DocumentEventRaiserService.class), () -> mock(DocumentEventSenderService.class),
-                () -> pubSub, new MetricRegistry(), false, -1,
+                () -> pubSub, new MetricRegistry(), false, -1, RetentionAccessPolicy.DEFAULT,
                 new DBSRepositoryServices.TaskBuffer());
 
         Fixture() {

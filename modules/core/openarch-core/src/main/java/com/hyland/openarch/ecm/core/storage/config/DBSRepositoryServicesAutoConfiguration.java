@@ -21,11 +21,14 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.config.RetentionAccessPolicyAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
@@ -40,6 +43,7 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
 
 @AutoConfiguration
+@Import(RetentionAccessPolicyAutoConfiguration.class)
 @EnableConfigurationProperties(DBSQueryProperties.class)
 public class DBSRepositoryServicesAutoConfiguration {
 
@@ -50,10 +54,10 @@ public class DBSRepositoryServicesAutoConfiguration {
             RepositoryManager repositories, ClusterService cluster, EventService events, ObjectProvider<TaskService> tasks,
             ObjectProvider<CoreSessionService> sessions, ObjectProvider<DocumentEventRaiserService> raisers,
             ObjectProvider<DocumentEventSenderService> documentEvents, ObjectProvider<PubSubService> pubSub,
-            MetricRegistry metrics, DBSQueryProperties query,
+            MetricRegistry metrics, DBSQueryProperties query, RetentionAccessPolicy retention,
             @Value("${com.hyland.openarch.core.delta.disabled:false}") boolean deltasDisabled) {
         return new DBSRepositoryServices(types, security, blobs, enrichment, validation, repositories, cluster, events,
                 tasks::getObject, sessions::getObject, raisers::getObject, documentEvents::getObject, pubSub::getObject,
-                metrics, deltasDisabled, query.logMinDurationNanos(), new DBSRepositoryServices.TaskBuffer());
+                metrics, deltasDisabled, query.logMinDurationNanos(), retention, new DBSRepositoryServices.TaskBuffer());
     }
 }
