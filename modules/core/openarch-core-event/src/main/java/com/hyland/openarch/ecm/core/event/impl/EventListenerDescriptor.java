@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.event.impl;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -79,6 +80,32 @@ public class EventListenerDescriptor {
     protected EventListener inLineListener;
 
     protected PostCommitEventListener postCommitEventListener;
+
+    public EventListenerDescriptor() {
+    }
+
+    public EventListenerDescriptor(String name, int priority, Set<String> events, EventListener listener) {
+        this(name, priority, events);
+        inLineListener = Objects.requireNonNull(listener);
+    }
+
+    public EventListenerDescriptor(String name, int priority, Set<String> events, PostCommitEventListener listener,
+            Integer retryCount, Integer transactionTimeout, boolean singleThreaded) {
+        this(name, priority, events);
+        postCommitEventListener = Objects.requireNonNull(listener);
+        this.retryCount = retryCount;
+        transactionTimeOut = transactionTimeout;
+        this.singleThreaded = singleThreaded;
+    }
+
+    private EventListenerDescriptor(String name, int priority, Set<String> events) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Event listener name must be nonblank");
+        }
+        this.name = name;
+        this.priority = priority;
+        this.events = events == null ? null : Set.copyOf(events);
+    }
 
     public int getPriority() {
         return priority == null ? 0 : priority.intValue();

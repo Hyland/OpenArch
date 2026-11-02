@@ -58,6 +58,6 @@
       The default is 1.
     </documentation>
     <object class="com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor" />
-    <registry class="com.hyland.openarch.ecm.core.event.impl.EventListenerList" />
+    <registry class="com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry" />
   </extension-point>
 </component>

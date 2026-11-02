@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventBundleImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
 import com.hyland.openarch.runtime.api.Framework;
@@ -127,7 +128,7 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
     }
 
     public void init() {
-        listenerDescriptors = getRegistry(EVENT_LISTENER_XP);
+        listenerDescriptors = this.<EventListenerRegistry> getRegistry(EVENT_LISTENER_XP).getListeners();
     }
 
     public void shutdown(long timeoutMillis) throws InterruptedException {
@@ -276,7 +277,7 @@ public class EventServiceImpl extends DefaultComponent implements EventService, 
 
     @Override
     public EventListenerDescriptor getEventListener(String name) {
-        return (EventListenerDescriptor) listenerDescriptors.getContribution(name).orElse(null);
+        return listenerDescriptors.getContribution(name).orElse(null);
     }
 
     // methods for monitoring

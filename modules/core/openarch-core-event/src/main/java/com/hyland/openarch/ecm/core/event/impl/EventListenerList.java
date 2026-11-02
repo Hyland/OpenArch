@@ -17,28 +17,26 @@
 package com.hyland.openarch.ecm.core.event.impl;
 
 import java.util.Collections;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.common.xmap.Context;
-import com.hyland.openarch.common.xmap.XAnnotatedObject;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
-import com.hyland.openarch.runtime.RuntimeMessage;
-import com.hyland.openarch.runtime.RuntimeMessage.Level;
-import com.hyland.openarch.runtime.RuntimeMessage.Source;
-import com.hyland.openarch.runtime.api.Framework;
-import org.w3c.dom.Element;
 
 /**
  * Utility class used to manage event listeners descriptors.
  *
  * @author Thierry Delprat
  */
-public class EventListenerList extends MapRegistry {
+public class EventListenerList {
 
     private static final Logger log = LogManager.getLogger(EventListenerList.class);
 
@@ -53,43 +51,38 @@ public class EventListenerList extends MapRegistry {
 
     protected final List<EventListenerDescriptor> syncPostCommitListenersDescriptors = new CopyOnWriteArrayList<>();
 
-    @Override
-    public void initialize() {
-        super.initialize();
-        this.initCache();
+    private Map<String, EventListenerDescriptor> contributions = Map.of();
+
+    private final Set<String> disabled = ConcurrentHashMap.newKeySet();
+
+    public EventListenerList() {
     }
 
-    @Override
-    protected String computeId(Context ctx, XAnnotatedObject xObject, Element element) {
-        String id = ((EventListenerDescriptor) xObject.newInstance(ctx, element)).getName();
-        if (id == null) {
-            // prevent NPE on map key
-            id = "null";
-        }
-        return id;
+    public EventListenerList(Collection<EventListenerDescriptor> descriptors) {
+        setDefinitions(descriptors, Set.of());
     }
 
-    @Override
-    @SuppressWarnings("unchecked")
-    protected <T> T doRegister(Context ctx, XAnnotatedObject xObject, Element element, String extensionId) {
-        EventListenerDescriptor desc = super.doRegister(ctx, xObject, element, extensionId);
-        if (desc != null) {
-            try {
-                desc.initListener(ctx);
-            } catch (RuntimeException e) {
-                String msg = String.format(
-                        "Failed to register event listener in component '%s': error initializing event listener '%s' (%s)",
-                        extensionId, desc.getName(), e.toString());
-                Framework.getRuntime()
-                         .getMessageHandler()
-                         .addMessage(new RuntimeMessage(Level.ERROR, msg, Source.EXTENSION, extensionId));
+    void setDefinitions(Collection<EventListenerDescriptor> descriptors, Set<String> disabledNames) {
+        var definitions = new LinkedHashMap<String, EventListenerDescriptor>();
+        for (EventListenerDescriptor descriptor : descriptors) {
+            String name = descriptor.getName();
+            if (definitions.putIfAbsent(name == null ? "null" : name, descriptor) != null) {
+                throw new IllegalArgumentException("Duplicate event listener: " + name);
             }
         }
-        return (T) desc;
+        contributions = Collections.unmodifiableMap(definitions);
+        disabled.clear();
+        disabled.addAll(disabledNames);
+        initCache();
+    }
+
+    public Optional<EventListenerDescriptor> getContribution(String name) {
+        String key = name == null ? "null" : name;
+        return disabled.contains(key) ? Optional.empty() : Optional.ofNullable(contributions.get(key));
     }
 
     public void setListenerEnabledFlag(String listenerName, boolean enabled) {
-        EventListenerDescriptor desc = (EventListenerDescriptor) contributions.get(listenerName);
+        EventListenerDescriptor desc = contributions.get(listenerName);
         if (desc == null) {
             return;
         }
@@ -117,7 +110,11 @@ public class EventListenerList extends MapRegistry {
     protected void initCache() {
         inlineListenersDescriptors.clear();
         syncPostCommitListenersDescriptors.clear();
-        this.<EventListenerDescriptor> getContributionValues().forEach(this::updateOnAdd);
+        contributions.forEach((name, descriptor) -> {
+            if (!disabled.contains(name)) {
+                updateOnAdd(descriptor);
+            }
+        });
         programmaticDescriptors.forEach(this::updateOnAdd);
     }
 
@@ -158,12 +155,10 @@ public class EventListenerList extends MapRegistry {
     }
 
     public List<EventListenerDescriptor> getInlineListenersDescriptors() {
-        checkInitialized();
         return Collections.unmodifiableList(inlineListenersDescriptors);
     }
 
     public List<EventListenerDescriptor> getSyncPostCommitListenersDescriptors() {
-        checkInitialized();
         return Collections.unmodifiableList(syncPostCommitListenersDescriptors);
     }
 
