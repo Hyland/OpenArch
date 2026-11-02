@@ -76,6 +76,19 @@ public class TransientStoreConfig {
         this.name = name;
     }
 
+    public TransientStoreConfig(String name, String path, Integer targetMaxSizeMB, Integer absoluteMaxSizeMB,
+            Integer firstLevelTTL, Integer secondLevelTTL, Map<String, String> properties) {
+        this.name = name;
+        this.path = path;
+        this.targetMaxSizeMB = targetMaxSizeMB;
+        this.absoluteMaxSizeMB = absoluteMaxSizeMB;
+        this.firstLevelTTL = firstLevelTTL;
+        this.secondLevelTTL = secondLevelTTL;
+        if (properties != null) {
+            this.properties.putAll(properties);
+        }
+    }
+
     /**
      * Copy constructor.
      *

@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.apache.commons.codec.binary.Base64;
@@ -58,6 +59,16 @@ public abstract class AbstractTransientStore implements TransientStoreProvider {
 
     protected File cacheDir;
 
+    private final Path dataRoot;
+
+    protected AbstractTransientStore() {
+        dataRoot = null;
+    }
+
+    protected AbstractTransientStore(Path dataRoot) {
+        this.dataRoot = Objects.requireNonNull(dataRoot).toAbsolutePath().normalize();
+    }
+
     @Override
     public void init(TransientStoreConfig config) {
         this.config = config;
@@ -69,6 +80,24 @@ public abstract class AbstractTransientStore implements TransientStoreProvider {
     private File getDataDir(TransientStoreConfig config) {
         String dataDirPath = config.getDataDir();
         if (StringUtils.isBlank(dataDirPath)) {
+            if (dataRoot != null) {
+                try {
+                    Path name = Path.of(config.getName());
+                    if (name.isAbsolute() || name.getNameCount() != 1 || name.toString().isEmpty()
+                            || ".".equals(name.toString()) || "..".equals(name.toString())) {
+                        throw new RepositoryException("Invalid transient store name: " + config.getName());
+                    }
+                    Path home = dataRoot.resolve("transientstores").toFile().getCanonicalFile().toPath();
+                    Path expected = home.resolve(name);
+                    Path store = expected.toFile().getCanonicalFile().toPath();
+                    if (!store.equals(expected)) {
+                        throw new RepositoryException("Invalid transient store name: " + config.getName());
+                    }
+                    return store.toFile();
+                } catch (IOException e) {
+                    throw new RepositoryException("Cannot resolve transient store directory: " + config.getName(), e);
+                }
+            }
             File transienStoreHome = new File(Environment.getDefault().getData(), "transientstores");
             return new File(transienStoreHome, config.getName());
         } else {

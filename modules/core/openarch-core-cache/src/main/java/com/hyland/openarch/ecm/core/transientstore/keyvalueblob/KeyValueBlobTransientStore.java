@@ -168,6 +168,20 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
 
     protected ObjectMapper mapper;
 
+    private final KeyValueService keyValueService;
+
+    private final BlobService blobService;
+
+    public KeyValueBlobTransientStore() {
+        keyValueService = null;
+        blobService = null;
+    }
+
+    public KeyValueBlobTransientStore(KeyValueService keyValueService, BlobService blobService) {
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.blobService = Objects.requireNonNull(blobService);
+    }
+
     // ---------- TransientStoreProvider ----------
 
     @Override
@@ -192,12 +206,13 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
     }
 
     protected KeyValueStore getKeyValueStore() {
-        return Framework.getService(KeyValueService.class).getKeyValueStore(keyValueStoreName);
+        KeyValueService service = keyValueService == null ? Framework.getService(KeyValueService.class) : keyValueService;
+        return service.getKeyValueStore(keyValueStoreName);
     }
 
     public BlobProvider getBlobProvider() {
-        BlobProvider blobProvider = Framework.getService(BlobService.class)
-                                             .getBlobProviderWithNamespace(blobProviderId, defaultBlobProviderId);
+        BlobService service = blobService == null ? Framework.getService(BlobService.class) : blobService;
+        BlobProvider blobProvider = service.getBlobProviderWithNamespace(blobProviderId, defaultBlobProviderId);
         if (blobProvider == null) {
             throw new RepositoryException("No blob provider with id '%s'".formatted(blobProviderId));
         }
