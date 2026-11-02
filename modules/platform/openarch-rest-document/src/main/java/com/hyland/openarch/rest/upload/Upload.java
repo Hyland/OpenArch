@@ -25,6 +25,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -73,6 +75,9 @@ public class Upload {
     private final TransientStore transientStore;
 
     @JsonIgnore
+    private final Path temporaryDirectory;
+
+    @JsonIgnore
     private volatile ChunkInfo chunkInfo; // NOSONAR (ChunkInfo is immutable, so volatile is enough to publish it)
 
     private final Map<String, Object> properties;
@@ -104,9 +109,15 @@ public class Upload {
      * @param properties     additional properties associated to this upload
      */
     public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties) {
+        this(id, transientStore, chunkInfo, properties, null);
+    }
+
+    public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties,
+            Path temporaryDirectory) {
         this.id = id;
         this.user = (String) transientStore.getParameter(id, UploadHandler.USER_PARAM_NAME);
         this.transientStore = transientStore;
+        this.temporaryDirectory = temporaryDirectory;
         this.chunkInfo = chunkInfo;
         this.properties = new HashMap<>();
         if (properties != null) {
@@ -340,7 +351,8 @@ public class Upload {
                         uploadedChunkCount, chunkCount);
                 return null;
             }
-            Blob localBlob = Blobs.createBlobWithExtension(null);
+            Blob localBlob = temporaryDirectory == null ? Blobs.createBlobWithExtension(null)
+                    : new FileBlob(Files.createTempFile(temporaryDirectory, "nxblob-chunks-", ".tmp").toFile(), true);
             // Temporary file made from concatenated chunks
             tmpChunkedFile = localBlob.getFile();
             // Sort chunk indexes and concatenate them to build the entire blob

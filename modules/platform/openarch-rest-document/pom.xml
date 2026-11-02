@@ -57,6 +57,10 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-core-cache</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-springboot</artifactId>
     </dependency>
     <dependency>

@@ -18,7 +18,11 @@ package com.hyland.openarch.rest.upload.handler;
 import static com.hyland.openarch.rest.upload.handler.UploadHandlerConfig.TRANSIENT_STORE_NAME;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -39,9 +43,24 @@ public class DefaultUploadHandler implements UploadHandler {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultUploadHandler.class);
 
+    private final TransientStoreService stores;
+
+    private final Path temporaryDirectory;
+
+    public DefaultUploadHandler() {
+        stores = null;
+        temporaryDirectory = null;
+    }
+
+    public DefaultUploadHandler(TransientStoreService stores, Path temporaryDirectory) throws IOException {
+        this.stores = Objects.requireNonNull(stores);
+        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
+    }
+
     @Override
     public TransientStore getTransientStore() {
-        return Framework.getService(TransientStoreService.class).getStore(TRANSIENT_STORE_NAME);
+        var service = stores == null ? Framework.getService(TransientStoreService.class) : stores;
+        return service.getStore(TRANSIENT_STORE_NAME);
     }
 
     protected String getCurrentUser() {
@@ -87,7 +106,7 @@ public class DefaultUploadHandler implements UploadHandler {
             return null;
         }
         // create the upload
-        Upload upload = new Upload(id, getTransientStore(), getChunkInfo(id), properties);
+        Upload upload = new Upload(id, getTransientStore(), getChunkInfo(id), properties, temporaryDirectory);
         // security check
         String user = getCurrentUser();
         if (user == null || !user.equals(upload.getUser())) {

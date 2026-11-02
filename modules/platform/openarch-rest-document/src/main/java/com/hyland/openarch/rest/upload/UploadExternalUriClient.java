@@ -23,6 +23,8 @@ import java.net.URI;
 import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.Map;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -57,8 +59,16 @@ public class UploadExternalUriClient {
 
     private final CloseableHttpClient httpClient;
 
+    private final Function<String, String> properties;
+
     public UploadExternalUriClient(CloseableHttpClient httpClient) {
         this.httpClient = httpClient;
+        properties = null;
+    }
+
+    public UploadExternalUriClient(CloseableHttpClient httpClient, Function<String, String> properties) {
+        this.httpClient = httpClient;
+        this.properties = Objects.requireNonNull(properties);
     }
 
     /**
@@ -97,8 +107,12 @@ public class UploadExternalUriClient {
     }
 
     public boolean isValidURI(URI uri) {
-        boolean isUriSchemeInsecureAllowed = Framework.isBooleanPropertyTrue(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY);
-        List<String> uriAllowedHostList = Arrays.asList(Framework.getProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "*").split(","));
+        boolean isUriSchemeInsecureAllowed = properties == null
+                ? Framework.isBooleanPropertyTrue(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY)
+                : Boolean.parseBoolean(properties.apply(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY));
+        String hosts = properties == null ? Framework.getProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "*")
+                : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY), "*");
+        List<String> uriAllowedHostList = Arrays.asList(hosts.split(","));
         return (isUriInAllowedHostList(uriAllowedHostList, uri)
                 && (uri.getScheme().equalsIgnoreCase(SCHEME_HTTPS) || isUriSchemeInsecureAllowed));
     }
@@ -137,13 +151,15 @@ public class UploadExternalUriClient {
         return ContentType.parse(headerContentType.getValue());
     }
 
-    private static List<String> getAllowedHeaders() {
-        if (!Framework.isInitialized()) {
+    private List<String> getAllowedHeaders() {
+        if (properties == null && !Framework.isInitialized()) {
             return List.of();
         }
-        return Arrays.stream(Framework.getProperty(UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY,
-                                DEFAULT_ALLOWED_HEADERS)
-                        .split(","))
+        String headers = properties == null ? Framework.getProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY,
+                DEFAULT_ALLOWED_HEADERS)
+                : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY),
+                        DEFAULT_ALLOWED_HEADERS);
+        return Arrays.stream(headers.split(","))
                 .map(String::trim)
                 .filter(header -> !header.isEmpty())
                 .toList();

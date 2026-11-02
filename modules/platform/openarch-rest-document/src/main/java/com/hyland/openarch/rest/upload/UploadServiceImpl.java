@@ -23,9 +23,13 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Objects;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 import jakarta.annotation.PreDestroy;
 
@@ -38,8 +42,10 @@ import org.apache.http.NameValuePair;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.apache.http.message.BasicHeaderValueParser;
+import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -66,15 +72,32 @@ public class UploadServiceImpl implements UploadService {
 
     private final CloseableHttpClient httpClient;
 
+    private final Path temporaryDirectory;
+
+    private final Function<String, String> properties;
+
     // only used for testing
     public static volatile CyclicBarrier _testProcessingStatusBarrier;
 
-    @Autowired
     public UploadServiceImpl(Environment environment) {
-        httpClient = HttpClientHelper.custom(environment::getProperty)
-            .disableRedirectHandling() // don't bypass URI allowedHostList or risk leaking credentials
-            .disableCookieManagement() // don't share cookie state between uploaders
-            .build();
+        temporaryDirectory = null;
+        properties = null;
+        httpClient = createHttpClient(environment);
+    }
+
+    @Autowired
+    public UploadServiceImpl(Environment environment,
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) throws IOException {
+        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
+        properties = environment::getProperty;
+        httpClient = createHttpClient(environment);
+    }
+
+    private static CloseableHttpClient createHttpClient(Environment environment) {
+        return HttpClientHelper.custom(environment::getProperty)
+                .disableRedirectHandling() // don't bypass URI allowedHostList or risk leaking credentials
+                .disableCookieManagement() // don't share cookie state between uploaders
+                .build();
     }
 
     @PreDestroy
@@ -95,13 +118,24 @@ public class UploadServiceImpl implements UploadService {
 
     @Override
     public Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input) throws IOException, RepositoryException {
+        if (temporaryDirectory == null) {
+            return processUpload(handler, mediaType, uploadDTO, input, null);
+        }
+        try (var temporary = new TemporaryUploadBlob(temporaryDirectory)) {
+            return processUpload(handler, mediaType, uploadDTO, input, temporary);
+        }
+    }
+
+    private Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input,
+            TemporaryUploadBlob temporary) throws IOException {
         Upload upload = getUploadFromId(handler, uploadDTO.id());
 
         String mimeType;
         String encoding;
         Blob blob;
         if (CONTENT_TYPE_URI_LIST.equals(mediaType)) {
-            UploadExternalUriClient externalUriManager = new UploadExternalUriClient(httpClient);
+            UploadExternalUriClient externalUriManager = properties == null ? new UploadExternalUriClient(httpClient)
+                    : new UploadExternalUriClient(httpClient, properties);
             UriWithHeaders uriWithHeaders;
             try {
                 uriWithHeaders = UriWithHeaders.of(input);
@@ -119,7 +153,8 @@ public class UploadServiceImpl implements UploadService {
                     mimeType = mimeTypeAndEncoding.mimeType();
                 }
                 encoding = mimeTypeAndEncoding.encoding();
-                blob = Blobs.createBlob(response.getEntity().getContent()); // also closes input stream
+                var content = response.getEntity().getContent();
+                blob = temporary == null ? Blobs.createBlob(content) : temporary.read(content);
             }
         } else {
             mimeType = uploadDTO.queryMimeType();
@@ -136,7 +171,7 @@ public class UploadServiceImpl implements UploadService {
                 throw new RepositoryException("Invalid bodyEncoding", BAD_REQUEST.getStatusCode());
             }
 
-            blob = Blobs.createBlob(input); // also closes input stream
+            blob = temporary == null ? Blobs.createBlob(input) : temporary.read(input);
         }
         if (StringUtils.isBlank(mimeType)) {
             if (mediaType == null || mediaType.isBlank()) {
@@ -240,5 +275,43 @@ public class UploadServiceImpl implements UploadService {
             }
         }
         return upload;
+    }
+
+    private static class TemporaryUploadBlob implements AutoCloseable {
+        private final Path directory;
+
+        private Path file;
+
+        TemporaryUploadBlob(Path directory) {
+            this.directory = directory;
+        }
+
+        Blob read(InputStream input) throws IOException {
+            Objects.requireNonNull(input, "null inputstream");
+            try {
+                file = Files.createTempFile(directory, "nxblob-", ".tmp");
+                try (var output = Files.newOutputStream(file)) {
+                    input.transferTo(output);
+                }
+                return new FileBlob(file.toFile(), true);
+            } finally {
+                try {
+                    input.close();
+                } catch (IOException e) {
+                    log.warn("Failed to close upload input stream", e);
+                }
+            }
+        }
+
+        @Override
+        public void close() {
+            if (file != null) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException e) {
+                    log.warn("Failed to remove upload request temporary file {}", file, e);
+                }
+            }
+        }
     }
 }
