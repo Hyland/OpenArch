@@ -36,12 +36,25 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import java.util.Objects;
 
 public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(RetentionExpiredBatchTaskProcessor.class);
 
     public static final String BATCH_RETENTION_EXPIRED_TASK_NAME = "retentionExpired";
+
+    private final EventService events;
+
+    public RetentionExpiredBatchTaskProcessor() {
+        events = null;
+    }
+
+    public RetentionExpiredBatchTaskProcessor(TaskProcessorServices services, EventService events) {
+        super(services);
+        this.events = Objects.requireNonNull(events);
+    }
 
     @Override
     public String getName() {
@@ -103,6 +116,7 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
         ctx.setProperty(CoreEventConstants.RETAIN_UNTIL, retainUntil);
         ctx.setProperty(DocumentEventContext.COMMENT_PROPERTY_KEY, retainUntil.toString());
         Event event = ctx.newEvent(DocumentEventTypes.RETENTION_EXPIRED);
-        Framework.getService(EventService.class).fireEvent(event);
+        EventService service = events == null ? Framework.getService(EventService.class) : events;
+        service.fireEvent(event);
     }
 }

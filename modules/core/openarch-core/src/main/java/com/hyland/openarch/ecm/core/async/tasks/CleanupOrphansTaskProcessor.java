@@ -22,6 +22,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PARENT_ID;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -34,12 +35,23 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphansTask> {
 
     public static final String CLEANUP_ORPHANS_TASK_NAME = "cleanupOrphans";
 
     public static final String SEARCH_QUERY = "SELECT sys_id, sys_parentId FROM SysContent WHERE sys_isTrashed = FALSE AND sysver_isVersion = FALSE";
+
+    private final TaskProcessorServices services;
+
+    public CleanupOrphansTaskProcessor() {
+        services = null;
+    }
+
+    public CleanupOrphansTaskProcessor(TaskProcessorServices services) {
+        this.services = Objects.requireNonNull(services);
+    }
 
     @Override
     public String getName() {
@@ -55,8 +67,9 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
     public void process(CleanupOrphansTask task) {
         int timeout = (int) requireNonNullElse(task.getBatchTransactionTimeoutDuration(), Duration.ZERO).toSeconds();
         TransactionHelper.runInTransaction(timeout, () -> {
-            try (var __ = Framework.loginSystem()) {
-                CoreSession sysSession = CoreInstance.getCoreSessionSystem(task.getRepository());
+            try (var __ = services == null ? Framework.loginSystem() : services.sessions().loginSystem()) {
+                CoreSession sysSession = services == null ? CoreInstance.getCoreSessionSystem(task.getRepository())
+                        : services.sessions().getSystemSession(task.getRepository());
                 try (var result = sysSession.queryAndFetch(SEARCH_QUERY)) {
                     batchRemoveDocuments(sysSession, result, task);
                 }
@@ -65,7 +78,7 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
     }
 
     protected void batchRemoveDocuments(CoreSession session, Iterable<Map<String, Object>> results, CleanupOrphansTask task) {
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
         var status = asyncTasksService.getStatus(task.getTaskId());
         String rootDocumentId = session.getRootDocument().getId();
         List<String> ids = new ArrayList<>();

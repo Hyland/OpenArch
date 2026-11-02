@@ -24,7 +24,9 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
+import java.util.Objects;
 
 /**
  * Task processor running the blob garbage collector.
@@ -40,6 +42,20 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
 
     /** Whether to actually delete the garbage collected blobs. */
     static boolean DELETE = true;
+
+    private final TaskProcessorServices services;
+
+    private final DocumentBlobService blobs;
+
+    public BlobGarbageCollectorTaskProcessor() {
+        services = null;
+        blobs = null;
+    }
+
+    public BlobGarbageCollectorTaskProcessor(TaskProcessorServices services, DocumentBlobService blobs) {
+        this.services = Objects.requireNonNull(services);
+        this.blobs = Objects.requireNonNull(blobs);
+    }
 
     @Override
     public String getName() {
@@ -59,7 +75,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
         boolean success = true;
         String errorMessage = null;
         try {
-            DocumentBlobService documentBlobService = Framework.getService(DocumentBlobService.class);
+            DocumentBlobService documentBlobService = blobs == null ? Framework.getService(DocumentBlobService.class) : blobs;
             BinaryManagerStatus status = documentBlobService.garbageCollectBinaries(DELETE);
             log.info("Completed blob GC task {} (delete={}, deleteWithRecovery={}, recoverRecovery={}): {}", taskId,
                     DELETE, AbstractBlobGarbageCollector.DELETE_WITH_RECOVERY,
@@ -70,7 +86,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
             errorMessage = e.getMessage();
             throw e;
         } finally {
-            var asyncTasksService = Framework.getService(TaskService.class);
+            var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
             var status = asyncTasksService.getStatus(taskId);
             if (success) {
                 status.setState(COMPLETED);

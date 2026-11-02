@@ -22,7 +22,15 @@ import org.springframework.context.annotation.Bean;
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.async.tasks.DeleteBatchTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.CleanupOrphansTask;
+import com.hyland.openarch.ecm.core.async.tasks.CleanupOrphansTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.UpdateACEStatusTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTaskProcessor;
+import com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor;
+import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
+import com.hyland.openarch.ecm.core.event.EventService;
 
 @AutoConfiguration
 public class CoreTaskProcessorsAutoConfiguration {
@@ -31,5 +39,30 @@ public class CoreTaskProcessorsAutoConfiguration {
     @ConditionalOnMissingBean(name = "deletionTask")
     public TaskProcessorConfiguration<BatchTask> deletionTask(TaskProcessorServices services) {
         return new TaskProcessorConfiguration<>(new DeleteBatchTaskProcessor(services));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "cleanupOrphansTask")
+    public TaskProcessorConfiguration<CleanupOrphansTask> cleanupOrphansTask(TaskProcessorServices services) {
+        return new TaskProcessorConfiguration<>(new CleanupOrphansTaskProcessor(services));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "updateAceStatusTask")
+    public TaskProcessorConfiguration<RepositoryTask> updateAceStatusTask(TaskProcessorServices services) {
+        return new TaskProcessorConfiguration<>(new UpdateACEStatusTaskProcessor(services));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "blobGarbageCollectorTask")
+    public TaskProcessorConfiguration<RepositoryTask> blobGarbageCollectorTask(TaskProcessorServices services,
+            DocumentBlobService blobs) {
+        return new TaskProcessorConfiguration<>(new BlobGarbageCollectorTaskProcessor(services, blobs));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(name = "retentionExpiredTask")
+    public TaskProcessorConfiguration<BatchTask> retentionExpiredTask(TaskProcessorServices services, EventService events) {
+        return new TaskProcessorConfiguration<>(new RetentionExpiredBatchTaskProcessor(services, events));
     }
 }

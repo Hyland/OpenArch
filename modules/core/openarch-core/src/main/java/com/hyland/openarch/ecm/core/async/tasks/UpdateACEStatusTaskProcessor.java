@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
@@ -61,6 +62,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTask> {
 
@@ -103,6 +105,16 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
 
     protected int batchSize = DEFAULT_BATCH_SIZE;
 
+    private final TaskProcessorServices services;
+
+    public UpdateACEStatusTaskProcessor() {
+        services = null;
+    }
+
+    public UpdateACEStatusTaskProcessor(TaskProcessorServices services) {
+        this.services = Objects.requireNonNull(services);
+    }
+
     @Override
     public String getName() {
         return UPDATE_ACE_STATUS_TASK_NAME;
@@ -118,7 +130,7 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
         Duration batchTimeout = Duration.ofSeconds(
                 requireNonNullElse((Long) task.getProperties().get(TIMEOUT_PROPERTY), 0L));
         int timeout = (int) requireNonNullElse(batchTimeout, Duration.ZERO).toSeconds();
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
         var status = asyncTasksService.getStatus(task.getTaskId());
 
         TransactionHelper.startTransaction();
@@ -126,8 +138,11 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
         try {
             String username = task.getUsername();
             String repository = task.getRepository();
-            try (var __ = Framework.loginUserOrSystem(username)) {
-                CoreSession session = repository == null ? null : CoreInstance.getCoreSession(repository);
+            try (var __ = services == null ? Framework.loginUserOrSystem(username)
+                    : services.sessions().loginUserOrSystem(username)) {
+                CoreSession session = repository == null ? null
+                        : services == null ? CoreInstance.getCoreSession(repository)
+                                : services.sessions().getSession(repository);
                 if (session != null) {
                     var updatedACECount = executeTask(session);
                     status.addProcessed(updatedACECount);
