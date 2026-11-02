@@ -24,9 +24,12 @@ import javax.security.auth.login.LoginException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -51,6 +54,21 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     public static final String AUTHENTICATED_ATTRIBUTE = "HxP.AUTHENTICATED";
     public static final String PUBSUB_AUTHENTICATED = "hxpJwtAPIFactory.AUTHENTICATED";
 
+    private final ObjectProvider<LoginService> loginServices;
+
+    public RepositoryLoginFilter() {
+        loginServices = null;
+    }
+
+    @Autowired
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
+        this.loginServices = loginServices;
+    }
+
+    private LoginService getLoginService() {
+        return loginServices == null ? null : loginServices.getIfAvailable();
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return (request.getAttribute(PUBSUB_AUTHENTICATED) != null);
@@ -59,7 +77,7 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        if (Framework.isInitialized() && !SpringSecurityHelper.isAnonymous()) {
+        if ((getLoginService() != null || Framework.isInitialized()) && !SpringSecurityHelper.isAnonymous()) {
             doFilterWithLogin(request, response, filterChain);
         } else {
             filterChain.doFilter(request, response);
@@ -75,7 +93,8 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
         // transaction commit, in particular).
         LoginContext loginContext;
         try {
-            loginContext = Framework.loginUser(userId);
+            LoginService service = getLoginService();
+            loginContext = service == null ? Framework.loginUser(userId) : service.loginUser(userId);
         } catch (LoginException e) {
             log.info(e.getMessage(), e);
             response.sendError(SC_UNAUTHORIZED);

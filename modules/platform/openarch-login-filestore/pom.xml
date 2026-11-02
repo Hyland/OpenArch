@@ -33,6 +33,11 @@
     <!-- Test dependencies -->
     <dependency>
       <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-login</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-core-api</artifactId>
       <type>test-jar</type>
       <scope>test</scope>

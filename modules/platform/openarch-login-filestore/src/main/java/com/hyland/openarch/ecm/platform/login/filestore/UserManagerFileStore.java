@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.platform.login.filestore;
 
 import java.util.List;
+import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -41,9 +42,8 @@ import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper
  * </ol>
  * </p>
  * <p>
- * This class is OpenArch Runtime-managed (registered via {@code OSGI-INF/usermanager-filestore-config.xml})
- * and therefore not a Spring bean. The {@link UserStoreLoader} Spring bean is accessed lazily via
- * {@link ApplicationContextHelper}.
+ * Native contexts inject the loader. The no-argument construction path retains the legacy
+ * {@link ApplicationContextHelper} lookup until XML registration is retired.
  * </p>
  */
 public class UserManagerFileStore implements UserManager {
@@ -51,6 +51,13 @@ public class UserManagerFileStore implements UserManager {
     private static final long serialVersionUID = 1L;
 
     private transient UserStoreLoader loader;
+
+    public UserManagerFileStore() {
+    }
+
+    public UserManagerFileStore(UserStoreLoader loader) {
+        this.loader = Objects.requireNonNull(loader);
+    }
 
     private UserStoreLoader getLoader() {
         if (loader == null) {
