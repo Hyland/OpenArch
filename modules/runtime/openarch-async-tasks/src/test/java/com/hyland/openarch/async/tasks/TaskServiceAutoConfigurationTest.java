@@ -33,6 +33,9 @@ import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.async.tasks.executors.DummyTask;
 import com.hyland.openarch.async.tasks.message.Task;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
+import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -48,6 +51,9 @@ class TaskServiceAutoConfigurationTest {
         var factory = new RecordingFactory(false);
         var processor = new PassiveProcessor();
         runner.withPropertyValues("repository.clustering.id=native-node")
+              .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
+              .withBean(Repository.class, () -> new Repository("default", "Default", true, false, null,
+                      new PoolConfiguration()))
               .withBean(TaskRunnerFactory.class, () -> factory)
               .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(processor))
               .run(context -> {

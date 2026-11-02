@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.api.repository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,35 +26,48 @@ import java.util.Map;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
  * High-level service to get to a {@link Repository Repository} and from there to
  * {@link CoreSession CoreSession} objects.
  */
-public class RepositoryManagerImpl extends DefaultComponent implements RepositoryManager {
+public class RepositoryManagerImpl implements RepositoryManager {
 
     private static final Logger log = LogManager.getLogger(RepositoryManagerImpl.class);
 
     private Map<String, Repository> repositories;
+
+    private final List<Repository> configuredRepositories;
+
+    public RepositoryManagerImpl() {
+        this(List.of());
+    }
+
+    public RepositoryManagerImpl(Collection<Repository> repositories) {
+        configuredRepositories = List.copyOf(repositories);
+        var names = new HashSet<String>();
+        for (Repository repository : configuredRepositories) {
+            String name = repository.getName();
+            if (name == null || name.isBlank()) {
+                throw new IllegalArgumentException("Repository name must be nonblank");
+            }
+            if (!names.add(name)) {
+                throw new IllegalArgumentException("Duplicate repository: " + name);
+            }
+        }
+    }
 
     /**
      * Start early to initialize repositories map for API.
      * <p>
      * Re-initialization of the map at start will ensure proper hot-reload.
      */
-    @Override
-    public int getApplicationStartedOrder() {
-        return -100;
-    }
-
-    @Override
     public void start() {
         repositories = Collections.synchronizedMap(new LinkedHashMap<String, Repository>());
+        configuredRepositories.forEach(this::addRepository);
     }
 
-    @Override
-    public void stop() throws InterruptedException {
+    public void stop() {
         repositories = null;
     }
 
@@ -105,15 +119,6 @@ public class RepositoryManagerImpl extends DefaultComponent implements Repositor
     @Override
     public String getDefaultRepositoryName() {
         return getDefaultRepository().getName();
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public <T> T getAdapter(Class<T> adapter) {
-        if (RepositoryManager.class.isAssignableFrom(adapter)) {
-            return (T) this;
-        }
-        return null;
     }
 
 }
