@@ -3,7 +3,7 @@
 
   <require>com.hyland.openarch.config.ConfigurationService</require>
 
-  <implementation class="com.hyland.openarch.config.DummyServiceImpl" />
+  <implementation class="com.hyland.openarch.config.DummyServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.config.DummyService" />

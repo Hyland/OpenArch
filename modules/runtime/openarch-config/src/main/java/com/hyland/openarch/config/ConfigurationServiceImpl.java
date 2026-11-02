@@ -25,12 +25,11 @@ import java.util.function.UnaryOperator;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.RuntimeServiceException;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
  * Implementation of the {@link ConfigurationService}.
  */
-public class ConfigurationServiceImpl extends DefaultComponent implements ConfigurationService {
+public class ConfigurationServiceImpl implements ConfigurationService, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(ConfigurationServiceImpl.class);
 
@@ -70,8 +69,10 @@ public class ConfigurationServiceImpl extends DefaultComponent implements Config
     private static final String RESERVED_PREFIX = "_";
 
     @Override
-    public int getApplicationStartedOrder() {
-        return APPLICATION_STARTED_ORDER;
+    public synchronized void close() {
+        services.clear();
+        configurables.clear();
+        configurationLocks.clear();
     }
 
     /** Config service for one repository. */

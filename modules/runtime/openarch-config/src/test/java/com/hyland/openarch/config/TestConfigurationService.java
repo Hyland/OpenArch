@@ -42,20 +42,29 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.runtime.api.Framework;
 
 import jakarta.inject.Inject;
 
 @TestInstance(Lifecycle.PER_CLASS)
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.config")
-@Deploy("com.hyland.openarch.config.test:OSGI-INF/dummy-service.xml")
+@SpringJUnitConfig(TestConfigurationService.Config.class)
 public class TestConfigurationService {
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(ConfigurationPersistenceAutoConfiguration.class)
+    static class Config {
+
+        @Bean(initMethod = "start", destroyMethod = "stop")
+        DummyServiceImpl dummyService(ConfigurationService configurationService) {
+            return new DummyServiceImpl(configurationService);
+        }
+    }
 
     @Inject
     ConfigurationService configurationService;
@@ -175,6 +184,7 @@ public class TestConfigurationService {
 
     @BeforeEach
     public void before() {
+        assertFalse(Framework.isInitialized(), "configuration persistence tests must not start the legacy runtime");
         configurationService.registerConfigurationServiceIO(DUMMY_REPO, io);
     }
 
@@ -230,7 +240,7 @@ public class TestConfigurationService {
         };
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            for (Future<Void> future : executor.invokeAll(List.of(proberWriter, otherWriter))) {
+            for (Future<Void> future : executor.invokeAll(List.of(proberWriter, otherWriter), 10, TimeUnit.SECONDS)) {
                 future.get(); // fails the test if a writer threw
             }
         } finally {
@@ -311,7 +321,7 @@ public class TestConfigurationService {
         };
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            for (Future<Void> future : executor.invokeAll(List.of(prober, other))) {
+            for (Future<Void> future : executor.invokeAll(List.of(prober, other), 10, TimeUnit.SECONDS)) {
                 future.get(); // fails the test if either threw
             }
         } finally {
@@ -370,7 +380,7 @@ public class TestConfigurationService {
         };
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            for (Future<Void> future : executor.invokeAll(List.of(invalidation, write))) {
+            for (Future<Void> future : executor.invokeAll(List.of(invalidation, write), 10, TimeUnit.SECONDS)) {
                 future.get(); // fails the test if either threw
             }
         } finally {
@@ -555,7 +565,7 @@ public class TestConfigurationService {
         io.data.put(CONFIG_DUMMY, Map.of(SETTINGS, "gee"));
 
         // restart service
-        dummyService = new DummyServiceImpl();
+        dummyService = new DummyServiceImpl(configurationService);
         ((DummyServiceImpl) dummyService).start();
 
         // check that startup read the persisted config

@@ -16,11 +16,9 @@
 package com.hyland.openarch.config;
 
 import java.util.Map;
+import java.util.Objects;
 
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
-
-public class DummyServiceImpl extends DefaultComponent implements DummyService, Configurable<String> {
+public class DummyServiceImpl implements DummyService, Configurable<String> {
 
     public static final String CONFIG_DUMMY = "dummy";
 
@@ -31,14 +29,27 @@ public class DummyServiceImpl extends DefaultComponent implements DummyService, 
     // the config for this dummy service
     private String settings = "";
 
-    @Override
-    public void start() {
-        Framework.getService(ConfigurationService.class).registerConfigurable(this);
+    private final ConfigurationService configurationService;
+
+    public DummyServiceImpl() {
+        configurationService = null;
+    }
+
+    public DummyServiceImpl(ConfigurationService configurationService) {
+        this.configurationService = Objects.requireNonNull(configurationService);
     }
 
     @Override
+    public ConfigurationService getConfigurationService() {
+        return configurationService == null ? Configurable.super.getConfigurationService() : configurationService;
+    }
+
+    public void start() {
+        getConfigurationService().registerConfigurable(this);
+    }
+
     public void stop() {
-        Framework.getService(ConfigurationService.class).unregisterConfigurable(this);
+        getConfigurationService().unregisterConfigurable(this);
     }
 
     @Override

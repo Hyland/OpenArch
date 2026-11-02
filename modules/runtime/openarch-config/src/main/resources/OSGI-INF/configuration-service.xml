@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <component name="com.hyland.openarch.config.ConfigurationService">
 
-  <implementation class="com.hyland.openarch.config.ConfigurationServiceImpl" />
+  <implementation class="com.hyland.openarch.config.ConfigurationServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.config.ConfigurationService" />

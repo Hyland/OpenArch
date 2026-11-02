@@ -39,6 +39,14 @@ import com.hyland.openarch.runtime.api.Framework;
 public interface Configurable<T> {
 
     /**
+     * The persistence dependency. Native services override this accessor with their constructor-injected service;
+     * the default is retained only for unmigrated legacy components.
+     */
+    default ConfigurationService getConfigurationService() {
+        return Framework.getService(ConfigurationService.class);
+    }
+
+    /**
      * Gets the config name used for this {@link Configurable}.
      *
      * @return the config name
@@ -100,7 +108,7 @@ public interface Configurable<T> {
      * @param state the new configuration
      */
     default void setConfigurationGlobally(String repositoryName, T state) {
-        Framework.getService(ConfigurationService.class).setConfiguration(repositoryName, this, state);
+        getConfigurationService().setConfiguration(repositoryName, this, state);
     }
 
     /**
@@ -114,7 +122,7 @@ public interface Configurable<T> {
      *             {@code expectedVersion}
      */
     default void setConfigurationGloballyIfVersionMatches(String repositoryName, T state, long expectedVersion) {
-        Framework.getService(ConfigurationService.class)
+        getConfigurationService()
                  .setConfigurationIfVersionMatches(repositoryName, this, state, expectedVersion);
     }
 
@@ -137,7 +145,7 @@ public interface Configurable<T> {
      * @param update derives the new configuration from the persisted one
      */
     default void updateConfigurationGlobally(String repositoryName, UnaryOperator<T> update) {
-        Framework.getService(ConfigurationService.class).updateConfiguration(repositoryName, this, update);
+        getConfigurationService().updateConfiguration(repositoryName, this, update);
     }
 
 }
