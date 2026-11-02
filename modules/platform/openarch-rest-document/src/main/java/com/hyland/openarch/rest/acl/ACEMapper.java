@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,6 +37,8 @@ import com.hyland.openarch.rest.user.GroupDTO;
 import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Helper methods to translate {@link ACE} from/to {@link ACEDTO}.
@@ -43,8 +46,20 @@ import org.springframework.stereotype.Component;
 @Component
 public class ACEMapper {
 
+    private final ObjectProvider<UserManager> users;
+
+    public ACEMapper() {
+        users = null;
+    }
+
+    @Autowired
+    public ACEMapper(ObjectProvider<UserManager> users) {
+        this.users = Objects.requireNonNull(users);
+    }
+
     private UserManager getUserManager() {
-        return Framework.getService(UserManager.class);
+        return users == null ? Framework.getService(UserManager.class)
+                : users.getIfAvailable(() -> Framework.getService(UserManager.class));
     }
 
     /**

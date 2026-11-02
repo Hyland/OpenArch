@@ -63,9 +63,13 @@ public abstract class GenericEvent {
     }
 
     public void fire() {
+        fire(Framework.getService(EventService.class));
+    }
+
+    public void fire(EventService events) {
         EventContext ctx = new EventContextImpl();
         ctx.setProperty(DATA, asString());
         Event event = ctx.newEvent(getEventName());
-        Framework.getService(EventService.class).fireEvent(event);
+        events.fireEvent(event);
     }
 }

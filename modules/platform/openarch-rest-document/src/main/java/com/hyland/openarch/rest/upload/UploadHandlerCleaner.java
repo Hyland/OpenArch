@@ -26,6 +26,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
@@ -48,12 +50,22 @@ public class UploadHandlerCleaner {
 
     private final UploadHandler handler;
 
+    private final ThreadLocal<TrackedUploads> tracking;
+
     public UploadHandlerCleaner(UploadHandler handler) {
         this.handler = handler;
+        tracking = trackedUploads;
+    }
+
+    @Autowired
+    public UploadHandlerCleaner(UploadHandler handler, ObjectProvider<UploadCleanupTracker> trackers) {
+        this.handler = handler;
+        var tracker = trackers.getIfAvailable();
+        tracking = tracker == null ? trackedUploads : tracker.uploads;
     }
 
     public void add(String id) {
-        TrackedUploads tracked = trackedUploads.get();
+        TrackedUploads tracked = tracking.get();
         if (!tracked.cleanupRegistered) {
             if (!TransactionHelper.isTransactionActiveOrPreparing()) {
                 // Nothing to hang the cleanup off. Tracking the id anyway would strand it on this pooled thread and
@@ -71,11 +83,11 @@ public class UploadHandlerCleaner {
     }
 
     public Set<String> get() {
-        return Collections.unmodifiableSet(trackedUploads.get().ids);
+        return Collections.unmodifiableSet(tracking.get().ids);
     }
 
     protected void releaseBlobs() {
-        trackedUploads.get()
+        tracking.get()
                       .ids
                       .stream()
                       .map(handler::getUpload)
@@ -112,9 +124,9 @@ public class UploadHandlerCleaner {
             } catch (RuntimeException e) {
                 // the transaction is over, there is nothing left to fail: what was not released is collected by the
                 // transient store when its entries expire
-                log.error("Failed to release the blob storage of uploads {}", trackedUploads.get().ids, e);
+                log.error("Failed to release the blob storage of uploads {}", tracking.get().ids, e);
             } finally {
-                trackedUploads.remove();
+                tracking.remove();
             }
         }
     }

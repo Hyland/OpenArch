@@ -88,6 +88,7 @@ import com.hyland.openarch.ecm.core.api.validation.DocumentValidationReport;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.SystemPropertyValues;
 import com.hyland.openarch.ecm.core.event.impl.document.UploadEvent;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
@@ -131,6 +132,8 @@ public class DocumentMapper implements ApplicationContextAware {
 
     private final ObjectProvider<UserManager> users;
 
+    private final ObjectProvider<EventService> events;
+
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
 
@@ -143,13 +146,23 @@ public class DocumentMapper implements ApplicationContextAware {
         this.handler = handler;
         this.aclMapper = aclMapper;
         users = null;
+        events = null;
     }
 
-    @Autowired
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users) {
         this.handler = handler;
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
+        events = null;
+    }
+
+    @Autowired
+    public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users,
+            ObjectProvider<EventService> events) {
+        this.handler = handler;
+        this.aclMapper = aclMapper;
+        this.users = Objects.requireNonNull(users);
+        this.events = Objects.requireNonNull(events);
     }
 
     UploadHandlerCleaner getCleaner() {
@@ -643,7 +656,11 @@ public class DocumentMapper implements ApplicationContextAware {
 
     private void fireEventforUploadUsage(Blob blob) {
         UploadEvent uploadEvent = new UploadEvent(blob.getLength(), blob.getMimeType());
-        uploadEvent.fire();
+        if (events == null) {
+            uploadEvent.fire();
+        } else {
+            uploadEvent.fire(events.getIfAvailable(() -> Framework.getService(EventService.class)));
+        }
     }
 
     private void updateBlobFileName(Blob blob, Map<String, Object> metadata) {
