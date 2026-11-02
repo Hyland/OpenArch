@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -49,7 +50,7 @@ import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.model.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -57,7 +58,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  *
  * @since 9.2
  */
-public class DocumentBlobServiceImpl extends DefaultComponent implements DocumentBlobService {
+public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     private static final Logger log = LogManager.getLogger(DocumentBlobServiceImpl.class);
 
@@ -78,16 +79,44 @@ public class DocumentBlobServiceImpl extends DefaultComponent implements Documen
      */
     public static int GC_SLOT_PREFIX_LENGTH = 1; // NOSONAR
 
-    @Override
-    public void start() {
-        blobDispatcher = this.<BlobDispatcherDescriptor> getRegistryContribution(XP)
-                             .map(BlobDispatcherDescriptor::getBlobDispatcher)
-                             .orElse(DEFAULT_BLOB_DISPATCHER);
+    private final BlobService blobService;
+
+    private final BlobDispatcher configuredDispatcher;
+
+    private final Supplier<RepositoryService> repositories;
+
+    public DocumentBlobServiceImpl() {
+        blobService = null;
+        configuredDispatcher = null;
+        repositories = null;
     }
 
-    @Override
-    public void stop() throws InterruptedException {
+    public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
+            Supplier<RepositoryService> repositories) {
+        this.blobService = Objects.requireNonNull(blobService);
+        configuredDispatcher = Objects.requireNonNull(dispatcher);
+        this.repositories = Objects.requireNonNull(repositories);
+    }
+
+    public void start() {
+        if (configuredDispatcher != null) {
+            blobDispatcher = configuredDispatcher;
+        } else {
+            SingleRegistry registry = Framework.getRuntime().getComponentManager()
+                    .<SingleRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.blob.DocumentBlobService", XP)
+                    .orElseThrow(() -> new IllegalStateException("No document blob dispatcher registry"));
+            blobDispatcher = registry.<BlobDispatcherDescriptor> getContribution()
+                                     .map(BlobDispatcherDescriptor::getBlobDispatcher)
+                                     .orElse(DEFAULT_BLOB_DISPATCHER);
+        }
+    }
+
+    public void stop() {
         blobDispatcher = null;
+    }
+
+    private BlobService getBlobService() {
+        return blobService == null ? Framework.getService(BlobService.class) : blobService;
     }
 
     protected BlobDispatcher getBlobDispatcher() {
@@ -95,11 +124,11 @@ public class DocumentBlobServiceImpl extends DefaultComponent implements Documen
     }
 
     protected BlobProvider getBlobProvider(String providerId) {
-        return Framework.getService(BlobService.class).getBlobProvider(providerId);
+        return getBlobService().getBlobProvider(providerId);
     }
 
     protected DocumentBlobProvider getDocumentBlobProvider(Blob blob) {
-        BlobProvider blobProvider = Framework.getService(BlobService.class).getBlobProvider(blob);
+        BlobProvider blobProvider = getBlobService().getBlobProvider(blob);
         if (blobProvider instanceof DocumentBlobProvider dbp) {
             return dbp;
         }
@@ -233,7 +262,7 @@ public class DocumentBlobServiceImpl extends DefaultComponent implements Documen
             prefix = key.substring(0, colon);
             key = key.substring(colon + 1);
         }
-        key = Framework.getService(BlobService.class).getBlobKeyReplacement(blob.getProviderId(), key);
+        key = getBlobService().getBlobKeyReplacement(blob.getProviderId(), key);
         // keep dispatch prefix if there was one originally
         if (prefix != null) {
             key = prefix + ':' + key;
@@ -307,7 +336,7 @@ public class DocumentBlobServiceImpl extends DefaultComponent implements Documen
         if (blob == null) {
             return;
         }
-        BlobProvider blobProvider = Framework.getService(BlobService.class).getBlobProvider(blob);
+        BlobProvider blobProvider = getBlobService().getBlobProvider(blob);
         if (blobProvider == null) {
             log.error("No blob provider found for blob: {}", blob::getKey);
             return;
@@ -461,7 +490,8 @@ public class DocumentBlobServiceImpl extends DefaultComponent implements Documen
                 };
                 // in all repositories, mark referenced binaries
                 Collection<String> keyPrefixes = getMarkKeyPrefixes(slot);
-                RepositoryService repositoryService = Framework.getService(RepositoryService.class);
+                RepositoryService repositoryService = repositories == null ? Framework.getService(RepositoryService.class)
+                        : repositories.get();
                 for (String repositoryName : repositoryService.getRepositoryNames()) {
                     Repository repository = repositoryService.getRepository(repositoryName);
                     repository.markReferencedBlobs(markerCallback, keyPrefixes);

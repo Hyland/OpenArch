@@ -162,6 +162,20 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     // public for tests
     public String defaultProviderId;
 
+    private final BlobService blobService;
+
+    private final RepositoryManager repositoryManager;
+
+    public DefaultBlobDispatcher() {
+        blobService = null;
+        repositoryManager = null;
+    }
+
+    public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager) {
+        this.blobService = Objects.requireNonNull(blobService);
+        this.repositoryManager = Objects.requireNonNull(repositoryManager);
+    }
+
     @Override
     public void initialize(Map<String, String> properties) {
         providerIds = new HashSet<>();
@@ -250,7 +264,9 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     public Collection<String> getBlobProviderIds() {
         if (useRepositoryName) {
             if (repositoryNames == null) {
-                repositoryNames = Framework.getService(RepositoryManager.class).getRepositoryNames();
+                RepositoryManager manager = repositoryManager == null ? Framework.getService(RepositoryManager.class)
+                        : repositoryManager;
+                repositoryNames = manager.getRepositoryNames();
             }
             return repositoryNames;
         }
@@ -480,7 +496,8 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     }
 
     protected void deleteBlobIfRecord(String blobProviderId, InternalDocument doc, String xpath) {
-        BlobProvider blobProvider = Framework.getService(BlobService.class).getBlobProvider(blobProviderId);
+        BlobService service = blobService == null ? Framework.getService(BlobService.class) : blobService;
+        BlobProvider blobProvider = service.getBlobProvider(blobProviderId);
         if (blobProvider != null && blobProvider.isRecordMode()) {
             checkBlobCanBeDeleted(doc, xpath);
             blobProvider.deleteBlob(new BlobContext(doc, xpath));
