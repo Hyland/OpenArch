@@ -22,6 +22,7 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PropertyException;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 import java.io.Serializable;
 import java.util.List;
@@ -36,6 +37,13 @@ public class SetPropertiesBatchTaskProcessor extends AbstractBatchTaskProcessor 
     public static final String PARAM_CHECK_IN = "checkIn";
 
     boolean checkIn;
+
+    public SetPropertiesBatchTaskProcessor() {
+    }
+
+    public SetPropertiesBatchTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {

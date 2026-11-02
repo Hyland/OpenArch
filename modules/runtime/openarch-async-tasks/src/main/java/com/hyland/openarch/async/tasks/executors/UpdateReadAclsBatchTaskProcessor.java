@@ -18,12 +18,20 @@ package com.hyland.openarch.async.tasks.executors;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 import java.util.List;
 
 public class UpdateReadAclsBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     public static final String BATCH_UPDATE_READ_ACLS_TASK_NAME = "updateReadAcls";
+
+    public UpdateReadAclsBatchTaskProcessor() {
+    }
+
+    public UpdateReadAclsBatchTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {

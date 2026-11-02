@@ -17,15 +17,21 @@ package com.hyland.openarch.async.tasks.scroller;
 
 import java.util.List;
 
-import com.hyland.openarch.runtime.api.Framework;
 
-import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
 public class BatchingScrollerTaskProcessor extends AbstractScrollerTaskProcessor {
 
     public static final String BATCHING_SCROLLER_TASK_NAME = "scroller";
+
+    public BatchingScrollerTaskProcessor() {
+    }
+
+    public BatchingScrollerTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {
@@ -34,7 +40,7 @@ public class BatchingScrollerTaskProcessor extends AbstractScrollerTaskProcessor
 
     @Override
     protected void process(ScrollerTask task, List<String> documentIds, int batchNumber) {
-        Framework.getService(TaskService.class).submitTask(getBatchTask(task, documentIds, batchNumber));
+        getTaskService().submitTask(getBatchTask(task, documentIds, batchNumber));
     }
 
     protected BatchTask getBatchTask(ScrollerTask task, List<String> documentIds, int batchNumber) {

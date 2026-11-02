@@ -21,6 +21,8 @@ import static java.util.Objects.requireNonNullElse;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import javax.security.auth.login.LoginException;
@@ -38,6 +40,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 
 public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchTask> {
@@ -49,6 +52,16 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
     private static final String SELECT_SEP = ", ";
 
     private static final String SELECT_END = ")";
+
+    protected final TaskProcessorServices services;
+
+    protected AbstractBatchTaskProcessor() {
+        services = null;
+    }
+
+    protected AbstractBatchTaskProcessor(TaskProcessorServices services) {
+        this.services = Objects.requireNonNull(services);
+    }
 
     @Override
     public Class<BatchTask> getTaskClass() {
@@ -64,8 +77,11 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
             TransactionHelper.runInTransaction(timeout, () -> {
                 String username = task.getUsername();
                 String repository = task.getRepository();
-                try (var __ = Framework.loginUserOrSystem(username)) {
-                    CoreSession session = repository == null ? null : CoreInstance.getCoreSession(repository);
+                try (var __ = services == null ? Framework.loginUserOrSystem(username)
+                        : services.sessions().loginUserOrSystem(username)) {
+                    CoreSession session = repository == null ? null
+                            : services == null ? CoreInstance.getCoreSession(repository)
+                                    : services.sessions().getSession(repository);
                     process(task, batch, session);
                 } catch (LoginException e) {
                     throw new RepositoryException(e);
@@ -74,7 +90,7 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
         }
         handlePostProcessing(task);
         // Update the status of the task
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
         var status = asyncTasksService.getStatus(task.getTaskId());
         if (status.getState() == UNKNOWN) {
             log.error("Missing status for batch task: {}", task.getTaskId());
@@ -96,6 +112,14 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
     }
 
     protected abstract void process(BatchTask task, List<String> documentIds, CoreSession session);
+
+    protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
+        if (services == null) {
+            CoreInstance.doPrivileged(repositoryName, operation);
+        } else {
+            services.sessions().doPrivileged(repositoryName, operation);
+        }
+    }
 
     protected void handlePostProcessing(BatchTask task) {
         // default does nothing

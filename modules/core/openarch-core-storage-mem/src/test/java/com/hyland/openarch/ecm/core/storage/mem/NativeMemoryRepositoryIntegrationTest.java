@@ -16,11 +16,14 @@
 package com.hyland.openarch.ecm.core.storage.mem;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
+import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.time.Duration;
 
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +36,11 @@ import org.springframework.core.env.Environment;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskStatus;
+import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
+import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -145,6 +153,38 @@ class NativeMemoryRepositoryIntegrationTest {
                         assertThat(context.getBean(DBSRepositoryServices.class).queryLogMinDurationNanos())
                                 .isEqualTo(25_000_000);
                         assertThat(context.getBean(DBSRepositoryServices.class).deltasDisabled()).isTrue();
+                    });
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void runsNativeScrollerAndBatchProcessorsAgainstTheRealRepository() {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
+                    DefaultTaskProcessorsAutoConfiguration.class)).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        var session = context.getBean(CoreSessionService.class)
+                                             .createCoreSession(null, new SystemPrincipal());
+                        var id = new AtomicReference<String>();
+                        TransactionHelper.runInTransaction(() -> {
+                            var document = session.createDocumentModel("/", "background", "SysFolder");
+                            document.create();
+                            document.setPropertyValue(SYS_TITLE, "Before");
+                            session.save();
+                            id.set(document.getId());
+                        });
+                        TaskService tasks = context.getBean(TaskService.class);
+                        var command = new ScrollerTask.Builder("setProperties",
+                                "SELECT sys_id FROM SysContent WHERE sys_id = '" + id.get() + "'", "native", SYSTEM_USERNAME)
+                                .param(SYS_TITLE, "After").build();
+                        tasks.submitTask(command);
+                        assertThat(tasks.awaitCompletion(Duration.ofSeconds(10))).isTrue();
+                        assertThat(tasks.getStatus(command.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
+                        assertThat(tasks.getStatus(command.getTaskId()).getErrorCount()).isZero();
+                        assertThat(tasks.getStatus(command.getTaskId()).getErrorMessage()).isNull();
+                        TransactionHelper.runInTransaction(() -> assertThat(
+                                session.getDocument(new IdRef(id.get())).getPropertyValue(SYS_TITLE)).isEqualTo("After"));
                     });
             legacy.verifyNoInteractions();
         }

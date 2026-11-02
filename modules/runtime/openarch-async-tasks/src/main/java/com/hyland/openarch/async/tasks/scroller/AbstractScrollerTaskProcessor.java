@@ -21,6 +21,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 
 import javax.security.auth.login.LoginException;
 
@@ -34,6 +35,7 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
 public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<ScrollerTask> {
@@ -45,6 +47,20 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
 
     private static final int SCROLL_KEEPALIVE = (int) Duration.ofMinutes(5).toSeconds();
 
+    protected final TaskProcessorServices services;
+
+    protected AbstractScrollerTaskProcessor() {
+        services = null;
+    }
+
+    protected AbstractScrollerTaskProcessor(TaskProcessorServices services) {
+        this.services = Objects.requireNonNull(services);
+    }
+
+    protected TaskService getTaskService() {
+        return services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+    }
+
     @Override
     public Class<ScrollerTask> getTaskClass() {
         return ScrollerTask.class;
@@ -53,7 +69,7 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
     @Override
     public void process(ScrollerTask task) {
         // update bulk task status
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = getTaskService();
         var status = asyncTasksService.getStatus(task.getTaskId());
         status.setState(SCROLLING_RUNNING);
         asyncTasksService.setStatus(status);
@@ -62,8 +78,10 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
             int documentCount = 0;
             int bucketCount = 0;
             String username = task.getUsername();
-            try (var __ = Framework.loginUserOrSystem(username)) {
-                var session = CoreInstance.getCoreSessionSystem(task.getRepository());
+            try (var __ = services == null ? Framework.loginUserOrSystem(username)
+                    : services.sessions().loginUserOrSystem(username)) {
+                var session = services == null ? CoreInstance.getCoreSessionSystem(task.getRepository())
+                        : services.sessions().getSystemSession(task.getRepository());
                 var result = session.scroll(task.getQuery(), task.getBatchSize(), SCROLL_KEEPALIVE);
                 while (result.hasResults()) {
                     List<String> documentIds = result.getResults();

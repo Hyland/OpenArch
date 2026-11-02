@@ -18,13 +18,13 @@ package com.hyland.openarch.async.tasks.executors;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.PropertyException;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 import java.io.Serializable;
 import java.util.List;
@@ -35,6 +35,13 @@ public class SetSystemPropertiesBatchTaskProcessor extends AbstractBatchTaskProc
     public static final String BATCH_SET_SYSTEM_PROPERTIES_TASK_NAME = "setSystemProperties";
 
     private static final Logger log = LogManager.getLogger(SetSystemPropertiesBatchTaskProcessor.class);
+
+    public SetSystemPropertiesBatchTaskProcessor() {
+    }
+
+    public SetSystemPropertiesBatchTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {
@@ -48,7 +55,7 @@ public class SetSystemPropertiesBatchTaskProcessor extends AbstractBatchTaskProc
         for (DocumentRef ref : refs) {
             for (Map.Entry<String, Serializable> entry : properties.entrySet()) {
                 try {
-                    CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+                    doPrivileged(session.getRepositoryName(), systemSession -> {
                         systemSession.getDocument(ref).setPropertyValue(entry.getKey(), entry.getValue());
                     });
                 } catch (RepositoryException e) {
