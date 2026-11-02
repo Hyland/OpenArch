@@ -19,16 +19,12 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
 
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
-
-import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,7 +32,6 @@ import org.springframework.core.env.Environment;
 
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
-import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -44,50 +39,21 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
-import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreSessionServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.TrashServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
-import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
-import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.storage.config.DBSRepositoryServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.JtaActivator;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
-import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
-import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeMemoryRepositoryIntegrationTest {
 
     private final JtaActivator transactions = new JtaActivator();
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(KeyValueAutoConfiguration.class, ConfigurationPersistenceAutoConfiguration.class,
-                    SchemaAutoConfiguration.class,
-                    RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
-                    SecurityServiceAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class,
-                    DocumentValidationAutoConfiguration.class, BlobServiceAutoConfiguration.class,
-                    DocumentBlobServiceAutoConfiguration.class, EventServiceAutoConfiguration.class,
-                    DocumentEventSenderAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class,
-                    MetricsRegistryAutoConfiguration.class, RepositoryServiceAutoConfiguration.class,
-                    CoreSessionServiceAutoConfiguration.class, TrashServiceAutoConfiguration.class,
-                    RepositoryLoginAutoConfiguration.class, DBSRepositoryServicesAutoConfiguration.class))
-            .withUserConfiguration(MemoryAssembly.class);
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
+            NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
 
     @BeforeEach
     void startExistingImperativeTransactionFacility() {
@@ -187,12 +153,6 @@ class NativeMemoryRepositoryIntegrationTest {
     @Configuration(proxyBeanMethods = false)
     static class MemoryAssembly {
         @Bean
-        ContentModelResource bootstrapModel() {
-            return new ContentModelResource("openarch-core:bootstrap-model",
-                    Objects.requireNonNull(SessionImpl.class.getResource("/model/bootstrap-model.json")), false, 0);
-        }
-
-        @Bean
         Repository memoryRepository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
             boolean caching = environment.getProperty("native.memory.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
@@ -211,11 +171,5 @@ class NativeMemoryRepositoryIntegrationTest {
             return new Repository("native", "Native memory repository", true, false, factory, new PoolConfiguration());
         }
 
-        @Bean
-        PrincipalFactory principalFactory() {
-            return name -> {
-                throw new LoginException("This repository fixture only enables system logins");
-            };
-        }
     }
 }

@@ -176,7 +176,9 @@ public class MongoDBConnection extends DBSConnectionBase {
         setSchemaManager(repository.getSchemaManager());
         if (mongoDBRepository.supportsTransactions()) {
             // join the session already in use for the current transaction, if any, or create it
-            clientSession = Framework.getService(MongoDBConnectionService.class).getOrCreateSession();
+            MongoDBConnectionService service = mongoDBRepository.getServices() == null
+                    ? Framework.getService(MongoDBConnectionService.class) : mongoDBRepository.getConnectionService();
+            clientSession = service.getOrCreateSession();
             transactionStarted = true;
         }
     }

@@ -184,6 +184,7 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.LongType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.DateType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryBase;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
@@ -338,59 +339,100 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
      */
     protected final long maxTimeMS;
 
+    private final MongoDBConnectionService connectionService;
+
+    private final ConfigurationService configurationService;
+
+    private boolean configurationRegistered;
+
+    private boolean closed;
+
     public MongoDBRepository(MongoDBRepositoryDescriptor descriptor) {
-        super(descriptor.name, descriptor);
+        this(descriptor, null, null, null, false);
+    }
+
+    public MongoDBRepository(MongoDBRepositoryDescriptor descriptor, DBSRepositoryServices services,
+            MongoDBConnectionService connectionService, ConfigurationService configurationService,
+            boolean transactionsEnabled) {
+        super(descriptor.name, descriptor, services);
         this.descriptor = descriptor;
 
-        MongoDBConnectionService mongoService = Framework.getService(MongoDBConnectionService.class);
-        mongoClient = mongoService.getClient();
-        MongoDatabase database = mongoService.getDatabase();
+        this.connectionService = services == null ? Framework.getService(MongoDBConnectionService.class)
+                : Objects.requireNonNull(connectionService);
+        this.configurationService = services == null ? null : Objects.requireNonNull(configurationService);
+        mongoClient = this.connectionService.getClient();
+        MongoDatabase database = this.connectionService.getDatabase();
         coll = database.getCollection(repositoryName);
         configColl = database.getCollection(repositoryName + ".config");
         maxTimeMS = MAX_TIME_DEFAULT.toMillis();
 
         cursorService = new MongoDBCursorService();
 
-        registerConfigurationServiceIO();
-        initialize(descriptor);
-
-        // check session and transaction support
-        boolean hasSessions;
-        boolean hasTransactions;
-        try (ClientSession session = mongoClient.startSession()) {
-            hasSessions = true;
-            try {
-                session.startTransaction();
-                // an actual operation must be attempted, as starting and aborting a transaction is purely
-                // client-side and succeeds even on a deployment that does not support transactions
-                coll.find(session, new Document()).projection(Projections.include(MONGODB_ID)).first();
-                session.abortTransaction();
-                hasTransactions = true;
+        try {
+            registerConfigurationServiceIO();
+            initialize(descriptor);
+            boolean hasSessions;
+            boolean hasTransactions;
+            try (ClientSession session = mongoClient.startSession()) {
+                hasSessions = true;
+                try {
+                    session.startTransaction();
+                    // Probe an actual operation; starting/aborting alone does not establish server support.
+                    coll.find(session, new Document()).projection(Projections.include(MONGODB_ID)).first();
+                    session.abortTransaction();
+                    hasTransactions = true;
+                } catch (MongoException e) {
+                    hasTransactions = false;
+                }
             } catch (MongoException e) {
+                hasSessions = false;
                 hasTransactions = false;
             }
-        } catch (MongoException ee) {
-            // startSession may throw
-            // "Sessions are not supported by the MongoDB cluster to which this client is connected"
-            // startTransaction may throw
-            hasSessions = false;
-            hasTransactions = false;
+            boolean enabled = services == null
+                    ? Boolean.parseBoolean(Framework.getProperty(TRANSACTIONS_ENABLED_PROP, "false"))
+                    : transactionsEnabled;
+            if (!enabled) {
+                hasSessions = false;
+                hasTransactions = false;
+            }
+            supportsSessions = hasSessions;
+            supportsTransactions = hasTransactions;
+            initRepository();
+        } catch (RuntimeException | Error e) {
+            try {
+                unregisterConfigurationServiceIO();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            try {
+                cursorService.clear();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
+                }
+            }
+            throw e;
         }
-        // sessions/transactions remain opt-in until they can be better tested
-        if (!Boolean.parseBoolean(Framework.getProperty(TRANSACTIONS_ENABLED_PROP, "false"))) {
-            hasSessions = false;
-            hasTransactions = false;
-        }
-        supportsSessions = hasSessions;
-        supportsTransactions = hasTransactions;
-        initRepository();
     }
 
     @Override
-    public void shutdown() {
-        unregisterConfigurationServiceIO();
-        cursorService.clear();
-        super.shutdown();
+    public synchronized void shutdown() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        try {
+            unregisterConfigurationServiceIO();
+        } finally {
+            cursorService.clear();
+            super.shutdown();
+        }
+    }
+
+    MongoDBConnectionService getConnectionService() {
+        return getServices() == null ? Framework.getService(MongoDBConnectionService.class) : connectionService;
     }
 
     /**
@@ -398,14 +440,21 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
      * {@link ConfigurationServiceIO} methods ({@link #readConfiguration} and {@link #writeConfiguration})
      */
     private void registerConfigurationServiceIO() {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        ConfigurationService configService = getServices() == null ? Framework.getService(ConfigurationService.class)
+                : configurationService;
         if (configService != null) {
             configService.registerConfigurationServiceIO(repositoryName, this);
+            configurationRegistered = true;
         }
     }
 
     private void unregisterConfigurationServiceIO() {
-        ConfigurationService configService = Framework.getService(ConfigurationService.class);
+        if (!configurationRegistered) {
+            return;
+        }
+        configurationRegistered = false;
+        ConfigurationService configService = getServices() == null ? Framework.getService(ConfigurationService.class)
+                : configurationService;
         if (configService != null) {
             configService.unregisterConfigurationServiceIO(repositoryName);
         }
