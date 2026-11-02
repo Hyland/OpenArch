@@ -15,17 +15,23 @@
  */
 package com.hyland.openarch.ecm.core.scheduler;
 
+import java.time.Duration;
+
 /**
  * Scheduler service.
  */
 public interface SchedulerService {
 
+    String CLUSTER_START_DURATION_PROP = "org.nuxeo.scheduler.cluster.start.duration";
+
+    Duration CLUSTER_START_DURATION_DEFAULT = Duration.ofMinutes(1);
+
     /**
-     * Checks if the framework has fully started.
+     * Checks if the owning application scheduler has started.
      * <p>
-     * Used to delay job execution until the framework has fully started.
+     * Used to delay job execution until scheduler startup has completed.
      *
-     * @return {@code true} if the framework has started
+     * @return {@code true} if the owning scheduler has started
      * @since 5.6
      */
     boolean hasApplicationStarted();

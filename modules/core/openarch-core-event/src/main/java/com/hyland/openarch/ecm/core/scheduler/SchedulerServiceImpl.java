@@ -67,10 +67,10 @@ public class SchedulerServiceImpl extends DefaultComponent implements SchedulerS
     private static final Logger log = LogManager.getLogger(SchedulerServiceImpl.class);
 
     /** @since 11.1 */
-    public static final String CLUSTER_START_DURATION_PROP = "org.nuxeo.scheduler.cluster.start.duration";
+    public static final String CLUSTER_START_DURATION_PROP = SchedulerService.CLUSTER_START_DURATION_PROP;
 
     /** @since 11.1 */
-    public static final Duration CLUSTER_START_DURATION_DEFAULT = Duration.ofMinutes(1);
+    public static final Duration CLUSTER_START_DURATION_DEFAULT = SchedulerService.CLUSTER_START_DURATION_DEFAULT;
 
     protected static final String XP = "schedule";
 

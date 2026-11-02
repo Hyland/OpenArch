@@ -63,6 +63,11 @@ public class TaskServiceAutoConfiguration {
         SmartLifecycle taskServiceLifecycle(TaskServiceImpl service) {
             return new SmartLifecycle() {
                 @Override
+                public int getPhase() {
+                    return Integer.MAX_VALUE - 50;
+                }
+
+                @Override
                 public void start() {
                     service.start();
                 }
