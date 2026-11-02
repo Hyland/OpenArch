@@ -16,6 +16,8 @@
 package com.hyland.openarch.ecm.core.scheduler;
 
 import java.time.Duration;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import javax.security.auth.login.LoginException;
 
@@ -24,6 +26,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
 import org.quartz.JobDataMap;
@@ -46,12 +49,30 @@ public class ScheduledJobRunner implements Job {
 
     private static final int TIMEOUT = (int) Duration.ofMinutes(30).toSeconds();
 
+    private final Supplier<SchedulerService> schedulers;
+
+    private final ScheduledJob job;
+
+    private final CoreSessionAccess sessions;
+
+    public ScheduledJobRunner() {
+        schedulers = null;
+        job = null;
+        sessions = null;
+    }
+
+    public ScheduledJobRunner(Supplier<SchedulerService> schedulers, ScheduledJob job, CoreSessionAccess sessions) {
+        this.schedulers = Objects.requireNonNull(schedulers);
+        this.job = Objects.requireNonNull(job);
+        this.sessions = Objects.requireNonNull(sessions);
+    }
+
     /**
      * Job execution to execute the configured code.
      */
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException {
-        SchedulerService scheduler = Framework.getService(SchedulerService.class);
+        SchedulerService scheduler = schedulers == null ? Framework.getService(SchedulerService.class) : schedulers.get();
         if (scheduler == null || !scheduler.hasApplicationStarted()) {
             // too early
             return;
@@ -71,15 +92,8 @@ public class ScheduledJobRunner implements Job {
         String scheduleId = dataMap.getString(SCHEDULE_ID);
         String className = dataMap.getString(CLASS_NAME);
         String userId = dataMap.getString(USER_ID);
-        Object object;
-        try {
-            object = Class.forName(className).getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            log.error("Failed to instantiate scheduled job: {} with class: {}", scheduleId, className, e);
-            return;
-        }
-        if (!(object instanceof ScheduledJob scheduledJob)) {
-            log.error("Failed to instantiate scheduled job: {} with invalid class: {}", scheduleId, className);
+        ScheduledJob scheduledJob = getJob(scheduleId, className);
+        if (scheduledJob == null) {
             return;
         }
 
@@ -93,7 +107,28 @@ public class ScheduledJobRunner implements Job {
         });
     }
 
+    private ScheduledJob getJob(String scheduleId, String className) {
+        if (job != null) {
+            return job;
+        }
+        Object object;
+        try {
+            object = Class.forName(className).getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            log.error("Failed to instantiate scheduled job: {} with class: {}", scheduleId, className, e);
+            return null;
+        }
+        if (!(object instanceof ScheduledJob scheduledJob)) {
+            log.error("Failed to instantiate scheduled job: {} with invalid class: {}", scheduleId, className);
+            return null;
+        }
+        return scheduledJob;
+    }
+
     private LoginContext loginUserOrSystem(String userid) throws LoginException {
+        if (sessions != null) {
+            return sessions.loginUserOrSystem(userid);
+        }
         try {
             return Framework.loginUserOrSystem(userid);
         } catch (NullPointerException e) {
