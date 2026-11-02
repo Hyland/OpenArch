@@ -21,6 +21,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.ExternalUserRelationsSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -87,6 +88,12 @@ public class ExternalUserRelationsSecurityPolicyConfig extends AbstractSecurityP
     public ExternalUserRelationsSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations) {
         return new ExternalUserRelationsSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public ExternalUserRelationsSecurityPolicy newSecurityPolicy(String repositoryName, String name,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        return new ExternalUserRelationsSecurityPolicy(repositoryName, name, this, violations, services);
     }
 
     @JsonInclude

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 import com.hyland.openarch.ecm.core.security.config.AbstractSecurityPolicyConfig;
 
 public class UserAttributeExpressionSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
@@ -45,5 +46,11 @@ public class UserAttributeExpressionSecurityPolicyConfig extends AbstractSecurit
     public UserAttributeExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations) {
         return new UserAttributeExpressionSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public UserAttributeExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        return new UserAttributeExpressionSecurityPolicy(repositoryName, name, this, violations, services);
     }
 }

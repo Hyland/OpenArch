@@ -47,7 +47,12 @@ public class SecurityLevelSecurityPolicy extends AbstractSecurityPolicy {
 
     public SecurityLevelSecurityPolicy(String repositoryName, String name, SecurityLevelSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public SecurityLevelSecurityPolicy(String repositoryName, String name, SecurityLevelSecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         checkUserAttribute(violations);
     }
 

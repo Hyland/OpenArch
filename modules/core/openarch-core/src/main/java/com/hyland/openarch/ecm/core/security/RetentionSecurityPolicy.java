@@ -45,7 +45,12 @@ public class RetentionSecurityPolicy extends AbstractSecurityPolicy {
 
     public RetentionSecurityPolicy(String repositoryName, String name, RetentionSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public RetentionSecurityPolicy(String repositoryName, String name, RetentionSecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         checkName(name, violations);
     }
 

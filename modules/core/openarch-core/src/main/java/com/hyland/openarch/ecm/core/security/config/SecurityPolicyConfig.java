@@ -20,6 +20,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.SecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -54,5 +55,11 @@ public interface SecurityPolicyConfig {
      * Constructs an instance of the policy from this config.
      */
     SecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations);
+
+    /** Constructs a policy using explicitly injected dependencies instead of the legacy service locator. */
+    default SecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        throw new UnsupportedOperationException("Native policy construction is not implemented by " + getClass().getName());
+    }
 
 }

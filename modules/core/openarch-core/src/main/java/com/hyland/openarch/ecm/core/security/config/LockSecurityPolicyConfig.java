@@ -22,6 +22,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.LockSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 /**
  * Configuration for a Lock Security Policy.
@@ -48,6 +49,12 @@ public class LockSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
     @Override
     public LockSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
         return new LockSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public LockSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        return new LockSecurityPolicy(repositoryName, name, this, violations, services);
     }
 
 }

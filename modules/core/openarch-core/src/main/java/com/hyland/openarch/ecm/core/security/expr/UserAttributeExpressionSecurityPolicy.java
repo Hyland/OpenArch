@@ -30,6 +30,7 @@ import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.AbstractSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 import com.hyland.openarch.expr.ExprEvaluator;
 import com.hyland.openarch.expr.ExpressionVisitor;
 import com.hyland.openarch.expr.ast.Expr;
@@ -53,7 +54,13 @@ public class UserAttributeExpressionSecurityPolicy extends AbstractSecurityPolic
 
     public UserAttributeExpressionSecurityPolicy(String repositoryName, String name,
             UserAttributeExpressionSecurityPolicyConfig config, List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public UserAttributeExpressionSecurityPolicy(String repositoryName, String name,
+            UserAttributeExpressionSecurityPolicyConfig config, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
     }
 
     @Override

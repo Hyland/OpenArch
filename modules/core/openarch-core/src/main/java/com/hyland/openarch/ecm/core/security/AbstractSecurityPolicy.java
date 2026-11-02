@@ -39,6 +39,7 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.config.ConfigurationService;
 
 public abstract class AbstractSecurityPolicy implements SecurityPolicy {
 
@@ -53,6 +54,8 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
     private final String name;
 
     private final SecurityPolicyConfig config;
+
+    private final SecurityPolicyServices services;
 
     // As looking up the security properties is expensive, we cache them
     private Set<String> securityProperties;
@@ -71,9 +74,15 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
      */
     protected AbstractSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
             List<ValidationViolation> violations) {
+        this(repositoryName, name, config, violations, null);
+    }
+
+    protected AbstractSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
         this.repositoryName = repositoryName;
         this.name = name;
         this.config = config;
+        this.services = services;
         checkName(violations);
         checkMixin(violations);
         checkContentTypes(violations);
@@ -122,7 +131,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
             return;
         }
         config.getPermissions().forEach(permission -> checkElement(Type.ERROR, Type.WARNING, FIELD_NAME_PERMISSIONS,
-                permission, violations, AbstractSecurityPolicy::permissionExists));
+                permission, violations, this::permissionExists));
     }
 
     private void checkElement(Type blankType, Type unknownType, String fieldName, String value,
@@ -135,9 +144,17 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
         isUnknownElementValue(unknownType, fieldName, value, violations, exists);
     }
 
-    private static boolean permissionExists(String permission) {
+    private boolean permissionExists(String permission) {
         return permission.equals(EVERYTHING) // EVERYTHING is not on the list of permissions, but it always exists
-                || Framework.getService(SecurityService.class).getAllPermissions().contains(permission);
+                || getSecurityService().getAllPermissions().contains(permission);
+    }
+
+    private SecurityService getSecurityService() {
+        return services == null ? Framework.getService(SecurityService.class) : services.security();
+    }
+
+    protected ConfigurationService getPolicyConfigurationService() {
+        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
     }
 
     protected boolean isNotBlankValue(Type type, String fieldName, String value, // NOSONAR ignore type is always the same
@@ -235,7 +252,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
             return Set.of();
         }
         Set<String> flattenedPermissions = new HashSet<>();
-        SecurityService securityService = Framework.getService(SecurityService.class);
+        SecurityService securityService = getSecurityService();
         config.getPermissions().forEach(permission -> flattenedPermissions.addAll(securityService.getAllPermissionsContainedIn(permission)));
         return flattenedPermissions;
     }
@@ -247,7 +264,8 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
      * deliberately not cached, as the content model may change.
      */
     protected SchemaManager getSchemaManager() {
-        return Framework.getService(TypeService.class).getSchemaManager(repositoryName);
+        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        return types.getSchemaManager(repositoryName);
     }
 
     // this must be called only at runtime, because at config time the content model may not be ready yet

@@ -40,6 +40,7 @@ import com.hyland.openarch.ecm.core.query.sql.model.Predicates;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
+import com.hyland.openarch.config.ConfigurationService;
 
 import com.hyland.openarch.config.Configurable;
 
@@ -75,11 +76,22 @@ public class ExternalUserRelationsSecurityPolicy extends AbstractSecurityPolicy
 
     public ExternalUserRelationsSecurityPolicy(String repositoryName, String name,
             ExternalUserRelationsSecurityPolicyConfig config, List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public ExternalUserRelationsSecurityPolicy(String repositoryName, String name,
+            ExternalUserRelationsSecurityPolicyConfig config, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         checkRelations(violations);
         checkUserAttribute(violations);
         // until it's filled in from persisted configuration or user-provided data
         relationsState = new RelationsState(Map.of(), Instant.now());
+    }
+
+    @Override
+    public ConfigurationService getConfigurationService() {
+        return getPolicyConfigurationService();
     }
 
     private void checkRelations(List<ValidationViolation> violations) {

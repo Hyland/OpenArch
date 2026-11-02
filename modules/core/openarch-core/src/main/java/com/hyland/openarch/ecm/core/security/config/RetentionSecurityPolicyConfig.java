@@ -23,6 +23,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.RetentionSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 /**
  * Configuration for a Retention Security Policy.
@@ -50,5 +51,11 @@ public class RetentionSecurityPolicyConfig extends AbstractSecurityPolicyConfig 
     @Override
     public RetentionSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
         return new RetentionSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public RetentionSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        return new RetentionSecurityPolicy(repositoryName, name, this, violations, services);
     }
 }

@@ -52,7 +52,12 @@ public class ACLSecurityPolicy extends AbstractSecurityPolicy {
 
     public ACLSecurityPolicy(String repositoryName, String name, ACLSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public ACLSecurityPolicy(String repositoryName, String name, ACLSecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         checkName(name, violations);
     }
 

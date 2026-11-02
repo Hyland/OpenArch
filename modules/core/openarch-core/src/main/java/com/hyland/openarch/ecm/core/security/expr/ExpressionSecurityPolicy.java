@@ -30,6 +30,7 @@ import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.AbstractSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyViolation;
 import com.hyland.openarch.expr.ExprEvaluator;
 import com.hyland.openarch.expr.ExpressionVisitor;
@@ -51,7 +52,12 @@ public class ExpressionSecurityPolicy extends AbstractSecurityPolicy {
 
     public ExpressionSecurityPolicy(String repositoryName, String name, ExpressionSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public ExpressionSecurityPolicy(String repositoryName, String name, ExpressionSecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         expressionString = getExpression();
         this.expr = getExpr(violations);
     }

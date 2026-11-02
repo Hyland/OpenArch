@@ -64,7 +64,12 @@ public class LockSecurityPolicy extends AbstractSecurityPolicy {
 
     public LockSecurityPolicy(String repositoryName, String name, LockSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
+        this(repositoryName, name, config, violations, null);
+    }
+
+    public LockSecurityPolicy(String repositoryName, String name, LockSecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
         checkName(name, violations);
     }
 

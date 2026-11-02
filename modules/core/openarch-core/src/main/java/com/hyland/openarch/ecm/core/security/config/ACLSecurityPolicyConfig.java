@@ -22,6 +22,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.ACLSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 /**
  * Configuration for an ACL Security Policy.
@@ -48,6 +49,12 @@ public class ACLSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
     @Override
     public ACLSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
         return new ACLSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public ACLSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        return new ACLSecurityPolicy(repositoryName, name, this, violations, services);
     }
 
 }

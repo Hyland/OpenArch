@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 import com.hyland.openarch.ecm.core.security.config.AbstractSecurityPolicyConfig;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -64,6 +65,12 @@ public class ExpressionSecurityPolicyConfig extends AbstractSecurityPolicyConfig
     public ExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations) {
         return new ExpressionSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public ExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        return new ExpressionSecurityPolicy(repositoryName, name, this, violations, services);
     }
 
     @JsonInclude

@@ -21,6 +21,7 @@ import java.util.Set;
 
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.SecurityLevelSecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -68,6 +69,12 @@ public class SecurityLevelSecurityPolicyConfig extends AbstractSecurityPolicyCon
     public SecurityLevelSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations) {
         return new SecurityLevelSecurityPolicy(repositoryName, name, this, violations);
+    }
+
+    @Override
+    public SecurityLevelSecurityPolicy newSecurityPolicy(String repositoryName, String name,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        return new SecurityLevelSecurityPolicy(repositoryName, name, this, violations, services);
     }
 
     @JsonInclude
