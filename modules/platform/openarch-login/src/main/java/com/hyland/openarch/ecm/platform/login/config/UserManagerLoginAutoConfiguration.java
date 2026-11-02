@@ -19,13 +19,16 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.platform.login.UserManagerPrincipalFactory;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
+import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 
 @AutoConfiguration
+@Import(UserManagerResolverAutoConfiguration.class)
 public class UserManagerLoginAutoConfiguration {
 
     @Bean

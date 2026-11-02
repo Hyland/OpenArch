@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -82,9 +84,23 @@ public class UserManagerResolver extends AbstractObjectResolver implements Objec
 
     private transient UserManager userManager;
 
+    private final Supplier<UserManager> userManagers;
+
+    public UserManagerResolver() {
+        userManagers = null;
+    }
+
+    public UserManagerResolver(Supplier<UserManager> userManagers) {
+        this.userManagers = Objects.requireNonNull(userManagers);
+    }
+
     public UserManager getUserManager() {
         if (userManager == null) {
-            userManager = Framework.getService(UserManager.class);
+            if (userManagers != null) {
+                userManager = Objects.requireNonNull(userManagers.get(), "User manager must not be null");
+            } else {
+                userManager = Framework.getService(UserManager.class);
+            }
         }
         return userManager;
     }
