@@ -105,6 +105,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
@@ -127,6 +129,8 @@ public class DocumentMapper implements ApplicationContextAware {
 
     private final ACLMapper aclMapper;
 
+    private final ObjectProvider<UserManager> users;
+
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
 
@@ -138,6 +142,14 @@ public class DocumentMapper implements ApplicationContextAware {
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper) {
         this.handler = handler;
         this.aclMapper = aclMapper;
+        users = null;
+    }
+
+    @Autowired
+    public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users) {
+        this.handler = handler;
+        this.aclMapper = aclMapper;
+        this.users = Objects.requireNonNull(users);
     }
 
     UploadHandlerCleaner getCleaner() {
@@ -235,7 +247,9 @@ public class DocumentMapper implements ApplicationContextAware {
         if (SYSTEM_USERNAME.equals(principalId)) {
             principal = new RepositoryPrincipalImpl(SYSTEM_USERNAME);
         } else {
-            principal = Framework.getService(UserManager.class).getPrincipal(principalId);
+            UserManager manager = users == null ? Framework.getService(UserManager.class)
+                    : users.getIfAvailable(() -> Framework.getService(UserManager.class));
+            principal = manager.getPrincipal(principalId);
             if (principal == null) {
                 log.debug("No such principal: {}", principalId);
                 // create a dummy principal for deleted users

@@ -128,6 +128,17 @@
 
     <!-- localstack test dependencies -->
     <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-core</artifactId>
+      <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-core-storage-mem</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-localstack</artifactId>
       <scope>test</scope>

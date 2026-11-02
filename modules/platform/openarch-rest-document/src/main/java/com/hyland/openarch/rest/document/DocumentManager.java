@@ -32,12 +32,15 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -64,6 +67,8 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -95,17 +100,40 @@ public class DocumentManager {
 
     UploadService uploadService;
 
+    private final Function<String, CoreSession> sessions;
+
+    private final Supplier<EventService> events;
+
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService) {
+        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService,
+                CoreInstance::getCoreSession, () -> Framework.getService(EventService.class));
+    }
+
+    @Autowired
+    public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
+            UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
+            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events) {
+        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService, repository -> {
+            var access = sessions.getIfAvailable();
+            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+        }, () -> events.getIfAvailable(() -> Framework.getService(EventService.class)));
+    }
+
+    private DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
+            UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
+            Function<String, CoreSession> sessions, Supplier<EventService> events) {
         this.documentMapper = documentMapper;
         this.aclChangesHandler = aclChangesHandler;
         this.uploadHandler = uploadHandler;
         this.objectMapper = objectMapper;
         this.uploadService = uploadService;
+        this.sessions = sessions;
+        this.events = events;
     }
 
     protected CoreSession getSession(String repoId) {
-        return CoreInstance.getCoreSession(repoId);
+        return sessions.apply(repoId);
     }
 
     /**
@@ -526,7 +554,7 @@ public class DocumentManager {
         DocumentEventContext ctx = new DocumentEventContext(session, principal, source);
         ctx.setProperty(CoreEventConstants.REPOSITORY_NAME, session.getRepositoryName());
         Event event = ctx.newEvent(DOCUMENT_VIEWED);
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = events.get();
         eventService.fireEvent(event);
     }
 
