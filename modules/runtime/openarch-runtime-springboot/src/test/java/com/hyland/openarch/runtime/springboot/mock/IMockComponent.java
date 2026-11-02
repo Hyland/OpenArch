@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.runtime.springboot.mock;
 
+import com.hyland.openarch.runtime.kv.KeyValueService;
+
 /**
  *
  */
@@ -27,5 +29,7 @@ public interface IMockComponent {
     String getReferenceProperty2Value();
 
     String getSysPropertyValue();
+
+    KeyValueService getKeyValueServiceAtActivation();
 
 }

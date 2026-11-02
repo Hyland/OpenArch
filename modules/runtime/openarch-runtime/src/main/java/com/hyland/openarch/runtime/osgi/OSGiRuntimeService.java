@@ -46,6 +46,7 @@ import com.hyland.openarch.runtime.RuntimeMessage.Level;
 import com.hyland.openarch.runtime.RuntimeMessage.Source;
 import com.hyland.openarch.runtime.Version;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.model.Component;
 import com.hyland.openarch.runtime.model.ComponentInstance;
 import com.hyland.openarch.runtime.model.ComponentManager;
@@ -90,6 +91,8 @@ public class OSGiRuntimeService implements RuntimeService, FrameworkListener {
     private boolean appStarted;
 
     private ComponentManager manager;
+
+    private volatile ServiceProvider serviceProvider;
 
     public OSGiRuntimeService(BundleContext bundleContext) {
         runtimeContext = new OSGiRuntimeContext(bundleContext.getBundle(), this);
@@ -167,6 +170,7 @@ public class OSGiRuntimeService implements RuntimeService, FrameworkListener {
         } finally {
             isStarted = false;
             manager = null;
+            serviceProvider = null;
         }
     }
 
@@ -213,7 +217,19 @@ public class OSGiRuntimeService implements RuntimeService, FrameworkListener {
 
     @Override
     public <T> T getService(Class<T> serviceClass) {
+        var provider = serviceProvider;
+        if (provider != null) {
+            T service = provider.getService(serviceClass);
+            if (service != null) {
+                return service;
+            }
+        }
         return manager.getService(serviceClass);
+    }
+
+    @Override
+    public void setServiceProvider(ServiceProvider provider) {
+        serviceProvider = provider;
     }
 
     @Override

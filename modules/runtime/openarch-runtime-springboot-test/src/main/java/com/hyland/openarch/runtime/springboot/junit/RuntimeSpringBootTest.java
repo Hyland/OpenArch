@@ -136,6 +136,7 @@ public abstract class RuntimeSpringBootTest {
         ApplicationContextHelper.setApplicationContext(applicationContext);
         loader.apply("initialize", FORWARD, feature -> feature.initialize(loader));
         loader.apply("start", FORWARD, RunnerFeature::start);
+        OpenArchApplication.setRuntimeServiceProvider(applicationContext);
         loader.apply("beforeRun", FORWARD, RunnerFeature::beforeRun);
         // calls features configure method
         injector = injector.createChildInjector(loader.onModule());

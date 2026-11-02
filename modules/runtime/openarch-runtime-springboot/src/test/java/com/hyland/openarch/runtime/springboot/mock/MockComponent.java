@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.runtime.springboot.mock;
 
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
@@ -30,8 +32,11 @@ public class MockComponent extends DefaultComponent implements IMockComponent {
 
     protected String sysProp;
 
+    private KeyValueService keyValueServiceAtActivation;
+
     @Override
     public void activate() {
+        keyValueServiceAtActivation = Framework.getService(KeyValueService.class);
         prop = getProperty("myProperty");
         refProp = getProperty("myReferenceProperty");
         refProp2 = getProperty("myReferenceProperty2");
@@ -56,6 +61,11 @@ public class MockComponent extends DefaultComponent implements IMockComponent {
     @Override
     public String getSysPropertyValue() {
         return sysProp;
+    }
+
+    @Override
+    public KeyValueService getKeyValueServiceAtActivation() {
+        return keyValueServiceAtActivation;
     }
 
 }

@@ -73,6 +73,15 @@ public class FrameworkLoader {
 
     public static synchronized void start(ClassLoader cl, File home, List<File> bundleFiles,
             Map<String, Object> hostEnv) throws BundleException {
+        start(cl, home, bundleFiles, hostEnv, () -> { });
+    }
+
+    /**
+     * Installs bundles, then invokes the callback before components start. Used only by the Spring compatibility
+     * bootstrap to publish explicitly bridged services before legacy startup callbacks resolve them.
+     */
+    public static synchronized void start(ClassLoader cl, File home, List<File> bundleFiles,
+            Map<String, Object> hostEnv, Runnable beforeComponentsStart) throws BundleException {
         if (isStarted) {
             return;
         }
@@ -90,7 +99,7 @@ public class FrameworkLoader {
         osgi = new OSGiAdapter(home);
 
         try {
-            doStart();
+            doStart(beforeComponentsStart);
         } finally {
             isStarted = true;
         }
@@ -149,7 +158,7 @@ public class FrameworkLoader {
         return mf.getMainAttributes().containsKey(SYMBOLIC_NAME);
     }
 
-    private static void doStart() throws BundleException {
+    private static void doStart(Runnable beforeComponentsStart) throws BundleException {
         printStartMessage();
         // install system bundle first
         BundleFile bf;
@@ -171,6 +180,7 @@ public class FrameworkLoader {
                 log.error("Failed to install bundle: {}", f, e);
             }
         }
+        beforeComponentsStart.run();
         osgi.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.STARTED, systemBundle, null));
     }
 

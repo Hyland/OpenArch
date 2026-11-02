@@ -17,18 +17,31 @@ package com.hyland.openarch.runtime.springboot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.springboot.config.OpenArchApplicationConfiguration;
+import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
 import com.hyland.openarch.runtime.springboot.mock.IMockComponent;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @SpringBootTest(classes = { OpenArchApplicationConfiguration.class })
 @TestPropertySource(locations = { "classpath:application.properties" })
 public class OpenArchRuntimeSpringBootTest {
+
+    @BeforeAll
+    static void stopPreviousBootstrap() throws Exception {
+        SpringBootFrameworkLoader.stop();
+    }
+
+    @Autowired
+    KeyValueService keyValueService;
 
     @Test
     public void testMockComponent() {
@@ -37,6 +50,8 @@ public class OpenArchRuntimeSpringBootTest {
         assertNotNull(cm.getComponent("com.hyland.openarch.runtime.springboot.MockComponent"));
         IMockComponent comp = Framework.getService(IMockComponent.class);
         assertNotNull(comp);
+        assertSame(keyValueService, comp.getKeyValueServiceAtActivation());
+        assertSame(keyValueService, Framework.getService(KeyValueService.class));
         assertEquals("Set by application.properties", comp.getPropertyValue());
         assertEquals("Set by application.properties Reference", comp.getReferencePropertyValue());
         assertEquals("Set by application.properties Reference", comp.getReferenceProperty2Value());

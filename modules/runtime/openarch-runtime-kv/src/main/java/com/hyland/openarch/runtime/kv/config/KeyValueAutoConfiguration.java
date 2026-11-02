@@ -28,10 +28,12 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
 /**
- * Spring-native key/value service assembly. Import explicitly with {@code @ImportAutoConfiguration} in runtime-free
- * applications and tests. Not auto-discovered while hybrid applications still own the service through XML.
+ * Spring-native key/value service assembly. Hybrid applications first expose their legacy-owned service through the
+ * runtime compatibility configuration, so this configuration backs off instead of creating independent stores.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = {
+        "com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration",
+        "com.hyland.openarch.runtime.springboot.config.LegacyRuntimeServicesConfiguration" })
 public class KeyValueAutoConfiguration {
 
     @Bean

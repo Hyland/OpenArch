@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.Properties;
 
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.model.Component;
 import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.model.RuntimeContext;
@@ -141,6 +142,12 @@ public interface RuntimeService {
      * @return the service object
      */
     <T> T getService(Class<T> serviceClass);
+
+    /**
+     * Supplies explicitly bridged services during the Spring migration. A {@code null} result from the provider falls
+     * back to component lookup. This provider belongs to this runtime instance, not to the process or a test context.
+     */
+    void setServiceProvider(ServiceProvider provider);
 
     /**
      * Gets the runtime message handler. You can add new messages or just retrieve them.

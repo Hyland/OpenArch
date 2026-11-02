@@ -51,8 +51,10 @@ import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.osgi.BundleManifestReader;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
 import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
+import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.osgi.framework.BundleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,8 +93,14 @@ public class OpenArchApplication {
 
     protected String status = STATUS_NONE;
 
+    private final ServiceProvider serviceProvider;
+
     public OpenArchApplication() {
-        // empty
+        this(null);
+    }
+
+    public OpenArchApplication(ServiceProvider serviceProvider) {
+        this.serviceProvider = serviceProvider;
     }
 
     void start(ApplicationContext applicationContext) {
@@ -122,7 +130,11 @@ public class OpenArchApplication {
             }
             ApplicationContextHelper.setApplicationContext(applicationContext);
             SpringBootFrameworkLoader.start(getClass().getClassLoader(), home, new ArrayList<>(bundles.values()),
-                    nxHostEnv);
+                    nxHostEnv, () -> {
+                        if (Framework.isInitialized()) {
+                            Framework.getRuntime().setServiceProvider(serviceProvider);
+                        }
+                    });
 
             setApplicationContexts(applicationContext);
 
@@ -138,6 +150,7 @@ public class OpenArchApplication {
     }
 
     public static void setApplicationContexts(ApplicationContext applicationContext) {
+        setRuntimeServiceProvider(applicationContext);
         if (Framework.isInitialized()) {
             Arrays.stream(Framework.getRuntime().getComponentManager().getServices()).map(service -> {
                 try {
@@ -153,6 +166,13 @@ public class OpenArchApplication {
         // Not all OSGI components are accessible via Framework.getService() so we have a helper class for those
         // instances
         ApplicationContextHelper.setApplicationContext(applicationContext);
+    }
+
+    public static void setRuntimeServiceProvider(ApplicationContext applicationContext) {
+        if (Framework.isInitialized()) {
+            Framework.getRuntime().setServiceProvider(
+                    applicationContext.getBeanProvider(SpringRuntimeServiceProvider.class).getIfAvailable());
+        }
     }
 
     protected Map<String, Object> buildRepositoryHostEnv(AbstractEnvironment env) {

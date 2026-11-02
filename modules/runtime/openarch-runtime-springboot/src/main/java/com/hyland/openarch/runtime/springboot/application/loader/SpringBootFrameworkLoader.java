@@ -83,15 +83,26 @@ public class SpringBootFrameworkLoader {
      */
     public static synchronized void start(ClassLoader cl, File home, List<File> bundleFiles,
             Map<String, Object> hostEnv) throws BundleException {
+        start(cl, home, bundleFiles, hostEnv, () -> { });
+    }
+
+    public static synchronized void start(ClassLoader cl, File home, List<File> bundleFiles,
+            Map<String, Object> hostEnv, Runnable beforeComponentsStart) throws BundleException {
         if (isStarted) {
             return;
         }
         SpringBootFrameworkLoader.bundleFiles = bundleFiles == null ? new ArrayList<>() : bundleFiles;
         try {
-            FrameworkLoader.start(cl, home, bundleFiles, hostEnv);
-            startNestedBundles();
-        } finally {
+            FrameworkLoader.start(cl, home, bundleFiles, hostEnv, beforeComponentsStart);
+            startNestedBundles(beforeComponentsStart);
             isStarted = true;
+        } catch (BundleException | RuntimeException e) {
+            try {
+                FrameworkLoader.stop();
+            } catch (BundleException stopFailure) {
+                e.addSuppressed(stopFailure);
+            }
+            throw e;
         }
     }
 
@@ -103,7 +114,7 @@ public class SpringBootFrameworkLoader {
      *
      * @throws BundleException If there is an error starting the nested bundles
      */
-    private static void startNestedBundles() throws BundleException {
+    private static void startNestedBundles(Runnable beforeComponentsStart) throws BundleException {
         for (File file : bundleFiles) {
             if (!isNestedBundle(file)) {
                 continue;
@@ -114,6 +125,7 @@ public class SpringBootFrameworkLoader {
                 log.error("Failed to install bundle: {}", file, e);
             }
         }
+        beforeComponentsStart.run();
         osgi().fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.STARTED, osgi().getSystemBundle(), null));
     }
 
@@ -178,7 +190,12 @@ public class SpringBootFrameworkLoader {
      * @throws BundleException If there is an error stopping the framework loader
      */
     public static synchronized void stop() throws BundleException {
-        FrameworkLoader.stop();
+        try {
+            FrameworkLoader.stop();
+        } finally {
+            isStarted = false;
+            bundleFiles = null;
+        }
     }
 
 }

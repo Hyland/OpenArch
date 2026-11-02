@@ -16,14 +16,17 @@
 package com.hyland.openarch.runtime.springboot.config;
 
 import com.hyland.openarch.runtime.springboot.OpenArchApplication;
+import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 @Configuration
+@Import(LegacyRuntimeServicesConfiguration.class)
 public class OpenArchApplicationConfiguration {
 
     @Bean(name = "openArchRuntimeApplication")
-    public OpenArchApplication openArchApplication() {
-        return new OpenArchApplication();
+    public OpenArchApplication openArchApplication(SpringRuntimeServiceProvider serviceProvider) {
+        return new OpenArchApplication(serviceProvider);
     }
 }
