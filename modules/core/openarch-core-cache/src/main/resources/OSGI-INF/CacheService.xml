@@ -6,7 +6,7 @@
     Service providing a unified cache management system.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.cache.CacheServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.cache.CacheServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.cache.CacheService" />

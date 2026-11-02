@@ -15,11 +15,15 @@
  */
 package com.hyland.openarch.ecm.core.cache;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import io.dropwizard.metrics5.Counter;
 import io.dropwizard.metrics5.Gauge;
 import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.RatioGauge;
 import io.dropwizard.metrics5.SharedMetricRegistries;
@@ -27,6 +31,10 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 public class CacheMetrics extends CacheWrapper {
 
     protected MetricRegistry registry;
+
+    private final MetricRegistry suppliedRegistry;
+
+    private final Set<MetricName> registeredNames = new HashSet<>();
 
     protected Counter read;
 
@@ -61,7 +69,12 @@ public class CacheMetrics extends CacheWrapper {
     }
 
     public CacheMetrics(CacheManagement cache) {
+        this(cache, null);
+    }
+
+    public CacheMetrics(CacheManagement cache, MetricRegistry registry) {
         super(cache);
+        suppliedRegistry = registry;
     }
 
     private RatioGauge newRatioGauge() {
@@ -75,27 +88,45 @@ public class CacheMetrics extends CacheWrapper {
 
     @Override
     public void start() {
-        registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
-        read = registry.counter(readName);
-        readHit = registry.counter(readHitName);
-        readMiss = registry.counter(readMissName);
+        registry = suppliedRegistry == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
+                : suppliedRegistry;
+        super.start();
+        read = counter(readName);
+        readHit = counter(readHitName);
+        readMiss = counter(readMissName);
         readHitRatio = newRatioGauge();
-        registry.register(readHitRatioName, readHitRatio);
-        write = registry.counter(writeName);
-        invalidation = registry.counter(invalidateAllName);
+        register(readHitRatioName, readHitRatio);
+        write = counter(writeName);
+        invalidation = counter(invalidateAllName);
         size = this::getSize;
-        registry.register(sizeName, size);
+        register(sizeName, size);
+    }
+
+    private Counter counter(MetricName name) {
+        var candidate = new Counter();
+        Counter counter = registry.counter(name, () -> candidate);
+        if (counter == candidate) {
+            registeredNames.add(name);
+        }
+        return counter;
+    }
+
+    private <T extends Metric> T register(MetricName name, T metric) {
+        T registered = registry.register(name, metric);
+        registeredNames.add(name);
+        return registered;
     }
 
     @Override
     public void stop() {
-        registry.remove(readName);
-        registry.remove(readHitName);
-        registry.remove(readMissName);
-        registry.remove(readHitRatioName);
-        registry.remove(writeName);
-        registry.remove(invalidateAllName);
-        registry.remove(sizeName);
+        try {
+            if (registry != null) {
+                registeredNames.forEach(registry::remove);
+            }
+        } finally {
+            registeredNames.clear();
+            super.stop();
+        }
     }
 
     @Override

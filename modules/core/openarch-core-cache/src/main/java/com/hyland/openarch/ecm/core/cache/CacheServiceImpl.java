@@ -21,7 +21,11 @@ import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.OPTION_MAX_SIZE
 
 import java.io.IOException;
 import java.io.Writer;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.runtime.pubsub.AbstractPubSubBroker;
@@ -29,18 +33,19 @@ import com.hyland.openarch.runtime.pubsub.SerializableMessage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.runtime.model.Component;
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
+import com.hyland.openarch.runtime.pubsub.PubSubService;
+
+import io.dropwizard.metrics5.MetricRegistry;
 
 /**
  * Cache service implementation to manage cache
  *
  * @since 6.0
  */
-public class CacheServiceImpl extends DefaultComponent implements CacheService {
+public class CacheServiceImpl implements CacheService, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(CacheServiceImpl.class);
 
@@ -67,6 +72,61 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
     protected final Map<String, CacheDescriptor> programmaticCaches = new ConcurrentHashMap<>();
 
     protected CachePubSubInvalidator invalidator;
+
+    private final Map<String, CacheConfiguration> configurations;
+
+    private final ClusterService clusterService;
+
+    private final PubSubService pubSubService;
+
+    private final MetricRegistry metricRegistry;
+
+    private boolean closed;
+
+    /** Legacy construction path. Native contexts provide definitions and collaborating services explicitly. */
+    public CacheServiceImpl() {
+        configurations = null;
+        clusterService = null;
+        pubSubService = null;
+        metricRegistry = null;
+    }
+
+    public CacheServiceImpl(Collection<CacheConfiguration> configurations, ClusterService clusterService,
+            PubSubService pubSubService, MetricRegistry metricRegistry) {
+        var byName = new HashMap<String, CacheConfiguration>();
+        for (CacheConfiguration configuration : configurations) {
+            if (byName.putIfAbsent(configuration.name(), configuration) != null) {
+                throw new IllegalArgumentException("Duplicate cache: " + configuration.name());
+            }
+        }
+        this.configurations = Map.copyOf(byName);
+        this.clusterService = Objects.requireNonNull(clusterService);
+        this.pubSubService = Objects.requireNonNull(pubSubService);
+        this.metricRegistry = Objects.requireNonNull(metricRegistry);
+    }
+
+    private MapRegistry legacyRegistry() {
+        return Framework.getRuntime().getComponentManager()
+                        .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.cache.CacheService",
+                                XP_CACHES)
+                        .orElseThrow(() -> new IllegalStateException("No cache registry"));
+    }
+
+    private CacheDescriptor configuredDescriptor(String name) {
+        if (name == null) {
+            return null;
+        }
+        if (configurations == null) {
+            return legacyRegistry().<CacheDescriptor> getContribution(name).orElse(null);
+        }
+        CacheConfiguration configuration = configurations.get(name);
+        return configuration == null ? null : configuration.descriptor();
+    }
+
+    private Collection<CacheDescriptor> configuredDescriptors() {
+        return configurations == null ? legacyRegistry().getContributionValues()
+                : configurations.values().stream().map(CacheConfiguration::descriptor).toList();
+    }
 
     public static class CacheInvalidation implements SerializableMessage {
 
@@ -108,6 +168,13 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
 
         public static final String ALL_KEYS = "__ALL__";
 
+        protected AbstractCachePubSubInvalidator() {
+        }
+
+        protected AbstractCachePubSubInvalidator(PubSubService pubSubService) {
+            super(pubSubService);
+        }
+
         @Override
         public CacheInvalidation deserialize(String message) throws IOException {
             return CacheInvalidation.deserialize(message);
@@ -141,6 +208,14 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
     }
 
     protected class CachePubSubInvalidator extends AbstractCachePubSubInvalidator {
+
+        protected CachePubSubInvalidator() {
+        }
+
+        protected CachePubSubInvalidator(PubSubService pubSubService) {
+            super(pubSubService);
+        }
+
         @Override
         protected Cache getCache(String name) {
             return CacheServiceImpl.this.getCache(name);
@@ -148,14 +223,17 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
     }
 
     @Override
-    public void registerCache(String name) {
+    public synchronized void registerCache(String name) {
+        checkOpen();
         log.debug("registerCache {}", name);
         if (name == null || getCacheDescriptor(name) != null) {
             // cache already registered
             return;
         }
-        CacheDescriptor defaultDescriptor = this.<CacheDescriptor> getRegistryContribution(XP_CACHES, DEFAULT_CACHE_ID)
-                                                .orElse(DEFAULT_CACHE_DESCRIPTOR);
+        CacheDescriptor defaultDescriptor = configuredDescriptor(DEFAULT_CACHE_ID);
+        if (defaultDescriptor == null) {
+            defaultDescriptor = DEFAULT_CACHE_DESCRIPTOR;
+        }
         CacheDescriptor descriptor = new CacheDescriptor(name, defaultDescriptor.getKlass(), defaultDescriptor.getTTL(),
                 defaultDescriptor.getOptions());
         programmaticCaches.put(name, descriptor);
@@ -163,40 +241,49 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
         maybeStart(name, descriptor);
     }
 
-    @Override
-    public int getApplicationStartedOrder() {
-        Component component = Framework.getRuntime().getComponent(RepositoryManager.REPOSITORY_COMPONENT_NAME);
-        if (component == null) {
-            return super.getApplicationStartedOrder();
+    public synchronized void start() {
+        checkOpen();
+        if (started) {
+            throw new IllegalStateException("Cache service is already started");
         }
-        return component.getApplicationStartedOrder() - 5;
-    }
-
-    @Override
-    public void start() {
-        ClusterService clusterService = Framework.getService(ClusterService.class);
-        if (clusterService.isEnabled()) {
-            // register cache invalidator
-            String nodeId = clusterService.getNodeId();
-            invalidator = new CachePubSubInvalidator();
-            invalidator.initialize(CACHE_INVAL_PUBSUB_TOPIC, nodeId);
-            log.info("Registered cache invalidator for node: {}", nodeId);
-        } else {
-            log.info("Not registering a cache invalidator because clustering is not enabled");
+        try {
+            ClusterService clusterService = this.clusterService == null ? Framework.getService(ClusterService.class)
+                    : this.clusterService;
+            if (clusterService.isEnabled()) {
+                String nodeId = clusterService.getNodeId();
+                invalidator = pubSubService == null ? new CachePubSubInvalidator()
+                        : new CachePubSubInvalidator(pubSubService);
+                invalidator.initialize(CACHE_INVAL_PUBSUB_TOPIC, nodeId);
+                log.info("Registered cache invalidator for node: {}", nodeId);
+            } else {
+                log.info("Not registering a cache invalidator because clustering is not enabled");
+            }
+            configuredDescriptors().stream()
+                                   .filter(c -> !programmaticCaches.containsKey(c.getName()))
+                                   .forEach(this::startCacheDescriptor);
+            programmaticCaches.values().forEach(this::startCacheDescriptor);
+            started = true;
+        } catch (RuntimeException e) {
+            try {
+                stop();
+            } catch (RuntimeException stopFailure) {
+                e.addSuppressed(stopFailure);
+            }
+            throw e;
         }
-        // create and starts caches
-        this.<CacheDescriptor> getRegistryContributions(XP_CACHES)
-            .stream()
-            .filter(c -> !programmaticCaches.containsKey(c.getName()))
-            .forEach(this::startCacheDescriptor);
-        programmaticCaches.values().forEach(this::startCacheDescriptor);
-        started = true;
     }
 
     /** Creates and starts the cache. */
     protected void startCacheDescriptor(CacheDescriptor desc) {
         CacheManagement cache;
-        if (desc.klass == null) {
+        if (configurations != null) {
+            CacheConfiguration definition = configurations.get(desc.name);
+            if (definition == null) {
+                definition = configurations.get(DEFAULT_CACHE_ID);
+            }
+            cache = definition == null ? new InMemoryCacheImpl(desc)
+                    : Objects.requireNonNull(definition.factory().apply(desc), "Cache factory returned null: " + desc.name);
+        } else if (desc.klass == null) {
             cache = new InMemoryCacheImpl(desc); // default cache implementation
         } else {
             try {
@@ -205,28 +292,62 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
                 throw new RepositoryException("Failed to instantiate class: " + desc.klass + " for cache: " + desc.name, e);
             }
         }
-        // wrap with checker, metrics and invalidator
-        cache = new CacheAttributesChecker(cache);
-        cache = new CacheMetrics(cache);
-        if (invalidator != null && desc.isClusterInvalidationEnabled()) {
-            cache = new CacheInvalidator(cache, invalidator);
+        try {
+            cache = new CacheAttributesChecker(cache);
+            cache = metricRegistry == null ? new CacheMetrics(cache) : new CacheMetrics(cache, metricRegistry);
+            if (invalidator != null && desc.isClusterInvalidationEnabled()) {
+                cache = new CacheInvalidator(cache, invalidator);
+            }
+            cache.start();
+            caches.put(desc.name, cache);
+        } catch (RuntimeException e) {
+            try {
+                cache.stop();
+            } catch (RuntimeException stopFailure) {
+                e.addSuppressed(stopFailure);
+            }
+            throw e;
         }
-        cache.start();
-        caches.put(desc.name, cache);
     }
 
-    @Override
-    public void stop() throws InterruptedException {
+    public synchronized void stop() {
+        var failures = new ArrayList<RuntimeException>();
         if (invalidator != null) {
-            invalidator.close();
-            invalidator = null;
+            try {
+                invalidator.close();
+            } catch (RuntimeException e) {
+                failures.add(e);
+            } finally {
+                invalidator = null;
+            }
         }
         for (CacheManagement cache : caches.values()) {
-            cache.stop();
+            try {
+                cache.stop();
+            } catch (RuntimeException e) {
+                failures.add(e);
+            }
         }
         caches.clear();
         programmaticCaches.clear();
         started = false;
+        if (!failures.isEmpty()) {
+            var failure = new RepositoryException("Cache shutdown failed", failures.getFirst());
+            failures.stream().skip(1).forEach(failure::addSuppressed);
+            throw failure;
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        stop();
+    }
+
+    private void checkOpen() {
+        if (closed) {
+            throw new IllegalStateException("Cache service is closed");
+        }
     }
 
     protected void maybeStart(String name, CacheDescriptor descriptor) {
@@ -258,7 +379,7 @@ public class CacheServiceImpl extends DefaultComponent implements CacheService {
         if (desc != null) {
             return desc;
         }
-        return this.<CacheDescriptor> getRegistryContribution(XP_CACHES, name).orElse(null);
+        return configuredDescriptor(name);
     }
 
 }
