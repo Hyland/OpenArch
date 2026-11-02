@@ -23,14 +23,13 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 
-public class BasicClusterService extends DefaultComponent implements ClusterService {
+public class BasicClusterService implements ClusterService {
 
     private static final Logger log = LogManager.getLogger(BasicClusterService.class);
 
@@ -43,57 +42,62 @@ public class BasicClusterService extends DefaultComponent implements ClusterServ
 
     protected static final Random RANDOM = new Random(); // NOSONAR (doesn't need cryptographic strength)
 
-    @Override
+    private final NodeConfiguration nativeConfiguration;
+
+    public BasicClusterService() {
+        nativeConfiguration = null;
+    }
+
+    public BasicClusterService(boolean enabled, String nodeId) {
+        nativeConfiguration = new NodeConfiguration(enabled, nodeId);
+    }
+
     public int getApplicationStartedOrder() {
         return APPLICATION_STARTED_ORDER;
     }
 
-    @Override
     public void start() {
-        ClusterNodeDescriptor descr = (ClusterNodeDescriptor) getRegistryContribution(XP_CONFIG).orElse(null);
-        setupFromContribution(descr);
+        if (nativeConfiguration != null) {
+            setupNode(nativeConfiguration.enabled(), nativeConfiguration.nodeId());
+        } else {
+            setupFromContribution(getClusterNodeRegistry().<ClusterNodeDescriptor> getContribution().orElse(null));
+        }
+    }
+
+    private SingleRegistry getClusterNodeRegistry() {
+        return Framework.getRuntime()
+                .getComponentManager()
+                .<SingleRegistry> getExtensionPointRegistry(COMPONENT_NAME, XP_CONFIG)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'".formatted(COMPONENT_NAME, XP_CONFIG)));
     }
 
     protected ClusterNodeDescriptor getClusterNodeContribution() {
-        SingleRegistry registry = (SingleRegistry) Framework.getRuntime()
-                .getComponentManager()
-                .getExtensionPointRegistry(COMPONENT_NAME, XP_CONFIG)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'".formatted(COMPONENT_NAME, XP_CONFIG)));
-        Optional<ClusterNodeDescriptor> descriptor = registry.getContribution();
+        Optional<ClusterNodeDescriptor> descriptor = getClusterNodeRegistry().getContribution();
         return descriptor.orElseThrow(() -> new RepositoryException("No Cluster Config has been defined"));
     }
 
     protected void setupFromContribution(ClusterNodeDescriptor descr) {
-        // enabled
         Boolean enabledProp = descr == null ? null : descr.getEnabled();
-        if (enabledProp != null) {
-            enabled = enabledProp.booleanValue();
-        } else {
-            // compat with old framework property
-            enabled = Framework.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP);
-        }
-        // node id
         String id = descr == null ? null : defaultIfBlank(descr.getName(), null);
-        if (id != null) {
+        setupNode(enabledProp == null ? Framework.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP) : enabledProp,
+                id == null ? Framework.getProperty(NODE_ID_OLD_PROP) : id);
+    }
+
+    private void setupNode(boolean enabled, String id) {
+        this.enabled = enabled;
+        if (isNotBlank(id)) {
             nodeId = id.trim();
         } else {
-            // compat with old framework property
-            id = Framework.getProperty(NODE_ID_OLD_PROP);
-            if (isNotBlank(id)) {
-                nodeId = id.trim();
+            long l;
+            do {
+                l = RANDOM.nextLong();
+            } while (l < 0);
+            nodeId = String.valueOf(l);
+            if (enabled) {
+                log.warn("Missing cluster node id configuration, please define it explicitly. "
+                        + "Using random cluster node id instead: {}", nodeId);
             } else {
-                // use a random node id
-                long l;
-                do {
-                    l = RANDOM.nextLong();
-                } while (l < 0); // keep a positive value to avoid weird node ids
-                nodeId = String.valueOf(l);
-                if (enabled) {
-                    log.warn("Missing cluster node id configuration, please define it explicitly. "
-                            + "Using random cluster node id instead: {}", nodeId);
-                } else {
-                    log.info("Using random cluster node id: {}", nodeId);
-                }
+                log.info("Using random cluster node id: {}", nodeId);
             }
         }
     }
@@ -121,5 +125,8 @@ public class BasicClusterService extends DefaultComponent implements ClusterServ
     @Override
     public void runAtomically(String key, Duration duration, Duration pollDelay, Runnable runnable) {
         runnable.run();
+    }
+
+    private record NodeConfiguration(boolean enabled, String nodeId) {
     }
 }

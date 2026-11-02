@@ -10,7 +10,7 @@
     <provide interface="com.hyland.openarch.runtime.cluster.ClusterService" />
   </service>
 
-  <implementation class="com.hyland.openarch.runtime.cluster.BasicClusterService" />
+  <implementation class="com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent" />
 
   <extension-point name="configuration">
     <documentation>
