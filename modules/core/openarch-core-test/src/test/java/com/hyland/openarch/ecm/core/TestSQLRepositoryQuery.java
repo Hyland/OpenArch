@@ -60,12 +60,14 @@ import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.inject.Inject;
@@ -74,9 +76,13 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
@@ -85,64 +91,93 @@ import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.PartialList;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.ScrollResult;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.StorageConfiguration;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogCaptureFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ CoreFeature.class, LogCaptureFeature.class })
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/testquery-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib-2.xml")
-public class TestSQLRepositoryQuery {
+@ContextConfiguration(classes = TestSQLRepositoryQuery.QueryModel.class)
+public class TestSQLRepositoryQuery extends NativeRepositoryTest {
 
     private static final String MY_DOC_TYPE = "MyDocType";
 
     private static final String MY_GOVERNABLE_FILE = "GovernableFile";
 
     @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
-
-    @Inject
     protected TrashService trashService;
-
-    @Inject
-    LogCaptureFeature.Result logCaptureResult;
 
     private DocumentRef file3ref;
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class QueryModel {
+        @Bean
+        ContentModelResource valueTypes() {
+            return model("test-repository-value-types.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource querySchemas() {
+            return model("testquery-core-types-contrib-schemas.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource queryTypes() {
+            return model("testquery-core-types-contrib-types.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource queryTypesPatch() {
+            return model("testquery-core-types-contrib-types.patch.json", true, 100);
+        }
+
+        @Bean
+        ContentModelResource extraSchemas() {
+            return model("test-repo-core-types-contrib-2-schemas.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource extraTypes() {
+            return model("test-repo-core-types-contrib-2-types.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource extraTypesPatch() {
+            return model("test-repo-core-types-contrib-2-types.patch.json", true, 200);
+        }
+
+        private ContentModelResource model(String name, boolean patch, int order) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(getClass().getResource("/model/" + name)), patch, order);
+        }
+    }
+
     protected boolean isDBSMem() {
-        return coreFeature.getStorageConfiguration().isDBSMem();
+        return repositoryService.getRepository(session.getRepositoryName()) instanceof MemRepository;
     }
 
     protected boolean isDBSMongoDB() {
-        return coreFeature.getStorageConfiguration().isDBSMongoDB();
+        return repositoryService.getRepository(session.getRepositoryName()) instanceof MongoDBRepository;
     }
 
     protected void waitForFulltextIndexing() {
         nextTransaction();
-        coreFeature.getStorageConfiguration().waitForFulltextIndexing();
+        awaitTasks();
     }
 
     protected void maybeSleepToNextSecond() {
-        coreFeature.getStorageConfiguration().maybeSleepToNextSecond();
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RepositoryException("Interrupted waiting for a query timestamp", e);
+        }
     }
 
     protected void nextTransaction() {
@@ -160,14 +195,11 @@ public class TestSQLRepositoryQuery {
     }
 
     public boolean supportsScroll() {
-        StorageConfiguration conf = coreFeature.getStorageConfiguration();
-        // DBS mem is not yet supported
-        return conf.isDBSMongoDB();
+        return isDBSMongoDB();
     }
 
     protected CoreSession openSessionAs(String username) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(username, false));
+        return getCoreSession(username);
     }
 
     // ---------------------------------------
@@ -1585,7 +1617,7 @@ public class TestSQLRepositoryQuery {
         String query = String.format("SELECT * FROM SysContent WHERE sys_id = '%s'", folder1.getId());
         checkQueryACL(1, query);
 
-        CoreSession leelaSession = coreFeature.getCoreSession("leela");
+        CoreSession leelaSession = getCoreSession("leela");
         checkQueryACL(leelaSession, 0, query);
 
     }
@@ -3161,8 +3193,8 @@ public class TestSQLRepositoryQuery {
     @Disabled("The test has been disabled because it's failing randomly and often. It's failing because of another " +
             "thread logging a WARN log due to AWS errors (none related to the test itself)")
     @Test
-    @LogCaptureFeature.FilterOn(logLevel = "WARN")
-    public void testScrollApiEmtpy() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    public void testScrollApiEmtpy(CapturedOutput output) throws Exception {
         // do a scroll that return nothing
         ScrollResult<String> ret = session.scroll("SELECT * FROM SysFile", 10, 1);
         assertFalse(ret.hasResults());
@@ -3172,8 +3204,7 @@ public class TestSQLRepositoryQuery {
         ret = session.scroll("SELECT * FROM SysFile", 10, 1);
         assertFalse(ret.hasResults());
         // we expect to have no warn because empty scroll should not maintain any cursor
-        List<String> events = logCaptureResult.getCaughtEventMessages();
-        assertTrue(events.isEmpty());
+        assertFalse(output.getAll().contains("WARN"), output.getAll());
     }
 
     @Test
@@ -3273,34 +3304,7 @@ public class TestSQLRepositoryQuery {
         int total = ids.size();
         String scrollId = ret.getScrollId();
         // System.out.println("first call: " + total);
-        List<CompletableFuture<Integer>> futures = new ArrayList<>(nbThread);
-        ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(nbThread);
-        final CountDownLatch latch = new CountDownLatch(nbThread);
-        for (int n = 0; n < nbThread; n++) {
-            CompletableFuture<Integer> completableFuture = CompletableFuture.supplyAsync(() -> {
-                TransactionHelper.startTransaction();
-                try {
-                    // make sure all threads ask to scroll at the same time
-                    latch.countDown();
-                    try {
-                        latch.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new RepositoryException(e);
-                    }
-                    int nb = session.scroll(scrollId).getResults().size();
-                    // System.out.println(Thread.currentThread().getName() + ": return: " + nb);
-                    return nb;
-                } finally {
-                    TransactionHelper.commitOrRollbackTransaction();
-                }
-            }, executor);
-            futures.add(completableFuture);
-        }
-        for (int n = 0; n < nbThread; n++) {
-            int count = futures.get(n).get();
-            total += count;
-        }
+        total += runConcurrentScrolls(nbThread, () -> session.scroll(scrollId).getResults().size());
         assertEquals(nbDocs, total);
     }
 
@@ -3322,35 +3326,46 @@ public class TestSQLRepositoryQuery {
         // wait for timeout
         Thread.sleep(1100);
 
-        List<CompletableFuture<Integer>> futures = new ArrayList<>(NB_TRHEADS);
-        ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(NB_TRHEADS);
-        final CountDownLatch latch = new CountDownLatch(NB_TRHEADS);
-        for (int n = 0; n < NB_TRHEADS; n++) {
-            CompletableFuture<Integer> completableFuture = CompletableFuture.supplyAsync(() -> {
-                TransactionHelper.startTransaction();
-                try {
-                    // make sure all threads ask to scroll at the same time
-                    latch.countDown();
+        int total = runConcurrentScrolls(NB_TRHEADS, () -> {
+            assertEquals(1, session.scroll("SELECT * FROM SysContent", 1, 1).getResults().size());
+            return 1;
+        });
+        assertEquals(NB_TRHEADS, total);
+    }
+
+    private int runConcurrentScrolls(int threads, Supplier<Integer> operation) throws Exception {
+        CountDownLatch start = new CountDownLatch(threads);
+        try (var executor = Executors.newFixedThreadPool(threads)) {
+            List<Future<Integer>> work = new ArrayList<>(threads);
+            for (int i = 0; i < threads; i++) {
+                work.add(executor.submit(() -> {
+                    assertTrue(TransactionHelper.startTransaction());
                     try {
-                        latch.await();
+                        start.countDown();
+                        assertTrue(start.await(10, TimeUnit.SECONDS), "Scroll workers did not start");
+                        return operation.get();
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
+                        TransactionHelper.setTransactionRollbackOnly();
                         throw new RepositoryException(e);
+                    } catch (RuntimeException | Error e) {
+                        TransactionHelper.setTransactionRollbackOnly();
+                        throw e;
+                    } finally {
+                        TransactionHelper.commitOrRollbackTransaction();
                     }
-                    session.scroll("SELECT * FROM SysContent", 1, 1).getResults().size();
-                    return 1;
-                } finally {
-                    TransactionHelper.commitOrRollbackTransaction();
+                }));
+            }
+            try {
+                int total = 0;
+                for (var future : work) {
+                    total += future.get(30, TimeUnit.SECONDS);
                 }
-            }, executor);
-            futures.add(completableFuture);
+                return total;
+            } finally {
+                work.forEach(future -> future.cancel(true));
+            }
         }
-        int total = 0;
-        for (int n = 0; n < NB_TRHEADS; n++) {
-            int count = futures.get(n).get();
-            total += count;
-        }
-        assertEquals(NB_TRHEADS, total);
     }
 
     @Test
@@ -3542,7 +3557,7 @@ public class TestSQLRepositoryQuery {
         collection.setACL(acl, true);
         session.save();
 
-        CoreSession bobSession = coreFeature.getCoreSession("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertTrue(bobSession.exists(file1.getRef()));
         assertFalse(bobSession.exists(file2.getRef()));
         assertTrue(bobSession.exists(collection.getRef()));
