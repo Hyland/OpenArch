@@ -30,10 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-import jakarta.inject.Inject;
-
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.runtime.kv.AbstractKeyValueStoreTest;
@@ -41,9 +42,15 @@ import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
-import com.hyland.openarch.runtime.mongodb.MongoDBFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
+import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
@@ -54,13 +61,25 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.mongodb.MongoException;
 import com.mongodb.client.ClientSession;
 
-@Features(MongoDBFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.mongodb:OSGI-INF/mongodb-kvstore-config.xml")
-@Deploy("com.hyland.openarch.ecm.core.mongodb.test:OSGI-INF/test-mongodb-kvstore-transactional-config.xml")
+@ContextConfiguration(classes = TestMongoDBKeyValueStore.Stores.class)
 public class TestMongoDBKeyValueStore extends AbstractKeyValueStoreTest {
 
-    @Inject
+    private static final String DATABASE = "native_kv_" + UUID.randomUUID().toString().replace("-", "");
+
+    @Autowired
     protected MongoDBConnectionService mongoService;
+
+    @DynamicPropertySource
+    static void mongoProperties(DynamicPropertyRegistry properties) {
+        properties.add("nuxeo.mongodb.server", () -> System.getProperty("nuxeo.mongodb.server",
+                "mongodb://localhost:27017/?directConnection=true"));
+        properties.add("nuxeo.mongodb.dbname", () -> DATABASE);
+    }
+
+    @AfterAll
+    static void dropOwnedDatabase(@Autowired MongoDBConnectionService mongo) {
+        ((MongoDBComponent) mongo).getDatabase().drop();
+    }
 
     @Test
     public void testClass() {
@@ -247,6 +266,28 @@ public class TestMongoDBKeyValueStore extends AbstractKeyValueStoreTest {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(e);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(RepositoryMongoDBAutoConfiguration.class)
+    static class Stores {
+        @Bean
+        KeyValueStoreConfiguration defaultStore(MongoDBConnectionService mongo) {
+            return new KeyValueStoreConfiguration("default", () -> new MongoDBKeyValueStore(mongo),
+                    null, Map.of("collection", "kv"), false);
+        }
+
+        @Bean
+        KeyValueStoreConfiguration transactionalStore(MongoDBConnectionService mongo) {
+            return new KeyValueStoreConfiguration("transactional", () -> new MongoDBKeyValueStore(mongo),
+                    null, Map.of("collection", "kv"), true);
+        }
+
+        @Bean
+        KeyValueStoreConfiguration otherTransactionalStore(MongoDBConnectionService mongo) {
+            return new KeyValueStoreConfiguration("transactional-other", () -> new MongoDBKeyValueStore(mongo),
+                    null, Map.of("collection", "kv"), true);
         }
     }
 }

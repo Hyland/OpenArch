@@ -19,13 +19,17 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
+import java.util.Map;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.ContextConfiguration;
 
 /**
  * @since 9.1
  */
+@ContextConfiguration(classes = TestMemKeyValueStore.Stores.class)
 public class TestMemKeyValueStore extends AbstractKeyValueStoreTest {
 
     @Test
@@ -34,7 +38,6 @@ public class TestMemKeyValueStore extends AbstractKeyValueStoreTest {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.kv.tests:OSGI-INF/test-keyvalueservice-transactional.xml")
     public void testTransactionalStoreNotSupported() {
         assertSame(store, keyValueService.getKeyValueStore("default"));
         // this store implementation cannot take part in a transaction
@@ -51,4 +54,11 @@ public class TestMemKeyValueStore extends AbstractKeyValueStoreTest {
         }
     }
 
+    @Configuration(proxyBeanMethods = false)
+    static class Stores {
+        @Bean
+        KeyValueStoreConfiguration unsupportedTransactionalStore() {
+            return new KeyValueStoreConfiguration("transactional", MemKeyValueStore::new, null, Map.of(), true);
+        }
+    }
 }

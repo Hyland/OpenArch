@@ -20,51 +20,54 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import jakarta.inject.Inject;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.TestMethodOrder;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.kv")
-@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class KeyValueServiceComponentTest {
 
-    @Inject
-    KeyValueService service;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class));
 
     @Test
-    void rebuildsStoresAfterComponentRestart() {
-        KeyValueStore previous = service.getKeyValueStore("store");
-        previous.put("key", "value");
-        Framework.getRuntime().getComponentManager().restart(false);
-        KeyValueStore current = Framework.getService(KeyValueService.class).getKeyValueStore("store");
-        assertNotSame(previous, current);
-        assertNull(current.getString("key"));
+    void rebuildsStoresAfterContextRestart() {
+        var previous = new AtomicReference<KeyValueStore>();
+        runner.run(context -> {
+            var store = context.getBean(KeyValueService.class).getKeyValueStore("store");
+            store.put("key", "value");
+            previous.set(store);
+        });
+        runner.run(context -> {
+            var current = context.getBean(KeyValueService.class).getKeyValueStore("store");
+            assertNotSame(previous.get(), current);
+            assertNull(current.getString("key"));
+        });
     }
 
     @Test
-    @Order(1)
-    @Deploy("com.hyland.openarch.runtime.kv.tests:OSGI-INF/test-keyvalueservice-transactional.xml")
-    void readsMethodLevelContributions() {
-        assertThrows(UnsupportedOperationException.class, () -> service.getKeyValueStore("transactional"));
+    void readsContextLocalDefinitions() {
+        transactionalRunner().run(context -> assertThrows(UnsupportedOperationException.class,
+                () -> context.getBean(KeyValueService.class).getKeyValueStore("transactional")));
     }
 
     @Test
-    @Order(2)
-    void doesNotRetainOtherMethodsContributions() {
-        KeyValueStore store = service.getKeyValueStore("transactional");
-        store.put("key", "value");
-        assertEquals("value", store.getString("key"));
+    void doesNotRetainOtherContextsDefinitions() {
+        transactionalRunner().run(context -> assertThrows(UnsupportedOperationException.class,
+                () -> context.getBean(KeyValueService.class).getKeyValueStore("transactional")));
+        runner.run(context -> {
+            var store = context.getBean(KeyValueService.class).getKeyValueStore("transactional");
+            store.put("key", "value");
+            assertEquals("value", store.getString("key"));
+        });
+    }
+
+    private ApplicationContextRunner transactionalRunner() {
+        return runner.withBean(KeyValueStoreConfiguration.class,
+                () -> new KeyValueStoreConfiguration("transactional", MemKeyValueStore::new, null, Map.of(), true));
     }
 }

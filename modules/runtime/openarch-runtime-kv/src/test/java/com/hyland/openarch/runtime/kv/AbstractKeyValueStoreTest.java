@@ -38,24 +38,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import jakarta.inject.Inject;
-
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * @since 9.1
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, TransactionalFeature.class })
-@Deploy("com.hyland.openarch.runtime.kv")
+@SpringJUnitConfig(NativeKeyValueTestConfiguration.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractKeyValueStoreTest {
 
     protected static final String BAR = "bar";
@@ -74,15 +71,26 @@ public abstract class AbstractKeyValueStoreTest {
 
     protected static final byte[] NOT_UTF_8 = new byte[] { (byte) 128, (byte) 0 };
 
-    @Inject
+    @Autowired
     protected KeyValueService keyValueService;
 
     protected KeyValueStoreProvider store;
 
     @BeforeEach
     public void setUp() {
+        assertFalse(Framework.isInitialized());
+        assertFalse(TransactionHelper.isTransactionActiveOrMarkedRollback());
+        assertTrue(TransactionHelper.startTransaction());
         store = (KeyValueStoreProvider) keyValueService.getKeyValueStore("default");
         store.clear();
+    }
+
+    @AfterEach
+    public void completeTransaction() {
+        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+            TransactionHelper.commitOrRollbackTransaction();
+        }
+        assertFalse(TransactionHelper.isTransactionActiveOrMarkedRollback());
     }
 
     protected boolean hasSlowTTLExpiration() {
@@ -162,7 +170,7 @@ public abstract class AbstractKeyValueStoreTest {
         String key = "foo";
         String value = "bar";
         // in a transaction
-        TransactionHelper.runInTransaction(() -> {
+        TransactionHelper.runInNewTransaction(() -> {
             // set a value
             store.put(key, value);
             assertEquals(value, store.getString(key));
@@ -172,7 +180,7 @@ public abstract class AbstractKeyValueStoreTest {
         // check that after rollback value is still set
         assertEquals(value, store.getString(key));
         // including if we start a new transaction
-        TransactionHelper.runInTransaction(() -> assertEquals(value, store.getString(key)));
+        TransactionHelper.runInNewTransaction(() -> assertEquals(value, store.getString(key)));
     }
 
     @Test
