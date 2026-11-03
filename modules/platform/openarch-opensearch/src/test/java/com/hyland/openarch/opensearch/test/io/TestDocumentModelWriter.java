@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.opensearch.test.io;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSGOV_RETAIN_UNTIL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_CREATED;
@@ -39,34 +38,31 @@ import static org.skyscreamer.jsonassert.JSONCompareMode.STRICT;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.opensearch.io.JsonOpenSearchDocumentWriter;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
 import org.skyscreamer.jsonassert.Customization;
@@ -75,21 +71,58 @@ import org.skyscreamer.jsonassert.ValueMatcher;
 import org.skyscreamer.jsonassert.comparator.CustomComparator;
 import org.skyscreamer.jsonassert.comparator.JSONComparator;
 
-import com.hyland.openarch.async.tasks.TaskService;
-
-import jakarta.inject.Inject;
 import jakarta.json.stream.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * @since 5.9.5
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.opensearch.core")
-@Deploy("com.hyland.openarch.opensearch.core:opensearch-test-contrib.xml")
-@Deploy("com.hyland.openarch.opensearch.core:test-security-policy-types.xml")
-public class TestDocumentModelWriter {
+@Import(TestDocumentModelWriter.TestModelConfiguration.class)
+public class TestDocumentModelWriter extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestModelConfiguration {
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return model("opensearch-test-contrib-schemas.json", false, 100);
+        }
+
+        @Bean
+        ContentModelResource securityPolicyTestSchemas() {
+            return model("test-security-policy-types-schemas.json", false, 110);
+        }
+
+        @Bean
+        ContentModelResource extraTestSchemas() {
+            return model("schemas-test-contrib-schemas.json", false, 120);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return model("opensearch-test-contrib-types.json", false, 200);
+        }
+
+        @Bean
+        ContentModelResource securityPolicyTestTypes() {
+            return model("test-security-policy-types-types.json", false, 210);
+        }
+
+        @Bean
+        ContentModelResource extraTestTypes() {
+            return model("schemas-test-contrib-types.json", false, 220);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return model("opensearch-test-contrib-types.patch.json", true, 300);
+        }
+
+        private static ContentModelResource model(String name, boolean patch, int order) {
+            return new ContentModelResource("opensearch-test:" + name,
+                    Objects.requireNonNull(TestModelConfiguration.class.getResource("/model/" + name)), patch, order);
+        }
+    }
 
     private static final String REPOSITORY = "test";
 
@@ -123,17 +156,16 @@ public class TestDocumentModelWriter {
         }
     }
 
-    @Inject
-    private CoreSession session;
+    @Autowired
+    private SecurityService securityService;
 
     private void setLifecycleState(DocumentModel doc, String state) {
         doc.setPropertyValue(SYS_LIFECYCLE_STATE, state);
     }
 
-    @BeforeAll
-    public static void beforeClass() {
+    @BeforeEach
+    public void configureSecurityPolicy() {
         // default config
-        SecurityService securityService = Framework.getService(SecurityService.class);
         var config = securityService.getSecurityPolicyService(REPOSITORY).getSecurityPolicyConfigMap();
 
         // add custom security policy config
@@ -171,10 +203,7 @@ public class TestDocumentModelWriter {
         doc = func.apply(doc);
 
         session.save();
-        TransactionHelper.commitOrRollbackTransaction();
-        TransactionHelper.startTransaction();
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
-        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20)));
+        nextTransaction();
         doc.refresh();
 
         OutputStream out = new ByteArrayOutputStream();
@@ -309,7 +338,7 @@ public class TestDocumentModelWriter {
     @Test
     public void testNonVersionable() throws Exception {
         doTestWrite(SYS_FILE, doc -> {
-            CoreInstance.doPrivileged(doc.getRepositoryName(), systemSession -> {
+            sessions.doPrivileged(doc.getRepositoryName(), systemSession -> {
                 systemSession.getDocument(doc.getRef()).setPropertyValue(SYS_IS_TRASHED, Boolean.TRUE);
             });
             return doc;
