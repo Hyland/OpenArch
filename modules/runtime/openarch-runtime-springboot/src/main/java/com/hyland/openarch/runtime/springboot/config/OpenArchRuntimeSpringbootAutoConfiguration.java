@@ -23,6 +23,13 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
+import org.springframework.context.annotation.Bean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ReadinessState;
+import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
 
 /**
  * Auto-configuration for the Spring Boot runtime feature.
@@ -35,6 +42,7 @@ import org.springframework.retry.annotation.EnableRetry;
 @AutoConfiguration
 @EnableAspectJAutoProxy
 @EnableRetry
+@EnableConfigurationProperties(RuntimeModeProperties.class)
 @Import({
         OpenArchApplicationConfiguration.class,
         Resilience4jDropwizardMetricsConfiguration.class,
@@ -45,4 +53,10 @@ import org.springframework.retry.annotation.EnableRetry;
 })
 public class OpenArchRuntimeSpringbootAutoConfiguration {
 
+    @Bean(name = "openArchApplicationHealthIndicator")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native")
+    HealthIndicator nativeApplicationHealth(ApplicationAvailability availability) {
+        return () -> availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
+                ? Health.up().build() : Health.down().build();
+    }
 }

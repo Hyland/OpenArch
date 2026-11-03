@@ -39,6 +39,10 @@ public class ApplicationLifeCycle implements ApplicationListener<ApplicationEnvi
 
     @EventListener
     public void handleStrictMode(ApplicationReadyEvent event) {
+        if ("native".equalsIgnoreCase(event.getApplicationContext().getEnvironment()
+                .getProperty("openarch.runtime.mode"))) {
+            return; // Spring startup failures already prevent a native application from becoming ready.
+        }
         boolean strict = event.getApplicationContext()
                               .getEnvironment()
                               .getProperty(Framework.STRICT_STARTUP_SYSTEM_PROP, Boolean.class, true);

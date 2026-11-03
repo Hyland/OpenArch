@@ -19,8 +19,10 @@ import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component()
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
 public class OpenArchApplicationHealthIndicator implements HealthIndicator {
 
     private final OpenArchApplication application;

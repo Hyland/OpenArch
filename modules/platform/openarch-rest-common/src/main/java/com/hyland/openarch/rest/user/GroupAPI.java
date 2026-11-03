@@ -26,6 +26,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -47,8 +50,19 @@ public class GroupAPI {
 
     public static final String PATH = "/api/group"; // NOSONAR
 
+    private final Supplier<UserManager> users;
+
+    public GroupAPI() {
+        users = () -> Framework.getService(UserManager.class);
+    }
+
+    @Autowired
+    public GroupAPI(ObjectProvider<UserManager> users) {
+        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+    }
+
     protected UserManager getUserManager() {
-        return Framework.getService(UserManager.class);
+        return users.get();
     }
 
     @GetMapping("/{groupId}")

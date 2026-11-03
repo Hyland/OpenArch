@@ -27,6 +27,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -52,8 +55,19 @@ public class UserAPI {
 
     public static final String PATH = "/api/user"; // NOSONAR
 
+    private final Supplier<UserManager> users;
+
+    public UserAPI() {
+        users = () -> Framework.getService(UserManager.class);
+    }
+
+    @Autowired
+    public UserAPI(ObjectProvider<UserManager> users) {
+        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+    }
+
     protected UserManager getUserManager() {
-        return Framework.getService(UserManager.class);
+        return users.get();
     }
 
     protected RepositoryPrincipal getUser(String id) {

@@ -20,8 +20,10 @@ import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProv
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
 @Import(LegacyRuntimeServicesConfiguration.class)
 public class OpenArchApplicationConfiguration {
 

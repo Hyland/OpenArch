@@ -45,6 +45,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -72,6 +75,17 @@ public class RepositoryExceptionController {
 
     @Value("${nuxeo.rest.error.stack.show:false}")
     private boolean showStackTrace;
+
+    private final Supplier<UserManager> users;
+
+    public RepositoryExceptionController() {
+        users = () -> Framework.getService(UserManager.class);
+    }
+
+    @Autowired
+    public RepositoryExceptionController(ObjectProvider<UserManager> users) {
+        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+    }
 
     RepositoryErrorResponse createErrorResponse(int statusCode, Throwable cause) {
         // Jackson 3 appends source location to getMessage(); prefer the original message to keep responses clean.
@@ -321,6 +335,6 @@ public class RepositoryExceptionController {
     }
 
     protected UserManager getUserManager() {
-        return Framework.getService(UserManager.class);
+        return users.get();
     }
 }

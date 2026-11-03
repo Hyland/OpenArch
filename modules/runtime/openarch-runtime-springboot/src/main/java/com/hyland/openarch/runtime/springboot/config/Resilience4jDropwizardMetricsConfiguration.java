@@ -19,6 +19,7 @@ import com.hyland.openarch.runtime.metrics.MetricsService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -30,8 +31,10 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 class Resilience4jDropwizardMetricsConfiguration {
 
     @Bean
-    MetricRegistry dropwizardMetricRegistry() {
-        return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    @ConditionalOnMissingBean(MetricRegistry.class)
+    MetricRegistry dropwizardMetricRegistry(RuntimeModeProperties properties) {
+        return properties.mode() == RuntimeModeProperties.Mode.NATIVE ? new MetricRegistry()
+                : SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
     }
 
     @Bean
