@@ -70,6 +70,7 @@ public class DefaultOpenSearchIndexesAutoConfiguration {
         String base = "opensearch-" + type;
         return new OpenSearchIndexConfig(environment.getProperty("opensearch." + prefix + "indexName", defaultName),
                 repository, type, environment.getProperty("opensearch.manageAlias.enabled", Boolean.class, false),
+                environment.getProperty("opensearch." + prefix + "writeAlias"),
                 environment.getProperty("opensearch." + prefix + "indexNumberOfShards", Integer.class, 1),
                 content(base + "-settings.json", directory, environment),
                 content(base + "-dynamic-settings.json", directory, environment),

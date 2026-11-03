@@ -33,6 +33,17 @@ import tools.jackson.databind.ObjectMapper;
 class NativeOpenSearchIndexesTest {
 
     @Test
+    void explicitWriteAliasCanBeConfiguredForDefaultIndex() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
+                .withPropertyValues("opensearch.writeAlias=external-write-alias").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
+                    assertThat(documents.hasExplicitWriteIndex()).isTrue();
+                    assertThat(documents.writeIndexOrAlias()).isEqualTo("external-write-alias");
+                });
+    }
+
+    @Test
     void defaultsPreserveFourXmlDefinitionsAndResourcesAndApplyScopedOverrides(@TempDir Path directory) throws Exception {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
                 "{\"index.mapping.total_fields.limit\":\"${native.fieldLimit:=1200}\"}");

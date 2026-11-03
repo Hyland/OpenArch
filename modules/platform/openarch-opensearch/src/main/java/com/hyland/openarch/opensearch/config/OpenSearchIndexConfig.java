@@ -131,10 +131,18 @@ public class OpenSearchIndexConfig {
     public OpenSearchIndexConfig(String name, String repositoryName, String type, boolean manageAlias,
             Integer numberOfShards, String settings, String dynamicSettings, String mapping,
             String[] includes, String[] excludes) {
+        this(name, repositoryName, type, manageAlias, null, numberOfShards, settings, dynamicSettings, mapping, includes,
+                excludes);
+    }
+
+    public OpenSearchIndexConfig(String name, String repositoryName, String type, boolean manageAlias,
+            String writeAlias, Integer numberOfShards, String settings, String dynamicSettings, String mapping,
+            String[] includes, String[] excludes) {
         this.name = java.util.Objects.requireNonNull(name);
         this.repositoryName = java.util.Objects.requireNonNull(repositoryName);
         this.type = java.util.Objects.requireNonNull(type);
         this.manageAlias = manageAlias;
+        this.writeAlias = writeAlias;
         this.numberOfShards = numberOfShards;
         this.settings = java.util.Objects.requireNonNull(settings);
         this.dynamicSettings = java.util.Objects.requireNonNull(dynamicSettings);
