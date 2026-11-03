@@ -38,45 +38,54 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.awaitility.core.ThrowingRunnable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.TestPropertySource;
+
 import com.hyland.openarch.ecm.core.SysEmbeddingsPolicies;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
+import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
 
-import com.hyland.openarch.async.tasks.TaskService;
-
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-@Deploy("com.hyland.openarch.opensearch.core:opensearch-test-nested-mapping-contrib.xml")
-@Deploy("com.hyland.openarch.opensearch.core:schemas-test-contrib.xml")
-public class TestOpenSearchQuery {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestOpenSearchQuery.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestOpenSearchQuery extends NativeRepositoryTest {
 
     public static final String ADVANCED_SEARCH_DOC_TYPE = "AdvancedSearch";
 
@@ -99,17 +108,53 @@ public class TestOpenSearchQuery {
         return next.compareTo(Duration.ofSeconds(5)) > 0 ? Duration.ofSeconds(5) : next;
     };
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
-    protected TransactionalFeature txFeature;
-
-    @Inject
+    @Autowired
     protected OpenSearchService oss;
 
-    @Inject
-    protected TaskService asyncTasksService;
+    @Autowired
+    protected SecurityService security;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testDocumentIndex(Environment environment) throws IOException {
+            return index("nxutest", "doc", "test", "default-doc-settings.json", "default-doc-dynamic-settings.json",
+                    "nested-mapping.json", environment);
+        }
+
+        @Bean
+        OpenSearchIndexConfig testEmbeddingsIndex(Environment environment) throws IOException {
+            return index("nxuembtest", "embeddings", "test", "opensearch-embeddings-settings.json",
+                    "opensearch-embeddings-dynamic-settings.json", "opensearch-embeddings-mapping.json", environment);
+        }
+
+        @Bean
+        ContentModelResource advancedSearchSchemas() {
+            return model("schemas-test-contrib-schemas.json", 100);
+        }
+
+        @Bean
+        ContentModelResource advancedSearchTypes() {
+            return model("schemas-test-contrib-types.json", 200);
+        }
+
+        private static OpenSearchIndexConfig index(String name, String type, String repository, String settings,
+                String dynamicSettings, String mapping, Environment environment) throws IOException {
+            return new OpenSearchIndexConfig(name, repository, type, false, 1, resource(settings, environment),
+                    resource(dynamicSettings, environment), resource(mapping, environment), new String[] { "sys_*" },
+                    new String[] { "sys_fulltextBinary" });
+        }
+
+        private static String resource(String name, Environment environment) throws IOException {
+            String content = new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+            return environment.resolvePlaceholders(content.replace(":=", ":"));
+        }
+
+        private static ContentModelResource model(String name, int order) {
+            return new ContentModelResource("opensearch-query:" + name,
+                    SearchConfiguration.class.getResource("/model/" + name), false, order);
+        }
+    }
 
     private int commandProcessed;
 
@@ -141,24 +186,32 @@ public class TestOpenSearchQuery {
         oss.initIndexes(true);
     }
 
+    private void nextTransactionWithWait() throws Exception {
+        session.save();
+        TransactionHelper.commitOrRollbackTransaction();
+        assertTrue(oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS));
+        oss.refresh();
+        assertTrue(TransactionHelper.startTransaction());
+    }
+
     @Test
     public void searchWithCorrelation() throws Exception {
         createDocumentWithFiles();
 
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent"));
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent"));
         assertEquals(1, ret.totalSize());
         // search without correlation works
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sysfiles_blobs/*/blob/filename = 'testfile1.txt' AND sysfiles_blobs/*/blob/length=3"));
         assertEquals(1, ret.totalSize());
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sysfiles_blobs/blob/filename = 'testfile1.txt' AND sysfiles_blobs/blob/length=3"));
         assertEquals(1, ret.totalSize());
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sysfiles_blobs/blob/filename = 'testfile4.txt' AND sysfiles_blobs/blob/length=3"));
         assertEquals(1, ret.totalSize());
         // search with correlation is not supported in NXQL
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sysfiles_blobs/*1/blob/filename = 'testfile3.txt' AND sysfiles_blobs/*1/blob/length=3"));
         assertEquals(0, ret.totalSize()); // TODO should be 1 when implemented
     }
@@ -168,16 +221,15 @@ public class TestOpenSearchQuery {
         DocumentModel doc = session.createDocumentModel("/", "aFile", SYS_FILE);
         doc.create();
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
 
         // match the document with system user
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent"));
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent"));
         assertEquals(1, ret.totalSize());
 
         // no match for unknown user
-        CoreSession restrictedSession = CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal("bob", false));
-        ret = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("SELECT * FROM SysContent"));
+        CoreSession restrictedSession = getCoreSession("bob");
+        ret = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("SELECT * FROM SysContent"));
         assertEquals(0, ret.totalSize());
     }
 
@@ -195,7 +247,14 @@ public class TestOpenSearchQuery {
             return new EmbeddingModel(embeddingIdPrefix + i, session.getRepositoryName(), doc.getId(),
                     TEST_EMBEDDING_TYPE, vector, "This is the chunk for vector #" + i, new LocationModel(1, i), null);
         }).toList();
-        Blob embeddingsBlob = new ParquetBlobGenerator().generateFromEmbeddingModels(rawEmbeddings);
+        Blob embeddingsBlob = new ParquetBlobGenerator() {
+            @Override
+            protected Blob newParquetBlob() throws IOException {
+                File file = Files.createTempFile("test-parquet-", PARQUET_FILE_EXTENSION).toFile();
+                file.deleteOnExit();
+                return new FileBlob(file, PARQUET_FILE_MIME_TYPE);
+            }
+        }.generateFromEmbeddingModels(rawEmbeddings);
         // Create a SysEmbeddings document with the generated blob
         String name = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(TEST_EMBEDDING_TYPE);
         DocumentModel embeddingDoc = session.createDocumentModel(
@@ -207,15 +266,11 @@ public class TestOpenSearchQuery {
         embeddingDoc.create();
 
         session.save();
-        txFeature.nextTransaction();
-        // nextTransaction() only WARN-logs a waiter timeout rather than failing, so indexing may still be
-        // incomplete here under load. Wait again explicitly and fail loudly if it hasn't caught up.
-        assertTrue(RepositoryOpenSearchFeature.await(Duration.ofSeconds(30)),
-                "Embeddings indexing did not complete in time");
+        nextTransactionWithWait();
 
         // Run a knn query for the embedding. 0.11 is close to 0.1, so we expect "embedding_id_0.1" to be returned.
         List<Double> targetVector = makeVectorFilledWith(0.11);
-        HitsMetadata<DocumentDTO> hits = awaitQuery(() -> oss.queryAndAggregate(new OpenSearchQueryBuilder(session)
+        HitsMetadata<DocumentDTO> hits = awaitQuery(() -> oss.queryAndAggregate(new OpenSearchQueryBuilder(session, security)
                 .embeddingQuery(TEST_EMBEDDING_TYPE, targetVector, null, "SELECT * FROM SysContent"))
                                                               .getOpenSearchResponse()
                                                               .hits(), 5);
@@ -248,7 +303,7 @@ public class TestOpenSearchQuery {
     @Test
     public void testExceptionReturnedByOpenSearch() {
         var exception = assertThrows(RepositoryException.class, () -> {
-            oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_name LIKE 'File%'"));
+            oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_name LIKE 'File%'"));
         });
         assertEquals(
                 "Error performing OpenSearch query: failed to create query: Can only use phrase prefix queries on text fields - not on [sys_name] which is of type [keyword]",
@@ -267,7 +322,7 @@ public class TestOpenSearchQuery {
         doc.setPropertyValue("sysfiles_blobs", blobs);
         doc.create();
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
     }
 
     @Test
@@ -286,10 +341,10 @@ public class TestOpenSearchQuery {
         doc3.create();
 
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
 
         // Search with aggregations on title field
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent");
+        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent");
         OpenSearchResult result = oss.queryWithTermsAggregation(queryBuilder, SEARCH_TITLE_FIELD_PATH,
                 "tEchNiCaL", 5);
 
@@ -319,10 +374,10 @@ public class TestOpenSearchQuery {
         doc3.create();
 
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
 
         // Search with aggregations on nature field
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent");
+        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent");
         OpenSearchResult result = oss.queryWithTermsAggregation(queryBuilder, SEARCH_NATURE_FIELD_PATH, "report", 5);
 
         // Verify aggregation results
@@ -351,10 +406,10 @@ public class TestOpenSearchQuery {
         doc3.create();
 
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
 
         // Search with aggregations on boolean field
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent");
+        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent");
 
         assertThrows(RepositoryException.class, () ->  oss.queryWithTermsAggregation(queryBuilder, SEARCH_IS_CHECKED_IN_VERSION_FIELD_PATH, "true", 5));
     }
@@ -374,10 +429,10 @@ public class TestOpenSearchQuery {
         doc3.create();
 
         session.save();
-        txFeature.nextTransaction();
+        nextTransactionWithWait();
 
         // Search with aggregations on date field (matching 2023 dates)
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent");
+        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent");
         OpenSearchResult result = oss.queryWithTermsAggregation(queryBuilder, SEARCH_CREATED_MIN_FIELD_PATH,
                 "2023", 5);
 
