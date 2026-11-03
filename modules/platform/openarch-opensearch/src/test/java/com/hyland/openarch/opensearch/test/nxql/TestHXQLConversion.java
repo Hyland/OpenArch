@@ -24,24 +24,29 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.inject.Inject;
 import jakarta.json.stream.JsonGenerator;
 
 import com.hyland.openarch.async.tasks.TaskService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
 import org.json.JSONException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
-import com.hyland.openarch.ecm.core.query.sql.HXQL;
 import com.hyland.openarch.ecm.core.query.sql.model.FromClause;
 import com.hyland.openarch.ecm.core.query.sql.model.MultiExpression;
 import com.hyland.openarch.ecm.core.query.sql.model.Operator;
@@ -52,15 +57,18 @@ import com.hyland.openarch.ecm.core.query.sql.model.Reference;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.query.HXQLQueryConverter;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.opensearch.test.RepositoryOpenSearchFeature;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.json.JsonpSerializable;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -76,23 +84,63 @@ import org.skyscreamer.jsonassert.JSONAssert;
  *
  * @author <a href="mailto:tdelprat@nuxeo.com">Tiry</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class TestHXQLConversion {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestHXQLConversion.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestHXQLConversion extends NativeRepositoryTest {
 
     private static final String IDX_NAME = "nxutest";
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
+    @Autowired
     protected OpenSearchService oss;
+
+    @Autowired
+    protected TaskService asyncTasksService;
+
+    @Autowired
+    protected SecurityService security;
 
     private HXQLQueryConverter nxqlQueryConverter;
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig(IDX_NAME, "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return model("opensearch-test-contrib-schemas.json", false, 100);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return model("opensearch-test-contrib-types.json", false, 200);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return model("opensearch-test-contrib-types.patch.json", true, 300);
+        }
+
+        private static ContentModelResource model(String name, boolean patch, int order) {
+            return new ContentModelResource("opensearch-test:" + name,
+                    SearchConfiguration.class.getResource("/model/" + name), patch, order);
+        }
+
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
+
     @BeforeEach
     public void setUp() {
-        nxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager());
+        oss.initIndexes(true);
+        nxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager(),
+                repository -> security.getSecurityPolicyService(repository), Clock.systemUTC());
     }
 
     protected void buildDocs() throws Exception {
@@ -107,7 +155,6 @@ public class TestHXQLConversion {
         session.save();
         TransactionHelper.commitOrRollbackTransaction();
         // wait for async tasks
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
         assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20L)));
 
         oss.refresh();
@@ -201,15 +248,15 @@ public class TestHXQLConversion {
         buildDocs();
 
         // limit does not change the total size, only the returned number of docs
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent").limit(1));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent").limit(1));
         assertEquals(10, docs.totalSize());
         assertEquals(1, docs.size());
         // default is 10
-        docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent"));
+        docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent"));
         assertEquals(10, docs.totalSize());
         assertEquals(10, docs.size());
         // only interested about totalSize
-        docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent").limit(0));
+        docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent").limit(0));
         assertEquals(10, docs.totalSize());
         assertEquals(0, docs.size());
     }
@@ -227,7 +274,7 @@ public class TestHXQLConversion {
 
     protected void checkNXQL(String nxql, int expectedNumberOfHis) {
         // System.out.println(nxqlQueryConverter.toESQueryString(nxql));
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql).limit(0));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql).limit(0));
         assertEquals(expectedNumberOfHis, docs.totalSize());
     }
 
@@ -1492,7 +1539,9 @@ public class TestHXQLConversion {
     @Test
     public void testConverterNOW() {
         // force NXQL.nowPlusPeriodAndDuration to return a known date/time, for tests
-        Framework.getProperties().put(HXQL.TEST_HXQL_NOW, "2001-02-03T04:05:06.007Z");
+        nxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager(),
+                repository -> security.getSecurityPolicyService(repository),
+                Clock.fixed(Instant.parse("2001-02-03T04:05:06.007Z"), java.time.ZoneOffset.UTC));
         String es = toESQueryBuilder("SELECT * FROM SysContent WHERE f1 = NOW()");
         assertEqualsEvenUnderWindows("""
                 {
@@ -1581,7 +1630,6 @@ public class TestHXQLConversion {
                   }
                 }
                 """, es);
-        Framework.getProperties().remove(HXQL.TEST_HXQL_NOW);
     }
 
     @Test
@@ -3070,7 +3118,7 @@ public class TestHXQLConversion {
                }
              }
              """, es);
-        OpenSearchQueryBuilder qb = new OpenSearchQueryBuilder(session).hxql(nxql);
+        OpenSearchQueryBuilder qb = new OpenSearchQueryBuilder(session, security).hxql(nxql);
         qb.makeQuery();
         assertEquals(1, qb.getSortInfos().size());
         assertEquals("SortInfo [sortColumn=name, sortAscending=false]", qb.getSortInfos().get(0).toString());
@@ -3102,7 +3150,7 @@ public class TestHXQLConversion {
                   }
                 }
                 """, es);
-        OpenSearchQueryBuilder qb = new OpenSearchQueryBuilder(session).hxql(nxql);
+        OpenSearchQueryBuilder qb = new OpenSearchQueryBuilder(session, security).hxql(nxql);
         qb.makeQuery();
         assertEquals(1, qb.getSortInfos().size());
         assertEquals("SortInfo [sortColumn=sysfile_blob.filename, sortAscending=false]",

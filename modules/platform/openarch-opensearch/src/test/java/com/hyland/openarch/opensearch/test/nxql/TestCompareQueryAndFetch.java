@@ -22,47 +22,92 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import jakarta.inject.Inject;
-
 import com.hyland.openarch.async.tasks.TaskService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.PathRef;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
 import com.hyland.openarch.opensearch.core.OpenSearchResultSetImpl;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.opensearch.test.RepositoryOpenSearchFeature;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class TestCompareQueryAndFetch {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        DocumentEventTasksAutoConfiguration.class, TestCompareQueryAndFetch.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestCompareQueryAndFetch extends NativeRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
+    @Autowired
     protected OpenSearchService oss;
 
-    @Inject
+    @Autowired
     protected TrashService trashService;
+
+    @Autowired
+    protected TaskService asyncTasksService;
+
+    @Autowired
+    protected SecurityService security;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig("nxutest", "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return model("opensearch-test-contrib-schemas.json", false, 100);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return model("opensearch-test-contrib-types.json", false, 200);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return model("opensearch-test-contrib-types.patch.json", true, 300);
+        }
+
+        private static ContentModelResource model(String name, boolean patch, int order) {
+            return new ContentModelResource("opensearch-test:" + name,
+                    SearchConfiguration.class.getResource("/model/" + name), patch, order);
+        }
+
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
 
     @BeforeEach
     public void initWorkingDocuments() throws Exception {
@@ -107,7 +152,6 @@ public class TestCompareQueryAndFetch {
         TransactionHelper.commitOrRollbackTransaction();
 
         // wait for async tasks
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
         assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20L)));
 
         oss.refresh();
@@ -140,7 +184,7 @@ public class TestCompareQueryAndFetch {
 
     protected void compareOpenSearchAndCore(String nxql) throws Exception {
         IterableQueryResult coreResult = session.queryAndFetch(nxql);
-        OpenSearchResult openSearchRes = oss.queryAndAggregate(new OpenSearchQueryBuilder(session).hxql(nxql).limit(20));
+        OpenSearchResult openSearchRes = oss.queryAndAggregate(new OpenSearchQueryBuilder(session, security).hxql(nxql).limit(20));
         try (IterableQueryResult openSearchResult = openSearchRes.getRows()) {
             assertSameDocumentLists(coreResult, openSearchResult);
             coreResult.close();
@@ -164,7 +208,7 @@ public class TestCompareQueryAndFetch {
         createSortDocument("Cherry", "", List.of("a"));
         session.save();
         TransactionHelper.commitOrRollbackTransaction();
-        assertTrue(Framework.getService(TaskService.class).awaitCompletion(Duration.ofSeconds(20L)));
+        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20L)));
         oss.refresh();
         TransactionHelper.startTransaction();
 
@@ -193,7 +237,7 @@ public class TestCompareQueryAndFetch {
     }
 
     private List<String> queryTitles(String hxql) {
-        OpenSearchResult result = oss.queryAndAggregate(new OpenSearchQueryBuilder(session).hxql(hxql).limit(20));
+        OpenSearchResult result = oss.queryAndAggregate(new OpenSearchQueryBuilder(session, security).hxql(hxql).limit(20));
         List<String> titles = new ArrayList<>();
         try (IterableQueryResult rows = result.getRows()) {
             for (Map<String, Object> row : rows) {
@@ -207,7 +251,7 @@ public class TestCompareQueryAndFetch {
     public void testIteratorWithLimit() throws Exception {
         int LIMIT = 5;
         OpenSearchResult openSearchRes = oss.queryAndAggregate(
-                new OpenSearchQueryBuilder(session).hxql("select sys_id FROM SysContent").limit(LIMIT));
+                new OpenSearchQueryBuilder(session, security).hxql("select sys_id FROM SysContent").limit(LIMIT));
         try (IterableQueryResult res = openSearchRes.getRows()) {
             // the number of doc in the iterator
             assertEquals(LIMIT, res.size());
@@ -219,7 +263,7 @@ public class TestCompareQueryAndFetch {
     @Test
     public void testRangeCompareDate() throws Exception {
         OpenSearchResult openSearchRes = oss.queryAndAggregate(
-                new OpenSearchQueryBuilder(session).hxql("select sys_id FROM SysContent WHERE sys_created > DATE '2020-01-01'"));
+                new OpenSearchQueryBuilder(session, security).hxql("select sys_id FROM SysContent WHERE sys_created > DATE '2020-01-01'"));
         try (IterableQueryResult res = openSearchRes.getRows()) {
             assertEquals(14, ((OpenSearchResultSetImpl) res).totalSize());
         }
