@@ -22,28 +22,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
 
-import com.google.inject.Inject;
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ CoreFeature.class, AsyncTasksFeature.class })
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test:OSGI-INF/test-storage-blobstore-contrib.xml")
-public class TestComputeDigestTaskProcessor {
+public class TestComputeDigestTaskProcessor extends NativeRepositoryTest {
 
-    ComputeDigestTaskProcessor sut = new ComputeDigestTaskProcessor();
+    @Inject
+    @Named("computeDigestTask")
+    TaskProcessorConfiguration<ComputeDigestTask> configured;
 
     @Inject
     TaskService taskService;
@@ -57,7 +50,7 @@ public class TestComputeDigestTaskProcessor {
         status.setSubmitTime(Instant.now());
         taskService.setStatus(status);
 
-        sut.process(task);
+        configured.processor().process(task);
 
         assertEquals(COMPLETED, taskService.getStatus(task.getTaskId()).getState());
     }
@@ -66,6 +59,6 @@ public class TestComputeDigestTaskProcessor {
     public void processRethrowsForUnknownBlobProvider() {
         ComputeDigestTask task = new ComputeDigestTask("nosuchprovider", "key");
 
-        assertThrows(RepositoryException.class, () -> sut.process(task));
+        assertThrows(RepositoryException.class, () -> configured.processor().process(task));
     }
 }

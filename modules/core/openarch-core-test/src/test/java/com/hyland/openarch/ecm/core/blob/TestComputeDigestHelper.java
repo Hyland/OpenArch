@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
@@ -31,30 +32,23 @@ import java.io.Serializable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Path;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Value;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test:OSGI-INF/test-storage-blobstore-contrib.xml")
-public class TestComputeDigestHelper {
+public class TestComputeDigestHelper extends NativeRepositoryTest {
 
     protected static final String FOO = "foo";
 
@@ -62,24 +56,42 @@ public class TestComputeDigestHelper {
 
     protected static final String FOO_SHA256 = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae";
 
-    protected static final String BAR_SHA256 = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae";
+    protected static final String BAR_SHA256 = "fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9";
 
     @Inject
-    protected CoreSession session;
+    protected BlobStoreServices stores;
+
+    @Inject
+    protected BlobService blobs;
+
+    @Inject
+    protected RepositoryManager repositories;
+
+    @Inject
+    protected EventService events;
+
+    @Value("${nuxeo.tmp.dir}")
+    protected Path temporaryDirectory;
+
+    private ComputeDigestHelper helper(String provider, String key) {
+        return new ComputeDigestHelper(provider, key, blobs, repositories, sessions, temporaryDirectory);
+    }
 
     @Test
     public void testComputeDigest() throws IOException {
-        InMemoryBlobProvider bp = new InMemoryBlobProvider();
-        bp.initialize("mybp", Collections.singletonMap("digest", "SHA-256"));
-        String key1 = bp.writeBlob(new BlobContext(new StringBlob(FOO), "mydocid", null));
-        assertEquals(FOO_SHA256, key1); // sanity check, but that's not what this test is about
+        InMemoryBlobProvider bp = new InMemoryBlobProvider(stores);
+        try {
+            bp.initialize("mybp", Collections.singletonMap("digest", "SHA-256"));
+            String key1 = bp.writeBlob(new BlobContext(new StringBlob(FOO), "mydocid", null));
+            assertEquals(FOO_SHA256, key1);
 
-        // compute the digest using the async digest helper
-        String digest = new ComputeDigestHelper("test", key1).computeDigest(bp.getStore());
-        assertEquals(FOO_SHA256, digest);
-        // missing blob
-        digest = new ComputeDigestHelper("test", "nosuchkey").computeDigest(bp.getStore());
-        assertNull(digest);
+            String digest = helper("test", key1).computeDigest(bp.getStore());
+            assertEquals(FOO_SHA256, digest);
+            digest = helper("test", "nosuchkey").computeDigest(bp.getStore());
+            assertNull(digest);
+        } finally {
+            bp.close();
+        }
     }
 
     @Test
@@ -89,7 +101,12 @@ public class TestComputeDigestHelper {
         doc.create();
         session.save();
 
-        ComputeDigestHelper helper = new ComputeDigestHelper("test", FOO_SHA256);
+        DocumentModel replacement = session.createDocumentModel("/", "replacement", SYS_FILE);
+        replacement.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob(BAR));
+        replacement.create();
+        session.save();
+
+        ComputeDigestHelper helper = helper("test", FOO_SHA256);
         helper.newKey = BAR_SHA256;
         helper.digest = BAR_SHA256;
 
@@ -101,6 +118,7 @@ public class TestComputeDigestHelper {
         ManagedBlob blob = (ManagedBlob) doc.getPropertyValue(SYSFILE_BLOB);
         assertEquals(BAR_SHA256, blob.getKey());
         assertEquals(BAR_SHA256, blob.getDigest());
+        assertEquals(BAR, assertDoesNotThrow(blob::getString));
     }
 
     @Test
@@ -113,7 +131,7 @@ public class TestComputeDigestHelper {
         doc2.create();
         session.save();
 
-        try (CapturingEventListener listener = new CapturingEventListener(BLOB_DIGEST_UPDATED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, BLOB_DIGEST_UPDATED)) {
 
             // make doc1 point to doc2's blob
             String oldDigest = session.replaceBlobDigest(doc1.getRef(), FOO_SHA256, BAR_SHA256, BAR_SHA256);
@@ -139,14 +157,14 @@ public class TestComputeDigestHelper {
 
     @Test
     public void computeAndReplaceDigestThrowsForUnknownProvider() {
-        ComputeDigestHelper helper = new ComputeDigestHelper("nosuchprovider", "key");
+        ComputeDigestHelper helper = helper("nosuchprovider", "key");
         assertThrows(RepositoryException.class, helper::computeAndReplaceDigest);
     }
 
     @Test
     public void computeAndReplaceDigestIsNoOpWhenBlobMissing() {
         // no blob stored for this key: computeDigest returns null, so nothing is replaced
-        ComputeDigestHelper helper = new ComputeDigestHelper("test", "nosuchkey");
+        ComputeDigestHelper helper = helper("test", "nosuchkey");
 
         helper.computeAndReplaceDigest();
 
@@ -161,7 +179,7 @@ public class TestComputeDigestHelper {
         session.save();
 
         // the blob's key already equals its digest, so the helper short-circuits without replacing
-        ComputeDigestHelper helper = new ComputeDigestHelper("test", FOO_SHA256);
+        ComputeDigestHelper helper = helper("test", FOO_SHA256);
 
         helper.computeAndReplaceDigest();
 

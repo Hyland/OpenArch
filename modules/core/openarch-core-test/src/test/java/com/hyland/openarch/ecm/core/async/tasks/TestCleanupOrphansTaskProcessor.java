@@ -21,40 +21,32 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
-import com.google.inject.Inject;
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
+import jakarta.inject.Inject;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Map;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({CoreFeature.class, AsyncTasksFeature.class})
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestCleanupOrphansTaskProcessor {
+public class TestCleanupOrphansTaskProcessor extends NativeRepositoryTest {
 
-    CleanupOrphansTaskProcessor sut = new CleanupOrphansTaskProcessor();
+    CleanupOrphansTaskProcessor sut;
 
     @Inject
-    CoreSession session;
+    TaskProcessorServices services;
 
     @Inject
     TaskService taskService;
 
     @BeforeEach
     public void setUp() {
+        sut = new CleanupOrphansTaskProcessor(services);
         DocumentModel doc = session.createDocumentModel("/", "sourceFolder", SYS_FOLDER);
         doc.setPropertyValue(SYS_TITLE, "Source Folder");
         doc.create();
@@ -89,13 +81,15 @@ public class TestCleanupOrphansTaskProcessor {
         status.setSubmitTime(Instant.now());
         taskService.setStatus(status);
 
-        var results = session.queryAndFetch("SELECT sys_id, sys_parentId FROM SysContent WHERE sys_path STARTSWITH '/sourceFolder'");
         // update the parent ids to simulate orphans
         var updatedResults = new ArrayList<Map<String, Object>>();
-        results.forEach(map -> {
-            map.put("sys_parentId", "99999999999999999999"); // non existing parent id
-            updatedResults.add(map);
-        });
+        try (var results = session.queryAndFetch(
+                "SELECT sys_id, sys_parentId FROM SysContent WHERE sys_path STARTSWITH '/sourceFolder'")) {
+            results.forEach(map -> {
+                map.put("sys_parentId", "99999999999999999999"); // non existing parent id
+                updatedResults.add(map);
+            });
+        }
         sut.batchRemoveDocuments(session, updatedResults, taskCommand);
 
         // Check that the documents under /sourceFolder have been removed
