@@ -15,21 +15,11 @@
  */
 package com.hyland.openarch.rest.vocabulary.config;
 
-import com.hyland.openarch.ecm.platform.vocabulary.InternalVocabularyMapper;
-import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
-import org.springframework.context.annotation.Bean;
+import com.hyland.openarch.ecm.platform.vocabulary.VocabularyAutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Configuration;
 
-@Configuration
+@Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(VocabularyAutoConfiguration.class)
 public class VocabularyAPIConfig {
-
-    @Bean
-    public VocabularyService vocabularyService(InternalVocabularyMapper mapper) {
-        return new VocabularyService(mapper);
-    }
-
-    @Bean
-    public InternalVocabularyMapper internalVocabularyMapper() {
-        return new InternalVocabularyMapper();
-    }
 }

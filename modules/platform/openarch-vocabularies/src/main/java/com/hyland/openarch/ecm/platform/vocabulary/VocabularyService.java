@@ -20,6 +20,10 @@ import java.util.List;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import java.util.function.Function;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.PathRefUtils;
@@ -37,8 +41,20 @@ public class VocabularyService {
 
     private InternalVocabularyMapper internalVocabularyMapper;
 
+    private final Function<String, CoreSession> sessions;
+
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper) {
         this.internalVocabularyMapper = internalVocabularyMapper;
+        sessions = CoreInstance::getCoreSession;
+    }
+
+    @Autowired
+    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions) {
+        this.internalVocabularyMapper = internalVocabularyMapper;
+        this.sessions = repository -> {
+            var access = sessions.getIfAvailable();
+            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+        };
     }
 
     public VocabularyWrapper createVocabulary(String repositoryId, CreateVocabulary vocabulary) {
@@ -164,7 +180,7 @@ public class VocabularyService {
     }
 
     private CoreSession getSession(String repoId) {
-        return CoreInstance.getCoreSession(repoId);
+        return sessions.apply(repoId);
     }
 
     private String getVocabulariesRepositoryName(String repoId) {

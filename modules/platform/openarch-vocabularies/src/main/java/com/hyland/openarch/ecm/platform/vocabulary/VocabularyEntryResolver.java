@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.schema.types.resolver.AbstractObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
@@ -28,6 +30,7 @@ import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyNotFoundE
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 
 /**
@@ -64,6 +67,20 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
     private String vocabularyId;
 
     private String repositoryName;
+
+    private final Supplier<VocabularyService> services;
+
+    private final Supplier<LoginService> logins;
+
+    public VocabularyEntryResolver() {
+        services = () -> ApplicationContextHelper.getApplicationContext().getBean(VocabularyService.class);
+        logins = null;
+    }
+
+    public VocabularyEntryResolver(Supplier<VocabularyService> services, Supplier<LoginService> logins) {
+        this.services = Objects.requireNonNull(services);
+        this.logins = Objects.requireNonNull(logins);
+    }
 
     @Override
     public void configure(Map<String, String> parameters) throws IllegalArgumentException, IllegalStateException {
@@ -104,6 +121,11 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
         if (value instanceof String id) {
             String finalId = id; // Effectively final
             try {
+                if (logins != null) {
+                    try (var login = logins.get().loginSystem()) {
+                        return getVocabularyService().getVocabularyEntry(repositoryName, vocabularyId, finalId);
+                    }
+                }
                 return Framework.doPrivileged(
                         () -> getVocabularyService().getVocabularyEntry(repositoryName, vocabularyId, finalId));
             } catch (VocabularyEntryNotFoundException e) {
@@ -150,6 +172,6 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
     }
 
     private VocabularyService getVocabularyService() {
-        return ApplicationContextHelper.getApplicationContext().getBean(VocabularyService.class);
+        return services.get();
     }
 }

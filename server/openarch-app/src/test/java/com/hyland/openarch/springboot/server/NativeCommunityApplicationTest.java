@@ -41,6 +41,15 @@ import com.mongodb.client.MongoClients;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
+import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
+import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
+import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
+import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
+import com.hyland.openarch.rest.upload.UploadService;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -84,7 +93,21 @@ class NativeCommunityApplicationTest {
             try (var context = new SpringApplicationBuilder(OpenArchApplication.class).run(properties.toArray(String[]::new))) {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
-                assertThat(context.getBeansOfType(com.hyland.openarch.rest.upload.UploadService.class)).hasSize(1);
+                assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
+                try (var login = context.getBean(LoginService.class).loginSystem();
+                        var globals = mockStatic(ApplicationContextHelper.class)) {
+                    TransactionHelper.runInTransaction(() -> {
+                        var vocabularies = context.getBean(VocabularyService.class);
+                        vocabularies.createVocabulary("default", new CreateVocabulary("native-colors"));
+                        vocabularies.createVocabularyEntry("default", new CreateVocabularyEntry("native-colors", "blue", "Blue"));
+                        var resolver = context.getBean(ObjectResolverService.class)
+                                .getResolver("vocabularyResolver", Map.of("vocabulary", "native-colors", "repository", "default"));
+                        var entry = (VocabularyEntryWrapper) resolver.fetch("blue");
+                        assertThat(entry.getLabel()).isEqualTo("Blue");
+                        assertThat(resolver.fetch("missing")).isNull();
+                    });
+                    globals.verifyNoInteractions();
+                }
                 int port = ((WebServerApplicationContext) context).getWebServer().getPort();
                 String root = "http://127.0.0.1:" + port;
                 try (var client = HttpClient.newHttpClient()) {
