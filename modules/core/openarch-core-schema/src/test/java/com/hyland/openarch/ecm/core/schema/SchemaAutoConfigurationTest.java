@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,6 +32,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
+import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
+import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
@@ -118,6 +122,28 @@ class SchemaAutoConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("the composed model must retain SysContent");
+        });
+    }
+
+    @Test
+    void settingSchemaManagerPreservesFieldsAcrossDuplicateFieldWarnings() throws Exception {
+        var root = resource(directory.resolve("root.json"), """
+                {"primaryTypes":{"SysContent":{}}}
+                """, "root", false, 0);
+        var schema = new SchemaDTO(null, Map.of("duplicate", FieldDTO.ofType("string")), false, null);
+        var model = new ContentModelDTO(Map.of("first", schema, "second", schema), null, null, null);
+        var manager = new SchemaManagerDTO(model, new ArrayList<>(), false);
+        runner.withBean(ContentModelResource.class, () -> root).run(context -> {
+            assertThat(context).hasNotFailed();
+            TypeService service = context.getBean(TypeService.class);
+            service.setSchemaManager("unversioned", manager);
+            service.setSchemaManager("versioned", manager, 0L);
+
+            for (String repository : List.of("unversioned", "versioned")) {
+                SchemaManager stored = service.getSchemaManager(repository);
+                assertThat(stored.getSchema("first").getField("duplicate")).isNotNull();
+                assertThat(stored.getSchema("second").getField("duplicate")).isNotNull();
+            }
         });
     }
 

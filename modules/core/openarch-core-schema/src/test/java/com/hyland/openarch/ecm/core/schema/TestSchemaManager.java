@@ -33,91 +33,61 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.BeforeEach;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.schema.types.ComplexType;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.schema.types.Schema;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-import com.hyland.openarch.common.xmap.Context;
-import com.hyland.openarch.common.xmap.Resource;
 import com.hyland.openarch.runtime.RuntimeServiceException;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
+import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 
 import tools.jackson.databind.ObjectMapper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-root-type.xml")
 public class TestSchemaManager {
-
-    @Inject
-    public TypeService typeService;
 
     public SchemaManager schemaManager;
 
     @BeforeEach
     public void setUp() {
-        schemaManager = typeService.getDefaultSchemaManager();
+        loadModels();
+    }
+
+    private void loadModels(String... resources) {
+        schemaManager = TestSchemaModels.compose(resources);
     }
 
     @Test
-    @Deploy("com.hyland.openarch.config")
-    public void testSetSchemaManagerWithDuplicateFieldWarning() {
-        SchemaDTO schema = new SchemaDTO(null, Map.of("duplicate", FieldDTO.ofType("string")), false, null);
-        ContentModelDTO model = new ContentModelDTO(Map.of("first", schema, "second", schema), null, null, null);
-        SchemaManager manager = new SchemaManagerDTO(model, new ArrayList<>(), false);
-
-        typeService.setSchemaManager("unversioned", manager);
-        typeService.setSchemaManager("versioned", manager, 0L);
-
-        for (String repository : List.of("unversioned", "versioned")) {
-            SchemaManager stored = typeService.getSchemaManager(repository);
-            assertNotNull(stored.getSchema("first").getField("duplicate"));
-            assertNotNull(stored.getSchema("second").getField("duplicate"));
-        }
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-model-composition.xml")
     public void testJsonComposition() {
+        loadModels("composition.patch.json", "composition.json");
         assertTrue(schemaManager.getDocumentType("Composed").hasSchema("composed"));
         assertEquals("long", schemaManager.getField("composed_extra").getType().getName());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-schema.xml")
     public void testBlobKeysPaths() {
+        loadModels("test-blob-value-type.json", "test-blob-schema-schemas.json", "test-blob-schema-types.json");
         assertEquals(List.of(List.of("fl_blob", "key")), schemaManager.getBlobKeysPaths());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-schema.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-schema-manager.xml")
     public void testSchemasReferenceSharedBlobType() {
+        loadModels("test-blob-value-type.json", "test-blob-schema-schemas.json", "test-blob-schema-types.json",
+                "test-schema-manager-schemas.json", "test-schema-manager-types.json");
         assertSame(schemaManager.getType("blob"), schemaManager.getField("fl_blob").getType());
         assertSame(schemaManager.getType("blob"), schemaManager.getField("facetSchema1_anyContent").getType());
         assertEquals(4, ((ComplexType) schemaManager.getType("blob")).getFieldsCount());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testIsSecurityProperty() {
+        loadModels("test-system-characteristics-schemas.json");
         // non-system properties are not security properties
         assertFalse(schemaManager.isSecurityProperty("dc_title"));
         assertFalse(schemaManager.isSecurityProperty("mydc_source"));
@@ -138,8 +108,8 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testFalseStoredAsNullBooleansAreUsableInAQuery() {
+        loadModels("test-system-characteristics-schemas.json");
         Stream.of("sys_isFolderish", "sys_isTrashed", "sysgov_hasLegalHold", "sysgov_isRecord", "sysver_isCheckedIn",
                 "sysver_isVersion")
               .filter(schemaManager::isFalseStoredAsNull)
@@ -147,8 +117,8 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testIsFalseStoredAsNullBoolean() {
+        loadModels("test-system-characteristics-schemas.json");
         assertTrue(schemaManager.isFalseStoredAsNull("sys_isFolderish"));
         assertEquals(Set.of(STORE), schemaManager.getField("sys_isFolderish").getCharacteristics().falseAsNull());
         assertEquals(Set.of(STORE, REST, INDEX),
@@ -159,16 +129,16 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testNoAutoCheckout() {
+        loadModels("test-system-characteristics-schemas.json");
         assertTrue(schemaManager.getField("sys_acl").getCharacteristics().noAutoCheckout());
         assertTrue(schemaManager.getField("sysgov_isRecord").getCharacteristics().noAutoCheckout());
         assertFalse(schemaManager.getField("sys_title").getCharacteristics().noAutoCheckout());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testPropertyPermissions() {
+        loadModels("test-system-characteristics-schemas.json");
         assertEquals("ManageSecurity", schemaManager.getField("sys_acl").getCharacteristics().readPermission());
         assertEquals("ManageSecurity", schemaManager.getField("sys_acl").getCharacteristics().writePermission());
         assertEquals("ManageSecurity", schemaManager.getField("sys_racl").getCharacteristics().readPermission());
@@ -179,8 +149,8 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-system-characteristics.xml")
     public void testNotOutput() {
+        loadModels("test-system-characteristics-schemas.json");
         assertEquals(Set.of(INDEX),
                 schemaManager.getField("sys_acl").getCharacteristics().notOutput());
     }
@@ -205,15 +175,15 @@ public class TestSchemaManager {
                  "constraints":{"resolver":{"name":"absentResolver"}}}}}}}
                 """, Map.class);
         ContentModelDTO dto = ModelMapCodec.read(map);
-        SchemaManager bootstrap = new SchemaManagerDTO(dto, new ArrayList<>(), false, true);
+        var resolvers = new DefaultObjectResolverService(List.of());
+        SchemaManager bootstrap = new SchemaManagerDTO(dto, new ArrayList<>(), false, true, resolvers);
         assertTrue(bootstrap.getField("custom_value").getConstraints().isEmpty());
-        assertThrows(SchemaValidationException.class, () -> new SchemaManagerDTO(dto, null, false));
+        assertThrows(SchemaValidationException.class, () -> new SchemaManagerDTO(dto, null, false, resolvers));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-facet.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-facet-derived.xml")
     public void testFacetsCache() throws Exception {
+        loadModels("test-facet-types.json", "test-facet-derived-types.json");
         assertNotNull(schemaManager.getDocumentType("Parent"));
         assertEquals(3, schemaManager.getDocumentTypes().length);
 
@@ -238,8 +208,8 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-type-inheritance.xml")
     public void testInheritanceCache() {
+        loadModels("test-type-inheritance-types.json");
         checkInheritanceCache();
     }
 
@@ -299,8 +269,8 @@ public class TestSchemaManager {
      * Check that registering a child type before the parent works.
      */
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-facet-reversed.xml")
     public void testFacetsCacheReversedRegistration() {
+        loadModels("test-facet-reversed-types.json");
         Set<String> tff = schemaManager.getDocumentTypeNamesForMixin("parent1");
         assertNotNull(tff);
         assertEquals(2, tff.size());
@@ -316,16 +286,15 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-type-inheritance-reversed.xml")
     public void testInheritanceCacheReversedRegistration() {
+        loadModels("test-type-inheritance-reversed-types.json");
         checkInheritanceCache();
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-schema-manager.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-change-doctype.xml")
     public void testMerge() throws Exception {
+        loadModels("test-blob-value-type.json", "test-schema-manager-schemas.json", "test-schema-manager-types.json",
+                "test-change-doctype-types.patch.json");
 
         DocumentType t = schemaManager.getDocumentType("myDoc3");
         assertEquals(Set.of("schema1", "common"), t.getSchemaNames());
@@ -334,36 +303,33 @@ public class TestSchemaManager {
 
     @Test
     public void testSupertypeLoop() {
-        assertInvalidModel("model/test-supertype-loop-types.json");
+        assertInvalidModel("test-supertype-loop-types.json");
     }
 
     @Test
     public void testMissingSupertype() {
-        assertInvalidModel("model/test-missing-supertype-types.json");
+        assertInvalidModel("test-missing-supertype-types.json");
     }
 
     @Test
     public void testFacetMissingSchema() {
-        assertInvalidModel("model/test-facet-missing-schema-types.json");
+        assertInvalidModel("test-facet-missing-schema-types.json");
     }
 
     private void assertInvalidModel(String resource) {
-        ModelDescriptor descriptor = new ModelDescriptor();
-        descriptor.src = resource;
-        descriptor.resource = new Resource(new Context(), resource);
-        assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(schemaManager.toContentModel(), List.of(descriptor)));
+        assertThrows(RuntimeServiceException.class, () -> TestSchemaModels.compose(resource));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-facet-per-document.xml")
     public void testFacetNoPerDocumentQuery() throws Exception {
+        loadModels("test-facet-per-document-types.json");
         assertTrue(schemaManager.getNoPerDocumentQueryMixins().contains("someFacet"));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-facet-disabled.xml")
     public void testFacetDisabled() {
+        loadModels("test-facet-disabled-schemas.json", "test-facet-disabled-types.json",
+                "test-facet-disabled.patch.json");
         CompositeType f = schemaManager.getMixin("someFacet");
         assertNull(f);
         DocumentType t = schemaManager.getDocumentType("myDoc");
@@ -373,8 +339,9 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-schema-disabled.xml")
     public void testSchemaDisabled() {
+        loadModels("test-schema-disabled-schemas.json", "test-schema-disabled-types.json",
+                "test-schema-disabled.patch.json");
         Schema s = schemaManager.getSchema("someSchema");
         assertNull(s);
         CompositeType f = schemaManager.getMixin("someFacet");
@@ -390,10 +357,9 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-schema-manager.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-merge-doctype.xml")
     public void testMergeDocumentType() throws Exception {
+        loadModels("test-blob-value-type.json", "test-schema-manager-schemas.json", "test-schema-manager-types.json",
+                "test-merge-doctype-schemas.json", "test-merge-doctype-types.json", "test-merge-doctype-types.patch.json");
 
         DocumentType t = schemaManager.getDocumentType("myDoc");
         assertEquals(Set.of("schema2"), t.getSchemaNames());
@@ -405,8 +371,8 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/testSchemaWithImportInclude.xml")
     public void testDeployWithIncludeAndImport() {
+        loadModels("testSchemaWithImportInclude-schemas.json");
 
         Schema schema = schemaManager.getSchema("schemaWithIncludeAndImport");
         assertNotNull(schema);
@@ -422,17 +388,16 @@ public class TestSchemaManager {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-extends-append-doctypes.xml")
     public void testExtendsAppendTypes() {
+        loadModels("test-extends-append-doctypes-types.json", "test-extends-append-doctypes-types.patch.json");
         // test appending types which extend another document
         DocumentType t = schemaManager.getDocumentType("MyMergeableFolder");
         assertEquals(t.getMixins(), Set.of("specdoc", "specdoc2", "specdoc3", "specdoc4"));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-schema-manager.xml")
     public void testGetFacet() {
+        loadModels("test-blob-value-type.json", "test-schema-manager-schemas.json", "test-schema-manager-types.json");
         CompositeType component = schemaManager.getMixin("fakeFacet1");
         assertNotNull(component, String.format("Facet %s should exist", "fakeFacet1"));
         assertEquals(1, component.getSchemas().size());

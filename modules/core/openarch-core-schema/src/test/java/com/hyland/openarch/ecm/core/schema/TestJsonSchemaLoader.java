@@ -44,7 +44,6 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.ConstraintUtils;
 import com.hyland.openarch.ecm.core.schema.types.constraints.EnumConstraint;
 import com.hyland.openarch.ecm.core.schema.types.primitives.LongType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
-import com.hyland.openarch.runtime.test.ResourceHelper;
 
 public class TestJsonSchemaLoader {
 
@@ -60,7 +59,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testJsonReader() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/schema.json");
+        URL url = TestSchemaModels.resource("model/loader/schema.json");
 
         loadSchema("MySchema", url);
         Schema schema = schemaManager.getSchema("MySchema");
@@ -98,7 +97,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testSequence() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/testList.json");
+        URL url = TestSchemaModels.resource("model/loader/testList.json");
         assertNotNull(url);
         Schema schema = loadSchema("testList", url);
         Field field = schema.getField("participants");
@@ -111,7 +110,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testList() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/testList.json");
+        URL url = TestSchemaModels.resource("model/loader/testList.json");
         assertNotNull(url);
 
         Schema schema = loadSchema("testList", url);
@@ -125,7 +124,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testComplexSubList() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/testList.json");
+        URL url = TestSchemaModels.resource("model/loader/testList.json");
         assertNotNull(url);
 
         Schema schema = loadSchema("testList", url);
@@ -155,7 +154,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testAdvancedTyping() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/advancedSchema.json");
+        URL url = TestSchemaModels.resource("model/loader/advancedSchema.json");
         assertNotNull(url);
         Schema schema = loadSchema("advancedSchema", url);
 
@@ -172,7 +171,7 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testInlineTyping() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/advancedSchema.json");
+        URL url = TestSchemaModels.resource("model/loader/advancedSchema.json");
         assertNotNull(url);
         Schema schema = loadSchema("advancedSchema", url);
 
@@ -210,7 +209,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testSchema12() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/schema12.json");
+        URL url = TestSchemaModels.resource("model/loader/schema12.json");
         assertNotNull(url);
         Schema schema = loadSchema("schema12", url);
 
@@ -237,7 +236,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testClassifier() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/test-classifier.json");
+        URL url = TestSchemaModels.resource("model/loader/test-classifier.json");
         assertNotNull(url);
         Schema schema = loadSchema("classifier", url);
 
@@ -275,7 +274,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testXSExtension() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/testExtension.json");
+        URL url = TestSchemaModels.resource("model/loader/testExtension.json");
         assertNotNull(url);
         Schema schema = loadSchema("extension", url);
 
@@ -309,7 +308,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testComplexWithSameInnerField() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/testComplexWithSameInnerField.json");
+        URL url = TestSchemaModels.resource("model/loader/testComplexWithSameInnerField.json");
         assertNotNull(url);
         Schema schema = loadSchema("extension", url);
 
@@ -345,7 +344,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testListWithSameInnerField() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/testListWithSameInnerField.json");
+        URL url = TestSchemaModels.resource("model/loader/testListWithSameInnerField.json");
         assertNotNull(url);
         Schema schema = loadSchema("extension", url);
 
@@ -380,7 +379,7 @@ public class TestJsonSchemaLoader {
     @Test
     public void testComplexWithSameInnerListAndField() throws Exception {
 
-        URL url = ResourceHelper.getResource("model/loader/testComplexWithSameInnerListAndField.json");
+        URL url = TestSchemaModels.resource("model/loader/testComplexWithSameInnerListAndField.json");
         assertNotNull(url);
         Schema schema = loadSchema("extension", url);
 
@@ -423,8 +422,8 @@ public class TestJsonSchemaLoader {
 
     @Test
     public void testDuplicateProperty() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/schema3.json");
-        URL url2 = ResourceHelper.getResource("model/loader/schema3b.json");
+        URL url = TestSchemaModels.resource("model/loader/schema3.json");
+        URL url2 = TestSchemaModels.resource("model/loader/schema3b.json");
         Map<String, Object> first;
         Map<String, Object> second;
         try (var stream = url.openStream(); var stream2 = url2.openStream()) {

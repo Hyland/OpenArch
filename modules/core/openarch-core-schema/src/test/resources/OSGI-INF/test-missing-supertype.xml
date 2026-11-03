@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.test.missing-supertype">
-
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-missing-supertype-types.json" />
-  </extension>
-
-</component>

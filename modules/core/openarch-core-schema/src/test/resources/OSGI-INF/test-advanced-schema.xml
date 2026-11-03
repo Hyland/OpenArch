@@ -1,7 +1,0 @@
-<component name="com.hyland.openarch.ecm.core.test.advanced.schema">
-
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-advanced-schema-schemas.json" />
-  </extension>
-
-</component>

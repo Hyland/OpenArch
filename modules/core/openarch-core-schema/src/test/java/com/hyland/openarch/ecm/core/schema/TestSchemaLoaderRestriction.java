@@ -45,7 +45,6 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.DateType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.DecimalType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.DoubleType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
-import com.hyland.openarch.runtime.test.ResourceHelper;
 import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 import java.util.HashSet;
@@ -58,7 +57,7 @@ public class TestSchemaLoaderRestriction {
 
     @BeforeEach
     public void setUp() throws Exception {
-        URL url = ResourceHelper.getResource("model/loader/testrestriction.json");
+        URL url = TestSchemaModels.resource("model/loader/testrestriction.json");
         try (var stream = url.openStream()) {
             Map<String, Object> model = new ObjectMapper().readValue(stream, Map.class);
             schema = new SchemaManagerDTO(model).getSchema("testrestriction");

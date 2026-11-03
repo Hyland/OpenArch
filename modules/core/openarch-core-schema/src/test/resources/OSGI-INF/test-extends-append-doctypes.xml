@@ -1,8 +1,0 @@
-<component name="com.hyland.openarch.ecm.core.test">
-
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-extends-append-doctypes-types.json" />
-    <model src="model/test-extends-append-doctypes-types.patch.json" patch="true" />
-  </extension>
-
-</component>

@@ -40,34 +40,12 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.DecimalType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.DoubleType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.LongType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
-import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.schema.TestSchemaModels;
 import com.hyland.openarch.ecm.core.schema.types.primitives.*;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-root-type.xml")
 public class TestTypes {
-
-    @Inject
-    protected TypeService typeService;
-
-    protected SchemaManager schemaManager;
-
-    @BeforeEach
-    public void setUp() {
-        schemaManager = typeService.getDefaultSchemaManager();
-    }
 
     // Primitive types
     @Test
@@ -362,9 +340,9 @@ public class TestTypes {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.schema.tests:OSGI-INF/test-blob-value-type.xml")
-    @Deploy("com.hyland.openarch.ecm.core.schema:OSGI-INF/test-advanced-schema.xml")
     public void testFieldFromXpath() throws Exception {
+        SchemaManager schemaManager = TestSchemaModels.compose("test-blob-value-type.json",
+                "test-advanced-schema-schemas.json");
         Field field = schemaManager.getField("tp_foo");
         assertNull(field);
         field = schemaManager.getField("dc_title");

@@ -1,6 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.schema.test.system.characteristics">
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-system-characteristics-schemas.json" />
-  </extension>
-</component>
