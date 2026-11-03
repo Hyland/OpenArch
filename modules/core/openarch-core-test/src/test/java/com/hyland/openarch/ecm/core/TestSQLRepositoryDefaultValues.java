@@ -19,30 +19,38 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.Arrays;
-
-import jakarta.inject.Inject;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 @Disabled("TODO DISABLED reimplement default values later")
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/defaultvalue-docTypes.xml")
-public class TestSQLRepositoryDefaultValues {
+@ContextConfiguration(classes = TestSQLRepositoryDefaultValues.DefaultValueModel.class)
+public class TestSQLRepositoryDefaultValues extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class DefaultValueModel {
+        @Bean
+        ContentModelResource defaultValueSchemas() {
+            return model("defaultvalue-docTypes-schemas.json");
+        }
+
+        @Bean
+        ContentModelResource defaultValueTypes() {
+            return model("defaultvalue-docTypes-types.json");
+        }
+
+        private static ContentModelResource model(String name) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(TestSQLRepositoryDefaultValues.class.getResource("/model/" + name)), false);
+        }
+    }
 
     @Test
     public void testSimpleCreatedWithDefaultValue() throws Exception {

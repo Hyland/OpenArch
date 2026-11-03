@@ -15,19 +15,35 @@
  */
 package com.hyland.openarch.ecm.core;
 
-import com.hyland.openarch.ecm.core.test.FulltextDisabledFeature;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_FULLTEXT_BINARY;
 
-@SpringBootTest(classes = RuntimeTestState.class)
-@Features(FulltextDisabledFeature.class)
-public class TestFulltextDisabledNoQuery extends TestFulltextAbstractNoQuery {
+import org.junit.jupiter.api.Test;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 
-    @Override
-    protected boolean expectBinaryText() {
-        // no binary text available when fulltext is fully disabled
-        return false;
+import com.hyland.openarch.ecm.core.api.Blobs;
+import com.hyland.openarch.ecm.core.query.QueryParseException;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+
+@ContextConfiguration(classes = NativeFulltextModelTestConfiguration.class)
+@TestPropertySource(properties = "native.test.repository.fulltext.enabled=false")
+public class TestFulltextDisabledNoQuery extends NativeRepositoryTest {
+
+    @Test
+    void testBinaryText() {
+        var doc = session.createDocumentModel("/", "doc", "FileFullText");
+        doc.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob("hello world"));
+        doc.create();
+        session.save();
+        nextTransaction();
+        doc.refresh();
+        assertNull(doc.getPropertyValue(SYS_FULLTEXT_BINARY));
+        var error = assertThrows(QueryParseException.class,
+                () -> session.query("SELECT * FROM SysContent WHERE sys_fulltext = 'hello'"));
+        assertTrue(error.getMessage().contains("Fulltext search not available"), error.getMessage());
     }
-
 }

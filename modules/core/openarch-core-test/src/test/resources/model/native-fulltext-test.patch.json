@@ -1,0 +1,33 @@
+[
+  {
+    "op": "replace",
+    "path": "/schemas/sysfile/fields/sysfile_blob",
+    "value": {
+      "extends": "blob",
+      "fullTextIndexed": true
+    }
+  },
+  {
+    "op": "add",
+    "path": "/primaryTypes/FileFullText",
+    "value": {
+      "extends": "SysContent",
+      "mixins": ["SysFullTextIndexable", "SysVersionable"],
+      "schemas": ["system", "sysfile", "sysfiles"]
+    }
+  },
+  {
+    "op": "add",
+    "path": "/primaryTypes/FileFullTextNew",
+    "value": {
+      "extends": "SysContent",
+      "mixins": ["SysFullTextIndexable"],
+      "schemas": ["system", "sysfile", "sysfiles"]
+    }
+  },
+  {
+    "op": "add",
+    "path": "/mixinTypes/SysFullTextIndexable",
+    "value": {}
+  }
+]
