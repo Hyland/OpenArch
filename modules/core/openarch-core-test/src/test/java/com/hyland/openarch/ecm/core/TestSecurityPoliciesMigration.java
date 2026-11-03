@@ -24,18 +24,25 @@ import jakarta.inject.Inject;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.common.utils.FileUtils;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 import java.io.File;
@@ -44,13 +51,12 @@ import java.nio.file.Files;
 import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static com.hyland.openarch.ecm.core.security.SecurityServiceImpl.CONFIG_SECURITY;
 import static com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository.MONGODB_ID;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(TestSecurityPoliciesMigration.CoreFeatureWithCustomDatabaseInit.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestSecurityPoliciesMigration {
+@ContextConfiguration(classes = TestSecurityPoliciesMigration.MongoSeed.class)
+public class TestSecurityPoliciesMigration extends NativeRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -61,7 +67,7 @@ public class TestSecurityPoliciesMigration {
     protected static final String REPO_ID = "test";
 
     @Inject
-    protected CoreSession session;
+    protected SecurityService securityService;
 
     private static String readFile(String filename) {
         File file = FileUtils.getResourceFileFromContext(filename);
@@ -72,26 +78,31 @@ public class TestSecurityPoliciesMigration {
         }
     }
 
-    public static class CoreFeatureWithCustomDatabaseInit extends CoreFeature {
-        @Override
-        public void start() {
-            super.start();
-            if (storageConfiguration.isDBSMongoDB()) {
-                storageConfiguration.runWithMongoDatabase(db -> {
-                    // set an old model in the database instead of starting from nothing
-                    String repositoryName = storageConfiguration.getRepositoryName();
-                    MongoCollection<Document> configColl = db.getCollection(repositoryName + ".config");
-                    String json = readFile(OLD_POLICIES);
-                    Bson filter = Filters.eq(MONGODB_ID, CONFIG_SECURITY);
-                    configColl.replaceOne(filter, Document.parse(json), new ReplaceOptions().upsert(true));
-                });
-            }
+    @TestConfiguration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
+    static class MongoSeed {
+        @Bean
+        @DependsOn("nativeTestDatabase")
+        InitializingBean oldSecurityPolicies(MongoDBConnectionService mongo) {
+            return () -> {
+                MongoCollection<Document> config = mongo.getDatabase().getCollection("test.config");
+                Bson filter = Filters.eq(MONGODB_ID, CONFIG_SECURITY);
+                config.replaceOne(filter, Document.parse(readFile(OLD_POLICIES)), new ReplaceOptions().upsert(true));
+            };
+        }
+
+        @Bean
+        @DependsOn("oldSecurityPolicies")
+        Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
+                ConfigurationService configurations, Environment environment) {
+            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 
     @Test
     public void testSecurityPolicyMigration() throws Exception {
-        SecurityService securityService = Framework.getService(SecurityService.class);
+        assumeTrue(repositoryService.getRepository(REPO_ID) instanceof MongoDBRepository,
+                "The old persisted policies are seeded and migrated only on MongoDB");
         SecurityPolicyService securityPolicyService = securityService.getSecurityPolicyService(REPO_ID);
         Map<String, SecurityPolicyConfig> securityPolicies =  securityPolicyService.getSecurityPolicyConfigMap();
 

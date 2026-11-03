@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static com.hyland.openarch.ecm.core.schema.TypeServiceImpl.CONFIG_TYPES;
 import static com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository.MONGODB_ID;
 
@@ -27,15 +28,23 @@ import java.util.Map;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.common.utils.FileUtils;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 import java.io.UncheckedIOException;
@@ -44,21 +53,14 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(TestConfigTypesMigration.CoreFeatureWithCustomDatabaseInit.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestConfigTypesMigration {
+@ContextConfiguration(classes = TestConfigTypesMigration.MongoSeed.class)
+public class TestConfigTypesMigration extends NativeRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final String OLD_TYPES = "config/types-before-migration.json";
 
     private static final String NEW_TYPES = "config/types-after-migration.json";
-
-    @Inject
-    protected CoreSession session;
 
     private static String readFile(String filename) {
         File file = FileUtils.getResourceFileFromContext(filename);
@@ -69,25 +71,31 @@ public class TestConfigTypesMigration {
         }
     }
 
-    public static class CoreFeatureWithCustomDatabaseInit extends CoreFeature {
-        @Override
-        public void start() {
-            super.start();
-            if (storageConfiguration.isDBSMongoDB()) {
-                storageConfiguration.runWithMongoDatabase(db -> {
-                    // set an old model in the database instead of starting from nothing
-                    String repositoryName = storageConfiguration.getRepositoryName();
-                    MongoCollection<Document> configColl = db.getCollection(repositoryName + ".config");
-                    String json = readFile(OLD_TYPES);
-                    Bson filter = Filters.eq(MONGODB_ID, CONFIG_TYPES);
-                    configColl.replaceOne(filter, Document.parse(json), new ReplaceOptions().upsert(true));
-                });
-            }
+    @TestConfiguration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
+    static class MongoSeed {
+        @Bean
+        @DependsOn("nativeTestDatabase")
+        InitializingBean oldContentModel(MongoDBConnectionService mongo) {
+            return () -> {
+                MongoCollection<Document> config = mongo.getDatabase().getCollection("test.config");
+                Bson filter = Filters.eq(MONGODB_ID, CONFIG_TYPES);
+                config.replaceOne(filter, Document.parse(readFile(OLD_TYPES)), new ReplaceOptions().upsert(true));
+            };
+        }
+
+        @Bean
+        @DependsOn("oldContentModel")
+        Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
+                ConfigurationService configurations, Environment environment) {
+            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 
     @Test
     public void testMigration() throws Exception {
+        assumeTrue(repositoryService.getRepository("test") instanceof MongoDBRepository,
+                "The old persisted configuration is seeded and migrated only on MongoDB");
         SchemaManager schemaManager = session.getSchemaManager();
         Map<String, Object> map = schemaManager.toMap();
         String actual = MAPPER.writeValueAsString(map);

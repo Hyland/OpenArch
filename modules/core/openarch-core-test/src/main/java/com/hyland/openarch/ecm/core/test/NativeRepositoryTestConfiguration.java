@@ -28,7 +28,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.util.FileSystemUtils;
@@ -46,8 +45,6 @@ import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -59,7 +56,8 @@ import com.mongodb.client.MongoDatabase;
 
 @TestConfiguration(proxyBeanMethods = false)
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, TaskServiceAutoConfiguration.class,
-        DefaultTaskProcessorsAutoConfiguration.class, CoreTaskProcessorsAutoConfiguration.class })
+        DefaultTaskProcessorsAutoConfiguration.class, CoreTaskProcessorsAutoConfiguration.class,
+        NativeTestRepositoriesAutoConfiguration.class })
 public class NativeRepositoryTestConfiguration {
 
     @Bean(destroyMethod = "close")
@@ -134,21 +132,6 @@ public class NativeRepositoryTestConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mem")
-    static class Memory {
-        @Bean
-        Repository repository(ObjectProvider<DBSRepositoryServices> services) {
-            RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "test";
-                descriptor.isFulltextDisabled = true;
-                return new MemRepository(descriptor, services.getObject());
-            };
-            return new Repository("test", "Native memory test repository", true, false, factory, new PoolConfiguration());
-        }
-    }
-
-    @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
     @ImportAutoConfiguration(RepositoryMongoDBAutoConfiguration.class)
     static class Mongo {
@@ -161,18 +144,17 @@ public class NativeRepositoryTestConfiguration {
             return database;
         }
 
-        @Bean
-        @DependsOn("nativeTestDatabase")
-        Repository repository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
-                ConfigurationService configurations, Environment environment) {
-            RepositoryFactory factory = () -> {
-                var descriptor = new MongoDBRepositoryDescriptor();
-                descriptor.name = "test";
-                descriptor.isFulltextDisabled = true;
-                return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
-                        environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
-            };
-            return new Repository("test", "Native MongoDB test repository", true, false, factory, new PoolConfiguration());
-        }
+    }
+
+    public static Repository mongoRepository(ObjectProvider<DBSRepositoryServices> services,
+            MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
+        RepositoryFactory factory = () -> {
+            var descriptor = new MongoDBRepositoryDescriptor();
+            descriptor.name = "test";
+            descriptor.isFulltextDisabled = true;
+            return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
+                    environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
+        };
+        return new Repository("test", "Native MongoDB test repository", true, false, factory, new PoolConfiguration());
     }
 }

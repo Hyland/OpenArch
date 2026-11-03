@@ -32,25 +32,31 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 
 import org.bson.Document;
-import org.bson.conversions.Bson;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.common.utils.FileUtils;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 import tools.jackson.databind.ObjectMapper;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
-
-import jakarta.inject.Inject;
 
 /**
  * Checks that an on-read content-model migration preserves the optimistic-locking version.
@@ -60,10 +66,8 @@ import jakarta.inject.Inject;
  * {@code MongoDBRepository.readConfigurationWithVersion}, which migrates the shape and writes it back; the write-back
  * must keep the same version rather than dropping the counter.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(TestConfigTypesMigrationVersion.CoreFeatureWithVersionedOldModel.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestConfigTypesMigrationVersion {
+@ContextConfiguration(classes = TestConfigTypesMigrationVersion.MongoSeed.class)
+public class TestConfigTypesMigrationVersion extends NativeRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -73,11 +77,8 @@ public class TestConfigTypesMigrationVersion {
 
     private static final long SEEDED_VERSION = 3L;
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
-    protected CoreFeatureWithVersionedOldModel coreFeature;
+    @Autowired
+    ObjectProvider<MongoDBConnectionService> mongo;
 
     private static String readFile(String filename) {
         File file = FileUtils.getResourceFileFromContext(filename);
@@ -88,27 +89,31 @@ public class TestConfigTypesMigrationVersion {
         }
     }
 
-    public static class CoreFeatureWithVersionedOldModel extends CoreFeature {
-        @Override
-        public void start() {
-            super.start();
-            if (storageConfiguration.isDBSMongoDB()) {
-                storageConfiguration.runWithMongoDatabase(db -> {
-                    // set an old model in the database that already carries an optimistic-locking version
-                    String repositoryName = storageConfiguration.getRepositoryName();
-                    MongoCollection<Document> configColl = db.getCollection(repositoryName + ".config");
-                    Document doc = Document.parse(readFile(OLD_TYPES));
-                    doc.put(MONGODB_CONFIG_VERSION, SEEDED_VERSION);
-                    Bson filter = Filters.eq(MONGODB_ID, CONFIG_TYPES);
-                    configColl.replaceOne(filter, doc, new ReplaceOptions().upsert(true));
-                });
-            }
+    @TestConfiguration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
+    static class MongoSeed {
+        @Bean
+        @DependsOn("nativeTestDatabase")
+        InitializingBean oldVersionedContentModel(MongoDBConnectionService mongo) {
+            return () -> {
+                MongoCollection<Document> config = mongo.getDatabase().getCollection("test.config");
+                Document document = Document.parse(readFile(OLD_TYPES));
+                document.put(MONGODB_CONFIG_VERSION, SEEDED_VERSION);
+                config.replaceOne(Filters.eq(MONGODB_ID, CONFIG_TYPES), document, new ReplaceOptions().upsert(true));
+            };
+        }
+
+        @Bean
+        @DependsOn("oldVersionedContentModel")
+        Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
+                ConfigurationService configurations, Environment environment) {
+            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 
     @Test
     public void testMigrationPreservesVersion() throws Exception {
-        assumeTrue(coreFeature.getStorageConfiguration().isDBSMongoDB(),
+        assumeTrue(repositoryService.getRepository("test") instanceof MongoDBRepository,
                 "Configuration is only persisted (and migrated) on the MongoDB backend");
 
         // accessing the schema manager triggers the on-read migration and write-back
@@ -120,22 +125,18 @@ public class TestConfigTypesMigrationVersion {
         JSONAssert.assertEquals(actual, expected, actual, true);
 
         // and the migration write-back kept the optimistic-locking version instead of dropping it
-        Document[] persisted = new Document[1];
-        coreFeature.getStorageConfiguration().runWithMongoDatabase(db -> {
-            String repositoryName = coreFeature.getStorageConfiguration().getRepositoryName();
-            MongoCollection<Document> configColl = db.getCollection(repositoryName + ".config");
-            persisted[0] = configColl.find(Filters.eq(MONGODB_ID, CONFIG_TYPES)).first();
-        });
-        assertNotNull(persisted[0]);
+        Document persisted = mongo.getObject().getDatabase().getCollection("test.config")
+                                  .find(Filters.eq(MONGODB_ID, CONFIG_TYPES)).first();
+        assertNotNull(persisted);
         // the write-back did reach storage: the schemas the migration backfills are now stored, whereas the seeded
         // configuration didn't have them
-        Document schemas = persisted[0].get(SCHEMAS, Document.class);
+        Document schemas = persisted.get(SCHEMAS, Document.class);
         assertTrue(schemas.containsKey(SCHEMA_CINCONTEXT),
                 "migration must have been persisted, stored schemas: " + schemas.keySet());
 
         // and it kept the optimistic-locking version instead of dropping it
-        assertTrue(persisted[0].containsKey(MONGODB_CONFIG_VERSION),
+        assertTrue(persisted.containsKey(MONGODB_CONFIG_VERSION),
                 "migration write-back must keep the version field");
-        assertEquals(SEEDED_VERSION, ((Number) persisted[0].get(MONGODB_CONFIG_VERSION)).longValue());
+        assertEquals(SEEDED_VERSION, ((Number) persisted.get(MONGODB_CONFIG_VERSION)).longValue());
     }
 }
