@@ -35,7 +35,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
@@ -43,14 +43,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.ArrayUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
@@ -63,52 +63,30 @@ import com.hyland.openarch.ecm.core.api.model.VersionNotModifiableException;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.common.function.ThrowableRunnable;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public class TestSQLRepositoryVersioning {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public class TestSQLRepositoryVersioning extends NativeRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
-
     protected CoreSession openSessionAs(RepositoryPrincipal pal) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(), pal);
+        return getCoreSession(pal);
     }
 
-    /**
-     * Sleep 1s, useful for stupid databases (like MySQL) that don't have subsecond resolution in TIMESTAMP fields.
-     */
     protected void maybeSleepToNextSecond() {
-        coreFeature.getStorageConfiguration().maybeSleepToNextSecond();
-    }
-
-    protected void waitForFulltextIndexing() {
-        nextTransaction();
-        coreFeature.getStorageConfiguration().waitForFulltextIndexing();
-    }
-
-    protected void nextTransaction() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RepositoryException("Interrupted waiting for the next version timestamp", e);
         }
+    }
+
+    protected void waitForAsyncCompletion() {
+        nextTransaction();
     }
 
     private DocumentModelList getVersions(DocumentModel doc) {
@@ -349,7 +327,7 @@ public class TestSQLRepositoryVersioning {
         assertEquals("desc 1", newDoc.getPropertyValue(SYS_DESCRIPTION));
 
         session.save();
-        waitForFulltextIndexing();
+        waitForAsyncCompletion();
         maybeSleepToNextSecond();
         DocumentModel restoredDoc = session.restoreVersion(v1Ref);
 
@@ -358,7 +336,7 @@ public class TestSQLRepositoryVersioning {
         assertNull(restoredDoc.getPropertyValue(SYS_DESCRIPTION));
 
         session.save();
-        waitForFulltextIndexing();
+        waitForAsyncCompletion();
         maybeSleepToNextSecond();
         restoredDoc = session.restoreVersion(v2Ref);
 
@@ -379,75 +357,63 @@ public class TestSQLRepositoryVersioning {
         doc.setPropertyValue(SYS_TITLE, "t2");
         session.save();
 
-        waitForFulltextIndexing();
+        waitForAsyncCompletion();
 
         // we need 2 threads to get 2 different sessions that send each other invalidations
         final CyclicBarrier barrier = new CyclicBarrier(2);
-        Throwable[] throwables = new Throwable[2];
-        Thread t1 = new Thread(() -> {
-            TransactionHelper.startTransaction();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var t1 = executor.submit(() -> {
+                runVersionWorker(pal, () -> {
+                    CoreSession session = openSessionAs(pal);
+                    DocumentModel doc1 = session.getDocument(docRef);
+                    assertEquals("t2", doc1.getPropertyValue(SYS_TITLE));
+                    barrier.await(30, TimeUnit.SECONDS);
+                    DocumentModel restored = session.restoreVersion(v1);
+                    assertEquals("t1", restored.getPropertyValue(SYS_TITLE));
+                    session.save();
+                    nextTransaction();
+                    barrier.await(30, TimeUnit.SECONDS);
+                });
+                return null;
+            });
+            var t2 = executor.submit(() -> {
+                runVersionWorker(pal, () -> {
+                    CoreSession session = openSessionAs(pal);
+                    DocumentModel doc12 = session.getDocument(docRef);
+                    assertEquals("t2", doc12.getPropertyValue(SYS_TITLE));
+                    barrier.await(30, TimeUnit.SECONDS);
+                    barrier.await(30, TimeUnit.SECONDS);
+                    nextTransaction();
+                    DocumentModel restored = session.getDocument(docRef);
+                    assertEquals("t1", restored.getPropertyValue(SYS_TITLE));
+                });
+                return null;
+            });
             try {
-                CoreSession session = openSessionAs(pal);
-                DocumentModel doc1 = session.getDocument(docRef);
-                assertEquals("t2", doc1.getPropertyValue(SYS_TITLE));
-                // 1. sync
-                barrier.await(30, TimeUnit.SECONDS); // (throws on timeout)
-                // 2. restore and next tx to send invalidations
-                DocumentModel restored = session.restoreVersion(v1);
-                assertEquals("t1", restored.getPropertyValue(SYS_TITLE));
-                session.save();
-                nextTransaction();
-                // 3. sync
-                barrier.await(30, TimeUnit.SECONDS); // (throws on timeout)
-                // 4. wait
-            } catch (InterruptedException t) {
-                Thread.currentThread().interrupt();
-                throwables[0] = t;
-            } catch (Exception | AssertionError t) {
-                throwables[0] = t;
+                t1.get(90, TimeUnit.SECONDS);
+                t2.get(90, TimeUnit.SECONDS);
             } finally {
-                TransactionHelper.commitOrRollbackTransaction();
-            }
-        });
-        Thread t2 = new Thread(() -> {
-            TransactionHelper.startTransaction();
-            try {
-                CoreSession session = openSessionAs(pal);
-                DocumentModel doc12 = session.getDocument(docRef);
-                assertEquals("t2", doc12.getPropertyValue(SYS_TITLE));
-                // 1. sync
-                barrier.await(30, TimeUnit.SECONDS); // (throws on timeout)
-                // 2. nop
-                // 3. sync
-                barrier.await(30, TimeUnit.SECONDS); // (throws on timeout)
-                // 4. next tx to get invalidations and check
-                nextTransaction();
-                DocumentModel restored = session.getDocument(docRef);
-                assertEquals("t1", restored.getPropertyValue(SYS_TITLE));
-            } catch (InterruptedException t) {
-                Thread.currentThread().interrupt();
-                throwables[1] = t;
-            } catch (Exception | AssertionError t) {
-                throwables[1] = t;
-            } finally {
-                TransactionHelper.commitOrRollbackTransaction();
-            }
-        });
-        t1.start();
-        t2.start();
-        t1.join();
-        t2.join();
-        AssertionError assertionError = null;
-        for (Throwable t : throwables) {
-            if (t != null) {
-                if (assertionError == null) {
-                    assertionError = new AssertionError("Exceptions in threads");
-                }
-                assertionError.addSuppressed(t);
+                t1.cancel(true);
+                t2.cancel(true);
             }
         }
-        if (assertionError != null) {
-            throw assertionError;
+    }
+
+    private void runVersionWorker(RepositoryPrincipal principal, ThrowableRunnable<Exception> work) throws Exception {
+        try (var login = sessions.loginUserOrSystem(principal.getId())) {
+            assertTrue(TransactionHelper.startTransaction());
+            try {
+                work.run();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                TransactionHelper.setTransactionRollbackOnly();
+                throw e;
+            } catch (Exception | Error e) {
+                TransactionHelper.setTransactionRollbackOnly();
+                throw e;
+            } finally {
+                TransactionHelper.commitOrRollbackTransaction();
+            }
         }
     }
 
@@ -472,7 +438,7 @@ public class TestSQLRepositoryVersioning {
         assertEquals("desc 1", newDoc.getPropertyValue(SYS_DESCRIPTION));
 
         // restore, no snapshot as already pristine
-        waitForFulltextIndexing();
+        waitForAsyncCompletion();
         maybeSleepToNextSecond();
         DocumentModel restoredDoc = session.restoreVersion(v1Ref);
 
@@ -604,7 +570,7 @@ public class TestSQLRepositoryVersioning {
         session.checkOut(co);
         maybeSleepToNextSecond();
         session.checkIn(co);
-        waitForFulltextIndexing();
+        waitForAsyncCompletion();
         maybeSleepToNextSecond();
         session.restoreVersion(ci1);
 
@@ -810,7 +776,7 @@ public class TestSQLRepositoryVersioning {
         assertEquals(0L, ver.getPropertyValue(SYSVER_MINOR_VERSION));
         assertEquals(1L, ver.getPropertyValue(SYSVER_VERSION));
         assertNull(ver.getPropertyValue(SYSVER_IS_TEMP));
-        assertEquals(TEST_ADMIN_USER, ver.getPropertyValue(SYSVER_CREATOR));
+        assertEquals(ADMIN_USER, ver.getPropertyValue(SYSVER_CREATOR));
         assertNotEquals(sysCreated, ver.getPropertyValue(SYSVER_CREATED));
     }
 
