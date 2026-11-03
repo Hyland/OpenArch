@@ -31,38 +31,64 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 import tools.jackson.databind.ObjectMapper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-external-user-relations-security-policy.xml")
-class TestExternalUserRelationsSecurityPolicy {
+@ContextConfiguration(classes = TestExternalUserRelationsSecurityPolicy.RelationsModel.class)
+class TestExternalUserRelationsSecurityPolicy extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RelationsModel {
+        @Bean
+        ContentModelResource relationsSchemas() {
+            return model("test-external-user-relations-security-policy-schemas.json");
+        }
+
+        @Bean
+        ContentModelResource relationsTypes() {
+            return model("test-external-user-relations-security-policy-types.json");
+        }
+
+        @Bean
+        SecurityPolicyServices policyValidationServices(SecurityService security, TypeService types,
+                ConfigurationService configurations, ObjectProvider<TaskService> tasks,
+                RetentionAccessPolicy retention) {
+            return new SecurityPolicyServices(security, types, configurations, tasks::getObject, retention);
+        }
+
+        private static ContentModelResource model(String name) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(TestExternalUserRelationsSecurityPolicy.class.getResource("/model/" + name)),
+                    false);
+        }
+    }
 
     private static final String REPOSITORY = "test";
 
@@ -114,7 +140,11 @@ class TestExternalUserRelationsSecurityPolicy {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static SecurityService securityService;
+    @Inject
+    private SecurityService securityService;
+
+    @Inject
+    private SecurityPolicyServices policyServices;
 
     private DocumentRef fileRefRegular;
 
@@ -130,12 +160,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     private UserPrincipal userBob;
 
-    @Inject
-    protected CoreSession session;
-
-    @BeforeAll
-    static void beforeClass() {
-        securityService = Framework.getService(SecurityService.class);
+    void configurePolicy() {
         // set a custom ExternalUserRelationsSecurityPolicy as the only security policy
         ExternalUserRelationsSecurityPolicy policy = setSinglePolicyWithPermissions(Set.of(READ, MANAGE_SECURITY));
 
@@ -144,7 +169,7 @@ class TestExternalUserRelationsSecurityPolicy {
         policy.setExternalUserRelations(config);
     }
 
-    private static ExternalUserRelationsSecurityPolicy setSinglePolicyWithPermissions(Set<String> permissions) {
+    private ExternalUserRelationsSecurityPolicy setSinglePolicyWithPermissions(Set<String> permissions) {
         String permissionsJson = permissions == null ? null : MAPPER.writeValueAsString(permissions);
         String configJson = POLICY_CONFIG_JSON_WITH_PERMISSIONS.formatted(permissionsJson);
         Map<String, Object> configMap = MAPPER.readValue(configJson, Map.class);
@@ -157,6 +182,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     @BeforeEach
     void before() {
+        configurePolicy();
         // create test documents
         fileRefRegular = createRegularFile("Regular File").getRef();
         fileRefAlice = createFileWithEmployee("alice", session).getRef();
@@ -164,17 +190,17 @@ class TestExternalUserRelationsSecurityPolicy {
         fileRefCarol = createFileWithEmployee("carol", session).getRef();
         fileRefDan = createFileWithEmployee("dan", session).getRef();
         // create test users
-        regularUser = DummyLoginFeature.getTestPrincipal("hxuserregular", false);
-        userBob = DummyLoginFeature.getTestPrincipal("hxbob", false);
+        regularUser = new UserPrincipal("hxuserregular", null, false);
+        userBob = new UserPrincipal("hxbob", null, false);
         userBob.setProperties(Map.of(POLICY_USER_ATTRIBUTE, "bob"));
     }
 
-    private static void assertConstructorViolation(String expected, Set<String> contentTypes, Set<String> permissions,
+    private void assertConstructorViolation(String expected, Set<String> contentTypes, Set<String> permissions,
             String mixin, List<String> relations, String userAttribute) {
         ExternalUserRelationsSecurityPolicyConfig config = new ExternalUserRelationsSecurityPolicyConfig(null,
                 contentTypes, permissions, mixin, relations, userAttribute);
         List<ValidationViolation> violations = new ArrayList<>();
-        config.newSecurityPolicy(REPOSITORY, POLICY_NAME, violations);
+        config.newSecurityPolicy(REPOSITORY, POLICY_NAME, violations, policyServices);
         assertEquals(1, violations.size());
         assertEquals(expected, violations.get(0).getMessage(null));
     }
@@ -258,7 +284,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     @Test
     void testReadBob() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userBob);
+        CoreSession userSession = getCoreSession(userBob);
         // regular document is accessible
         assertNotNull(userSession.getDocument(fileRefRegular));
         // bob can read his docs and also those from alice and dan
@@ -271,7 +297,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     @Test
     void testReadRegularUser() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), regularUser);
+        CoreSession userSession = getCoreSession(regularUser);
         // regular document is accessible
         assertNotNull(userSession.getDocument(fileRefRegular));
         // no document under security policy is accessible
@@ -296,7 +322,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     @Test
     void testSearchUserBob() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userBob);
+        CoreSession userSession = getCoreSession(userBob);
         DocumentModelList docs = userSession.query(QUERY);
         List<DocumentRef> docRefs = docs.stream().map(DocumentModel::getRef).toList();
         assertEquals(4, docs.size());
@@ -312,7 +338,7 @@ class TestExternalUserRelationsSecurityPolicy {
 
     @Test
     void testSearchUserRegular() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), regularUser);
+        CoreSession userSession = getCoreSession(regularUser);
         DocumentModelList docs = userSession.query(QUERY);
         List<DocumentRef> docRefs = docs.stream().map(DocumentModel::getRef).toList();
         assertEquals(1, docs.size());

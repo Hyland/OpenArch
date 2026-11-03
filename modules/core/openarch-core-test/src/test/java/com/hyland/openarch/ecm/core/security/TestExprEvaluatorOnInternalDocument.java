@@ -23,11 +23,11 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.ContextConfiguration;
+import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
@@ -36,24 +36,10 @@ import com.hyland.openarch.expr.ExprEvaluator;
 import com.hyland.openarch.expr.ExpressionVisitor;
 import com.hyland.openarch.expr.ast.Expr;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public class TestExprEvaluatorOnInternalDocument {
-
-    @Inject
-    protected CoreSession session;
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public class TestExprEvaluatorOnInternalDocument extends NativeRepositoryTest {
 
     private Object evaluateValue(String string) {
         InternalSession internalSession = ((SessionImpl) session).getSession();
