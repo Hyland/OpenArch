@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.metrics;
 
 import java.util.Set;
+import java.util.Map;
 
 import io.dropwizard.metrics5.MetricAttribute;
 import io.dropwizard.metrics5.MetricFilter;
@@ -24,28 +25,59 @@ import io.dropwizard.metrics5.MetricRegistry;
 /**
  * @since 11.1
  */
-public class MockReporter extends AbstractMetricsReporter {
+public class MockReporter implements MetricsReporter {
 
-    static protected MetricFilter testFilter;
+    private MetricFilter testFilter;
 
-    static protected long testPollInterval;
+    private long testPollInterval;
+
+    private Set<MetricAttribute> deniedExpansions;
+
+    private Map<String, String> options;
+
+    private int starts;
+
+    private int stops;
+
+    @Override
+    public void init(long pollInterval, Map<String, String> options) {
+        testPollInterval = pollInterval;
+        this.options = Map.copyOf(options);
+    }
 
     @Override
     public void start(MetricRegistry registry, MetricFilter filter, Set<MetricAttribute> deniedExpansions) {
-        this.testFilter = filter;
-        this.testPollInterval = getPollInterval();
+        testFilter = filter;
+        this.deniedExpansions = Set.copyOf(deniedExpansions);
+        starts++;
     }
 
     @Override
     public void stop() {
-
+        stops++;
     }
 
-    public static MetricFilter getFilterForTesting() {
+    public MetricFilter getFilterForTesting() {
         return testFilter;
     }
 
-    public static long getPollIntervalForTesting() {
+    public long getPollIntervalForTesting() {
         return testPollInterval;
+    }
+
+    public Set<MetricAttribute> getDeniedExpansions() {
+        return deniedExpansions;
+    }
+
+    public Map<String, String> getOptions() {
+        return options;
+    }
+
+    public int getStarts() {
+        return starts;
+    }
+
+    public int getStops() {
+        return stops;
     }
 }

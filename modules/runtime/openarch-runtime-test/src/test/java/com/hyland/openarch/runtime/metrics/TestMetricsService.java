@@ -19,46 +19,71 @@ package com.hyland.openarch.runtime.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.mockStatic;
 
 import java.util.Arrays;
 import java.util.List;
-
-import jakarta.inject.Inject;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor.InstrumentDescriptor;
+import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
 import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricAttribute;
 
 /**
  * @since 11.1
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.metrics")
-@Deploy("com.hyland.openarch.runtime.metrics:test-metrics-contrib.xml")
 public class TestMetricsService {
 
-    @Inject
-    protected MetricsService service;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(Settings.class)
+            .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class));
 
     @Test
     public void testService() {
-        assertNotNull(service);
-        service.stopReporters();
-        service.startReporters();
-        service.stopReporters();
-        service.startReporters();
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(context -> {
+                var service = context.getBean(MetricsService.class);
+                var reporter = context.getBean(MockReporter.class);
+                service.stopReporters();
+                service.startReporters();
+                service.stopReporters();
+                service.startReporters();
+                assertEquals(3, reporter.getStarts());
+                assertEquals(2, reporter.getStops());
+            });
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test
     public void testMockReporter() {
-        assertNotNull(MockReporter.getFilterForTesting());
-        assertEquals(42, MockReporter.getPollIntervalForTesting());
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(context -> {
+                var reporter = context.getBean(MockReporter.class);
+                assertNotNull(reporter.getFilterForTesting());
+                assertEquals(42, reporter.getPollIntervalForTesting());
+                assertEquals(Map.of("foo", "bar"), reporter.getOptions());
+                assertEquals(Set.of(MetricAttribute.SUM, MetricAttribute.P999, MetricAttribute.P99, MetricAttribute.P95,
+                        MetricAttribute.M15_RATE, MetricAttribute.M5_RATE, MetricAttribute.MEAN_RATE),
+                        reporter.getDeniedExpansions());
+                assertTrue(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.default-cache.hits"), null));
+                assertFalse(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.other-cache.hits"), null));
+            });
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test
@@ -91,12 +116,35 @@ public class TestMetricsService {
                 "nuxeo.opensearch.service.search");
         assertNotEquals(expectedMetrics.size(), metrics.size());
 
-        assertNotNull(MockReporter.getFilterForTesting());
-        List<String> filteredMetrics = metrics.stream()
-                                              .filter(name -> MockReporter.getFilterForTesting()
-                                                                          .matches(MetricName.build(name), null))
-                                              .toList();
-        assertEquals(expectedMetrics.size(), filteredMetrics.size());
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(context -> {
+                var reporter = context.getBean(MockReporter.class);
+                assertNotNull(reporter.getFilterForTesting());
+                List<String> filteredMetrics = metrics.stream()
+                        .filter(name -> reporter.getFilterForTesting().matches(MetricName.build(name), null)).toList();
+                assertEquals(expectedMetrics, filteredMetrics);
+            });
+            legacy.verifyNoInteractions();
+        }
     }
 
+    @Configuration(proxyBeanMethods = false)
+    static class Settings {
+        @Bean
+        MetricsConfigurationDescriptor configuration(Environment environment) {
+            return new MetricsConfigurationDescriptor(true,
+                    List.of(new InstrumentDescriptor("jvm",
+                            environment.getProperty("metrics.jvm.enabled", Boolean.class, false))),
+                    List.of("nuxeo.cache.default-cache.", "nuxeo.opensearch.service"),
+                    List.of("nuxeo.cache", "nuxeo.directories", "nuxeo.ActionService"),
+                    List.of("sum", "p999", "p99", "p95", "m15_rate", "m5_rate", "mean_rate"));
+        }
+
+        @Bean
+        MockReporter mockReporter() {
+            var reporter = new MockReporter();
+            reporter.init(42, Map.of("foo", "bar"));
+            return reporter;
+        }
+    }
 }
