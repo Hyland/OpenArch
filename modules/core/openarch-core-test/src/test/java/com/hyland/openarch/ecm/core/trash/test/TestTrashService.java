@@ -33,7 +33,10 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.test.context.ContextConfiguration;
+import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -41,34 +44,16 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public class TestTrashService {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ImportAutoConfiguration(DocumentEventTasksAutoConfiguration.class)
+public class TestTrashService extends NativeRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 
     @Inject
-    protected CoreSession session;
-
-    @Inject
     protected TrashService trashService;
-
-    @Inject
-    protected TransactionalFeature transactionalFeature;
-
-    @Inject
-    protected CoreFeature coreFeature;
 
     protected DocumentModel fold;
 
@@ -98,7 +83,7 @@ public class TestTrashService {
         session.save();
         // commit transaction to make sure the query to fetch the descendants in PropertyTrashService#trashDescendants
         // gets the right documents when the bulk command is processed
-        transactionalFeature.nextTransaction();
+        nextTransaction();
     }
 
     @Test
@@ -136,7 +121,7 @@ public class TestTrashService {
 
         trashService.trashDocuments(Arrays.asList(fold, doc1, doc3, doc4));
 
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         fold = session.getDocument(new IdRef(fold.getId()));
         doc1 = session.getDocument(new IdRef(doc1.getId()));
@@ -198,7 +183,7 @@ public class TestTrashService {
         createDocuments();
         trashService.trashDocument(doc1);
 
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.isTrashed(fold.getRef()));
         assertTrue(session.isTrashed(doc1.getRef()));
@@ -208,7 +193,7 @@ public class TestTrashService {
         // doc1 is now trashed but not doc2 - purgeDocumentsUnder of fold should only purge doc1
         trashService.purgeDocumentsUnder(fold);
 
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.isTrashed(fold.getRef()));
         assertFalse(session.exists(doc1.getRef()));
@@ -230,16 +215,16 @@ public class TestTrashService {
         DocumentModel doc1 = session.createDocumentModel("/fold1/fold2", "doc1", SYS_FILE);
         doc1.create();
         session.save();
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
-        CoreSession bobSession = coreFeature.getCoreSession("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertFalse(bobSession.exists(fold1.getRef()));
         assertTrue(bobSession.exists(fold2.getRef()));
         assertTrue(bobSession.exists(doc1.getRef()));
 
         trashService.trashDocument(doc1);
         session.save();
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertTrue(trashService.isTrashed(bobSession, doc1.getRef()));
 
@@ -247,7 +232,7 @@ public class TestTrashService {
         fold2 = bobSession.getDocument(fold2.getRef());
         trashService.purgeDocumentsUnder(fold2);
         session.save();
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.exists(doc1.getRef()));
     }
@@ -260,7 +245,7 @@ public class TestTrashService {
         // trashing /fold and recursively /fold/doc2
         trashService.trashDocument(fold);
 
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         fold = session.getDocument(new IdRef(fold.getId()));
         doc1 = session.getDocument(new IdRef(doc1.getId()));
@@ -280,7 +265,7 @@ public class TestTrashService {
         // untrash fold
         trashService.untrashDocument(fold);
 
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         fold = session.getDocument(new IdRef(fold.getId()));
         doc1 = session.getDocument(new IdRef(doc1.getId()));
@@ -384,14 +369,14 @@ public class TestTrashService {
         session.save();
         // commit transaction to make sure the query to fetch the descendants in PropertyTrashService#trashDescendants
         // gets the right documents when the bulk command is processed
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         // trashing /folder1
         trashService.trashDocument(folder1);
         session.save();
 
         // children recursion is async
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         folder1.refresh();
         folder2.refresh();
@@ -407,7 +392,7 @@ public class TestTrashService {
         session.save();
 
         // children recursion is async
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         folder1.refresh();
         folder2.refresh();
