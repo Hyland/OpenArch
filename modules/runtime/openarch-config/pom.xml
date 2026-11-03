@@ -33,8 +33,13 @@
     </dependency>
 
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-test</artifactId>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.inject</groupId>
+      <artifactId>jakarta.inject-api</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- for ConfigurationServiceMocks, shipped in this module's test-jar for the services that mock this one -->
@@ -63,9 +68,7 @@
         <executions>
           <execution>
             <configuration>
-              <archive>
-                <manifestFile>src/test/resources/META-INF/MANIFEST.MF</manifestFile>
-              </archive>
+              <archive combine.self="override" />
             </configuration>
             <goals>
               <goal>test-jar</goal>
