@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -122,9 +124,15 @@ class NativeQueryManagersTest {
                             assertThat(received).contains("documentQueried", "generic-query");
                             when(tasks.awaitCompletion(Duration.ofSeconds(5), "fulltextExtractor")).thenReturn(true);
                             when(search.prepareWaitForIndexing()).thenReturn(CompletableFuture.completedFuture(null));
+                            when(search.hasEmbeddingsIndex("native")).thenReturn(true);
                             assertThat(indexed.waitForIndexing("native", 5, true)).isTrue();
                             verify(search).refreshRepositoryIndex("native");
                             verify(search).refreshRepositoryEmbeddingsIndex("native");
+                            clearInvocations(search);
+                            when(search.hasEmbeddingsIndex("native")).thenReturn(false);
+                            assertThat(indexed.waitForIndexing("native", 5, true)).isTrue();
+                            verify(search).refreshRepositoryIndex("native");
+                            verify(search, never()).refreshRepositoryEmbeddingsIndex("native");
                             globals.verifyNoInteractions();
                         }
                     });

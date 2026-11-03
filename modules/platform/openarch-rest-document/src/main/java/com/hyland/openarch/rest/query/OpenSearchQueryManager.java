@@ -484,7 +484,9 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         }
         if (refresh) {
             oss.refreshRepositoryIndex(repositoryId);
-            oss.refreshRepositoryEmbeddingsIndex(repositoryId);
+            if (oss.hasEmbeddingsIndex(repositoryId)) {
+                oss.refreshRepositoryEmbeddingsIndex(repositoryId);
+            }
         }
         return true;
     }

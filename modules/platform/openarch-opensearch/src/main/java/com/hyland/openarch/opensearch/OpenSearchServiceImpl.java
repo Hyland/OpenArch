@@ -525,13 +525,8 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         return ret;
     }
 
-    /**
-     * Returns {@code true} if an embeddings index is configured for the given repository.
-     * <p>
-     * Not all repositories (e.g. {@code default_vocabularies}) have an associated embeddings index,
-     * so callers performing optional embeddings work should check this before resolving the index name.
-     */
-    protected boolean hasEmbeddingsIndex(String repositoryName) {
+    @Override
+    public boolean hasEmbeddingsIndex(String repositoryName) {
         return embeddingsIndexNames.containsKey(repositoryName);
     }
 

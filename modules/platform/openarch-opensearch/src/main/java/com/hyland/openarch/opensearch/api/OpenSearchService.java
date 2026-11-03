@@ -170,6 +170,11 @@ public interface OpenSearchService {
     String getEmbeddingsIndexNameForRepository(String repositoryName);
 
     /**
+     * Returns whether an embeddings index is configured for the repository.
+     */
+    boolean hasEmbeddingsIndex(String repositoryName);
+
+    /**
      * Returns the index to use for any write operations.
      */
     String getWriteIndexName(String searchIndexName);
