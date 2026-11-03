@@ -17,25 +17,19 @@
 package com.hyland.openarch.rest.audit;
 
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import com.hyland.openarch.ecm.core.api.event.DocumentEventTypes;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.DocumentMapper;
-import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.RepositoryQueryManager;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
-import com.hyland.openarch.rest.query.test.AbstractQueryAPITest;
-import com.hyland.openarch.rest.query.test.QueryAPITestConfiguration;
-import com.hyland.openarch.rest.query.test.RestQueryMultipleDocumentsFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithApplicationProperties;
+import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.List;
 import java.util.Map;
@@ -53,11 +47,16 @@ import static com.hyland.openarch.rest.query.io.DocumentQueryDTO.QUERY_STRING_PR
 import static org.springframework.http.HttpMethod.POST;
 
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class, OpenSearchQueryManager.class, DocumentMapper.class })
-@Features(RestQueryMultipleDocumentsFeature.class)
-@WithApplicationProperties("audit-application.properties")
-public class QueryAuditEventTest extends AbstractQueryAPITest {
+@TestPropertySource("classpath:audit-application.properties")
+public class QueryAuditEventTest extends NativeQueryAPITest {
+
+    @Autowired
+    EventService events;
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     @ParameterizedTest
     @CsvSource({ "-1, 10",  // limit -1 means no limit, expect all 10 results
@@ -65,7 +64,7 @@ public class QueryAuditEventTest extends AbstractQueryAPITest {
     })
     void testQueryAuditEvent(int limit, int expectedResults) throws Exception {
 
-        try (CapturingEventListener listener = new CapturingEventListener(DocumentEventTypes.DOCUMENT_QUERIED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DocumentEventTypes.DOCUMENT_QUERIED)) {
 
             String sort = "sys_title";
             String query = "SELECT * FROM SysFile";
@@ -94,7 +93,7 @@ public class QueryAuditEventTest extends AbstractQueryAPITest {
     })
     void testQueryAuditEventRepo(Long limit, int expectedResults, @Autowired RepositoryQueryManager queryManager) {
 
-        try (CapturingEventListener listener = new CapturingEventListener(DocumentEventTypes.DOCUMENT_QUERIED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DocumentEventTypes.DOCUMENT_QUERIED)) {
 
             List<String> sort = List.of("sys_title");
             String query = "SELECT * FROM SysFile";

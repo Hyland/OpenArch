@@ -24,24 +24,16 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.acl.ACEMapper;
-import com.hyland.openarch.rest.acl.ACLMapper;
-import com.hyland.openarch.rest.document.DocumentMapper;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.conf.DefaultNamedQueries;
-import com.hyland.openarch.rest.query.conf.DefaultNamedQueryRegistry;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
-import com.hyland.openarch.rest.query.test.RestQueryMultipleDocumentsFeature;
-import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithApplicationProperties;
+import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 import org.skyscreamer.jsonassert.Customization;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -50,13 +42,17 @@ import org.skyscreamer.jsonassert.comparator.CustomComparator;
 
 import com.hyland.openarch.ecm.core.event.impl.query.QueryEvent;
 
-@Features(RestQueryMultipleDocumentsFeature.class)
-@WithApplicationProperties("usage-application.properties")
 @Tag("useOpenSearch")
-@SpringBootTest(classes = { OpenSearchQueryManager.class, DefaultNamedQueryRegistry.class, DefaultNamedQueries.class,
-        DocumentMapper.class, UploadHandlerConfig.class, ACLMapper.class, ACEMapper.class })
 @TestPropertySource("classpath:usage-application.properties")
-class QueryEventTest extends AbstractAPITest {
+class QueryEventTest extends NativeQueryAPITest {
+
+    @Autowired
+    EventService events;
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     private static final String EVENT_NAME = QueryEvent.GENERIC_TYPE_KEY_PATTERN.formatted(QueryEvent.EVENT_NAME_PREFIX, QueryEvent.GENERIC_TYPE_KEY_SUFFIX);
     private static final String QUERY_NAME = "advanced_search";
@@ -68,7 +64,7 @@ class QueryEventTest extends AbstractAPITest {
 
     @Test
     void testQueryEvent_basic() throws Exception {
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, EVENT_NAME)) {
             osqm.getResults(new DocumentQueryDTO(REPO_ID));
             assertQueryEventMetadata(listener, false);
         }
@@ -76,7 +72,7 @@ class QueryEventTest extends AbstractAPITest {
 
     @Test
     void testQueryEvent_advanced() throws Exception {
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, EVENT_NAME)) {
             osqm.getResults(new DocumentAdvancedQueryDTO(REPO_ID, null, null, 0, true, -1, List.of(TITLE_SORT)));
             assertQueryEventMetadata(listener, false);
         }
@@ -86,7 +82,7 @@ class QueryEventTest extends AbstractAPITest {
     void testQueryEvent_named() throws Exception {
         DocumentNamedQueryDTO namedQuery = new DocumentNamedQueryDTO(
                 QUERY_NAME, REPO_ID, null, 0, true, -1, Map.of("fulltext", "File*"), List.of(TITLE_SORT), null);
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, EVENT_NAME)) {
             osqm.getResults(namedQuery);
             assertQueryEventMetadata(listener, true);
         }
@@ -96,7 +92,7 @@ class QueryEventTest extends AbstractAPITest {
         assertEquals(1, listener.getCapturedEvents().size(), "Should capture exactly one event");
         Event event = listener.getCapturedEvents().getFirst();
         assertEquals(EVENT_NAME, event.getName(), "Event name should match");
-        String actualJson = (String) event.getContext().getProperty(EVENT_DATA_PROPERTY);
+        String actualJson = (String) event.getContext().getProperty("data");
         assertNotNull(actualJson, "Event data should not be null");
         String expectedJson;
         if (expectQueryName) {
