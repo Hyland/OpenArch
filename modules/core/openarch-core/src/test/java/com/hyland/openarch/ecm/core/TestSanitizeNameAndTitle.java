@@ -28,18 +28,11 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.exceptions.base.MockitoException;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestSanitizeNameAndTitle {
 
     private static final Object NUMERIC = new Object();
@@ -110,7 +103,7 @@ public class TestSanitizeNameAndTitle {
         when(nonEmbType.getName()).thenReturn(SYS_CONTENT);
         when(dbsdoc.getType()).thenReturn(nonEmbType);
 
-        DocumentImpl doc = new DocumentImpl(dbsdoc, new SystemPrincipal());
+        DocumentImpl doc = new DocumentImpl(dbsdoc, new SystemPrincipal(), mock(CoreSessionServices.class));
         doc.sanitizeNameAndTitle();
 
         String actualName = nameCapture.getValue();

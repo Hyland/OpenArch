@@ -45,4 +45,10 @@ public class TestSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
         return new TestSecurityPolicy(repositoryName, name, this, violations);
     }
 
+    @Override
+    public TestSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
+            SecurityPolicyServices services) {
+        return new TestSecurityPolicy(repositoryName, name, this, violations, services);
+    }
+
 }

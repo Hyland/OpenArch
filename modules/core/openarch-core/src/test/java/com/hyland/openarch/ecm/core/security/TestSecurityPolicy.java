@@ -34,6 +34,11 @@ public class TestSecurityPolicy extends AbstractSecurityPolicy {
         super(repositoryName, name, config, violations);
     }
 
+    public TestSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
+            List<ValidationViolation> violations, SecurityPolicyServices services) {
+        super(repositoryName, name, config, violations, services);
+    }
+
     @Override
     public boolean isHidden() {
         return ((TestSecurityPolicyConfig) getConfig()).isHidden();

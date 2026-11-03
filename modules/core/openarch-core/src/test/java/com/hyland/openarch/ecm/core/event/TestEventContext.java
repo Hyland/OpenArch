@@ -20,11 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
 /**
  * This test probably should be in com.hyland.openarch.ecm.core.event.test.EventListenerTest but this would create dependency
@@ -33,8 +29,6 @@ import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
  * @author Bogdan Stefanescu
  * @author Florent Guillaume
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestEventContext {
 
     @Test

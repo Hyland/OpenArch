@@ -17,6 +17,8 @@ package com.hyland.openarch.ecm.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
@@ -29,21 +31,13 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.api.Framework;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
-@Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-security-policy-service.xml")
 public class AbstractSecurityPolicyTest {
 
     private static final String REPO_ID = "test";
@@ -58,23 +52,28 @@ public class AbstractSecurityPolicyTest {
 
     private static final String POLICY_NAME = "policy";
 
-    @Mock
     private SecurityService securityService;
 
-    @Mock
-    private SecurityPolicyService securityPolicyService;
+    private SecurityPolicyServices services;
 
     private final List<ValidationViolation> violations = new ArrayList<>();
 
     @BeforeEach
     public void setUp() {
-        when(securityService.getSecurityPolicyService(REPO_ID)).thenReturn(securityPolicyService);
+        securityService = mock(SecurityService.class);
+        when(securityService.getAllPermissions()).thenReturn(PERMISSIONS);
+        when(securityService.getAllPermissionsContainedIn(READ)).thenReturn(PERMISSIONS);
+        services = new SecurityPolicyServices(securityService, mock(TypeService.class),
+                mock(ConfigurationService.class), () -> mock(TaskService.class));
     }
 
     private void build(Set<String> contentTypes, Set<String> permissions, String mixin) {
-        new SecurityPolicyServiceImpl(securityService, REPO_ID,
-                Map.of(POLICY_NAME, new TestSecurityPolicyConfig(PROJECT_ID, contentTypes, permissions, mixin, false)),
-                violations);
+        try (var legacy = mockStatic(Framework.class)) {
+            new SecurityPolicyServiceImpl(services, REPO_ID,
+                    Map.of(POLICY_NAME, new TestSecurityPolicyConfig(PROJECT_ID, contentTypes, permissions, mixin, false)),
+                    violations);
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test

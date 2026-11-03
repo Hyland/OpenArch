@@ -28,24 +28,32 @@ import java.lang.reflect.Field;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
+@SpringJUnitConfig(SystemPropertyCatalogTest.ModelConfiguration.class)
 public class SystemPropertyCatalogTest {
 
     @Inject
     protected TypeService typeService;
+
+    @Inject
+    ObjectResolverService resolvers;
+
+    @Configuration(proxyBeanMethods = false)
+    @Import({ ConfigurationPersistenceAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
+            SchemaAutoConfiguration.class })
+    static class ModelConfiguration {
+    }
 
     @Test
     public void testAllSystemConstantsAreRepositoryManaged() throws IllegalAccessException {
@@ -81,7 +89,7 @@ public class SystemPropertyCatalogTest {
     @Test
     public void testBootstrapModelRoundTrip() {
         var model = typeService.getDefaultSchemaManager().toContentModel();
-        assertEquals(model, new SchemaManagerDTO(model, null, false).toContentModel());
+        assertEquals(model, new SchemaManagerDTO(model, null, false, resolvers).toContentModel());
         assertEquals("binary", model.types().get("blob").fields().get("key").typeRef());
         assertTrue(model.schemas().get("system").fields().get("sys_acl").characteristics().noAutoCheckout());
         assertTrue(model.mixinTypes().get("SysFolderish").noPerDocumentQuery());

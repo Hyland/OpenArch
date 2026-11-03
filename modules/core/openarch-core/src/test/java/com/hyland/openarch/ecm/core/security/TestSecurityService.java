@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.CREATE_CHILD;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.CREATE_VERSION;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.DELETE;
@@ -31,87 +32,87 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE_
 import java.util.List;
 import java.util.Set;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.api.security.UserVisiblePermission;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
 
 /**
  * @author <a href="mailto:gracinet@nuxeo.com">Georges Racinet</a>
  * @author <a href="mailto:ogrisel@nuxeo.com">Olivier Grisel</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/SecurityService.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/permissions-contrib.xml")
 public class TestSecurityService {
 
     private static final String CUSTOM_COMPOUND_PERM = "CustomCompoundPerm";
 
     private static final String CUSTOM_ATOMIC_PERM = "CustomAtomicPerm";
 
-    @Inject
-    private SecurityService service;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(SecurityServiceAutoConfiguration.class,
+                    ConfigurationPersistenceAutoConfiguration.class))
+            .withBean(TypeService.class, () -> mock(TypeService.class));
 
     @Test
     public void testDefaultPermissions() {
-        Set<String> permissions = service.getAllPermissionsContaining(READ);
-        assertEquals(Set.of(READ, READ_WRITE, EVERYTHING), permissions);
+        runner.run(context -> assertDefaultPermissions(context.getBean(SecurityService.class)));
     }
 
-    protected List<String> permStrings(List<UserVisiblePermission> perms) {
-        return perms.stream().map(UserVisiblePermission::getPermission).toList();
+    private void assertDefaultPermissions(SecurityService service) {
+        assertEquals(Set.of(READ, READ_WRITE, EVERYTHING), service.getAllPermissionsContaining(READ));
     }
 
     @Test
-    // deploy a new atomic permission and a new compound permission
-    @Deploy("com.hyland.openarch.ecm.core.tests:permissions-override1-contrib.xml")
     public void testOverridedPermissions1() {
-        // test how previous permissions where affected by the override
-        Set<String> permissions = service.getAllPermissionsContaining(READ);
-        assertEquals(Set.of(READ, CUSTOM_COMPOUND_PERM, READ_WRITE, EVERYTHING), permissions);
-
-        // test the new permissions
-        permissions = service.getAllPermissionsContaining(CUSTOM_COMPOUND_PERM);
-        assertEquals(Set.of(CUSTOM_COMPOUND_PERM, EVERYTHING), permissions);
-
-        permissions = service.getAllPermissionsContaining(CUSTOM_ATOMIC_PERM);
-        assertEquals(Set.of(CUSTOM_ATOMIC_PERM, CUSTOM_COMPOUND_PERM, EVERYTHING), permissions);
+        runner.withBean("atomic", PermissionConfiguration.class,
+                () -> new PermissionConfiguration(CUSTOM_ATOMIC_PERM))
+              .withBean("compound", PermissionConfiguration.class,
+                      () -> new PermissionConfiguration(CUSTOM_COMPOUND_PERM, List.of(READ_WRITE, CUSTOM_ATOMIC_PERM)))
+              .run(context -> {
+                  var service = context.getBean(SecurityService.class);
+                  assertEquals(Set.of(READ, CUSTOM_COMPOUND_PERM, READ_WRITE, EVERYTHING),
+                          service.getAllPermissionsContaining(READ));
+                  assertEquals(Set.of(CUSTOM_COMPOUND_PERM, EVERYTHING),
+                          service.getAllPermissionsContaining(CUSTOM_COMPOUND_PERM));
+                  assertEquals(Set.of(CUSTOM_ATOMIC_PERM, CUSTOM_COMPOUND_PERM, EVERYTHING),
+                          service.getAllPermissionsContaining(CUSTOM_ATOMIC_PERM));
+              });
     }
 
     @Test
-    // deploy a new atomic permission and a new compound permission
-    @Deploy("com.hyland.openarch.ecm.core.tests:permissions-override2-contrib.xml")
     public void testOverriddenPermissions2() {
-        // check default permissions where not affected by the override
-        testDefaultPermissions();
-
-        // test the new permission
-        Set<String> permissions = service.getAllPermissionsContaining(CUSTOM_ATOMIC_PERM);
-        assertEquals(Set.of(CUSTOM_ATOMIC_PERM, READ_WRITE, WRITE, EVERYTHING), permissions);
+        runner.withBean("atomic", PermissionConfiguration.class,
+                () -> new PermissionConfiguration(CUSTOM_ATOMIC_PERM))
+              .withBean("writeOverride", PermissionConfiguration.class,
+                      () -> new PermissionConfiguration(WRITE, List.of(CUSTOM_ATOMIC_PERM)))
+              .run(context -> {
+                  var service = context.getBean(SecurityService.class);
+                  assertDefaultPermissions(service);
+                  assertEquals(Set.of(CUSTOM_ATOMIC_PERM, READ_WRITE, WRITE, EVERYTHING),
+                          service.getAllPermissionsContaining(CUSTOM_ATOMIC_PERM));
+              });
     }
 
     @Test
     public void testGetPrincipalsToCheck() {
-        RepositoryPrincipal principal = new UserPrincipal("bob", List.of("vps", "males"), false);
-        Set<String> principals = service.expandPrincipal(principal);
-        assertEquals(Set.of("u:bob", "g:vps", "g:males", EVERYONE), principals);
+        runner.run(context -> {
+            RepositoryPrincipal principal = new UserPrincipal("bob", List.of("vps", "males"), false);
+            assertEquals(Set.of("u:bob", "g:vps", "g:males", EVERYONE),
+                    context.getBean(SecurityService.class).expandPrincipal(principal));
+        });
     }
 
     @Test
     public void testAllPermissionsContainedIn() {
-        Set<String> permissions = service.getAllPermissionsContainedIn(READ);
-        assertEquals(Set.of(READ), permissions);
-        permissions = service.getAllPermissionsContainedIn(READ_WRITE);
-        assertEquals(Set.of(WRITE, WRITE_VERSION, READ, READ_VERSION, DELETE, CREATE_VERSION, DELETE_CHILD, READ_WRITE,
-                CREATE_CHILD), permissions);
+        runner.run(context -> {
+            var service = context.getBean(SecurityService.class);
+            assertEquals(Set.of(READ), service.getAllPermissionsContainedIn(READ));
+            assertEquals(Set.of(WRITE, WRITE_VERSION, READ, READ_VERSION, DELETE, CREATE_VERSION, DELETE_CHILD, READ_WRITE,
+                    CREATE_CHILD), service.getAllPermissionsContainedIn(READ_WRITE));
+        });
     }
 
 }
