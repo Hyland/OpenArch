@@ -100,7 +100,8 @@ public class EmbeddingsIndexer {
 
     EmbeddingsIndexer(OpenSearchServiceImpl service) {
         this(service, SharedMetricRegistries.getOrCreate(MetricsService.class.getName()),
-                EmbeddingsParserLoader.load(service), () -> Framework.getService(OnPremChunkTextWriter.class),
+                EmbeddingsParserLoader.load(service.getEmbeddingsParserDescriptors()),
+                () -> Framework.getService(OnPremChunkTextWriter.class),
                 Framework::getProperty);
     }
 

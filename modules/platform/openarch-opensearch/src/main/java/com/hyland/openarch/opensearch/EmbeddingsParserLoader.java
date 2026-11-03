@@ -19,16 +19,14 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.runtime.api.Framework;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.EmbeddingsParserDescriptor;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 
 /**
  * Utility for loading the embeddings parser with validation that exactly one parser is registered.
- * Throws RepositoryException if multiple parsers are found; falls back to default if none.
+ * Throws RepositoryException if multiple parsers are found; falls back to the default if none are registered.
  */
 public class EmbeddingsParserLoader {
     private static final Logger log = LogManager.getLogger(EmbeddingsParserLoader.class);
@@ -37,31 +35,12 @@ public class EmbeddingsParserLoader {
         // utility class
     }
 
-    /**
-     * Loads the parser, attempting to get the OpenSearchService via Framework.
-     * The service is registered as the interface OpenSearchService, and if it's an instance
-     * of OpenSearchServiceImpl, we can access its parser descriptors. Otherwise, falls back
-     * to the default parser.
-     */
-    public static EmbeddingsParser load() {
-        OpenSearchService service = Framework.getService(OpenSearchService.class);
-        if (service instanceof OpenSearchServiceImpl impl) {
-            return load(impl);
-        }
-        log.debug("OpenSearchServiceImpl not available; using default EmbeddingsParser");
-        return EmbeddingsParser.newParser();
-    }
-
-    /**
-     * Loads the parser using the provided service implementation.
-     */
-    public static EmbeddingsParser load(OpenSearchServiceImpl service) {
-        if (service == null) {
-            log.debug("OpenSearchServiceImpl not available; using default EmbeddingsParser");
+    /** Loads the parser from the contributed parser descriptors. */
+    public static EmbeddingsParser load(Map<String, EmbeddingsParserDescriptor> descriptors) {
+        if (descriptors == null || descriptors.isEmpty()) {
+            log.debug("No EmbeddingsParser contributions registered; using default parser");
             return EmbeddingsParser.newParser();
         }
-
-        Map<String, EmbeddingsParserDescriptor> descriptors = service.getEmbeddingsParserDescriptors();
 
         if (descriptors.size() > 1) {
             // should never occur: tests should ensure only one contribution is active

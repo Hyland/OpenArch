@@ -24,25 +24,18 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.EmbeddingsParserDescriptor;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser;
 
 class EmbeddingsParserLoaderTest {
 
-    private static final String LOG_MIN_DURATION_FETCH_KEY = "org.nuxeo.OpenSearch.core.log_min_duration_fetch_ms";
-
-    private static volatile boolean openSearchServiceImplInitialized;
-
     @Test
-    void loadShouldReturnDefaultParserWhenServiceIsNull() {
+    void loadShouldReturnDefaultParserWhenContributionsAreNull() {
         EmbeddingsParser parser = EmbeddingsParserLoader.load(null);
 
         assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
@@ -50,9 +43,7 @@ class EmbeddingsParserLoaderTest {
 
     @Test
     void loadShouldReturnDefaultParserWhenNoContributionIsRegistered() {
-        OpenSearchServiceImpl service = serviceWith(Map.of());
-
-        EmbeddingsParser parser = EmbeddingsParserLoader.load(service);
+        EmbeddingsParser parser = EmbeddingsParserLoader.load(Map.of());
 
         assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
     }
@@ -60,43 +51,25 @@ class EmbeddingsParserLoaderTest {
     @Test
     void loadShouldReturnContributedParserWhenSingleContributionIsRegistered() {
         ContributedEmbeddingsParser expected = new ContributedEmbeddingsParser();
-        OpenSearchServiceImpl service = serviceWith(
-                Map.of("test", descriptor(ContributedEmbeddingsParser.class, expected)));
+        Map<String, EmbeddingsParserDescriptor> descriptors = Map.of(
+                "test", descriptor(ContributedEmbeddingsParser.class, expected));
 
-        EmbeddingsParser parserFromService = EmbeddingsParserLoader.load(service);
+        EmbeddingsParser parserFromService = EmbeddingsParserLoader.load(descriptors);
 
         assertThat(parserFromService).isSameAs(expected);
     }
 
     @Test
     void loadShouldThrowWhenMultipleContributionsAreRegistered() {
-        OpenSearchServiceImpl service = serviceWith(Map.of(
+        Map<String, EmbeddingsParserDescriptor> descriptors = Map.of(
                 "first", descriptor(ContributedEmbeddingsParser.class, new ContributedEmbeddingsParser()),
-                "second", descriptor(AnotherContributedEmbeddingsParser.class, new AnotherContributedEmbeddingsParser())));
+                "second", descriptor(AnotherContributedEmbeddingsParser.class, new AnotherContributedEmbeddingsParser()));
 
-        assertThatThrownBy(() -> EmbeddingsParserLoader.load(service)).isInstanceOf(RepositoryException.class)
-                                                                   .hasMessageContaining("Multiple EmbeddingsParser contributions found")
-                                                                   .hasMessageContaining(ContributedEmbeddingsParser.class.getName())
-                                                                   .hasMessageContaining(AnotherContributedEmbeddingsParser.class.getName())
-                                                                   .hasMessageContaining("Exactly one parser is supported at this stage");
-    }
-
-    @Test
-    void loadShouldReturnDefaultParserWhenFrameworkServiceIsMissing() {
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OpenSearchService.class)).thenReturn(null);
-
-            EmbeddingsParser parser = EmbeddingsParserLoader.load();
-
-            assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
-        }
-    }
-
-    private static OpenSearchServiceImpl serviceWith(Map<String, EmbeddingsParserDescriptor> descriptors) {
-        ensureOpenSearchServiceImplInitialized();
-        OpenSearchServiceImpl service = Mockito.mock(OpenSearchServiceImpl.class);
-        when(service.getEmbeddingsParserDescriptors()).thenReturn(descriptors);
-        return service;
+        assertThatThrownBy(() -> EmbeddingsParserLoader.load(descriptors)).isInstanceOf(RepositoryException.class)
+                                                                         .hasMessageContaining("Multiple EmbeddingsParser contributions found")
+                                                                         .hasMessageContaining(ContributedEmbeddingsParser.class.getName())
+                                                                         .hasMessageContaining(AnotherContributedEmbeddingsParser.class.getName())
+                                                                         .hasMessageContaining("Exactly one parser is supported at this stage");
     }
 
     private static EmbeddingsParserDescriptor descriptor(Class<? extends EmbeddingsParser> parserClass,
@@ -105,20 +78,6 @@ class EmbeddingsParserLoaderTest {
         Mockito.doReturn(parserClass).when(descriptor).getParserClass();
         when(descriptor.newInstance()).thenReturn(parserInstance);
         return descriptor;
-    }
-
-    private static synchronized void ensureOpenSearchServiceImplInitialized() {
-        if (openSearchServiceImplInitialized) {
-            return;
-        }
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getProperty(LOG_MIN_DURATION_FETCH_KEY, "200")).thenReturn("200");
-            Class.forName("com.hyland.openarch.opensearch.OpenSearchServiceImpl", true,
-                    EmbeddingsParserLoaderTest.class.getClassLoader());
-            openSearchServiceImplInitialized = true;
-        } catch (ClassNotFoundException e) {
-            throw new AssertionError("Unable to initialize OpenSearchServiceImpl for unit tests", e);
-        }
     }
 
     public static class ContributedEmbeddingsParser implements EmbeddingsParser {
