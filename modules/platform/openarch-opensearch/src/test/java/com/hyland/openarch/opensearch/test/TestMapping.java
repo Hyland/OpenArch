@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.hyland.openarch.opensearch.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,35 +21,55 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
-
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
+
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
+import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
-import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-//@Deploy("com.hyland.openarch.opensearch.core:opensearch-test-contrib.xml")
-@Deploy("com.hyland.openarch.opensearch.core:opensearch-test-mapping-contrib.xml")
-public class TestMapping {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestMapping.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestMapping extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig("nxutest", "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("ngram-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
 
-    @Inject
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
+
+    @Autowired
     protected OpenSearchService oss;
+
+    @Autowired
+    protected SecurityService security;
 
     private int commandProcessed;
 
@@ -69,12 +88,10 @@ public class TestMapping {
     }
 
     public void assertNumberOfCommandProcessed(int processed) {
-        assertEquals(processed, oss.getTotalCommandProcessed() - commandProcessed); // NOSONAR
+        assertEquals(processed, oss.getTotalCommandProcessed() - commandProcessed);
     }
 
-    /**
-     * Wait for sync and async job and refresh the index
-     */
+    /** Wait for indexing and refresh the index. */
     public void waitForIndexing() throws Exception {
         oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
         oss.refresh();
@@ -95,12 +112,12 @@ public class TestMapping {
     @Test
     public void testIlikeSearch() throws Exception {
         startTransaction();
-        DocumentModel doc = session.createDocumentModel("/", "testDoc1", SYS_FILE); // NOSONAR
-        doc.setPropertyValue(SYS_TITLE, "upper case"); // NOSONAR
-        doc.setPropertyValue(SYS_DESCRIPTION, "UPPER CASE DESC"); // NOSONAR
+        DocumentModel doc = session.createDocumentModel("/", "testDoc1", SYS_FILE);
+        doc.setPropertyValue(SYS_TITLE, "upper case");
+        doc.setPropertyValue(SYS_DESCRIPTION, "UPPER CASE DESC");
         doc.create();
 
-        doc = session.createDocumentModel("/", "testDoc2", SYS_FILE); // NOSONAR
+        doc = session.createDocumentModel("/", "testDoc2", SYS_FILE);
         doc.setPropertyValue(SYS_TITLE, "Mixed Case");
         doc.setPropertyValue(SYS_DESCRIPTION, "MiXeD cAsE dEsC");
         doc.create();
@@ -113,46 +130,44 @@ public class TestMapping {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(3);
 
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_description ILIKE '%Case%'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_description ILIKE '%Case%'"));
         assertEquals(3, ret.totalSize());
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_description ILIKE 'Upper%'"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_description ILIKE 'Upper%'"));
         assertEquals(1, ret.totalSize());
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_description ILIKE 'mixED case desc'"));
         assertEquals(1, ret.totalSize());
 
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title LIKE 'case%'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title LIKE 'case%'"));
         assertEquals(3, ret.totalSize());
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title LIKE 'Case%'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title LIKE 'Case%'"));
         assertEquals(3, ret.totalSize());
 
-        // case sensitive for other operation
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_description LIKE '%Case%'"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_description LIKE '%Case%'"));
         assertEquals(0, ret.totalSize());
         try {
-            oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_description LIKE 'Upper%'"));
+            oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_description LIKE 'Upper%'"));
             fail("phrase prefix on keyword should raise error on Open 7.x");
         } catch (RepositoryException e) {
             assertEquals(
                     "Error performing OpenSearch query: failed to create query: Can only use phrase prefix queries on text fields - not on [sys_description] which is of type [keyword]",
                     e.getMessage());
         }
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_description LIKE '%Case%'"));
         assertEquals(3, ret.totalSize());
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_description LIKE 'Upper%'"));
         assertEquals(1, ret.totalSize());
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_description LIKE 'UPPER%'"));
         assertEquals(1, ret.totalSize());
 
         assertEquals(1, ret.totalSize());
-
     }
 
     @Test
@@ -172,36 +187,33 @@ public class TestMapping {
 
         nextTransactionWithWait();
 
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'new-york.jpg'"));
         assertEquals(1, ret.totalSize());
 
-        // The standard tokenizer first split new-york.jpg in "new" "york.jpg"
-        // then the word delimiter gives: "new" york" "jpg" "york.jpg"
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'new york jpg'"));
         assertEquals(1, ret.totalSize());
 
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'new-york'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'new-york'"));
         assertEquals(1, ret.totalSize());
 
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'york new'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'york new'"));
         assertEquals(1, ret.totalSize());
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'york -new-york'"));
         assertEquals(1, ret.totalSize());
         assertEquals("testDoc2", ret.get(0).getName());
 
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'NewYork'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'NewYork'"));
         assertEquals(1, ret.totalSize());
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'jpg'"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'jpg'"));
         assertEquals(3, ret.totalSize());
-
     }
 
     @Test
@@ -217,9 +229,8 @@ public class TestMapping {
 
         nextTransactionWithWait();
 
-        // Common left/right truncature with a ILIKE, translated into wilcard search *oba* with poor performance
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_title ILIKE '%Oba%'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_title ILIKE '%Oba%'"));
         assertEquals(2, ret.totalSize());
     }
 }
