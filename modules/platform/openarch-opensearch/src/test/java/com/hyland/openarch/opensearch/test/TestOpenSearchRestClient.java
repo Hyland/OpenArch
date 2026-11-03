@@ -24,20 +24,17 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 import java.util.Map;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.common.resilience.Resilience4jRegistries;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
-import com.hyland.openarch.opensearch.client.OpenSearchCircuitBreakerFactory;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClient;
-import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
-import com.hyland.openarch.opensearch.client.OpenSearchRetryFactory;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 import org.apache.http.HttpStatus;
 import org.opensearch.client.opensearch._types.VersionType;
 import org.opensearch.client.opensearch.core.GetRequest;
@@ -54,27 +51,15 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Test the ESClient based on Rest Client protocol
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
+@SpringJUnitConfig(TestOpenSearchRestClient.TestConfiguration.class)
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
 public class TestOpenSearchRestClient {
 
+    @Autowired
     protected OpenSearchClient client;
-
-    protected OpenSearchRestClientFactory factory = new OpenSearchRestClientFactory();
-
-    @AfterEach
-    public void closeClient() throws Exception {
-        if (client != null) {
-            client.close();
-        }
-        client = null;
-        Resilience4jRegistries.removeRetry(OpenSearchRetryFactory.RETRY_NAME);
-        Resilience4jRegistries.removeCircuitBreaker(OpenSearchCircuitBreakerFactory.CIRCUIT_BREAKER_NAME);
-    }
 
     @Test
     public void testIndexOptimisticConcurrency() {
-        client = factory.create();
         if (client.indexExists("foo-index")) {
             client.deleteIndex("foo-index", 1);
         }
@@ -115,7 +100,6 @@ public class TestOpenSearchRestClient {
 
     @Test
     public void testEnsurePipelineCreatesPipeline() throws IOException {
-        client = factory.create();
         String pipelineId = "test-rrf-pipeline";
         deletePipelineQuietly(pipelineId);
 
@@ -140,7 +124,6 @@ public class TestOpenSearchRestClient {
 
     @Test
     public void testEnsurePipelineIsIdempotent() throws IOException {
-        client = factory.create();
         String pipelineId = "test-rrf-pipeline-idempotent";
         deletePipelineQuietly(pipelineId);
 
@@ -178,6 +161,15 @@ public class TestOpenSearchRestClient {
     private Response performRequest(Request request) {
         // performRequestWithTracing is public on OpenSearchRestClient (exposed for internal use).
         return ((OpenSearchRestClient) client).performRequestWithTracing(request);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class TestConfiguration {
+        @Bean(destroyMethod = "close")
+        OpenSearchClient openSearchClient(Environment environment) {
+            return new com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory(environment::getProperty)
+                    .create();
+        }
     }
 
 }
