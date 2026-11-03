@@ -20,74 +20,45 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.format.DateTimeFormatter;
 
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.quartz.Scheduler;
+import org.quartz.impl.matchers.GroupMatcher;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ BasicClusterFeature.class, AsyncTasksFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.event")
 public class TestSchedulerService {
 
     public static final DateTimeFormatter CRON_EXPRESSION_FORMATTER = DateTimeFormatter.ofPattern("s m H d M ? yyyy");
 
-    protected void waitUntilDummyEventListenerIsCalled(int maxRetry) throws Exception {
-        waitUntilDummyEventListenerIsCalled(maxRetry, 1);
-    }
-
-    protected void waitUntilDummyEventListenerIsCalled(int maxRetry, int minCountValue) throws Exception {
-        long count = DummyScheduledJob.getCount();
-        int retry = 0;
-        while (count < minCountValue && retry < maxRetry * 2) {
-            Thread.sleep(50);
-            count = DummyScheduledJob.getCount();
-            retry++;
-        }
-    }
-
-    @Inject
-    protected SchedulerService scheduler;
-
-    @BeforeEach
-    public void setUp() throws Exception {
-        DummyScheduledJob.setCount(0);
-    }
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(NativeSchedulerTestConfiguration.class)
+            .withPropertyValues("spring.quartz.properties.org.quartz.threadPool.threadCount=1",
+                    "spring.quartz.wait-for-jobs-to-complete-on-shutdown=true");
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event.test:OSGI-INF/test-scheduler-config.xml")
     public void testScheduleRegistration() throws Exception {
-
-        waitUntilDummyEventListenerIsCalled(10); // so that job is called at least once
-        long count = DummyScheduledJob.getCount();
-        assertTrue(count >= 1, "count " + count);
+        runner.run(context -> {
+            var job = context.getBean(DummyScheduledJob.class);
+            assertTrue(job.awaitCall());
+            assertTrue(job.getCount() >= 1);
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event.test:OSGI-INF/test-scheduler-config.xml")
     public void testConfig() throws Exception {
-
-        waitUntilDummyEventListenerIsCalled(10); // so that job is called at least once
-        long count = DummyScheduledJob.getCount();
-        assertTrue(count >= 1);
+        runner.run(context -> {
+            assertTrue(context.getBean(DummyScheduledJob.class).awaitCall());
+            var scheduler = context.getBean(Scheduler.class);
+            assertTrue(scheduler.checkExists(new org.quartz.JobKey("testing", QuartzSchedulerService.JOB_GROUP)));
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event.test:OSGI-INF/test-scheduler-config.xml")
-    @Deploy("com.hyland.openarch.ecm.core.event.test:OSGI-INF/test-scheduler-disabled-config.xml")
     public void testDisableSchedule() throws Exception {
-
-        long count = DummyScheduledJob.getCount();
-        waitUntilDummyEventListenerIsCalled(10); // wait a bit, with timeout
-        long newCount = DummyScheduledJob.getCount();
-        assertEquals(count, newCount);
+        runner.withPropertyValues("test.schedule.enabled=false").run(context -> {
+            assertTrue(context.getBean(Scheduler.class).getJobKeys(
+                    GroupMatcher.jobGroupEquals(QuartzSchedulerService.JOB_GROUP)).isEmpty());
+            assertEquals(0, context.getBean(DummyScheduledJob.class).getCount());
+        });
     }
 
 }

@@ -16,21 +16,26 @@
 package com.hyland.openarch.ecm.core.scheduler;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class DummyScheduledJob implements ScheduledJob {
 
-    protected static AtomicLong count = new AtomicLong(0);
+    private final AtomicLong count = new AtomicLong(0);
+
+    private final CountDownLatch called = new CountDownLatch(1);
 
     @Override
     public void run() {
         count.incrementAndGet();
+        called.countDown();
     }
 
-    protected static void setCount(long val) {
-        count.set(val);
+    boolean awaitCall() throws InterruptedException {
+        return called.await(5, TimeUnit.SECONDS);
     }
 
-    protected static long getCount() {
+    protected long getCount() {
         return count.get();
     }
 

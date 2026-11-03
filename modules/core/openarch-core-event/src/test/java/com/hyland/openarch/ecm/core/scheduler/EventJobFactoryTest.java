@@ -15,14 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.scheduler;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobDetail;
 import org.quartz.JobKey;
@@ -31,22 +25,18 @@ import org.quartz.SchedulerException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(BasicClusterFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.event")
-@Deploy("com.hyland.openarch.ecm.core.event.test:test-jobfactory.xml") // jobs
 public class EventJobFactoryTest {
-    @Inject
-    private SchedulerService schedulerService;
-
     @Test
     public void test() throws SchedulerException {
-        Scheduler scheduler = ((SchedulerServiceImpl) schedulerService).scheduler;
-
-        // job with the DisallowConcurrentExecution annotation
-        JobKey jobKey = new JobKey("testScheduler", "nuxeo");
-        JobDetail jobDetail = scheduler.getJobDetail(jobKey);
-        assertThat(jobDetail).isNotNull();
-        assertThat(jobDetail.getJobClass().isAnnotationPresent(DisallowConcurrentExecution.class)).isTrue();
+        new ApplicationContextRunner().withUserConfiguration(NativeSchedulerTestConfiguration.class)
+                .withPropertyValues("test.schedule.id=testScheduler", "test.schedule.cron=0 0 0 1 1 ? 2099",
+                        "spring.quartz.properties.org.quartz.threadPool.threadCount=1",
+                        "spring.quartz.wait-for-jobs-to-complete-on-shutdown=true")
+                .run(context -> {
+                    Scheduler scheduler = context.getBean(Scheduler.class);
+                    JobDetail jobDetail = scheduler.getJobDetail(new JobKey("testScheduler", "nuxeo"));
+                    assertThat(jobDetail).isNotNull();
+                    assertThat(jobDetail.getJobClass().isAnnotationPresent(DisallowConcurrentExecution.class)).isTrue();
+                });
     }
 }
