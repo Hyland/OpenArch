@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit.USERNAME;
 
 import java.io.Serializable;
@@ -35,17 +35,14 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-@SpringBootTest(classes = RuntimeTestState.class)
 public class TestSetPropertiesTask extends AbstractTestAsyncTask {
 
     @Test
     public void testSetPropertiesAsAdmin() throws Exception {
-        testSetProperties(TEST_ADMIN_USER);
+        testSetProperties(ADMIN_USER);
     }
 
     @Test
@@ -92,7 +89,7 @@ public class TestSetPropertiesTask extends AbstractTestAsyncTask {
         List<TaskStatus> emptyStatuses = getStatuses("toto");
         assertEquals(0, emptyStatuses.size());
 
-        txFeature.nextTransaction();
+        nextTransaction();
 
         for (DocumentModel child : session.query(nxql)) {
             assertEquals(title, child.getPropertyValue(SYS_TITLE));
@@ -119,7 +116,7 @@ public class TestSetPropertiesTask extends AbstractTestAsyncTask {
         DocumentRef verRef = session.checkIn(doc.getRef());
         DocumentModel ver = session.getDocument(verRef);
         session.save();
-        txFeature.nextTransaction();
+        nextTransaction();
 
         String nxql = "SELECT * FROM SysContent WHERE sys_id in ('%s', '%s', '%s')".formatted(workspace.getId(), // no
                                                                                                                  // such
@@ -128,7 +125,7 @@ public class TestSetPropertiesTask extends AbstractTestAsyncTask {
                 doc.getId() // ok
         );
 
-        int oldSize = getStatuses(session.getPrincipal().getId()).size();
+        List<TaskStatus> oldTasks = getStatuses(session.getPrincipal().getId());
 
         String commandId = asyncTasksService.submitTask(
                 new ScrollerTask.Builder(BATCH_SET_PROPERTIES_TASK_NAME, nxql, session.getRepositoryName(),
@@ -142,13 +139,15 @@ public class TestSetPropertiesTask extends AbstractTestAsyncTask {
         List<TaskStatus> allTasks = ((TaskServiceImpl) asyncTasksService).getStatusesByTaskIdPrefix(commandId);
         assertEquals(3, allTasks.stream().map(TaskStatus::getProcessed).mapToInt(Long::intValue).sum());
 
-        List<TaskStatus> statuses = getStatuses(session.getPrincipal().getId());
-        assertEquals(2, statuses.size() - oldSize);
+        List<TaskStatus> statuses = getStatuses(session.getPrincipal().getId()).stream()
+                .filter(s -> oldTasks.stream().noneMatch(old -> old.getId().equals(s.getId())))
+                .toList();
+        assertEquals(2, statuses.size());
         // check that the taskid of all TaskStatuses in statuses begins status.getId()
         assertThat(statuses).extracting(TaskStatus::getId).allMatch(taskId -> taskId.startsWith(status.getId()));
 
         // docs not in error are still written though
-        txFeature.nextTransaction();
+        nextTransaction();
         doc.refresh();
         assertEquals("test foo", doc.getPropertyValue("cpx_complex/foo"));
     }

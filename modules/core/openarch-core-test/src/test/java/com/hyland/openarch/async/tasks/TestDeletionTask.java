@@ -23,12 +23,9 @@ import static com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit.CREATE
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-@SpringBootTest(classes = RuntimeTestState.class)
 public class TestDeletionTask extends AbstractTestAsyncTask {
 
     @Test
@@ -41,7 +38,7 @@ public class TestDeletionTask extends AbstractTestAsyncTask {
                 session.getPrincipal().getId()).build();
         var taskId = asyncTasksService.submitTask(taskCommand);
 
-        txFeature.nextTransaction();
+        nextTransaction();
 
         var status = asyncTasksService.getStatus(taskId);
         assertThat(status.getState()).isEqualTo(COMPLETED);
@@ -52,7 +49,7 @@ public class TestDeletionTask extends AbstractTestAsyncTask {
     public void testDeletionTaskTriggered() {
         DocumentModel model = session.getDocument(new PathRef("/default-domain/workspaces/test"));
         session.removeDocument(model.getRef());
-        txFeature.nextTransaction();
+        nextTransaction();
 
         String nxql = String.format("SELECT * from SysContent where sys_ancestorIds='%s'", model.getId());
         assertThat(session.query(nxql)).hasSize(0);

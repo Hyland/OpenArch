@@ -33,12 +33,9 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-@SpringBootTest(classes = RuntimeTestState.class)
 public class TestSetSystemPropertiesTask extends AbstractTestAsyncTask {
 
     @Test
@@ -61,7 +58,7 @@ public class TestSetSystemPropertiesTask extends AbstractTestAsyncTask {
         Assertions.assertTrue(allTasks.stream().allMatch(t -> t.getState() == COMPLETED));
         Assertions.assertEquals(CREATED_TOTAL, allTasks.stream().map(TaskStatus::getProcessed).mapToInt(Long::intValue).sum());
 
-        txFeature.nextTransaction();
+        nextTransaction();
 
         for (DocumentModel child : session.getChildren(model.getRef())) {
             assertEquals(TRUE, child.getPropertyValue(SYS_IS_TRASHED));
@@ -83,7 +80,7 @@ public class TestSetSystemPropertiesTask extends AbstractTestAsyncTask {
         assertFalse(ver.isTrashed());
 
         session.save();
-        txFeature.nextTransaction();
+        nextTransaction();
 
         String nxql = "SELECT * FROM SysContent WHERE sys_id in ( '%s', '%s')".formatted(ver.getId(), doc.getId());
 

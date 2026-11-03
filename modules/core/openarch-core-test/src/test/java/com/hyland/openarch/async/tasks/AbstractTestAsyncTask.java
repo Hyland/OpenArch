@@ -15,29 +15,27 @@
  */
 package com.hyland.openarch.async.tasks;
 
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
+import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
 
-@Features({ CoreFeature.class, AsyncTasksFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@RepositoryConfig(init = DocumentSetRepositoryInit.class)
-public class AbstractTestAsyncTask extends RuntimeSpringBootTest {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ImportAutoConfiguration(DocumentEventTasksAutoConfiguration.class)
+public class AbstractTestAsyncTask extends NativeRepositoryTest {
 
-    @RuntimeInject
-    protected CoreSession session;
-
-    @RuntimeInject
-    protected TransactionalFeature txFeature;
-
-    @RuntimeInject
+    @Inject
     protected TaskService asyncTasksService;
+
+    @BeforeEach
+    void populateDocumentSet() {
+        new DocumentSetRepositoryInit().populate(session);
+        session.save();
+        nextTransaction();
+    }
 
 }

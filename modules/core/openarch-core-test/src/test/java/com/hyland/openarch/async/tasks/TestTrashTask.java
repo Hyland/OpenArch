@@ -26,23 +26,25 @@ import static com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit.CREATE
 import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
+import jakarta.inject.Inject;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.async.TrashBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-@SpringBootTest(classes = RuntimeTestState.class)
 public class TestTrashTask extends AbstractTestAsyncTask {
+
+    @Inject
+    protected EventService events;
 
     @Test
     public void testTrashTask() throws Exception {
         DocumentModel model = session.getDocument(new PathRef("/default-domain/workspaces/test"));
         String nxql = String.format("SELECT * from SysContent where sys_ancestorIds='%s'", model.getId());
 
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_TRASHED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_TRASHED)) {
             String commandId = asyncTasksService.submitTask(
                     new ScrollerTask.Builder(BATCH_TRASH_TASK_NAME, nxql, session.getRepositoryName(),
                             session.getPrincipal().getId()).param(TrashBatchTaskProcessor.PARAM_NAME, Boolean.TRUE).build());
@@ -54,7 +56,7 @@ public class TestTrashTask extends AbstractTestAsyncTask {
             assertEquals(CREATED_TOTAL, listener.getCapturedEventCount(DOCUMENT_TRASHED));
         }
 
-        txFeature.nextTransaction();
+        nextTransaction();
 
         session.query(nxql).forEach(doc -> assertTrue(doc.isTrashed(), "Doc '" + doc.getPath() + "' is not trashed"));
     }
