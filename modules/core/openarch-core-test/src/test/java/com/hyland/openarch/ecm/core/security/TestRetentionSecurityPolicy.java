@@ -30,34 +30,38 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.inject.Inject;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.config.RetentionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-retention-security-policy.xml")
-public class TestRetentionSecurityPolicy {
+@ContextConfiguration(classes = TestRetentionSecurityPolicy.RetentionModel.class)
+public class TestRetentionSecurityPolicy extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RetentionModel {
+        @Bean
+        ContentModelResource retentionSecurityTypes() {
+            return new ContentModelResource("retention-security-types",
+                    Objects.requireNonNull(TestRetentionSecurityPolicy.class.getResource(
+                            "/model/test-retention-security-policy-types.json")), false);
+        }
+    }
 
     private DocumentRef fileRefRegular;
 
@@ -69,7 +73,8 @@ public class TestRetentionSecurityPolicy {
 
     private static final String TYPE_NAME = "GovernableFile";
 
-    private static SecurityService securityService;
+    @Inject
+    private SecurityService securityService;
 
     private static final String REPOSITORY = "test";
 
@@ -77,27 +82,12 @@ public class TestRetentionSecurityPolicy {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static SecurityPolicyService securityPolicyService;
-
-    private static RepositoryService repositoryService;
-
-
-    @Inject
-    protected CoreSession session;
-
-    @BeforeAll
-    public static void beforeClass() {
-        // get the RetentionSecurityPolicyEngine
-        securityService = Framework.getService(SecurityService.class);
-        // set a custom RetentionSecurityPolicy as the only security policy
-        setSinglePolicyWithPermissions();
-
-        securityPolicyService = securityService.getSecurityPolicyService(REPOSITORY);
-        repositoryService = Framework.getService(RepositoryService.class);
-    }
+    private SecurityPolicyService securityPolicyService;
 
     @BeforeEach
     public void before() {
+        setSinglePolicyWithPermissions();
+        securityPolicyService = securityService.getSecurityPolicyService(REPOSITORY);
         // create test documents
         fileRefRegular = createRegularFile("Regular File").getRef();
         fileWithRetention = createGovernableFile("File With Retention", session).getRef();
@@ -107,10 +97,10 @@ public class TestRetentionSecurityPolicy {
         fileMakredAsRecord = createGovernableFile("Recorded File", session).getRef();
         session.setRecord(fileMakredAsRecord, true);
         // create test users
-        operatorUser = DummyLoginFeature.getTestPrincipal("User", false);
+        operatorUser = new UserPrincipal("User", null, false);
     }
 
-    private static void setSinglePolicyWithPermissions() {
+    private void setSinglePolicyWithPermissions() {
         SecurityPolicyConfig config = new RetentionSecurityPolicyConfig();
         ((SecurityServiceImpl) securityService).setLocalFromConfigMap(REPOSITORY, Map.of(POLICY_NAME, asMap(config)));
     }
@@ -147,26 +137,26 @@ public class TestRetentionSecurityPolicy {
 
     @Test
     public void testDeleteDocumentWithoutRetention() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), operatorUser);
+        CoreSession userSession = getCoreSession(operatorUser);
         assertDoesNotThrow(() -> userSession.removeDocument(fileRefRegular));
     }
 
     @Test
     public void testCannotDeleteRetainedDocument() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), operatorUser);
+        CoreSession userSession = getCoreSession(operatorUser);
         assertThrows(DocumentSecurityException.class, () -> userSession.removeDocument(fileWithRetention));
     }
 
     @Test
     public void testDeleteRetentionExpiredDocument() throws InterruptedException {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), operatorUser);
+        CoreSession userSession = getCoreSession(operatorUser);
         Thread.sleep(3000);
         assertDoesNotThrow(() -> userSession.removeDocument(fileWithRetention));
     }
 
     @Test
     public void testDeleteDocumentMarkedAsRecord() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), operatorUser);
+        CoreSession userSession = getCoreSession(operatorUser);
         assertDoesNotThrow(() -> userSession.removeDocument(fileMakredAsRecord));
     }
 
