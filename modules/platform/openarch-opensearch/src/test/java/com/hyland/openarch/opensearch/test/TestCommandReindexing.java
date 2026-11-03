@@ -17,35 +17,47 @@
 package com.hyland.openarch.opensearch.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.time.Duration;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
+import com.hyland.openarch.ecm.core.event.EventListener;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.opensearch.OpenSearchConstants;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -57,31 +69,69 @@ import org.opensearch.client.opensearch.core.SearchResponse;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
-import jakarta.inject.Inject;
-
 /**
  * Test servcie declaration as well as basic indexing API
  *
  * @author <a href="mailto:tdelprat@nuxeo.com">Tiry</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-@Deploy("com.hyland.openarch.opensearch.core:disable-listener-contrib.xml")
-public class TestCommandReindexing {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestCommandReindexing.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestCommandReindexing extends NativeRepositoryTest {
 
     private static final String IDX_NAME = "nxutest";
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
+    @Autowired
     protected OpenSearchService oss;
 
-    @Inject
+    @Autowired
     protected TaskService asyncTasksService;
 
-    @Inject
+    @Autowired
     protected BlobService manager;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig(IDX_NAME, "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-schemas.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-schemas.json"), false, 100);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-types.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-types.json"), false, 200);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-types.patch.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-types.patch.json"), true, 300);
+        }
+
+        @Bean("openSearchInlineListenerDescriptor")
+        EventListenerDescriptor disabledOpenSearchInlineListener() {
+            return new EventListenerDescriptor("openSearchInlineListener", 500, Set.of(), (EventListener) event -> {
+            }) {
+                @Override
+                public boolean isEnabled() {
+                    return false;
+                }
+            };
+        }
+
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
 
     private int commandProcessed;
 
@@ -94,7 +144,7 @@ public class TestCommandReindexing {
      * Wait for async worker completion then wait for indexing completion
      */
     public void waitForCompletion() throws Exception {
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(20L));
+        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20L)));
         oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
         oss.refresh();
     }
