@@ -45,7 +45,7 @@ import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
 import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
-import com.hyland.openarch.rest.query.test.NativeQueryAPITestConfiguration;
+import com.hyland.openarch.rest.query.test.NativeQueryEmbeddingsTestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -54,7 +54,7 @@ import jakarta.ws.rs.core.Response.Status;
 
 @Tag("useOpenSearch")
 @Import({ EmbeddingAPI.class, EmbeddingManager.class,
-        NativeQueryAPITestConfiguration.EmbeddingsConfiguration.class })
+        NativeQueryEmbeddingsTestConfiguration.class })
 public class EmbeddingAPITest extends NativeQueryAPITest {
 
     @TempDir

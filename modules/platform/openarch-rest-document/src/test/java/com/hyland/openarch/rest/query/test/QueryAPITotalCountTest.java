@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest.query.test;
 
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.hyland.openarch.rest.query.QueryAPI.PATH;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,9 +33,11 @@ import java.util.HashMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 
 @Tag("useOpenSearch")
 public class QueryAPITotalCountTest extends NativeQueryAPITest {
@@ -57,6 +60,11 @@ public class QueryAPITotalCountTest extends NativeQueryAPITest {
     private static final String TRACK_TOTAL_COUNT = "trackTotalCount";
 
     private static final int DOC_COUNT = 10;
+
+    @Test
+    void onlyCreatesRequestedSearchIndexes(@Autowired Map<String, OpenSearchIndexConfig> indexes) {
+        assertEquals(java.util.Set.of("queryTestIndex"), indexes.keySet());
+    }
 
     protected ResultActions checkResponse(Status expectedStatus, Map<String, Object> parameters) throws Exception {
         HttpHeaders headers = new HttpHeaders();

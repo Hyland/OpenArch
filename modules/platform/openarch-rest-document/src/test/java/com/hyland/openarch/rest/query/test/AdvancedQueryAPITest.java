@@ -20,7 +20,6 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.query.QueryAPI.PATH;
 import static com.hyland.openarch.rest.query.conf.NamedQueryHelper.TITLE_SORT;
 import static com.hyland.openarch.rest.query.io.DocumentQueryDTO.QUERY_STRING_PROP;
@@ -33,28 +32,28 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.QueryManager;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
 import com.hyland.openarch.rest.query.io.WhereClauseDTO;
 import com.hyland.openarch.rest.query.io.WhereClauseDTO.RestPredicate;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.ResultActions;
 
 import jakarta.ws.rs.core.Response.Status;
 
-@Features(RestQueryMultipleDocumentsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class })
-public class AdvancedQueryAPITest extends AbstractQueryAPITest {
+public class AdvancedQueryAPITest extends NativeQueryAPITest {
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     protected static final String API_PATH = PATH + "/advanced";
 
@@ -190,13 +189,13 @@ public class AdvancedQueryAPITest extends AbstractQueryAPITest {
     // check rest endpoint
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testQueryUnauthorized() throws Exception {
         checkResponse(UNAUTHORIZED, Map.of());
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae")
     public void testQueryNoPermissions() throws Exception {
         var result = checkResponse(OK, Map.of());
         checkResponseBody("rest/query_res_empty.json", result);

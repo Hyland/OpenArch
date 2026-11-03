@@ -16,10 +16,15 @@
 package com.hyland.openarch.rest.query.test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +35,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
@@ -37,14 +46,18 @@ import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.rest.document.test.ContentTestHelper;
+import com.hyland.openarch.rest.utils.Versions;
 
+import jakarta.ws.rs.core.Response.Status;
+import jakarta.ws.rs.core.Response.StatusType;
 import tools.jackson.databind.ObjectMapper;
 
 @Import(NativeQueryAPITestConfiguration.class)
 @WebAppConfiguration
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
 @WithMockUser(username = NativeRepositoryTest.ADMIN_USER)
-public abstract class NativeQueryAPITest extends NativeRepositoryTest {
+public abstract class NativeQueryAPITest extends NativeRepositoryTest implements QueryResponseAssertions {
 
     protected static final String REPO_ID = "test";
 
@@ -85,5 +98,35 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest {
         assertTrue(search.prepareWaitForIndexing().get(20, TimeUnit.SECONDS));
         search.refresh();
         assertTrue(TransactionHelper.startTransaction());
+    }
+
+    protected ResultActions checkResponse(Status expected, String path, HttpMethod method,
+            Map<String, Object> parameters) throws Exception {
+        var headers = new HttpHeaders();
+        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        return QueryTestRequests.checkResponse(mvc, mapper, REPO_ID, expected, path, method, headers, parameters);
+    }
+
+    protected ResultActions checkResponseWithReferencePayload(StatusType expected, String path, HttpMethod method,
+            String reference, Object... args) throws Exception {
+        String json = ContentTestHelper.getReferenceContent(reference);
+        if (args != null && args.length != 0) {
+            json = String.format(json, args);
+        }
+        return checkResponseWithPayload(expected, method, REPO_ID, json, path);
+    }
+
+    protected ResultActions checkResponseWithPayload(StatusType expected, HttpMethod method, String repository,
+            String payload, String path) throws Exception {
+        var builder = request(method, path).header(HXCS_REPOSITORY, repository)
+                .accept(Versions.APP_HXCS_JSON_V1).contentType(MediaType.APPLICATION_JSON).with(csrf());
+        if (payload != null) {
+            builder.content(payload);
+        }
+        return mvc.perform(builder).andExpect(status().is(expected.getStatusCode()));
+    }
+
+    protected void checkResponseBody(String reference, ResultActions result) throws Exception {
+        ContentTestHelper.checkJson(reference, result);
     }
 }
