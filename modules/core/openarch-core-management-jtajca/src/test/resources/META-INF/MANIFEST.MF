@@ -1,5 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 2
-Bundle-ActivationPolicy: lazy
-Bundle-ClassPath: .
-Bundle-SymbolicName: com.hyland.openarch.ecm.core.management.jtajca.test

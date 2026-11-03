@@ -26,45 +26,63 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import jakarta.transaction.TransactionManager;
+import javax.management.JMX;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
 
-import org.apache.logging.log4j.LogManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogCaptureFeature;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * @author matic
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ JtajcaManagementFeature.class, CoreFeature.class, LogCaptureFeature.class })
+@SpringJUnitConfig(JtajcaManagementFeature.class)
+@TestPropertySource(properties = "spring.jmx.enabled=true")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class CanMonitorTransactionsTest {
 
-    @Inject
-    @Named("default")
     protected TransactionMonitor monitor;
 
-    @Inject
+    @Autowired
     protected TransactionManager tm;
+
+    @Autowired
+    protected MBeanServer server;
 
     protected ExecutorService executor;
 
     @BeforeEach
-    public void injectExectutor() {
+    public void injectExectutor() throws Exception {
+        assertThat(Framework.isInitialized(), is(false));
+        monitor = JMX.newMXBeanProxy(server, new ObjectName(TransactionMonitor.NAME), TransactionMonitor.class);
         executor = Executors.newSingleThreadExecutor();
+        tm.begin();
     }
 
     @AfterEach
-    public void shudownExecutor() {
-        executor.shutdownNow();
+    public void shudownExecutor() throws Exception {
+        try {
+            if (executor != null) {
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(5, TimeUnit.SECONDS), is(true));
+            }
+        } finally {
+            if (TransactionHelper.isTransactionActive()) {
+                tm.rollback();
+            }
+        }
+        assertThat(monitor.getActiveCount(), is(0L));
     }
 
     protected void begin() {
@@ -104,8 +122,11 @@ public class CanMonitorTransactionsTest {
             long activeCount = monitor.getActiveCount();
             long totalRollbacks = monitor.getTotalRollbacks();
             begin();
-            assertThat(monitor.getActiveCount(), is(activeCount + 1));
-            rollback();
+            try {
+                assertThat(monitor.getActiveCount(), is(activeCount + 1));
+            } finally {
+                rollback();
+            }
             assertThat(monitor.getActiveCount(), is(activeCount));
             assertThat(monitor.getTotalRollbacks(), is(totalRollbacks + 1));
 
@@ -128,7 +149,13 @@ public class CanMonitorTransactionsTest {
         public Boolean call() {
             long totalCommits = monitor.getTotalCommits();
             begin();
-            commit();
+            try {
+                commit();
+            } finally {
+                if (TransactionHelper.isTransactionActive()) {
+                    rollback();
+                }
+            }
             assertThat(monitor.getTotalCommits(), is(totalCommits + 1));
             return TRUE;
         }
@@ -146,18 +173,19 @@ public class CanMonitorTransactionsTest {
 
         @Override
         public Boolean call() {
+            List<TransactionStatistics> stats = monitor.getActiveStatistics();
+            long count = stats.size();
+            begin();
             try {
-                List<TransactionStatistics> stats = monitor.getActiveStatistics();
-                long count = stats.size();
-                begin();
                 stats = monitor.getActiveStatistics();
                 assertThat((long) stats.size(), is(count + 1));
                 commit();
                 stats = monitor.getActiveStatistics();
                 assertThat((long) stats.size(), is(count));
-            } catch (Exception cause) {
-                LogManager.getLogger(CanMonitorTransactionsTest.class).error("Caught error while collecting statistics",
-                        cause);
+            } finally {
+                if (TransactionHelper.isTransactionActive()) {
+                    rollback();
+                }
             }
 
             return TRUE;

@@ -17,35 +17,54 @@ package com.hyland.openarch.ecm.core.management.jtajca;
 
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
+import javax.management.JMX;
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * @author matic
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ JtajcaManagementFeature.class, CoreFeature.class })
+@SpringJUnitConfig(JtajcaManagementFeature.class)
+@TestPropertySource(properties = "spring.jmx.enabled=true")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class CanMonitorCoreSessionTest {
 
-    @Inject
-    @Named("default")
-    CoreSessionMonitor monitor;
+    @Autowired
+    MBeanServer server;
 
-    @Inject
-    CoreSession repository;
+    @Autowired
+    CoreSessionService sessions;
+
+    @Autowired
+    LoginService login;
 
     @Test
-    public void isMonitorInstalled() {
+    public void isMonitorInstalled() throws Exception {
+        assertThat(Framework.isInitialized(), is(false));
+        var monitor = JMX.newMXBeanProxy(server, new ObjectName(CoreSessionMonitor.NAME), CoreSessionMonitor.class);
         assertThat(monitor, notNullValue());
-        monitor.getCount(); // throw exception is monitor not present
+        try (var scope = login.loginSystem()) {
+            TransactionHelper.runInTransaction(() -> {
+                var session = sessions.createCoreSession("native", new SystemPrincipal());
+                session.getRootDocument();
+                assertThat(monitor.getCount(), is(1));
+            });
+        }
+        assertThat(monitor.getCount(), is(0));
     }
 
 }
