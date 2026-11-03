@@ -20,36 +20,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@RepositoryConfig(init = DefaultRepositoryInit.class, cleanup = Granularity.METHOD)
-@Features(CoreFeature.class)
-public class CleanUpWithInitializerTest {
+@TestMethodOrder(OrderAnnotation.class)
+public class CleanUpWithInitializerTest extends NativeRepositoryTest {
 
-    @Inject
-    CoreSession session;
+    @BeforeEach
+    void initializeRepository() {
+        new DefaultRepositoryInit().populate(session);
+        session.save();
+        nextTransaction();
+    }
 
     @Test
+    @Order(1)
     public void iCreateADoc() throws Exception {
         DocumentModel doc = session.createDocumentModel("/default-domain/workspaces/", "myWorkspace", SYS_FOLDER);
         doc.setPropertyValue(SYS_TITLE, "My Workspace");
         doc.create();
         session.save();
+        nextTransaction();
         assertTrue(session.exists(new PathRef("/default-domain/workspaces/myWorkspace")));
     }
 
     @Test
+    @Order(2)
     public void myWorkspaceIsNotHereAnymore() throws Exception {
         assertTrue(session.exists(new PathRef("/default-domain/workspaces/")));
         assertFalse(session.exists(new PathRef("/default-domain/workspaces/myWorkspace")));

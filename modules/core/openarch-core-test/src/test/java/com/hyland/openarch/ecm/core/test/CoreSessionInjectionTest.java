@@ -17,20 +17,9 @@ package com.hyland.openarch.ecm.core.test;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-public class CoreSessionInjectionTest {
-
-    @Inject
-    CoreSession session;
+public class CoreSessionInjectionTest extends NativeRepositoryTest {
 
     @Test
     public void iCanAccessTheSession() throws Exception {

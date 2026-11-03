@@ -19,59 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
-import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
+import org.springframework.test.annotation.DirtiesContext;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.CLASS)
-public class CleanupLevelClassTest {
-
-    @Inject
-    protected CoreSession session;
-
-    // the order of execution of the test methods isn't guaranteed by JUnit and
-    // changed between Java 6 and Java 7, so the test decides order on its own
-
-    public static int phase;
-
-    @BeforeAll
-    public static void beforeClass() {
-        phase = 0;
-    }
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestMethodOrder(OrderAnnotation.class)
+public class CleanupLevelClassTest extends NativeRepositoryTest {
 
     @Test
-    public void testA() throws Exception {
-        runTest();
-    }
-
-    @Test
-    public void testB() throws Exception {
-        runTest();
-    }
-
-    public void runTest() throws Exception {
-        switch (++phase) {
-        case 1:
-            firstTestToCreateADoc();
-            break;
-        case 2:
-            docStillExists();
-            break;
-        }
-    }
-
+    @Order(1)
     public void firstTestToCreateADoc() throws Exception {
         DocumentModel doc = session.createDocumentModel("/", "default-domain", SYS_FOLDER);
         doc.setPropertyValue(SYS_TITLE, "Domain");
@@ -85,6 +47,8 @@ public class CleanupLevelClassTest {
         assertTrue(session.exists(new PathRef("/default-domain")));
     }
 
+    @Test
+    @Order(2)
     public void docStillExists() throws Exception {
         assertTrue(session.exists(new PathRef("/default-domain")));
     }

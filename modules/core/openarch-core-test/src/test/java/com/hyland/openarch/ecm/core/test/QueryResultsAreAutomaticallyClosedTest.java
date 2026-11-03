@@ -17,30 +17,26 @@ package com.hyland.openarch.ecm.core.test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import jakarta.inject.Inject;
-
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
-import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(init = DefaultRepositoryInit.class)
-public class QueryResultsAreAutomaticallyClosedTest {
+public class QueryResultsAreAutomaticallyClosedTest extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreFeature coreFeature;
+    @BeforeEach
+    void initializeRepository() {
+        new DefaultRepositoryInit().populate(session);
+        session.save();
+        nextTransaction();
+    }
 
     // needs a JCA connection for this to work
     @Test
     public void testTransactional() {
-        CoreSession session = coreFeature.getCoreSessionSystem();
+        CoreSession session = sessions.getSystemSession("test");
         try (IterableQueryResult results = session.queryAndFetch("SELECT * FROM SysContent")) {
             TransactionHelper.commitOrRollbackTransaction();
             TransactionHelper.startTransaction();
@@ -48,31 +44,17 @@ public class QueryResultsAreAutomaticallyClosedTest {
         }
     }
 
-    protected static class NestedQueryRunner extends UnrestrictedSessionRunner {
-
-        public NestedQueryRunner(String reponame) {
-            super(reponame);
-        }
-
-        protected IterableQueryResult result;
-
-        @Override
-        public void run() {
-            result = session.queryAndFetch("SELECT * FROM SysContent");
-        }
-
-    }
-
     @SuppressWarnings("resource") // we specifically test indirect close
     @Test
     public void testNested() {
         IterableQueryResult mainResults;
-        CoreSession main = coreFeature.getCoreSessionSystem();
-        NestedQueryRunner runner = new NestedQueryRunner(main.getRepositoryName());
+        CoreSession main = sessions.getSystemSession("test");
+        AtomicReference<IterableQueryResult> nested = new AtomicReference<>();
         mainResults = main.queryAndFetch("SELECT * FROM SysContent");
-        runner.runUnrestricted();
+        sessions.doPrivileged("test", privileged -> nested.set(privileged.queryAndFetch("SELECT * FROM SysContent")));
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();
         assertFalse(mainResults.mustBeClosed());
+        assertFalse(nested.get().mustBeClosed());
     }
 }

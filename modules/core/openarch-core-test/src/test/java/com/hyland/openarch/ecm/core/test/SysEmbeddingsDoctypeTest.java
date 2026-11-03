@@ -33,19 +33,12 @@ import java.io.IOException;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.function.Executable;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogFeature;
-
-import jakarta.inject.Inject;
 
 /**
  * Core tests for SysEmbeddings document type operations.
@@ -65,13 +58,7 @@ import jakarta.inject.Inject;
  * easier maintenance and understanding of the business logic at the
  * core layer.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ CoreFeature.class, LogFeature.class })
-class SysEmbeddingsDoctypeTest {
-
-    @SuppressWarnings("java:S6813") // @codebase allow field injection in test for brevity
-    @Inject
-    protected CoreSession session;
+class SysEmbeddingsDoctypeTest extends NativeRepositoryTest {
 
     private static final String NON_PREFIXED_NAME = "not-prefixed"; // @codebase reused literal
 
