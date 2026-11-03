@@ -18,6 +18,8 @@ package com.hyland.openarch.ecm.core.storage.mongodb;
 import static com.hyland.openarch.runtime.mongodb.MongoDBConnectionService.MONGODB_TRANSIENT_TRANSACTION_ERROR_LABEL;
 import static com.hyland.openarch.runtime.mongodb.MongoDBConnectionService.MONGODB_WRITE_CONFLICT;
 import static jakarta.servlet.http.HttpServletResponse.SC_SERVICE_UNAVAILABLE;
+import java.time.Clock;
+import com.hyland.openarch.ecm.core.storage.QueryAnnotations;
 import static com.mongodb.ErrorCategory.DUPLICATE_KEY;
 import static com.mongodb.ErrorCategory.fromErrorCode;
 import static java.lang.Boolean.TRUE;
@@ -381,7 +383,7 @@ public class MongoDBConnection extends DBSConnectionBase {
 
     private Document predicateToDocument(Predicate predicate) {
         MongoDBRepositoryQueryBuilder builder = new MongoDBRepositoryQueryBuilder(converter,
-                predicate, null, null, null, getSchemaManager());
+                predicate, null, null, null, getSchemaManager(), QueryAnnotations.NONE, queryClock());
         builder.walkTopLevelExpression();
         return builder.getQuery();
     }
@@ -605,13 +607,17 @@ public class MongoDBConnection extends DBSConnectionBase {
         return new Document(MONGODB_ID, ONE);
     }
 
+    private Clock queryClock() {
+        return mongoDBRepository.getServices() == null ? null : Clock.systemUTC();
+    }
+
     @Override
     public PartialList<Map<String, Object>> queryAndFetch(DBSExpressionEvaluator evaluator,
             OrderByClause orderByClause, boolean distinctDocuments, int limit, int offset, int countUpTo) {
         // orderByClause may be null and different from evaluator.getOrderByClause() in case we want to post-filter
         MongoDBRepositoryQueryBuilder builder = new MongoDBRepositoryQueryBuilder(converter,
                 evaluator.getExpression(), evaluator.getSelectClause(), orderByClause, evaluator.pathResolver,
-                getSchemaManager(), evaluator.getAnnotations());
+                getSchemaManager(), evaluator.getAnnotations(), queryClock());
         builder.walk();
         Document filter = builder.getQuery();
         Bson orderBy = builder.getOrderBy();
@@ -684,7 +690,7 @@ public class MongoDBConnection extends DBSConnectionBase {
         cursorService.checkForTimedOutScroll();
         MongoDBRepositoryQueryBuilder builder = new MongoDBRepositoryQueryBuilder(converter,
                 evaluator.getExpression(), evaluator.getSelectClause(), null, evaluator.pathResolver,
-                getSchemaManager(), evaluator.getAnnotations());
+                getSchemaManager(), evaluator.getAnnotations(), queryClock());
         builder.walk();
         Document filter = builder.getQuery();
         Bson keys = builder.getProjection();

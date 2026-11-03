@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.query.sql;
 
 import java.time.ZoneOffset;
+import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 
@@ -108,6 +109,15 @@ public class HXQL {
         } else {
             now = ZonedDateTime.now(ZoneOffset.UTC);
         }
+        return nowPlusPeriodAndDuration(periodAndDurationText, now);
+    }
+
+    /** Evaluates NOW against the receiving clock without consulting runtime properties. */
+    public static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText, Clock clock) {
+        return nowPlusPeriodAndDuration(periodAndDurationText, ZonedDateTime.now(clock));
+    }
+
+    private static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText, ZonedDateTime now) {
         if (periodAndDurationText == null) {
             return now;
         } else {

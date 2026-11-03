@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.opensearch.query;
 
+import java.time.Clock;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ANCESTOR_IDS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_FULLTEXT;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_FULLTEXT_SCORE;
@@ -104,14 +105,23 @@ public final class HXQLQueryConverter {
 
     private final java.util.function.Function<String, SecurityPolicyService> policies;
 
+    private final Clock queryClock;
+
     public HXQLQueryConverter(SchemaManager schemaManager) {
-        this(schemaManager, repository -> Framework.getService(SecurityService.class).getSecurityPolicyService(repository));
+        this(schemaManager, repository -> Framework.getService(SecurityService.class).getSecurityPolicyService(repository),
+                null);
     }
 
     public HXQLQueryConverter(SchemaManager schemaManager,
             java.util.function.Function<String, SecurityPolicyService> policies) {
+        this(schemaManager, policies, Clock.systemUTC());
+    }
+
+    public HXQLQueryConverter(SchemaManager schemaManager,
+            java.util.function.Function<String, SecurityPolicyService> policies, Clock queryClock) {
         this.schemaManager = schemaManager;
         this.policies = java.util.Objects.requireNonNull(policies);
+        this.queryClock = queryClock;
     }
 
     public ObjectBuilder<? extends QueryVariant> toESQueryBuilder(final Statement hxqlQuery, final CoreSession session) {
@@ -199,7 +209,8 @@ public final class HXQLQueryConverter {
                 } else {
                     periodAndDurationText = ((StringLiteral) function.args().get(0)).value();
                 }
-                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText);
+                ZonedDateTime dateTime = queryClock == null ? HXQL.nowPlusPeriodAndDuration(periodAndDurationText)
+                        : HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
                 value = dateTime.toInstant().toString();
             } else {
                 throw new IllegalArgumentException("Unknown function: " + func);

@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.INDEX;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.REST;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.STORE;
@@ -27,6 +28,9 @@ import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Val
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,7 @@ import com.hyland.openarch.ecm.core.schema.dto.PrimaryTypeDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics;
+import com.hyland.openarch.runtime.api.Framework;
 
 public class HXQLQueryConverterTest {
 
@@ -57,7 +62,9 @@ public class HXQLQueryConverterTest {
                 "sys_parentPath", field(true, true), //
                 "sys_notindexed", notIndexedField("string", false), //
                 "sys_nonqueryable", field(false, false), //
-                "sys_nonprojectable", field(true, false));
+                "sys_nonprojectable", field(true, false), //
+                "sys_created", new FieldDTO("date", null, null, null, null, false,
+                        new FieldCharacteristics(true, null, false, false, false, null, null, null, null, null), null));
         Map<String, PrimaryTypeDTO> primaryTypes = Map.of( //
                 "SysContent", new PrimaryTypeDTO(null, null, List.of("system"), null, null), //
                 "Document", new PrimaryTypeDTO(null, "SysContent", null, null, null));
@@ -73,6 +80,23 @@ public class HXQLQueryConverterTest {
         QueryParseException e = assertThrows(QueryParseException.class,
                 () -> converter.toESQueryBuilder(query, null));
         assertEquals("Disallowed system property: sys_nonqueryable", e.getMessage());
+    }
+
+    @Test
+    void nativeNowUsesTheSuppliedClockWithoutRuntimeAcquisition() {
+        Clock clock = Clock.fixed(Instant.parse("2024-01-31T12:00:00Z"), ZoneOffset.UTC);
+        var nativeConverter = new HXQLQueryConverter(schemaManager, repository -> {
+            throw new AssertionError("Unexpected policy lookup");
+        }, clock);
+        try (var legacy = mockStatic(Framework.class)) {
+            var query = nativeConverter.toESQueryBuilder(
+                    HXQLParser.parse("SELECT * FROM SysContent WHERE sys_created < NOW('P1D')"), null)
+                                       .build().toQuery();
+            var range = query.bool().must().getFirst().constantScore().filter().range();
+            assertEquals("sys_created", range.field());
+            assertEquals("2024-02-01T12:00:00Z", range.lt().to(String.class));
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test

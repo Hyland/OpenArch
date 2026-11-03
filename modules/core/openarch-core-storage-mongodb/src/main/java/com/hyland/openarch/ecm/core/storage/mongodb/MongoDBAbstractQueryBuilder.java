@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
 import java.time.ZonedDateTime;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -74,6 +75,8 @@ public abstract class MongoDBAbstractQueryBuilder {
     /** What the optimizer worked out about the query's nodes. */
     protected final QueryAnnotations annotations;
 
+    private final Clock queryClock;
+
     protected Document query;
 
     /**
@@ -83,9 +86,15 @@ public abstract class MongoDBAbstractQueryBuilder {
 
     protected MongoDBAbstractQueryBuilder(MongoDBConverter converter, Predicate expression,
             QueryAnnotations annotations) {
+        this(converter, expression, annotations, null);
+    }
+
+    protected MongoDBAbstractQueryBuilder(MongoDBConverter converter, Predicate expression,
+            QueryAnnotations annotations, Clock queryClock) {
         this.converter = converter;
         this.expression = expression;
         this.annotations = annotations;
+        this.queryClock = queryClock;
     }
 
     public void walk() {
@@ -469,7 +478,8 @@ public abstract class MongoDBAbstractQueryBuilder {
                 periodAndDurationText = ((StringLiteral) func.args().get(0)).value();
             }
             try {
-                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText);
+                ZonedDateTime dateTime = queryClock == null ? HXQL.nowPlusPeriodAndDuration(periodAndDurationText)
+                        : HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
                 return dateTime.toInstant();
             } catch (IllegalArgumentException e) {
                 throw new QueryParseException(e);

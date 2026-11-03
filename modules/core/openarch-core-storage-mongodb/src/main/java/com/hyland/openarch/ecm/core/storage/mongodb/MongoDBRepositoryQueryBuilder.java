@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import java.time.Clock;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ANCESTOR_IDS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_FULLTEXT;
@@ -101,7 +102,13 @@ public class MongoDBRepositoryQueryBuilder extends MongoDBAbstractQueryBuilder {
     public MongoDBRepositoryQueryBuilder(MongoDBConverter converter, Predicate expression, SelectClause selectClause,
             OrderByClause orderByClause, PathResolver pathResolver, SchemaManager schemaManager,
             QueryAnnotations annotations) {
-        super(converter, expression, annotations);
+        this(converter, expression, selectClause, orderByClause, pathResolver, schemaManager, annotations, null);
+    }
+
+    public MongoDBRepositoryQueryBuilder(MongoDBConverter converter, Predicate expression, SelectClause selectClause,
+            OrderByClause orderByClause, PathResolver pathResolver, SchemaManager schemaManager,
+            QueryAnnotations annotations, Clock queryClock) {
+        super(converter, expression, annotations, queryClock);
         this.schemaManager = schemaManager;
         this.selectClause = selectClause;
         this.orderByClause = orderByClause;
