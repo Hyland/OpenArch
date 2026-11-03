@@ -19,26 +19,30 @@ import static org.hamcrest.Matchers.is;
 import static com.hyland.openarch.rest.query.QueryAPI.PATH;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.ws.rs.core.Response.Status;
 
 import java.util.Map;
+import java.util.HashMap;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.rest.query.QueryAPI;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
 
-@Features(RestQueryMultipleDocumentsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class })
-public class QueryAPITotalCountTest extends AbstractQueryAPITest {
+public class QueryAPITotalCountTest extends NativeQueryAPITest {
+
+    @BeforeEach
+    void setUpQueryDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     private static final String COUNT = "count";
 
@@ -57,7 +61,11 @@ public class QueryAPITotalCountTest extends AbstractQueryAPITest {
     protected ResultActions checkResponse(Status expectedStatus, Map<String, Object> parameters) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.add(HttpHeaders.ACCEPT, APPLICATION_JSON_VALUE);
-        return checkResponse(expectedStatus, PATH, HttpMethod.POST, headers, parameters);
+        var body = new HashMap<String, Object>(parameters);
+        body.put("repositoryId", REPO_ID);
+        return mvc.perform(request(HttpMethod.POST, PATH).headers(headers).with(csrf())
+                .contentType(APPLICATION_JSON_VALUE).content(mapper.writeValueAsString(body)))
+                .andExpect(status().is(expectedStatus.getStatusCode()));
     }
 
     protected void assertTotalCount(int expectedDocumentCount, Boolean expectedTrackTotalCount,
@@ -82,6 +90,12 @@ public class QueryAPITotalCountTest extends AbstractQueryAPITest {
         } else {
             response.andExpect(jsonPath(TOTAL_COUNT_IS_TRUNC).doesNotExist());
         }
+    }
+
+    @Test
+    void rejectsUnauthenticatedQueryRequests() throws Exception {
+        mvc.perform(request(HttpMethod.POST, PATH).with(anonymous()).with(csrf())
+                .contentType(APPLICATION_JSON_VALUE).content("{}")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -27,26 +27,25 @@ import java.util.List;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.opensearch.OpenSearchConstants;
 import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
 import com.hyland.openarch.rest.query.io.SearchAfterToken;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
 /**
  * Integration tests for search_after pagination functionality.
  */
-@Features(RestQueryMultipleDocumentsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class })
-public class SearchAfterPaginationTest extends AbstractQueryAPITest {
+public class SearchAfterPaginationTest extends NativeQueryAPITest {
+
+    @BeforeEach
+    void setUpQueryDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     protected static final String SORT_FIELD = SYS_TITLE;
 
