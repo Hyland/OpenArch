@@ -16,16 +16,13 @@
 package com.hyland.openarch.ecm.core;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.AfterEach;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.BlobInfo;
-import com.hyland.openarch.ecm.core.blob.BlobManagerFeature;
 import com.hyland.openarch.ecm.core.blob.BlobStatus;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.SimpleManagedBlob;
 import com.hyland.openarch.ecm.core.blob.apps.AppLink;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -37,8 +34,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(BlobManagerFeature.class)
 public class TestDummyBlobProvider {
 
     private final Map<String, String> mapSS = new HashMap<>();
@@ -48,6 +43,11 @@ public class TestDummyBlobProvider {
     private final BlobInfo blobInfo = new BlobInfo();
 
     private final BlobStatus blobStatus = new BlobStatus();
+
+    @AfterEach
+    void closeOwnedProvider() {
+        dummyBlobProvider.close();
+    }
 
     @Test
     public void testInitialize() throws IOException {

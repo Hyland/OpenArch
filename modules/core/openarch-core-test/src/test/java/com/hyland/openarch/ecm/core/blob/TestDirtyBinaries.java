@@ -25,31 +25,20 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * Test class validating the behavior of the dirty binaries.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-public class TestDirtyBinaries {
+public class TestDirtyBinaries extends NativeRepositoryTest {
 
     private static final String BLOBS_0_KEY = "sysfiles_blobs/0/blob";
 
     private static final String BLOBS_1_KEY = "sysfiles_blobs/1/blob";
-
-    @Inject
-    CoreSession session;
 
     @Test
     public void sessionDetectsDirtyBinaryAtDocumentCreation() {
