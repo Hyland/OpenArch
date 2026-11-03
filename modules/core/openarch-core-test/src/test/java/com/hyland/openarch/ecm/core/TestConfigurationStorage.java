@@ -21,13 +21,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationWithVersion;
@@ -39,10 +34,7 @@ import jakarta.inject.Inject;
  * <p>
  * The versions are only tracked by the MongoDB backend, so these tests are skipped on the others.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestConfigurationStorage {
+public class TestConfigurationStorage extends NativeRepositoryTest {
 
     private static final String CONFIG_NAME = "test-storage";
 
@@ -52,16 +44,10 @@ public class TestConfigurationStorage {
     private static final Map<String, Object> ONE_ENTRY = Map.of("first", Map.of("value", "one"));
 
     @Inject
-    protected CoreSession session; // makes sure the repository, hence the configuration storage, is initialized
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
     protected ConfigurationService configurationService;
 
     private String repositoryName() {
-        return coreFeature.getStorageConfiguration().getRepositoryName();
+        return session.getRepositoryName();
     }
 
     private ConfigurationWithVersion read() {
@@ -75,7 +61,8 @@ public class TestConfigurationStorage {
      */
     @Test
     public void testWriteRemovesEntries() {
-        assumeTrue(coreFeature.getStorageConfiguration().isDBSMongoDB(), "Configuration is only persisted on MongoDB");
+        assumeTrue(repositoryService.getRepository(repositoryName()) instanceof MongoDBRepository,
+                "Configuration is only persisted on MongoDB");
 
         configurationService.writeConfiguration(repositoryName(), CONFIG_NAME, TWO_ENTRIES);
         assertEquals(TWO_ENTRIES, read().config());
@@ -90,7 +77,8 @@ public class TestConfigurationStorage {
      */
     @Test
     public void testWriteAdvancesVersion() {
-        assumeTrue(coreFeature.getStorageConfiguration().isDBSMongoDB(), "Configuration is only persisted on MongoDB");
+        assumeTrue(repositoryService.getRepository(repositoryName()) instanceof MongoDBRepository,
+                "Configuration is only persisted on MongoDB");
 
         configurationService.writeConfiguration(repositoryName(), CONFIG_NAME, TWO_ENTRIES);
         long version = read().version();
