@@ -72,6 +72,12 @@ public final class OpenSearchCircuitBreakerFactory extends AbstractCircuitBreake
                 DEFAULT_WAIT_DURATION_IN_OPEN_STATE_MS);
     }
 
+    public static CircuitBreaker createIsolated(float failureRateThreshold, int slidingWindowSize,
+            int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
+        return INSTANCE.createIsolatedCircuitBreaker(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls,
+                waitDurationInOpenStateMs);
+    }
+
     @Override
     protected String getCircuitBreakerName() {
         return CIRCUIT_BREAKER_NAME;

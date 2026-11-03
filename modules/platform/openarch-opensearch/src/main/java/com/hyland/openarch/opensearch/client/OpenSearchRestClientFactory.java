@@ -25,6 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.Objects;
+import java.util.function.Function;
 
 import javax.net.ssl.SSLContext;
 
@@ -161,6 +163,16 @@ public class OpenSearchRestClientFactory {
             .configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, false)
             .build();
 
+    private final Function<String, String> properties;
+
+    public OpenSearchRestClientFactory() {
+        properties = null;
+    }
+
+    public OpenSearchRestClientFactory(Function<String, String> properties) {
+        this.properties = Objects.requireNonNull(properties);
+    }
+
     @SuppressWarnings("resource") // factory for OpenSearchRestClient
     public OpenSearchClient create() {
         String addressList = prop(ADDRESS_LIST_PROP, ADDRESS_LIST_DEFAULT);
@@ -193,10 +205,10 @@ public class OpenSearchRestClientFactory {
 
         addClientCallback(builder, connectTimeoutMs);
         builder.setMapper(newJsonpMapper());
-        OpenSearchTransport transport = builder.build();
         int retryMaxAttempts = Integer.parseInt(prop(RETRY_MAX_ATTEMPTS_PROP, RETRY_MAX_ATTEMPTS_DEFAULT));
         long retryWaitDurationMs = Long.parseLong(prop(RETRY_WAIT_DURATION_MS_PROP, RETRY_WAIT_DURATION_MS_DEFAULT));
-        Retry retry = OpenSearchRetryFactory.create(retryMaxAttempts, retryWaitDurationMs);
+        Retry retry = properties == null ? OpenSearchRetryFactory.create(retryMaxAttempts, retryWaitDurationMs)
+                : OpenSearchRetryFactory.createIsolated(retryMaxAttempts, retryWaitDurationMs);
 
         float circuitBreakerFailureRateThreshold = Float.parseFloat(
                 prop(CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_PROP, CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_DEFAULT));
@@ -207,11 +219,24 @@ public class OpenSearchRestClientFactory {
         long circuitBreakerWaitDurationInOpenStateMs = Long.parseLong(
                 prop(CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_PROP,
                         CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_DEFAULT));
-        CircuitBreaker circuitBreaker = OpenSearchCircuitBreakerFactory.create(circuitBreakerFailureRateThreshold,
-                circuitBreakerSlidingWindowSize, circuitBreakerMinimumNumberOfCalls,
-                circuitBreakerWaitDurationInOpenStateMs);
+        CircuitBreaker circuitBreaker = properties == null
+                ? OpenSearchCircuitBreakerFactory.create(circuitBreakerFailureRateThreshold, circuitBreakerSlidingWindowSize,
+                        circuitBreakerMinimumNumberOfCalls, circuitBreakerWaitDurationInOpenStateMs)
+                : OpenSearchCircuitBreakerFactory.createIsolated(circuitBreakerFailureRateThreshold,
+                        circuitBreakerSlidingWindowSize, circuitBreakerMinimumNumberOfCalls,
+                        circuitBreakerWaitDurationInOpenStateMs);
 
-        return new OpenSearchRestClient(newJsonProvider(), newJsonpMapper(), transport, retry, circuitBreaker);
+        OpenSearchTransport transport = builder.build();
+        try {
+            return new OpenSearchRestClient(newJsonProvider(), newJsonpMapper(), transport, retry, circuitBreaker);
+        } catch (RuntimeException | Error failure) {
+            try {
+                transport.close();
+            } catch (Exception cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
     }
 
     protected JsonProvider newJsonProvider() {
@@ -330,8 +355,8 @@ public class OpenSearchRestClientFactory {
         return keyStore;
     }
 
-    private static String prop(String prop, String defaultValue) {
-        String value = Framework.getProperty(prop);
+    private String prop(String prop, String defaultValue) {
+        String value = properties == null ? Framework.getProperty(prop) : properties.apply(prop);
         if (isBlank(value)) {
             value = defaultValue;
         }
