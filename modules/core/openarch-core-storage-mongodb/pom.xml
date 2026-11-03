@@ -96,20 +96,8 @@
     </dependency>
 
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-cluster-api</artifactId>
-      <type>test-jar</type>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-mongodb</artifactId>
-      <type>test-jar</type>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
 

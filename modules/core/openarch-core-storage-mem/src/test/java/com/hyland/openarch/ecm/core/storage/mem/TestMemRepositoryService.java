@@ -19,71 +19,66 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Map;
-
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
-import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryService;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
+import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 
 /**
  * @since 11.5
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, BasicClusterFeature.class, TransactionalFeature.class })
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/RepositoryService.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/dbs-repository-service.xml")
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core.storage.mem")
-@Deploy("com.hyland.openarch.ecm.core.storage.mem:mock-repo-manager-contrib.xml")
 public class TestMemRepositoryService {
 
-    @Inject
-    protected MemRepositoryService memRepositoryService;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(Settings.class)
+            .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class));
 
-    @Inject
-    protected DBSRepositoryService dbsService;
-
-    @Inject
-    protected RepositoryManager repositoryManager;
-
-    /**
-     * Checks correct declaration of contribution.
-     */
-    protected void check(String name, String label) {
-        DBSRepositoryDescriptor desc = dbsService.getRepositoryDescriptor(name);
-        assertNotNull(desc);
-        assertEquals(label, desc.label);
-        assertTrue(desc instanceof MemRepositoryDescriptor);
-
-        Map<String, Repository> repos = ((MockRepositoryManager) repositoryManager).getResolvedRepositories();
-        assertEquals(1, repos.size());
-        Repository repo = repos.get(name);
-        assertNotNull(repo);
-        assertEquals(label, repo.getLabel());
+    protected void check(ApplicationContextRunner configuration, String label) {
+        configuration.run(context -> {
+            var descriptor = context.getBean(MemRepositoryDescriptor.class);
+            assertEquals("testmem", descriptor.name);
+            assertEquals(label, descriptor.label);
+            assertTrue(descriptor.isFulltextSearchDisabled());
+            var manager = context.getBean(RepositoryManager.class);
+            assertEquals(1, manager.getRepositoryNames().size());
+            Repository repository = manager.getRepository("testmem");
+            assertNotNull(repository);
+            assertEquals(label, repository.getLabel());
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.storage.mem:test-repo-contrib-1.xml")
     public void testContrib() {
-        check("testmem", "1");
+        check(runner, "1");
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.storage.mem:test-repo-contrib-1.xml")
-    @Deploy("com.hyland.openarch.ecm.core.storage.mem:test-repo-contrib-2.xml")
-    public void testMerge() {
-        check("testmem", "2");
+    public void testPropertyOverride() {
+        check(runner.withPropertyValues("test.repository.label=2"), "2");
     }
 
+    @Configuration(proxyBeanMethods = false)
+    static class Settings {
+        @Bean
+        MemRepositoryDescriptor descriptor(Environment environment) {
+            var descriptor = new MemRepositoryDescriptor();
+            descriptor.name = "testmem";
+            descriptor.label = environment.getProperty("test.repository.label", "1");
+            descriptor.isFulltextDisabled = true;
+            return descriptor;
+        }
+
+        @Bean
+        Repository repository(MemRepositoryDescriptor descriptor, ObjectProvider<DBSRepositoryServices> services) {
+            return new Repository(descriptor.name, descriptor.label, true, false,
+                    () -> new MemRepository(descriptor, services.getObject()), new PoolConfiguration());
+        }
+    }
 }

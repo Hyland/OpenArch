@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryService.test2">
-
-  <extension target="com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryService" point="repository">
-    <repository name="testmongo" label="2">
-    </repository>
-  </extension>
-
-</component>
