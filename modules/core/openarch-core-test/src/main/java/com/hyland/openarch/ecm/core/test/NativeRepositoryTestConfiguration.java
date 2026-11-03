@@ -151,7 +151,8 @@ public class NativeRepositoryTestConfiguration {
         RepositoryFactory factory = () -> {
             var descriptor = new MongoDBRepositoryDescriptor();
             descriptor.name = "test";
-            descriptor.isFulltextDisabled = true;
+            descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
+                    Boolean.class, false);
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
                     environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
         };

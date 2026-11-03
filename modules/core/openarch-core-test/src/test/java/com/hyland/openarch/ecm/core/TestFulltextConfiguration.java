@@ -21,29 +21,26 @@ import java.util.Map;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.ArrayList;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.TestPropertySource;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 
 import tools.jackson.databind.ObjectMapper;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestFulltextConfiguration {
+@TestPropertySource(properties = "native.test.repository.fulltext.enabled=true")
+public class TestFulltextConfiguration extends NativeRepositoryTest {
 
     private static final String TEST_REPO = "test";
 
@@ -53,7 +50,7 @@ public class TestFulltextConfiguration {
     private TypeService typeService;
 
     @Inject
-    private RepositoryService repositoryService;
+    private ObjectResolverService resolvers;
 
     private static final ObjectMapper mapper = new ObjectMapper();
 
@@ -76,7 +73,7 @@ public class TestFulltextConfiguration {
     public void fulltextConfigurationExtractsFulltextIndexedFieldsFromModel() throws Exception {
         // Given a Model defined with a few document types with the fullTextIndexed flag
         var schemaManager = typeService.getSchemaManager(TEST_REPO);
-        var schemaManagerDTO = new SchemaManagerDTO(createModelDTO(schemaManager), null, false);
+        var schemaManagerDTO = model(createModelDTO(schemaManager));
         typeService.setSchemaManager(TEST_REPO, schemaManagerDTO);
 
         // When extracting the fulltext configuration
@@ -115,7 +112,7 @@ public class TestFulltextConfiguration {
         var originalConfig = repository.getFulltextConfiguration();
         assertThat(originalConfig.isFulltextIndexable("DocTest")).isFalse();
 
-        typeService.setSchemaManager(TEST_REPO, new SchemaManagerDTO(createModelDTO(originalManager), null, false));
+        typeService.setSchemaManager(TEST_REPO, model(createModelDTO(originalManager)));
         var updatedConfig = repository.getFulltextConfiguration();
         assertThat(updatedConfig.isFulltextIndexable("DocTest")).isTrue();
         assertThat(updatedConfig.propPathBlobProperties().get("DocTest")).containsExactly("test_attachedFile/key");
@@ -137,7 +134,7 @@ public class TestFulltextConfiguration {
         var patched = Jackson3JsonPatch.apply(patch,
                 mapper.valueToTree(typeService.getSchemaManager(TEST_REPO).toMap()));
         Map<String, Object> updatedModel = mapper.convertValue(patched, Map.class);
-        typeService.setSchemaManager(TEST_REPO, new SchemaManagerDTO(updatedModel, null, false));
+        typeService.setSchemaManager(TEST_REPO, model(updatedModel));
         assertThat(repository.getFulltextConfiguration().propPathBlobProperties()).doesNotContainKey("DocTest");
         assertThat(repository.getFulltextConfiguration().propPathStringProperties().get("DocTest"))
                 .containsExactly("test_filename");
@@ -146,6 +143,11 @@ public class TestFulltextConfiguration {
         typeService.setSchemaManager(TEST_REPO, originalManager);
         assertThat(repository.getFulltextConfiguration().isFulltextIndexable("DocTest")).isFalse();
         assertThat(updatedConfig.isFulltextIndexable("DocTest")).isTrue();
+    }
+
+    private SchemaManagerDTO model(Map<String, Object> definition) {
+        var violations = new ArrayList<ValidationViolation>();
+        return new SchemaManagerDTO(ModelMapCodec.read(definition, violations), violations, false, resolvers);
     }
 
     private Map<String, Object> createModelDTO(SchemaManager schemaManager) throws Exception {

@@ -41,11 +41,12 @@ public class NativeTestRepositoriesAutoConfiguration {
     static class Memory {
         @Bean
         @ConditionalOnMissingBean(Repository.class)
-        Repository repository(ObjectProvider<DBSRepositoryServices> services) {
+        Repository repository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
                 descriptor.name = "test";
-                descriptor.isFulltextDisabled = true;
+                descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
+                        Boolean.class, false);
                 return new MemRepository(descriptor, services.getObject());
             };
             return new Repository("test", "Native memory test repository", true, false, factory, new PoolConfiguration());
