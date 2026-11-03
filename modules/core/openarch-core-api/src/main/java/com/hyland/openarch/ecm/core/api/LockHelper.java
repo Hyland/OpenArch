@@ -64,7 +64,11 @@ public class LockHelper {
     public static <R> R doAtomically(String key, Supplier<R> supplier) throws ConcurrentUpdateException {
 
         KeyValueStore kvStore = Framework.getService(KeyValueService.class).getKeyValueStore(DOCUMENT_LOCK);
+        return doAtomically(kvStore, key, supplier);
+    }
 
+    public static <R> R doAtomically(KeyValueStore kvStore, String key, Supplier<R> supplier)
+            throws ConcurrentUpdateException {
         try {
             if (tryLock(key, kvStore)) {
                 try {

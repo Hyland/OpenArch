@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.api;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import javax.security.auth.login.LoginException;
@@ -60,10 +61,17 @@ public final class CoreSessionAccess {
     }
 
     public void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
+        doPrivilegedResult(repositoryName, session -> {
+            operation.accept(session);
+            return null;
+        });
+    }
+
+    public <T> T doPrivilegedResult(String repositoryName, Function<CoreSession, T> operation) {
         RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
         String origin = principal == null ? null : principal.getId();
         try (var login = Objects.requireNonNull(logins.get().loginSystem(origin), "System login context must not be null")) {
-            operation.accept(sessions.get().createCoreSession(repositoryName, new SystemPrincipal(origin)));
+            return operation.apply(sessions.get().createCoreSession(repositoryName, new SystemPrincipal(origin)));
         }
     }
 }
