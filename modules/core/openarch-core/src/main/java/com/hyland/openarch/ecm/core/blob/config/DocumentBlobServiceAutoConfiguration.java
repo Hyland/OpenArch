@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.blob.config;
 
+import java.util.LinkedHashMap;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -26,6 +28,7 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.config.RetentionAccessPolicyAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcher;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
@@ -42,8 +45,20 @@ public class DocumentBlobServiceAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(BlobDispatcher.class)
         DefaultBlobDispatcher blobDispatcher(BlobService blobs, RepositoryManager repositories,
-                RetentionAccessPolicy retention) {
-            return new DefaultBlobDispatcher(blobs, repositories, retention);
+                RetentionAccessPolicy retention, ObjectProvider<BlobDispatcherRule> rules) {
+            var dispatcher = new DefaultBlobDispatcher(blobs, repositories, retention);
+            var properties = new LinkedHashMap<String, String>();
+            rules.orderedStream().forEach(rule -> {
+                var previous = properties.putIfAbsent(rule.condition(), rule.providerId());
+                if (previous != null && !previous.equals(rule.providerId())) {
+                    throw new IllegalArgumentException("Conflicting blob dispatch rule: " + rule.condition());
+                }
+            });
+            if (!properties.isEmpty()) {
+                properties.putIfAbsent("default", "default");
+                dispatcher.initialize(properties);
+            }
+            return dispatcher;
         }
 
         @Bean(initMethod = "start", destroyMethod = "stop")
