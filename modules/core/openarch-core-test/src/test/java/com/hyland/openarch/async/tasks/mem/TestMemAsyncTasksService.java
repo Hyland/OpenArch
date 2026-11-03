@@ -19,14 +19,10 @@ import static com.hyland.openarch.async.tasks.DummyBatchTaskProcessor.DUMMY_TASK
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
-
-import com.hyland.openarch.async.tasks.AbstractTestAsyncTasksService;
+import com.hyland.openarch.async.tasks.NativeAsyncTasksServiceTest;
 import com.hyland.openarch.async.tasks.TaskServiceImpl;
 
-@SpringBootTest(classes = RuntimeTestState.class)
-public class TestMemAsyncTasksService extends AbstractTestAsyncTasksService {
+public class TestMemAsyncTasksService extends NativeAsyncTasksServiceTest {
 
     @Test
     public void testRunnerImplementation() {

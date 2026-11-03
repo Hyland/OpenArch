@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
@@ -32,10 +32,10 @@ import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import com.hyland.openarch.runtime.test.runner.Deploy;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 
 import com.hyland.openarch.async.tasks.message.DocumentTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -44,8 +44,16 @@ import com.hyland.openarch.async.tasks.message.ScrollerTask;
  * Test class for validating the AsyncTasksService methods without considering the parts tied to the implementation (AWS
  * or Memory).
  */
-@SpringBootTest(classes = RuntimeTestState.class)
-public class TestAsyncTasksService extends AbstractTestAsyncTasksService {
+@ContextConfiguration(classes = TestAsyncTasksService.FailureTasks.class)
+public class TestAsyncTasksService extends NativeAsyncTasksServiceTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FailureTasks {
+        @Bean
+        TaskProcessorConfiguration<DocumentTask> failureTask() {
+            return new TaskProcessorConfiguration<>(new FailTaskProcessor());
+        }
+    }
 
     @Test
     public void testEmptyQuery() throws InterruptedException {
@@ -145,7 +153,6 @@ public class TestAsyncTasksService extends AbstractTestAsyncTasksService {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/async-task-failure-contrib.xml")
     public void testPolicyOnFailure() throws Exception {
         // add a doc
         DocumentModel doc = session.createDocumentModel("/", "doc", SYS_FILE);
@@ -156,7 +163,7 @@ public class TestAsyncTasksService extends AbstractTestAsyncTasksService {
 
         // run an action that fails with a continue on failure option
         String commandId = asyncTasksService.submitTask(
-                new DocumentTask(FailTaskProcessor.FAIL_TASK_NAME, session.getRepositoryName(), TEST_ADMIN_USER, null));
+                new DocumentTask(FailTaskProcessor.FAIL_TASK_NAME, session.getRepositoryName(), ADMIN_USER, null));
         assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(60)), "Async task didn't finish");
 
         TaskStatus status = asyncTasksService.getStatus(commandId);
