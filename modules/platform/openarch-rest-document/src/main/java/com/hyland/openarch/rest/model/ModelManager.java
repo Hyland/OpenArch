@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
@@ -33,6 +34,8 @@ import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -44,6 +47,17 @@ import jakarta.validation.constraints.NotNull;
 public class ModelManager {
 
     private static final ObjectMapper mapper = new ObjectMapper();
+
+    private final Supplier<TypeService> types;
+
+    public ModelManager() {
+        types = () -> Framework.getService(TypeService.class);
+    }
+
+    @Autowired
+    public ModelManager(ObjectProvider<TypeService> types) {
+        this.types = () -> types.getIfAvailable(() -> Framework.getService(TypeService.class));
+    }
 
     /** Maximum attempts for the atomic patch read-modify-write before surfacing the conflict. */
     private static final int MAX_PATCH_ATTEMPTS = 5;
@@ -118,7 +132,11 @@ public class ModelManager {
     }
 
     ContentModelDTO getContentModel(String repoId) {
-        return getTypeService().getSchemaManager(repoId).toContentModel();
+        return getSchemaManager(repoId).toContentModel();
+    }
+
+    SchemaManager getSchemaManager(String repoId) {
+        return getTypeService().getSchemaManager(repoId);
     }
 
     ContentModelDTO getContentModel(String repoId, @NotNull String projectId) {
@@ -155,7 +173,7 @@ public class ModelManager {
     }
 
     private TypeService getTypeService() {
-        return Framework.getService(TypeService.class);
+        return types.get();
     }
 
     /**

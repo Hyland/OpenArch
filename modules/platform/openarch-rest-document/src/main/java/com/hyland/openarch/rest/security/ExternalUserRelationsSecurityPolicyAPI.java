@@ -33,6 +33,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.security.ExternalUserRelationsSecurityPolicy;
@@ -55,6 +56,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.validation.Valid;
 
@@ -72,6 +75,22 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     public static final String STATUS_COUNT_KEY = "count";
 
     public static final String STATUS_LAST_MODIFIED_KEY = "lastModified";
+
+    private final Supplier<RepositoryManager> repositories;
+
+    private final Supplier<SecurityService> security;
+
+    public ExternalUserRelationsSecurityPolicyAPI() {
+        repositories = () -> Framework.getService(RepositoryManager.class);
+        security = () -> Framework.getService(SecurityService.class);
+    }
+
+    @Autowired
+    public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
+            ObjectProvider<SecurityService> security) {
+        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
+        this.security = () -> security.getIfAvailable(() -> Framework.getService(SecurityService.class));
+    }
 
     @GetMapping(path = "/{policyName}/externaluserrelations", consumes = ALL_VALUE)
     @ApiResponse404(description = "Repository or external user relations policy not found.")
@@ -113,13 +132,13 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     }
 
     private void checkRepoExists(String repoId) {
-        if (Framework.getService(RepositoryManager.class).getRepository(repoId) == null) {
+        if (repositories.get().getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.getStatusCode());
         }
     }
 
     private ExternalUserRelationsSecurityPolicy getPolicy(String repoId, String policyName) {
-        SecurityService securityService = Framework.getService(SecurityService.class);
+        SecurityService securityService = security.get();
         SecurityPolicyService securityPolicyService = securityService.getSecurityPolicyService(repoId);
         SecurityPolicy policy = securityPolicyService.getSecurityPolicies()
                                                      .stream()

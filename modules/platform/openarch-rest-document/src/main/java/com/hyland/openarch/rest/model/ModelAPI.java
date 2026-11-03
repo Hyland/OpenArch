@@ -55,7 +55,9 @@ import org.jspecify.annotations.NonNull;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.ecm.core.schema.TypeService.ModelWithVersion;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.rest.auth.AdministratorAccess;
@@ -123,10 +125,22 @@ public class ModelAPI {
 
     private final ModelValidator modelValidator;
 
+    private final Supplier<RepositoryManager> repositories;
+
     public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper) {
         this.modelManager = modelManager;
         this.modelValidator = modelValidator;
         this.mapper = mapper;
+        repositories = () -> Framework.getService(RepositoryManager.class);
+    }
+
+    @Autowired
+    public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper,
+            ObjectProvider<RepositoryManager> repositories) {
+        this.modelManager = modelManager;
+        this.modelValidator = modelValidator;
+        this.mapper = mapper;
+        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
     }
 
     @Target(ElementType.METHOD)
@@ -315,7 +329,7 @@ public class ModelAPI {
         checkRepoExists(repoId);
         // this endpoint reports a model it refuses as 409, see doPut
         return conflictOnValidationFailure(() -> {
-            modelValidator.validate(Framework.getService(TypeService.class).getSchemaManager(repoId), modelDTO,
+            modelValidator.validate(modelManager.getSchemaManager(repoId), modelDTO,
                     projectId);
             ContentModelDTO current = modelManager.getContentModel(repoId);
             ContentModelDTO consolidated = modelManager.createConsolidatedContentModel(current, modelDTO, projectId);
@@ -410,7 +424,7 @@ public class ModelAPI {
     // ------------------------------------------------------------------------
 
     private void checkRepoExists(String repoId) {
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = repositories.get();
         if (repositoryManager.getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.value());
         }
