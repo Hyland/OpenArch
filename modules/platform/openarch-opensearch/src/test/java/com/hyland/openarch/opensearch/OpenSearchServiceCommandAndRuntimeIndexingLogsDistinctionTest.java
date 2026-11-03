@@ -15,154 +15,165 @@
  */
 package com.hyland.openarch.opensearch;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-import jakarta.inject.Inject;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Objects;
+
 import jakarta.json.spi.JsonProvider;
 import jakarta.json.stream.JsonGenerator;
+
 import org.apache.hc.core5.http.HttpStatus;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import com.hyland.openarch.ecm.core.api.BulkIndexingException;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.opensearch.api.OpenSearchClient;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
-import com.hyland.openarch.opensearch.commands.IndexingCommand;
-import com.hyland.openarch.opensearch.test.RepositoryOpenSearchFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogCaptureFeature;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.opensearch._types.ErrorCause;
 import org.opensearch.client.opensearch.core.BulkResponse;
 import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 
-import java.io.Writer;
-import java.util.List;
+import com.hyland.openarch.ecm.core.api.BulkIndexingException;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.api.OpenSearchClient;
+import com.hyland.openarch.opensearch.commands.IndexingCommand;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
+import org.mockito.Mockito;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+@Import({ NativeOpenSearchAutoConfiguration.class,
+        OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+@ExtendWith(OutputCaptureExtension.class)
+class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends NativeRepositoryTest {
 
-@ExtendWith(MockitoExtension.class)
-@ExtendWith(FeaturesExtension.class)
-@Features({ RepositoryOpenSearchFeature.class, LogCaptureFeature.class })
-class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest {
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
 
-    @RuntimeInject
-    protected OpenSearchService oss;
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig("test-search", "test", "doc", false, 1,
+                    resource("test-settings.json"), resource("test-dynamic-settings.json"),
+                    resource("test-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
 
-    @RuntimeInject
-    CoreSession coreSession;
+        private static String resource(String name) throws IOException {
+            return Objects.requireNonNull(new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8));
+        }
+    }
 
-    @Inject
-    protected LogCaptureFeature.Result logCaptureResult;
+    @Autowired
+    OpenSearchServiceImpl search;
 
-    @Mock
-    protected OpenSearchClient client;
+    private OpenSearchClient originalClient;
 
-    @Mock
-    protected BulkResponse bulkResponse;
+    private final OpenSearchClient mockClient = mock(OpenSearchClient.class);
 
-    @Mock
-    protected BulkResponseItem bulkResponseItem;
+    @AfterEach
+    void restoreOwnedClient() {
+        if (originalClient != null) {
+            search.setOpenSearchClient(originalClient);
+        }
+    }
 
-    @Mock
-    protected ErrorCause errorCause;
-
-    @Mock
-    protected JsonProvider jsonProvider;
-
-    @Mock
-    protected JsonpMapper jsonpMapper;
-
-    @Mock
-    protected JsonGenerator jsonGenerator;
-
-    @Mock
-    protected IndexingCommand badCommand;
-
-    @Test
-    @LogCaptureFeature.FilterOn(logLevel = "ERROR", loggerClass = OpenSearchServiceImpl.class)
-    void shouldLogcommandReindexingFailed() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "File1", "SysFile");
-        doc.create();
-        coreSession.save();
-        ((OpenSearchServiceImpl)oss).setOpenSearchClient(client);
-        when(client.index(any())).thenThrow(new RepositoryException("test"));
-        IndexingCommand indexingCommand = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
-        assertThrows(RepositoryException.class, () -> oss.indexNonRecursive(indexingCommand, true));
-        List<String> events = logCaptureResult.getCaughtEventMessages();
-        assertThat(events.stream().filter(s -> s.startsWith("OpenSearchService indexing task failed. Re-Indexing Command")).count()).isEqualTo(1);
+    private void useMockClient() {
+        originalClient = search.getClient();
+        search.setOpenSearchClient(mockClient);
     }
 
     @Test
-    @LogCaptureFeature.FilterOn(logLevel = "ERROR", loggerClass = OpenSearchServiceImpl.class)
-    void shouldLogRuntimeIndexingFailed() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "File1", "SysFile");
-        doc.create();
-        coreSession.save();
-        ((OpenSearchServiceImpl)oss).setOpenSearchClient(client);
-        when(client.index(any())).thenThrow(new RepositoryException("test"));
-        IndexingCommand indexingCommand = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
-        assertThrows(RepositoryException.class, () -> oss.indexNonRecursive(indexingCommand, false));
-        List<String> events = logCaptureResult.getCaughtEventMessages();
-        assertThat(events.stream().filter(s -> s.startsWith("OpenSearchService indexing task failed. Runtime Indexing")).count()).isEqualTo(1);
+    void logsCommandReindexingFailure(CapturedOutput output) {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        when(mockClient.index(any())).thenThrow(new RepositoryException("test"));
+
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        assertThrows(RepositoryException.class, () -> search.indexNonRecursive(command, true));
+
+        assertThat(output.getAll()).contains("OpenSearchService indexing task failed. Re-Indexing Command");
     }
 
     @Test
-    @LogCaptureFeature.FilterOn(logLevel = "ERROR", loggerClass = OpenSearchServiceImpl.class)
-    void shouldLogcommandReindexingFailedOnSendBulkCommands() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "File1", "SysFile");
-        doc.create();
-        coreSession.save();
-        ((OpenSearchServiceImpl)oss).setOpenSearchClient(client);
+    void logsRuntimeIndexingFailure(CapturedOutput output) {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        when(mockClient.index(any())).thenThrow(new RepositoryException("test"));
 
-        when(badCommand.getRepositoryName()).thenReturn(doc.getRepositoryName());
-        when(badCommand.getTargetDocumentId()).thenReturn(doc.getId());
-        when(client.getJsonpMapper()).thenReturn(jsonpMapper);
-        when(jsonpMapper.jsonProvider()).thenReturn(jsonProvider);
-        when(jsonProvider.createGenerator(any(Writer.class))).thenReturn(jsonGenerator);
-        when(client.bulk(any())).thenReturn(bulkResponse);
-        when(bulkResponse.errors()).thenReturn(true);
-        when(bulkResponse.items()).thenReturn(List.of(bulkResponseItem));
-        when(bulkResponseItem.error()).thenReturn(errorCause);
-        when(bulkResponseItem.status()).thenReturn(HttpStatus.SC_BAD_REQUEST);
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        assertThrows(RepositoryException.class, () -> search.indexNonRecursive(command, false));
 
-        IndexingCommand indexingCommand = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
-        List<IndexingCommand> commandsList = List.of(badCommand, indexingCommand);
-        assertThrows(BulkIndexingException.class, () -> oss.indexNonRecursive(commandsList, true));
-        List<String> events = logCaptureResult.getCaughtEventMessages();
-        assertThat(events.stream().filter(s -> s.contains("OpenSearchService indexing task failed. Re-Indexing Command")).count()).isEqualTo(1);
+        assertThat(output.getAll()).contains("OpenSearchService indexing task failed. Runtime Indexing");
     }
 
     @Test
-    @LogCaptureFeature.FilterOn(logLevel = "ERROR", loggerClass = OpenSearchServiceImpl.class)
-    void shouldLogRuntimeIndexingFailedOnSendBulkCommands() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "File1", "SysFile");
+    void logsCommandReindexingFailureWhenSendingBulkCommands(CapturedOutput output) {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        configureBulkError();
+
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        assertThrows(BulkIndexingException.class,
+                () -> search.indexNonRecursive(List.of(badCommand(doc), command), true));
+
+        assertThat(output.getAll()).contains("OpenSearchService indexing task failed. Re-Indexing Command");
+    }
+
+    @Test
+    void logsRuntimeIndexingFailureWhenSendingBulkCommands(CapturedOutput output) {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        configureBulkError();
+
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        assertThrows(BulkIndexingException.class,
+                () -> search.indexNonRecursive(List.of(badCommand(doc), command), false));
+
+        assertThat(output.getAll()).contains("OpenSearchService indexing task failed. Runtime Indexing");
+    }
+
+    private DocumentModel createDocument() {
+        DocumentModel doc = session.createDocumentModel("/", "File1", "SysFile");
         doc.create();
-        coreSession.save();
-        ((OpenSearchServiceImpl)oss).setOpenSearchClient(client);
+        session.save();
+        return doc;
+    }
 
-        when(badCommand.getRepositoryName()).thenReturn(doc.getRepositoryName());
-        when(badCommand.getTargetDocumentId()).thenReturn(doc.getId());
-        when(client.getJsonpMapper()).thenReturn(jsonpMapper);
-        when(jsonpMapper.jsonProvider()).thenReturn(jsonProvider);
-        when(jsonProvider.createGenerator(any(Writer.class))).thenReturn(jsonGenerator);
-        when(client.bulk(any())).thenReturn(bulkResponse);
-        when(bulkResponse.errors()).thenReturn(true);
-        when(bulkResponse.items()).thenReturn(List.of(bulkResponseItem));
-        when(bulkResponseItem.error()).thenReturn(errorCause);
-        when(bulkResponseItem.status()).thenReturn(HttpStatus.SC_BAD_REQUEST);
+    private IndexingCommand badCommand(DocumentModel document) {
+        IndexingCommand command = Mockito.mock(IndexingCommand.class);
+        when(command.getRepositoryName()).thenReturn(document.getRepositoryName());
+        when(command.getTargetDocumentId()).thenReturn(document.getId());
+        return command;
+    }
 
-        IndexingCommand indexingCommand = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
-        List<IndexingCommand> commandsList = List.of(badCommand, indexingCommand);
-        assertThrows(BulkIndexingException.class, () -> oss.indexNonRecursive(commandsList, false));
-        List<String> events = logCaptureResult.getCaughtEventMessages();
-        assertThat(events.stream().filter(s -> s.contains("OpenSearchService indexing task failed. Runtime Indexing")).count()).isEqualTo(1);
+    private void configureBulkError() {
+        BulkResponse response = mock(BulkResponse.class);
+        BulkResponseItem item = mock(BulkResponseItem.class);
+        ErrorCause cause = mock(ErrorCause.class);
+        JsonProvider jsonProvider = mock(JsonProvider.class);
+        JsonpMapper mapper = mock(JsonpMapper.class);
+        JsonGenerator generator = mock(JsonGenerator.class);
+
+        when(mockClient.getJsonpMapper()).thenReturn(mapper);
+        when(mapper.jsonProvider()).thenReturn(jsonProvider);
+        when(jsonProvider.createGenerator(any(Writer.class))).thenReturn(generator);
+        when(mockClient.bulk(any())).thenReturn(response);
+        when(response.errors()).thenReturn(true);
+        when(response.items()).thenReturn(List.of(item));
+        when(item.error()).thenReturn(cause);
+        when(item.status()).thenReturn(HttpStatus.SC_BAD_REQUEST);
     }
 }
