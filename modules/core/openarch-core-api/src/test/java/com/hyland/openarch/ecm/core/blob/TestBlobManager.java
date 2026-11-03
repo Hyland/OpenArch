@@ -20,51 +20,74 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Map;
 
-import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.TestMethodOrder;
-import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
-import org.junit.jupiter.api.TestInstance.Lifecycle;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
-@TestInstance(Lifecycle.PER_CLASS)
-@TestMethodOrder(OrderAnnotation.class)
-@ExtendWith(FeaturesExtension.class)
-@Features(BlobManagerFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/dummy-blob-provider.xml")
 public class TestBlobManager {
 
     private static final String DUMMY = "dummy";
 
-    @Inject
+    @TempDir
+    Path directory;
+
+    private AnnotationConfigApplicationContext context;
+
     protected BlobService blobService;
 
+    @BeforeEach
+    void startProviders() {
+        context = new AnnotationConfigApplicationContext();
+        context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class);
+        context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
+                () -> context.getBean(BlobService.class), (provider, key) -> {
+                    throw new AssertionError("Unexpected asynchronous digest");
+                }, context.getBean(KeyValueService.class), directory));
+        for (String name : new String[] { "default", "otherdefault", DUMMY, "fromdoc", "fromdoc2" }) {
+            Map<String, String> properties = switch (name) {
+                case "default" -> Map.of("kind", "main");
+                case "otherdefault" -> Map.of("kind", "other");
+                default -> Map.of();
+            };
+            context.registerBean(name + "Definition", BlobProviderConfiguration.class,
+                    () -> new BlobProviderConfiguration(name, DummyBlobProvider::new, properties));
+        }
+        context.registerBean("memoryDefinition", BlobProviderConfiguration.class,
+                () -> new BlobProviderConfiguration("memwithbyterange",
+                        () -> new InMemoryBlobProvider(context.getBean(BlobStoreServices.class)),
+                        Map.of("allowByteRange", "true")));
+        context.refresh();
+        blobService = context.getBean(BlobService.class);
+    }
+
+    @AfterEach
+    void stopProviders() {
+        context.close();
+    }
+
     @Test
-    @Order(1)
     public void testDummyRegistration() throws Exception {
         BlobProvider dummyBlobProvider = blobService.getBlobProvider(DUMMY);
         assertNotNull(dummyBlobProvider);
     }
 
     @Test
-    @Order(2)
     public void testGetBlobProviders() throws Exception {
         Map<String, BlobProvider> providers = blobService.getBlobProviders();
         assertEquals(6, providers.size());
     }
 
     @Test
-    @Order(3)
     public void testDefaultAndNamespace() throws Exception {
         BlobProvider def = blobService.getBlobProvider("default");
         BlobProvider other1 = blobService.getBlobProviderWithNamespace("providerNotRegisteredInXML", "default");

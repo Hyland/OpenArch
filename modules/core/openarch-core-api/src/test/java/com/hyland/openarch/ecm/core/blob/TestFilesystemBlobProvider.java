@@ -22,34 +22,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Collections;
-
-import jakarta.inject.Inject;
+import java.util.Map;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogCaptureFeature;
-import com.hyland.openarch.runtime.test.runner.LogFeature;
+import org.junit.jupiter.api.io.TempDir;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ BlobManagerFeature.class, LogFeature.class, LogCaptureFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-fs-blobprovider.xml")
 public class TestFilesystemBlobProvider {
 
     private static final String CONTENT = "hello";
@@ -58,8 +45,10 @@ public class TestFilesystemBlobProvider {
 
     private static final String PROVIDER_ID = "testfs";
 
-    @Inject
-    protected BlobService blobService;
+    @TempDir
+    Path directory;
+
+    protected FilesystemBlobProvider blobProvider;
 
     protected Path tmpFile;
 
@@ -67,34 +56,33 @@ public class TestFilesystemBlobProvider {
 
     @BeforeEach
     public void setUp() throws IOException {
-        tmpFile = Framework.createTempFilePath("tmp", ".txt");
-        try (OutputStream out = Files.newOutputStream(tmpFile)) {
-            InputStream in = new ByteArrayInputStream(CONTENT.getBytes());
-            in.transferTo(out);
-        }
+        tmpFile = Files.writeString(directory.resolve("document.txt"), CONTENT);
         tmpFilePath = tmpFile.toString();
+        blobProvider = new FilesystemBlobProvider(directory.getRoot());
+        blobProvider.initialize(PROVIDER_ID, Map.of());
     }
 
     @AfterEach
     public void tearDown() throws IOException {
-        if (tmpFile != null && Files.exists(tmpFile)) {
-            Files.delete(tmpFile);
-        }
+        blobProvider.close();
     }
 
     @Test
     public void testSupportsUserUpdate() throws Exception {
-        BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
         assertFalse(blobProvider.supportsUserUpdate());
         assertFalse(blobProvider.supportsSync());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-fs-blobprovider-override.xml")
     public void testSupportsUserUpdateOverride() throws Exception {
-        BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
-        assertTrue(blobProvider.supportsUserUpdate());
-        assertTrue(blobProvider.supportsSync());
+        var provider = new FilesystemBlobProvider(directory.getRoot());
+        provider.initialize(PROVIDER_ID, Map.of("preventUserUpdate", "false"));
+        try {
+            assertTrue(provider.supportsUserUpdate());
+            assertTrue(provider.supportsSync());
+        } finally {
+            provider.close();
+        }
     }
 
     @Test
@@ -103,7 +91,6 @@ public class TestFilesystemBlobProvider {
 
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey(key);
-        BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
         ManagedBlob blob = (ManagedBlob) blobProvider.readBlob(blobInfo);
         assertNotNull(blob);
         assertEquals(key, blob.getKey());
@@ -114,7 +101,7 @@ public class TestFilesystemBlobProvider {
         // same with explicit blob
         blobInfo.setKey(tmpFilePath);
         blobInfo.setMimeType("text/plain");
-        blob = ((FilesystemBlobProvider) blobProvider).createBlob(blobInfo);
+        blob = blobProvider.createBlob(blobInfo);
         assertEquals(key, blob.getKey());
         assertEquals(tmpFile.getFileName().toString(), blob.getFilename());
         assertEquals("text/plain", blob.getMimeType());
@@ -133,7 +120,6 @@ public class TestFilesystemBlobProvider {
 
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey(key);
-        BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
         ManagedBlob blob = (ManagedBlob) blobProvider.readBlob(blobInfo);
         try (InputStream in = blob.getStream()) {
             fail("Should have raised NoSuchFileException");
@@ -145,25 +131,21 @@ public class TestFilesystemBlobProvider {
     @Test
     public void testRoot() throws IOException {
         String PROVIDER_ID2 = "testfs2";
-        BlobProviderDescriptor descr = new BlobProviderDescriptor();
-        descr.klass = FilesystemBlobProvider.class;
-        descr.name = PROVIDER_ID2;
-        descr.properties = Collections.singletonMap(FilesystemBlobProvider.ROOT_PROP, tmpFile.getParent().toString());
-        ((BlobServiceImpl) blobService).registerBlobProvider(descr);
+        var provider = new FilesystemBlobProvider(directory);
+        provider.initialize(PROVIDER_ID2, Map.of());
         try {
             // use relative path under root
             String key = PROVIDER_ID2 + ":" + tmpFile.getFileName().toString();
             BlobInfo blobInfo = new BlobInfo();
             blobInfo.setKey(key);
-            BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
-            ManagedBlob blob = (ManagedBlob) blobProvider.readBlob(blobInfo);
+            ManagedBlob blob = (ManagedBlob) provider.readBlob(blobInfo);
             assertNotNull(blob);
             assertEquals(key, blob.getKey());
             try (InputStream in = blob.getStream()) {
                 assertEquals(CONTENT, IOUtils.toString(in, UTF_8));
             }
         } finally {
-            ((BlobServiceImpl) blobService).unregisterBlobProvider(descr);
+            provider.close();
         }
     }
 
@@ -172,17 +154,13 @@ public class TestFilesystemBlobProvider {
         String illegalPath = "../foo";
 
         String PROVIDER_ID2 = "testfs2";
-        BlobProviderDescriptor descr = new BlobProviderDescriptor();
-        descr.klass = FilesystemBlobProvider.class;
-        descr.name = PROVIDER_ID2;
-        descr.properties = Collections.singletonMap(FilesystemBlobProvider.ROOT_PROP, tmpFile.getParent().toString());
-        ((BlobServiceImpl) blobService).registerBlobProvider(descr);
+        var provider = new FilesystemBlobProvider(directory);
+        provider.initialize(PROVIDER_ID2, Map.of());
         try {
             String key = PROVIDER_ID2 + ":" + illegalPath;
             BlobInfo blobInfo = new BlobInfo();
             blobInfo.setKey(key);
-            BlobProvider blobProvider = blobService.getBlobProvider(PROVIDER_ID);
-            ManagedBlob blob = (ManagedBlob) blobProvider.readBlob(blobInfo);
+            ManagedBlob blob = (ManagedBlob) provider.readBlob(blobInfo);
             assertNotNull(blob);
             assertEquals(key, blob.getKey());
             try (InputStream in = blob.getStream()) {
@@ -192,7 +170,7 @@ public class TestFilesystemBlobProvider {
                 assertEquals("Illegal path: ../foo", e.getMessage());
             }
         } finally {
-            ((BlobServiceImpl) blobService).unregisterBlobProvider(descr);
+            provider.close();
         }
     }
 

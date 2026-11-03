@@ -44,25 +44,18 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.kv.KeyValueService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 
 /**
  * Tests the cluster-wide coordination of blob garbage collection: two nodes are simulated by two garbage collectors
  * sharing a single key/value store.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.kv")
 public class TestBlobGarbageCollectorCluster {
 
     protected static final String KEY1 = "key1";
@@ -71,6 +64,14 @@ public class TestBlobGarbageCollectorCluster {
 
     /** Shared by the simulated nodes, standing in for the key/value store of a real cluster. */
     protected KeyValueStore sharedStore;
+
+    private DefaultKeyValueService keyValues;
+
+    private Duration previousActiveCache;
+
+    private Duration previousDeletionWait;
+
+    private Duration previousMarkTTL;
 
     /**
      * A garbage collector for an in-memory set of blobs, standing in for a node of a cluster.
@@ -106,7 +107,7 @@ public class TestBlobGarbageCollectorCluster {
 
         @Override
         protected KeyValueStore getKVStore() {
-            // simulated nodes share a runtime-provided store; some tests replace it with a failing mock
+            // Some tests replace the shared store with a failing mock.
             return sharedStore;
         }
 
@@ -141,17 +142,26 @@ public class TestBlobGarbageCollectorCluster {
 
     @BeforeEach
     public void setUp() {
-        sharedStore = Framework.getService(KeyValueService.class)
-                               .getKeyValueStore(AbstractBlobGarbageCollector.GC_KV_STORE_NAME_PREFIX + UUID.randomUUID());
+        keyValues = new DefaultKeyValueService(
+                List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+        sharedStore = keyValues.getKeyValueStore(
+                AbstractBlobGarbageCollector.GC_KV_STORE_NAME_PREFIX + UUID.randomUUID());
+        previousActiveCache = AbstractBlobGarbageCollector.GC_ACTIVE_CACHE;
+        previousDeletionWait = AbstractBlobGarbageCollector.GC_DELETION_WAIT;
+        previousMarkTTL = AbstractBlobGarbageCollector.GC_MARK_TTL;
         // don't slow down the tests; correctness doesn't depend on the value
         AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = Duration.ZERO;
     }
 
     @AfterEach
     public void tearDown() {
-        AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = Duration.ofSeconds(5);
-        AbstractBlobGarbageCollector.GC_DELETION_WAIT = Duration.ofSeconds(30);
-        AbstractBlobGarbageCollector.GC_MARK_TTL = Duration.ofDays(1);
+        try {
+            keyValues.close();
+        } finally {
+            AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = previousActiveCache;
+            AbstractBlobGarbageCollector.GC_DELETION_WAIT = previousDeletionWait;
+            AbstractBlobGarbageCollector.GC_MARK_TTL = previousMarkTTL;
+        }
     }
 
     protected Node newNode(String... blobs) {
