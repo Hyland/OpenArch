@@ -19,16 +19,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Field;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import com.hyland.openarch.ecm.core.blob.GCAlreadyStartedException;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 
 /**
@@ -37,26 +38,25 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
  */
 public class TestTransientStorageGCTaskProcessor {
 
-    @Mock
     private TransientStoreProvider mockStoreProvider1;
 
-    @Mock
     private TransientStoreProvider mockStoreProvider2;
 
     private TransientStorageComponent component;
 
     @BeforeEach
-    void setUp() throws Exception {
-        MockitoAnnotations.openMocks(this);
-        component = new TransientStorageComponent();
+    void setUp() {
+        mockStoreProvider1 = mock(TransientStoreProvider.class);
+        mockStoreProvider2 = mock(TransientStoreProvider.class);
+        component = new TransientStorageComponent(List.of(
+                new TransientStoreConfiguration(new TransientStoreConfig("default"), () -> mockStoreProvider1),
+                new TransientStoreConfiguration(new TransientStoreConfig("store2"), () -> mockStoreProvider2)));
+        component.start();
+    }
 
-        // Inject mock store providers using reflection
-        Field storesField = TransientStorageComponent.class.getDeclaredField("stores");
-        storesField.setAccessible(true);
-        ConcurrentHashMap<String, TransientStoreProvider> stores = new ConcurrentHashMap<>();
-        stores.put("store1", mockStoreProvider1);
-        stores.put("store2", mockStoreProvider2);
-        storesField.set(component, stores);
+    @AfterEach
+    void stopStores() {
+        component.close();
     }
 
     @Test

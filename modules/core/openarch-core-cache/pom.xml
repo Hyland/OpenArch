@@ -82,12 +82,6 @@
 
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-async-tasks</artifactId>
-      <scope>test</scope>
-      <type>test-jar</type>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-test</artifactId>
       <scope>test</scope>
     </dependency>

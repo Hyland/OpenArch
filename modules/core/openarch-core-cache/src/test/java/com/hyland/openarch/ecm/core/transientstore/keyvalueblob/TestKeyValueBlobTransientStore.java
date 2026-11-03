@@ -56,15 +56,15 @@ import java.util.stream.Stream;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.mutable.MutableObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
@@ -76,27 +76,28 @@ import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExce
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import jakarta.inject.Inject;
 
 /**
  * @since 9.3
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(KeyValueBlobTransientStoreFeature.class)
 public class TestKeyValueBlobTransientStore {
 
     private long previousWriteTTL;
+
+    @TempDir
+    Path directory;
+
+    private AnnotationConfigApplicationContext context;
+
+    private KeyValueService keyValueService;
 
     protected static final String NAME = "testkvb";
 
     protected static final String NAME2 = "testkvb2";
 
-    @Inject
     protected TransientStoreService tss;
 
     protected TransientStoreProvider tsp;
@@ -107,6 +108,12 @@ public class TestKeyValueBlobTransientStore {
     public void setUp() {
         previousWriteTTL = AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS;
         AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = 0;
+        context = new AnnotationConfigApplicationContext();
+        context.registerBean(Path.class, () -> directory);
+        context.register(KeyValueBlobTransientStoreFeature.class);
+        context.refresh();
+        tss = context.getBean(TransientStoreService.class);
+        keyValueService = context.getBean(KeyValueService.class);
         setUp(NAME);
     }
 
@@ -117,8 +124,17 @@ public class TestKeyValueBlobTransientStore {
 
     @AfterEach
     public void tearDown() {
-        AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = previousWriteTTL;
-        tsp.removeAll();
+        try {
+            if (tss != null) {
+                ((TransientStorageComponent) tss).cleanUpStores();
+            }
+        } finally {
+            try {
+                context.close();
+            } finally {
+                AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = previousWriteTTL;
+            }
+        }
     }
 
     protected void createBlob(String key, String content) {
@@ -393,26 +409,18 @@ public class TestKeyValueBlobTransientStore {
                 ts.remove(key);
             }
         };
-        MutableObject<RuntimeException> exc = new MutableObject<>();
         Runnable getter = () -> {
             synchronizer.run();
             for (int i = 0; i < COUNT; i++ ) {
                 ts.putParameter(key, param, value);
-                try {
-                    ts.getParameters(key);
-                } catch (NullPointerException e) {
-                    exc.setValue(e);
-                }
+                ts.getParameters(key);
             }
         };
-        Thread t1 = new Thread(remover);
-        Thread t2 = new Thread(getter);
-        t1.start();
-        t2.start();
-        t1.join();
-        t2.join();
-        if (exc.getValue() != null) {
-            throw exc.getValue();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var removal = executor.submit(remover);
+            var reads = executor.submit(getter);
+            removal.get(30, TimeUnit.SECONDS);
+            reads.get(30, TimeUnit.SECONDS);
         }
     }
 
@@ -437,46 +445,25 @@ public class TestKeyValueBlobTransientStore {
         put.run();
         get.run();
 
-        // define threads to run things concurrently in a loop
-        Runnable putLoop = () -> {
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var writes = executor.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                for (int i = 0; i < 1_000; i++) {
                     put.run();
-                } catch (RuntimeException e) {
-                    if (!(e.getCause() instanceof InterruptedException)) {
-                        throw e;
-                    }
                 }
-            }
-        };
-        Thread putThread = new Thread(putLoop, "putLoop");
-        MutableObject<AssertionError> exc = new MutableObject<>();
-        Runnable getLoop = () -> {
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
+                return null;
+            });
+            var reads = executor.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                for (int i = 0; i < 1_000; i++) {
                     get.run();
-                } catch (AssertionError e) {
-                    exc.setValue(e);
-                    putThread.interrupt();
-                    throw e;
                 }
-            }
-        };
-        Thread getThread = new Thread(getLoop, "getLoop");
-
-        // start things concurrently
-        putThread.start();
-        getThread.start();
-        Thread.sleep(1000); // keep threads looping for 1s
-        putThread.interrupt();
-        getThread.interrupt();
-        putThread.join();
-        getThread.join();
-        if (exc.getValue() != null) {
-            throw exc.getValue();
+                return null;
+            });
+            writes.get(30, TimeUnit.SECONDS);
+            reads.get(30, TimeUnit.SECONDS);
         }
-        // explicit assertion: no AssertionError was thrown on the getBlob thread
-        assertThat(exc.getValue()).as("getBlob must not fail under concurrent putBlob").isNull();
     }
 
     /**
@@ -487,7 +474,7 @@ public class TestKeyValueBlobTransientStore {
      * to {@code TRANSIENT_ID_PREFIX + "_" + name}).
      */
     protected KeyValueStore getRawKeyValueStore() {
-        return Framework.getService(KeyValueService.class).getKeyValueStore("transient_" + NAME);
+        return keyValueService.getKeyValueStore("transient_" + NAME);
     }
 
     /**
@@ -674,21 +661,9 @@ public class TestKeyValueBlobTransientStore {
     }
 
     static Stream<Arguments> isToDeleteEmptyCases() {
-        AbstractBlobGarbageCollector emptyToDelete = new AbstractBlobGarbageCollector() {
-            @Override public String getStorageAddress() { return "empty-toDelete"; }
-            @Override protected String getId() { return "empty-toDelete"; }
-            @Override public void computeToDelete() { /* nothing */ }
-            @Override public long removeUnmarkedBlob(String key, boolean delete) { return -1; }
-        };
-        AbstractBlobGarbageCollector nonEmptyToDelete = new AbstractBlobGarbageCollector() {
-            @Override public String getStorageAddress() { return "non-empty-toDelete"; }
-            @Override protected String getId() { return "non-empty-toDelete"; }
-            @Override public void computeToDelete() { toDelete.add("key"); }
-            @Override public long removeUnmarkedBlob(String key, boolean delete) { return -1; }
-        };
         return Stream.of(
-                Arguments.of(emptyToDelete, true,  "empty toDelete → true (mark scan can be skipped)"),
-                Arguments.of(nonEmptyToDelete, false, "non-empty toDelete → false (mark scan required)")
+                Arguments.of(true, "empty toDelete → true (mark scan can be skipped)"),
+                Arguments.of(false, "non-empty toDelete → false (mark scan required)")
         );
     }
 
@@ -698,19 +673,44 @@ public class TestKeyValueBlobTransientStore {
      * when it is non-empty, and {@code false} for old-style GCs that use {@code marked} instead
      * of {@code toDelete} (conservative: cannot skip the mark phase).
      */
-    @ParameterizedTest(name = "{2}")
+    @ParameterizedTest(name = "{1}")
     @MethodSource("isToDeleteEmptyCases")
     public void verifyIsToDeleteEmptyReflectsBlobStoreContents(
-            AbstractBlobGarbageCollector garbageCollector, boolean expectedResult, String description) {
-        // given the GC supplied by the test case
+            boolean expectedResult, String description) {
+        AbstractBlobGarbageCollector garbageCollector = new AbstractBlobGarbageCollector() {
+            @Override
+            public String getStorageAddress() {
+                return "candidate-test";
+            }
 
-        // when GC is started and isToDeleteEmpty is queried
+            @Override
+            protected String getId() {
+                return "candidate-test";
+            }
+
+            @Override
+            protected KeyValueStore getKVStore() {
+                return keyValueService.getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId());
+            }
+
+            @Override
+            public void computeToDelete() {
+                if (!expectedResult) {
+                    toDelete.add("key");
+                }
+            }
+
+            @Override
+            public long removeUnmarkedBlob(String key, boolean delete) {
+                return -1;
+            }
+        };
         garbageCollector.start(false);
-        boolean actualResult = garbageCollector.isToDeleteEmpty();
-        garbageCollector.stop(false);
-
-        // then the result matches the expected value for this scenario
-        assertThat(actualResult).as(description).isEqualTo(expectedResult);
+        try {
+            assertThat(garbageCollector.isToDeleteEmpty()).as(description).isEqualTo(expectedResult);
+        } finally {
+            garbageCollector.stop(false);
+        }
     }
 
     /**
@@ -748,8 +748,7 @@ public class TestKeyValueBlobTransientStore {
     @Test
     public void verifyDoGCRunsMarkScanWhenAbstractGCHasNonEmptyToDelete() {
         // given an InMemoryBlobProvider-backed transient store with a blob entry
-        TransientStoreService transientStoreService = Framework.getService(TransientStoreService.class);
-        KeyValueBlobTransientStore transientStore = (KeyValueBlobTransientStore) transientStoreService.getStore("inmemstore");
+        KeyValueBlobTransientStore transientStore = (KeyValueBlobTransientStore) tss.getStore("inmemstore");
         transientStore.putBlob("gcMarkEntry", new StringBlob("data"));
         assertThat(transientStore.getStorageSize()).isGreaterThan(0);
 
@@ -775,8 +774,7 @@ public class TestKeyValueBlobTransientStore {
     @Test
     public void verifyDoGCFastExitWhenAbstractGCHasEmptyToDelete() {
         // given an InMemoryBlobProvider-backed transient store with a blob entry that is then removed
-        TransientStoreService transientStoreService = Framework.getService(TransientStoreService.class);
-        KeyValueBlobTransientStore transientStore = (KeyValueBlobTransientStore) transientStoreService.getStore("inmemstore");
+        KeyValueBlobTransientStore transientStore = (KeyValueBlobTransientStore) tss.getStore("inmemstore");
         transientStore.putBlob("gcFastExitEntry", new StringBlob("data"));
         transientStore.remove("gcFastExitEntry");
         transientStore.doGC(); // first GC: clears the blob from the InMemory store, toDelete now empty

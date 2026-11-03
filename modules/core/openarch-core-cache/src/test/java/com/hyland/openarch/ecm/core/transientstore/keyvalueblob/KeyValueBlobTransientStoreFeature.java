@@ -15,20 +15,63 @@
  */
 package com.hyland.openarch.ecm.core.transientstore.keyvalueblob;
 
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.RunnerFeature;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import java.nio.file.Path;
+import java.util.Map;
 
-/**
- * @since 9.3
- */
-@Features({ RuntimeFeature.class, BasicClusterFeature.class })
-@Deploy("com.hyland.openarch.runtime.kv")
-@Deploy("com.hyland.openarch.ecm.core.cache")
-@Deploy("com.hyland.openarch.ecm.core.api")
-@Deploy("com.hyland.openarch.ecm.core.cache.test:OSGI-INF/test-kvbts-config.xml")
-public class KeyValueBlobTransientStoreFeature implements RunnerFeature {
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
+import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
+import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
+
+@Configuration(proxyBeanMethods = false)
+@Import({ KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class, TransientStoreAutoConfiguration.class })
+public class KeyValueBlobTransientStoreFeature {
+
+    @Bean
+    BlobStoreServices blobStoreServices(ObjectProvider<BlobService> blobs, KeyValueService keys, Path directory) {
+        return new BlobStoreServices(blobs::getObject, (provider, key) -> {
+            throw new AssertionError("Unexpected asynchronous digest");
+        }, keys, directory);
+    }
+
+    @Bean
+    BlobProviderConfiguration defaultBlobProvider(BlobStoreServices services, Path directory) {
+        return new BlobProviderConfiguration("default", () -> new LocalBlobProvider(services, directory), Map.of());
+    }
+
+    @Bean
+    BlobProviderConfiguration transientBlobProvider(BlobStoreServices services, Path directory) {
+        return new BlobProviderConfiguration("mytransient", () -> new LocalBlobProvider(services, directory),
+                Map.of("path", "mytransientbinaries"));
+    }
+
+    @Bean
+    BlobProviderConfiguration memoryBlobProvider(BlobStoreServices services) {
+        return new BlobProviderConfiguration("inmemtransient", () -> new InMemoryBlobProvider(services),
+                Map.of("transient", "true"));
+    }
+
+    @Bean
+    TransientStoreConfiguration defaultStore(KeyValueService keys, BlobService blobs) {
+        return new TransientStoreConfiguration(new TransientStoreConfig("default", null, 1, 1, null, null,
+                Map.of("defaultBlobProvider", "mytransient")), () -> new KeyValueBlobTransientStore(keys, blobs));
+    }
+
+    @Bean
+    TransientStoreConfiguration memoryStore() {
+        return new TransientStoreConfiguration(new TransientStoreConfig("inmemstore", null, null, null, null, null,
+                Map.of("blobProvider", "inmemtransient")));
+    }
 }

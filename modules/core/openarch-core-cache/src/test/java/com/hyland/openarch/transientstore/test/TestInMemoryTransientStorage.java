@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,33 +36,72 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
-import com.hyland.openarch.common.Environment;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.AbstractTransientStore;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
+import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
 import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExceeded;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({TransientStoreFeature.class, AsyncTasksFeature.class, InMemoryTransientStoreFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.event")
-@Deploy("com.hyland.openarch.ecm.core.cache.test:test-in-memory-transientstore-contrib.xml")
 public class TestInMemoryTransientStorage {
+
+    @TempDir
+    Path directory;
+
+    private AnnotationConfigApplicationContext context;
+
+    private TransientStoreService tss;
+
+    @BeforeEach
+    void startStores() {
+        context = new AnnotationConfigApplicationContext();
+        context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class,
+                TransientStoreAutoConfiguration.class);
+        context.registerBean("defaultStore", TransientStoreConfiguration.class,
+                () -> new TransientStoreConfiguration(new TransientStoreConfig("default"),
+                        () -> new SimpleTransientStore(directory)));
+        context.registerBean("testStore", TransientStoreConfiguration.class,
+                () -> new TransientStoreConfiguration(new TransientStoreConfig("testStore")));
+        context.registerBean("microStore", TransientStoreConfiguration.class,
+                () -> new TransientStoreConfiguration(
+                        new TransientStoreConfig("microStore", null, 0, 0, null, null, Map.of())));
+        context.registerBean("miniStore", TransientStoreConfiguration.class,
+                () -> new TransientStoreConfiguration(
+                        new TransientStoreConfig("miniStore", null, 0, 1, null, null, Map.of())));
+        context.registerBean("testPath", TransientStoreConfiguration.class,
+                () -> new TransientStoreConfiguration(new TransientStoreConfig("testPath",
+                        directory.resolve("test").toString(), null, null, null, null, Map.of())));
+        context.refresh();
+        tss = context.getBean(TransientStoreService.class);
+    }
+
+    @AfterEach
+    void stopStores() {
+        try {
+            if (tss != null) {
+                ((TransientStorageComponent) tss).cleanUpStores();
+            }
+        } finally {
+            context.close();
+        }
+    }
 
     @Test
     public void verifyServiceDeclared() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         assertNotNull(tss);
 
         TransientStore ts = tss.getStore("testStore");
@@ -88,7 +128,6 @@ public class TestInMemoryTransientStorage {
 
     @Test
     public void verifyDefaultAndFallback() {
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore def = tss.getStore("default");
         TransientStore other1 = tss.getStore("storeNotRegisteredInXML");
         TransientStore other2 = tss.getStore("otherStoreNotRegisteredInXML");
@@ -109,7 +148,6 @@ public class TestInMemoryTransientStorage {
     @Test
     public void verifyStorage() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("testStore");
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
 
@@ -177,7 +215,6 @@ public class TestInMemoryTransientStorage {
     @Test
     public void verifyNullCases() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("testStore");
 
         // Non existing entry
@@ -209,7 +246,6 @@ public class TestInMemoryTransientStorage {
 
     @Test
     public void verifyMaxSizeException() throws Exception {
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("microStore");
         assertThrows(MaximumTransientSpaceExceeded.class, () -> putEntry(ts, "A"));
     }
@@ -217,7 +253,6 @@ public class TestInMemoryTransientStorage {
     @Test
     public void verifyDeleteAfterUse() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("miniStore");
         putEntry(ts, "1");
 
@@ -241,7 +276,6 @@ public class TestInMemoryTransientStorage {
     @Test
     public void verifyDeleteOnGC() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("testStore");
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
         putEntry(ts, "X");
@@ -281,7 +315,6 @@ public class TestInMemoryTransientStorage {
     @Test
     public void verifyDeleteAfterUseGC() throws Exception {
 
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
         TransientStore ts = tss.getStore("testStore");
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
         putEntry(ts, "foobar");
@@ -324,28 +357,14 @@ public class TestInMemoryTransientStorage {
 
     @Test
     public void verifyStorePathDefault() throws Exception {
-        Framework.getProperties().setProperty("nuxeo.data.dir", Environment.getDefault().getData().getAbsolutePath());
-
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
-
-        // Verify default behavior (store cache dir is in ${nuxeo.data.dir}/transientstores/{name}
         AbstractTransientStore ts = (AbstractTransientStore) tss.getStore("microStore");
-        String sep = File.separator;
-        assertEquals(Framework.expandVars("${nuxeo.data.dir}" + sep + "transientstores" + sep + "microStore"),
-                ts.getCacheDir().getAbsolutePath());
+        assertEquals(directory.toRealPath().resolve("transientstores/microStore"), ts.getCacheDir().toPath());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:testpath-store.xml")
     public void verifyStorePathCanBeSpecified() throws Exception {
-        Framework.getProperties().setProperty("nuxeo.data.dir", Environment.getDefault().getData().getAbsolutePath());
-
-        TransientStoreService tss = Framework.getService(TransientStoreService.class);
-
-        // Verify when a path is given
         SimpleTransientStore ts = (SimpleTransientStore) tss.getStore("testPath");
-        String sep = File.separator;
-        assertEquals(Framework.expandVars("${nuxeo.data.dir}" + sep + "test"), ts.getCacheDir().getAbsolutePath());
+        assertEquals(directory.resolve("test"), ts.getCacheDir().toPath());
 
     }
 
@@ -355,7 +374,7 @@ public class TestInMemoryTransientStorage {
      */
     @Test
     public void verifyGetAndPutParametersReturnsPreviousParameters() {
-        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        TransientStore ts = tss.getStore("testStore");
         String key = "getAndPut";
 
         Map<String, Object> previous = ts.getAndPutParameters(key, Map.of("a", "1"));
@@ -373,7 +392,7 @@ public class TestInMemoryTransientStorage {
      */
     @Test
     public void verifyGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
-        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        TransientStore ts = tss.getStore("testStore");
         String key = "getAndPutConcurrent";
         int writers = 50;
         AtomicInteger sawAllOthers = new AtomicInteger();
@@ -404,7 +423,7 @@ public class TestInMemoryTransientStorage {
      */
     @Test
     public void verifyConditionalGetAndPutParametersSkipsWhenConditionFails() {
-        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        TransientStore ts = tss.getStore("testStore");
         String key = "getAndPutIf";
         ts.putParameters(key, Map.of("a", "1"));
 
@@ -424,7 +443,7 @@ public class TestInMemoryTransientStorage {
      */
     @Test
     public void verifyConditionalGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
-        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        TransientStore ts = tss.getStore("testStore");
         String key = "getAndPutIfConcurrent";
         int writers = 50;
         int limit = 10;
