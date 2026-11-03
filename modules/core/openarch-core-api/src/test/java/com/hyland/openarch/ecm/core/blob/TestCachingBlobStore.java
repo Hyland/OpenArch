@@ -18,13 +18,16 @@ package com.hyland.openarch.ecm.core.blob;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
+public class TestCachingBlobStore extends NativeBlobStoreTest {
 
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-inmemory-caching.xml")
-public class TestCachingBlobStore extends TestAbstractBlobStore {
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("test-caching", "true");
+    }
 
     @Test
     public void testDeduplicatedWriteRestoresMissingBackingBlob() throws IOException {

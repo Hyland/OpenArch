@@ -15,14 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.TransactionalConfig;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import java.util.Map;
 
-@Features(TransactionalFeature.class)
-@TransactionalConfig(autoStart = false)
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-inmemory-record-versioning.xml")
 public class TestInMemoryBlobStoreTxRecordVersioning extends TestInMemoryBlobStoreTxRecord {
 
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return "test".equals(name) ? Map.of("record", "true", "emulateVersioning", "true") : Map.of("record", "true");
+    }
 }

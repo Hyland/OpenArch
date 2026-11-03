@@ -15,9 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
+import java.util.Map;
 
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-inmemory-record.xml")
-public class TestInMemoryBlobStoreRecord extends TestAbstractBlobStore {
+public class TestInMemoryBlobStoreRecord extends NativeBlobStoreTest {
 
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("record", "true");
+    }
 }

@@ -15,14 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.TransactionalConfig;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
-
-@Features(TransactionalFeature.class)
-@TransactionalConfig(autoStart = false)
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-inmemory-tx.xml")
 public class TestInMemoryBlobStoreTxDigest extends TestInMemoryBlobStoreTxAbstract {
 
 }

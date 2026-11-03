@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CyclicBarrier;
 import java.util.stream.Stream;
@@ -35,19 +36,21 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalConfig;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(TransactionalFeature.class)
-@TransactionalConfig(autoStart = false)
-public abstract class TestLocalBlobStoreTxAbstract extends TestAbstractBlobStore {
+public abstract class TestLocalBlobStoreTxAbstract extends NativeBlobStoreTest {
+
+    @Override
+    protected BlobProvider newProvider(BlobStoreServices services) {
+        return new LocalBlobProvider(services, directory);
+    }
+
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("path", name, "transactional", "true");
+    }
 
     protected static final int JOIN_TIMEOUT = 10_000; // 10s, increase this when debugging
 

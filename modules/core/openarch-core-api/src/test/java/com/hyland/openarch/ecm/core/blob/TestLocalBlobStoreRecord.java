@@ -18,11 +18,21 @@ package com.hyland.openarch.ecm.core.blob;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.test.runner.Deploy;
+import java.util.Map;
 
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-local-record.xml")
-public class TestLocalBlobStoreRecord extends TestAbstractBlobStore {
+import org.junit.jupiter.api.Test;
+
+public class TestLocalBlobStoreRecord extends NativeBlobStoreTest {
+
+    @Override
+    protected BlobProvider newProvider(BlobStoreServices services) {
+        return new LocalBlobProvider(services, directory);
+    }
+
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("path", name, "record", "true");
+    }
 
     @Test
     public void testFlags() {

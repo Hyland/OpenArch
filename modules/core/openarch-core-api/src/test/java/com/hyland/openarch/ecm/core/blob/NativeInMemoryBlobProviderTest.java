@@ -39,6 +39,7 @@ import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -98,6 +99,28 @@ class NativeInMemoryBlobProviderTest {
                 assertThat(destination.writeBlob(blob)).isEqualTo(key);
                 assertThat(read(destination, key).getString()).isEqualTo("origin");
             }));
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void emulatedLocalFilesUseTheReceivingTemporaryDirectoryWithoutRuntimeTracking() {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner().run(context -> {
+                var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
+                        true, true, context.getBean(BlobStoreServices.class));
+                String key = store.writeBlob(
+                        new BlobContext(new StringBlob("local file"), "entry", DocumentConstants.SYSFILE_BLOB));
+                Path file = store.getFile(key).get();
+                try {
+                    assertThat(file.getParent()).isEqualTo(directory);
+                    assertThat(file).isRegularFile();
+                    assertThat(Files.readString(file)).isEqualTo("local file");
+                } finally {
+                    Files.deleteIfExists(file);
+                    store.clear();
+                }
+            });
             legacy.verifyNoInteractions();
         }
     }

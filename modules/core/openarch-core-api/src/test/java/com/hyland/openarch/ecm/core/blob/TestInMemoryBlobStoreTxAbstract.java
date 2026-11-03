@@ -19,16 +19,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.TransactionalConfig;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@Features(TransactionalFeature.class)
-@TransactionalConfig(autoStart = false)
-public abstract class TestInMemoryBlobStoreTxAbstract extends TestAbstractBlobStore {
+public abstract class TestInMemoryBlobStoreTxAbstract extends NativeBlobStoreTest {
+
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return "test".equals(name) ? Map.of("transactional", "true") : Map.of();
+    }
 
     protected int countStorageFiles() {
         InMemoryBlobStore baseStore = (InMemoryBlobStore) ((TransactionalBlobStore) bs).store;

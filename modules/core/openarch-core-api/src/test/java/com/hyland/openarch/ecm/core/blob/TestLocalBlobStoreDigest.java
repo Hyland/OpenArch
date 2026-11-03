@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,10 +33,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
-import com.hyland.openarch.runtime.test.runner.Deploy;
 
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-local-digest.xml")
-public class TestLocalBlobStoreDigest extends TestAbstractBlobStore {
+public class TestLocalBlobStoreDigest extends NativeBlobStoreTest {
+
+    @Override
+    protected BlobProvider newProvider(BlobStoreServices services) {
+        return new LocalBlobProvider(services, directory);
+    }
+
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("path", name);
+    }
 
     @Test
     public void testFlags() {
@@ -49,7 +58,7 @@ public class TestLocalBlobStoreDigest extends TestAbstractBlobStore {
     public void testGCEscapedKeys(int depth, int prefixLength) throws IOException {
         Path dir = ((LocalBlobStore) bs).pathStrategy.dir;
         PathStrategy strategy = depth == 0 ? new PathStrategyFlat(dir) : new PathStrategySubDirs(dir, depth);
-        bs = new LocalBlobStore("test", "test", KeyStrategyDocId.instance(), strategy);
+        bs = new LocalBlobStore("test", "test", KeyStrategyDocId.instance(), strategy, services);
         String keptKey = bs.writeBlob(blobContext("bad/key", FOO));
         String deletedKey = bs.writeBlob(blobContext("bad/unused", BAR));
         assertEquals("bad/key", keptKey);
@@ -83,7 +92,7 @@ public class TestLocalBlobStoreDigest extends TestAbstractBlobStore {
     public void testGCIgnoresInvalidDigests(int depth, int prefixLength) throws IOException {
         Path dir = ((LocalBlobStore) bs).pathStrategy.dir;
         PathStrategy strategy = depth == 0 ? new PathStrategyFlat(dir) : new PathStrategySubDirs(dir, depth);
-        bs = new LocalBlobStore("test", "test", bs.getKeyStrategy(), strategy);
+        bs = new LocalBlobStore("test", "test", bs.getKeyStrategy(), strategy, services);
         String key = bs.writeBlob(blobContext(ID1, FOO));
         List<Path> unrelatedFiles = new ArrayList<>();
         for (String invalidKey : List.of("notes.txt", key.substring(0, key.length() - 1) + "g", key + "00",

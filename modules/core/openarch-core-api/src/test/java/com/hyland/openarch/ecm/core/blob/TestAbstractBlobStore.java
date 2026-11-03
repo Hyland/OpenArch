@@ -36,7 +36,6 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.BlobStore.OptionalOrUnknown;
@@ -44,11 +43,6 @@ import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.utils.BlobUtils;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(BlobManagerFeature.class)
 public abstract class TestAbstractBlobStore {
 
     private long previousWriteTTL;
@@ -86,6 +80,8 @@ public abstract class TestAbstractBlobStore {
     protected BlobProvider bp;
 
     protected BlobStore bs;
+
+    protected BlobStoreServices services;
 
     protected Path tmpFile;
 
@@ -309,7 +305,7 @@ public abstract class TestAbstractBlobStore {
         // construct an actual Blob for it
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey("test:" + key1);
-        Blob blob = new SimpleManagedBlob(blobInfo);
+        Blob blob = bp.readBlob(blobInfo);
 
         // this write should use an optimized copy path
         String key2 = bs.writeBlob(new BlobContext(blob, ID2, SYSFILE_BLOB));
@@ -334,7 +330,7 @@ public abstract class TestAbstractBlobStore {
         // construct an actual Blob for it, as a document referencing it would have
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey("test:" + key1);
-        Blob blob = new SimpleManagedBlob(blobInfo);
+        Blob blob = bp.readBlob(blobInfo);
 
         gc.start(true);
         try {
@@ -370,7 +366,7 @@ public abstract class TestAbstractBlobStore {
         // construct an actual Blob for it
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey("test:" + key1);
-        Blob blob = new SimpleManagedBlob(blobInfo);
+        Blob blob = bp.readBlob(blobInfo);
 
         // check that we have an underlying file
         assertNotNull(blob.getFile());
@@ -391,15 +387,15 @@ public abstract class TestAbstractBlobStore {
         assumeFalse(bp.isTransactional(), "low-level copy/move not tested in transactional blob store");
 
         // stream available for source
-        BlobStore bs2 = new InMemoryBlobStore("bs2", "mem", new KeyStrategyDigest(SHA_256));
+        BlobStore bs2 = new InMemoryBlobStore("bs2", "mem", null, new KeyStrategyDigest(SHA_256), services);
         testCopyOrMove(bs2, atomicMove);
 
         // no stream for the source, no local file
-        BlobStore bs3 = new InMemoryBlobStore("bs3", "mem", new KeyStrategyDigest(SHA_256), true, false);
+        BlobStore bs3 = new InMemoryBlobStore("bs3", "mem", null, new KeyStrategyDigest(SHA_256), true, false, services);
         testCopyOrMove(bs3, atomicMove);
 
         // no stream for the source, but has local file
-        BlobStore bs4 = new InMemoryBlobStore("bs4", "mem", new KeyStrategyDigest(SHA_256), true, true);
+        BlobStore bs4 = new InMemoryBlobStore("bs4", "mem", null, new KeyStrategyDigest(SHA_256), true, true, services);
         testCopyOrMove(bs4, atomicMove);
     }
 

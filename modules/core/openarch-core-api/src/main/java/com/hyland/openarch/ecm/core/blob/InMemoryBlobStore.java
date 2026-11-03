@@ -23,6 +23,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.Cleaner;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
@@ -49,6 +50,19 @@ import com.hyland.openarch.runtime.api.Framework;
 public class InMemoryBlobStore extends AbstractBlobStore {
 
     private static final Logger log = LogManager.getLogger(InMemoryBlobStore.class);
+
+    private static final Cleaner FILE_CLEANER = Cleaner.create();
+
+    private record TemporaryFileCleanup(String path) implements Runnable {
+        @Override
+        public void run() {
+            try {
+                Files.deleteIfExists(Path.of(path));
+            } catch (IOException e) {
+                log.warn("Cannot delete emulated blob file {}", path, e);
+            }
+        }
+    }
 
     protected static final Random RANDOM = new Random(); // NOSONAR (doesn't need cryptographic strength)
 
@@ -95,7 +109,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
         this(blobProviderId, name, config, keyStrategy, false, false, services);
     }
 
-    private InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
+    protected InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
             KeyStrategy keyStrategy, boolean emulateNoStream, boolean emulateLocalFile, BlobStoreServices services) {
         super(blobProviderId, name, keyStrategy, services);
         this.emulateNoStream = emulateNoStream;
@@ -229,9 +243,23 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return OptionalOrUnknown.missing();
         }
         try {
-            Path tmp = Files.createTempFile("tmp_", ".tmp");
-            Framework.trackFile(tmp.toFile(), tmp);
-            FileUtils.copyToFile(stream, tmp.toFile());
+            Path tmp = services == null ? Files.createTempFile("tmp_", ".tmp")
+                    : Files.createTempFile(services.temporaryDirectory(), "tmp_", ".tmp");
+            if (services == null) {
+                Framework.trackFile(tmp.toFile(), tmp);
+            } else {
+                FILE_CLEANER.register(tmp, new TemporaryFileCleanup(tmp.toString()));
+            }
+            try {
+                FileUtils.copyToFile(stream, tmp.toFile());
+            } catch (IOException e) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException cleanupFailure) {
+                    e.addSuppressed(cleanupFailure);
+                }
+                throw e;
+            }
             return OptionalOrUnknown.of(tmp);
         } catch (IOException e) {
             throw new RepositoryException(e);

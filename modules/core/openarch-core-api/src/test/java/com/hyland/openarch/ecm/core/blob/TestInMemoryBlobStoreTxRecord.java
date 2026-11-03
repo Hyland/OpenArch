@@ -15,14 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.TransactionalConfig;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import java.util.Map;
 
-@Features(TransactionalFeature.class)
-@TransactionalConfig(autoStart = false)
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/test-blob-provider-inmemory-record.xml")
 public class TestInMemoryBlobStoreTxRecord extends TestInMemoryBlobStoreTxAbstract {
 
+    @Override
+    protected Map<String, String> providerProperties(String name) {
+        return Map.of("record", "true");
+    }
 }

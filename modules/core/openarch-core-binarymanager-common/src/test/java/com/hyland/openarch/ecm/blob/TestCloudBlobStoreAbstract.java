@@ -26,12 +26,16 @@ import java.io.IOException;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobStore;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobStore;
 import com.hyland.openarch.ecm.core.blob.KeyStrategyDigest;
 import com.hyland.openarch.ecm.core.blob.TestAbstractBlobStore;
+import com.hyland.openarch.ecm.core.blob.BlobManagerFeature;
+import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
 /**
  * Base blob-store tests for a cloud blob provider (S3, Azure, ...), covering the copy/move code path optimized for two
@@ -40,6 +44,8 @@ import com.hyland.openarch.ecm.core.blob.TestAbstractBlobStore;
  * Concrete subclasses provide, through their {@code @Features}, a feature that sets up the backend and deploys two blob
  * providers named {@code test} and {@code other}.
  */
+@ExtendWith(FeaturesExtension.class)
+@Features(BlobManagerFeature.class)
 public abstract class TestCloudBlobStoreAbstract extends TestAbstractBlobStore {
 
     @AfterEach
