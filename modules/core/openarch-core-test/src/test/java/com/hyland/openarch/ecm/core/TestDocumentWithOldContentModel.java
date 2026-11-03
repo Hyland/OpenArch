@@ -26,8 +26,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.security.ACE;
@@ -37,11 +35,9 @@ import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import tools.jackson.databind.JsonNode;
@@ -50,17 +46,14 @@ import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
 import jakarta.inject.Inject;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-class TestDocumentWithOldContentModel {
+class TestDocumentWithOldContentModel extends NativeRepositoryTest {
 
     private static final String MY_TYPE = "MyType";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Inject
-    protected CoreSession session;
+    protected ObjectResolverService resolvers;
 
     @Inject
     public TypeService typeService;
@@ -80,7 +73,8 @@ class TestDocumentWithOldContentModel {
         JsonNode patched = Jackson3JsonPatch.apply(MAPPER.readTree(patch), MAPPER.valueToTree(map));
         map = MAPPER.convertValue(patched, Map.class);
         // save
-        typeService.setSchemaManager(repositoryName, new SchemaManagerDTO(map));
+        typeService.setSchemaManager(repositoryName,
+                new SchemaManagerDTO(ModelMapCodec.read(map), null, false, resolvers));
         // commit tx so that the existing session acquires the new schema manager
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();

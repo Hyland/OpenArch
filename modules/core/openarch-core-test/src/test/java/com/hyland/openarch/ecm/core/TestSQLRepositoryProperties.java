@@ -46,21 +46,21 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
@@ -71,42 +71,37 @@ import com.hyland.openarch.ecm.core.api.PropertyException;
 import com.hyland.openarch.ecm.core.api.model.DeltaLong;
 import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.model.Repository;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSConnection;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-restriction-contrib.xml")
-public class TestSQLRepositoryProperties {
+@ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
+        TestSQLRepositoryProperties.Restrictions.class })
+public class TestSQLRepositoryProperties extends NativeRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 
-    @Inject
-    protected CoreFeature coreFeature;
-
     protected SchemaManager schemaManager;
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
-    RepositoryService repositoryService;
-
     DocumentModel doc;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Restrictions {
+        @Bean
+        ContentModelResource restrictionSchemas() {
+            return NativeRepositoryValueModelTestConfiguration.model("test-restriction-contrib-schemas.json", false);
+        }
+
+        @Bean
+        ContentModelResource restrictionTypes() {
+            return NativeRepositoryValueModelTestConfiguration.model("test-restriction-contrib-types.json", false);
+        }
+    }
 
     @BeforeEach
     public void setUp() {
@@ -116,11 +111,11 @@ public class TestSQLRepositoryProperties {
     }
 
     protected CoreSession openNewSession() {
-        return CoreInstance.getCoreSession(session.getRepositoryName(), session.getPrincipal());
+        return getCoreSession(session.getPrincipal());
     }
 
     protected void reopenSession() {
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
     }
 
     protected void nextTransaction() {
@@ -252,7 +247,7 @@ public class TestSQLRepositoryProperties {
         doc.setPropertyValue("tp_stringArray", values);
         session.save();
         nextTransaction();
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
         doc = session.getDocument(doc.getRef());
         assertEquals(Arrays.asList(values), doc.getPropertyValue("tp_stringArray"));
     }
@@ -266,38 +261,29 @@ public class TestSQLRepositoryProperties {
         doc.setPropertyValue("testList_participants", values);
         session.save();
         nextTransaction();
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
         doc = session.getDocument(doc.getRef());
         assertEquals(Arrays.asList(values), doc.getPropertyValue("testList_participants"));
     }
 
     @Test
-    public void testListConcurrentPushToEmpty() throws InterruptedException {
+    public void testListConcurrentPushToEmpty() throws Exception {
         doTestListConcurrentPush(Collections.emptyList());
     }
 
     @Test
-    public void testListConcurrentPushToOneElement() throws InterruptedException {
+    public void testListConcurrentPushToOneElement() throws Exception {
         doTestListConcurrentPush(Arrays.asList("aaa"));
     }
 
-    protected void doTestListConcurrentPush(List<String> start) throws InterruptedException {
+    protected void doTestListConcurrentPush(List<String> start) throws Exception {
         doc.setPropertyValue("tp_stringArray", start);
         session.save();
         nextTransaction();
 
         CyclicBarrier barrier = new CyclicBarrier(2);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        List<Exception> exc = Collections.synchronizedList(new ArrayList<>());
-        executor.execute(() -> addValueToDoc(doc.getRef(), "ddd", barrier, exc));
-        executor.execute(() -> addValueToDoc(doc.getRef(), "eee", barrier, exc));
-        executor.shutdown();
-        executor.awaitTermination(5, TimeUnit.SECONDS);
-        if (!exc.isEmpty()) {
-            RepositoryException e = new RepositoryException("Exceptions in threads");
-            exc.forEach(e::addSuppressed);
-            throw e;
-        }
+        runConcurrent(() -> addValueToDoc(doc.getRef(), "ddd", barrier),
+                () -> addValueToDoc(doc.getRef(), "eee", barrier));
 
         nextTransaction();
         doc.refresh();
@@ -309,53 +295,38 @@ public class TestSQLRepositoryProperties {
         assertEquals(expected, new HashSet<>(list));
     }
 
-    protected void addValueToDoc(DocumentRef ref, String value, CyclicBarrier barrier, List<Exception> exc) {
-        try {
-            TransactionHelper.runInTransaction(() -> CoreInstance.doPrivileged(session, s -> {
-                // wait for both threads to be at the same point
-                try {
-                    barrier.await(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RepositoryException(e);
-                } catch (BrokenBarrierException | TimeoutException e) {
-                    throw new RepositoryException(e);
-                }
-                // add the value to the existing list
-                DocumentModel d = s.getDocument(ref);
-                List<Object> list = (List<Object>) d.getPropertyValue("tp_stringArray");
-                if (list == null) {
-                    list = List.of();
-                }
-                list = new ArrayList<>(list); // copy
-                list.add(value);
-                d.setPropertyValue("tp_stringArray", list);
-                s.save();
-            }));
-        } catch (Exception e) { // NOSONAR
-            exc.add(e);
-            throw e;
-        }
+    protected void addValueToDoc(DocumentRef ref, String value, CyclicBarrier barrier) {
+        TransactionHelper.runInTransaction(() -> sessions.doPrivileged(session, s -> {
+            // wait for both threads to be at the same point
+            try {
+                barrier.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RepositoryException(e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new RepositoryException(e);
+            }
+            // add the value to the existing list
+            DocumentModel d = s.getDocument(ref);
+            List<Object> list = (List<Object>) d.getPropertyValue("tp_stringArray");
+            if (list == null) {
+                list = List.of();
+            }
+            list = new ArrayList<>(list); // copy
+            list.add(value);
+            d.setPropertyValue("tp_stringArray", list);
+            s.save();
+        }));
     }
 
     @Test
-    public void testListConcurrentPull() throws InterruptedException {
+    public void testListConcurrentPull() throws Exception {
         doc.setPropertyValue("tp_stringArray", List.of("foo", "bar", "baz"));
         session.save();
         nextTransaction();
 
         CyclicBarrier barrier = new CyclicBarrier(2);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        List<Exception> exc = Collections.synchronizedList(new ArrayList<>());
-        executor.execute(() -> removeValueFromDoc("foo", barrier, exc));
-        executor.execute(() -> removeValueFromDoc("bar", barrier, exc));
-        executor.shutdown();
-        executor.awaitTermination(5, TimeUnit.SECONDS);
-        if (!exc.isEmpty()) {
-            RepositoryException e = new RepositoryException("Exceptions in threads");
-            exc.forEach(e::addSuppressed);
-            throw e;
-        }
+        runConcurrent(() -> removeValueFromDoc("foo", barrier), () -> removeValueFromDoc("bar", barrier));
 
         nextTransaction();
         doc.refresh();
@@ -363,33 +334,28 @@ public class TestSQLRepositoryProperties {
         assertEquals(Arrays.asList("baz"), object);
     }
 
-    protected void removeValueFromDoc(String value, CyclicBarrier barrier, List<Exception> exc) {
-        try {
-            TransactionHelper.runInTransaction(() -> CoreInstance.doPrivileged(session, s -> {
-                // wait for both threads to be at the same point
-                try {
-                    barrier.await(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RepositoryException(e);
-                } catch (BrokenBarrierException | TimeoutException e) {
-                    throw new RepositoryException(e);
-                }
-                // remove the value from the existing list
-                DocumentModel d = s.getDocument(new PathRef("/doc"));
-                List<Object> list = (List<Object>) d.getPropertyValue("tp_stringArray");
-                if (list == null) {
-                    list = List.of();
-                }
-                list = new ArrayList<>(list); // copy
-                list.remove(value);
-                d.setPropertyValue("tp_stringArray", list);
-                s.save();
-            }));
-        } catch (Exception e) { // NOSONAR
-            exc.add(e);
-            throw e;
-        }
+    protected void removeValueFromDoc(String value, CyclicBarrier barrier) {
+        TransactionHelper.runInTransaction(() -> sessions.doPrivileged(session, s -> {
+            // wait for both threads to be at the same point
+            try {
+                barrier.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RepositoryException(e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new RepositoryException(e);
+            }
+            // remove the value from the existing list
+            DocumentModel d = s.getDocument(new PathRef("/doc"));
+            List<Object> list = (List<Object>) d.getPropertyValue("tp_stringArray");
+            if (list == null) {
+                list = List.of();
+            }
+            list = new ArrayList<>(list); // copy
+            list.remove(value);
+            d.setPropertyValue("tp_stringArray", list);
+            s.save();
+        }));
     }
 
     @Test
@@ -580,16 +546,16 @@ public class TestSQLRepositoryProperties {
     }
 
     @Test
-    public void testComplexListConcurrentPushToEmpty() throws InterruptedException {
+    public void testComplexListConcurrentPushToEmpty() throws Exception {
         doTestComplexListConcurrentPush(Collections.emptyList());
     }
 
     @Test
-    public void testComplexListConcurrentPushToOneElement() throws InterruptedException {
+    public void testComplexListConcurrentPushToOneElement() throws Exception {
         doTestComplexListConcurrentPush(Arrays.asList("aaa"));
     }
 
-    protected void doTestComplexListConcurrentPush(List<String> startStrings) throws InterruptedException {
+    protected void doTestComplexListConcurrentPush(List<String> startStrings) throws Exception {
         List<Map<String, Object>> list = new ArrayList<>();
         for (String string : startStrings) {
             list.add(Collections.singletonMap("string", string));
@@ -599,17 +565,8 @@ public class TestSQLRepositoryProperties {
         nextTransaction();
 
         CyclicBarrier barrier = new CyclicBarrier(2);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        List<Exception> exc = Collections.synchronizedList(new ArrayList<>());
-        executor.execute(() -> addComplexToDoc(doc.getRef(), "ddd", barrier, exc));
-        executor.execute(() -> addComplexToDoc(doc.getRef(), "eee", barrier, exc));
-        executor.shutdown();
-        executor.awaitTermination(5, TimeUnit.SECONDS);
-        if (!exc.isEmpty()) {
-            RepositoryException e = new RepositoryException("Exceptions in threads");
-            exc.forEach(e::addSuppressed);
-            throw e;
-        }
+        runConcurrent(() -> addComplexToDoc(doc.getRef(), "ddd", barrier),
+                () -> addComplexToDoc(doc.getRef(), "eee", barrier));
 
         nextTransaction();
         doc.refresh();
@@ -625,29 +582,40 @@ public class TestSQLRepositoryProperties {
         assertEquals(expected, actual);
     }
 
-    protected void addComplexToDoc(DocumentRef ref, String string, CyclicBarrier barrier, List<Exception> exc) {
-        try {
-            TransactionHelper.runInTransaction(() -> CoreInstance.doPrivileged(session, s -> {
-                // wait for both threads to be at the same point
-                try {
-                    barrier.await(5, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RepositoryException(e);
-                } catch (BrokenBarrierException | TimeoutException e) {
-                    throw new RepositoryException(e);
+    protected void addComplexToDoc(DocumentRef ref, String string, CyclicBarrier barrier) {
+        TransactionHelper.runInTransaction(() -> sessions.doPrivileged(session, s -> {
+            // wait for both threads to be at the same point
+            try {
+                barrier.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RepositoryException(e);
+            } catch (BrokenBarrierException | TimeoutException e) {
+                throw new RepositoryException(e);
+            }
+            // add the value to the existing list
+            DocumentModel d = s.getDocument(ref);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> list = (List<Map<String, Object>>) d.getPropertyValue("tp_complexList");
+            list.add(Collections.singletonMap("string", string));
+            d.setPropertyValue("tp_complexList", list);
+            s.save();
+        }));
+    }
+
+    private void runConcurrent(Runnable... operations) throws Exception {
+        try (var executor = Executors.newFixedThreadPool(operations.length)) {
+            List<Future<?>> work = new ArrayList<>();
+            for (var operation : operations) {
+                work.add(executor.submit(operation));
+            }
+            try {
+                for (var future : work) {
+                    future.get(15, TimeUnit.SECONDS);
                 }
-                // add the value to the existing list
-                DocumentModel d = s.getDocument(ref);
-                @SuppressWarnings("unchecked")
-                List<Map<String, Object>> list = (List<Map<String, Object>>) d.getPropertyValue("tp_complexList");
-                list.add(Collections.singletonMap("string", string));
-                d.setPropertyValue("tp_complexList", list);
-                s.save();
-            }));
-        } catch (Exception e) { // NOSONAR
-            exc.add(e);
-            throw e;
+            } finally {
+                work.forEach(future -> future.cancel(true));
+            }
         }
     }
 
@@ -757,7 +725,7 @@ public class TestSQLRepositoryProperties {
     }
 
     @Test
-    public void testTwoComplexInSameSchema() throws InterruptedException {
+    public void testTwoComplexInSameSchema() throws Exception {
         // create a doc with two complex lists in the same schema
         doc = session.createDocumentModel("/", "mydoc", "MyDocType2");
         doc.create();
@@ -768,14 +736,12 @@ public class TestSQLRepositoryProperties {
         assertNull(doc.getPropertyValue("cpx_complex"));
 
         // another thread changes one of the complex properties
-        Thread t = new Thread(() -> TransactionHelper.runInTransaction(
-                () -> CoreInstance.doPrivileged(session.getRepositoryName(), s -> {
+        runConcurrent(() -> TransactionHelper.runInTransaction(
+                () -> sessions.doPrivileged(session.getRepositoryName(), s -> {
                     DocumentModel d = s.getDocument(docRef);
                     d.setPropertyValue("cpx_complex", map("foo", "1"));
                     s.save();
                 })));
-        t.start();
-        t.join();
 
         // the main thread needs to commit the transaction (long-running process for instance)
         nextTransaction();
@@ -1334,7 +1300,7 @@ public class TestSQLRepositoryProperties {
         DocumentModel doc = session.createDocumentModel("/", "doc", MY_FILE);
         doc.create();
         DocumentRef verRef = doc.checkIn();
-        CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+        sessions.doPrivileged(session.getRepositoryName(), systemSession -> {
             DocumentModel version = systemSession.getDocument(verRef);
             version.setPropertyValue(SYS_FULLTEXT_BINARY, "foobar");
             version.setPropertyValue(SYS_FULLTEXT_JOB_ID, "foobar");
@@ -1347,7 +1313,7 @@ public class TestSQLRepositoryProperties {
         DocumentModel doc = session.createDocumentModel("/", "doc", SYS_FILE);
         doc.create();
         String fulltext = "hello world";
-        CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+        sessions.doPrivileged(session.getRepositoryName(), systemSession -> {
             systemSession.getDocument(doc.getRef()).setPropertyValue(SYS_FULLTEXT_BINARY, fulltext);
         });
         String res = (String) doc.getPropertyValue(SYS_FULLTEXT_BINARY);

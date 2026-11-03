@@ -45,11 +45,9 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.BaseValuesVisitor;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -66,13 +64,7 @@ import com.hyland.openarch.ecm.core.schema.SchemaManagerBase;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * Tests using the low-level Session / Document API.
@@ -82,17 +74,9 @@ import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
  *
  * @since 7.3
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public class TestDocument {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public class TestDocument extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
     protected CoreSession coreSession;
 
     protected SchemaManager schemaManager;
@@ -103,12 +87,13 @@ public class TestDocument {
 
     @BeforeEach
     public void setUp() {
+        coreSession = super.session;
         schemaManager = coreSession.getSchemaManager();
         session = ((SessionImpl) coreSession).getSession();
     }
 
     protected void reopenSession() {
-        coreSession = coreFeature.reopenCoreSession();
+        coreSession = reopenCoreSession();
         setUp();
     }
 
@@ -591,24 +576,21 @@ public class TestDocument {
 
     @Test
     public void testGetLockInfoFromCache() {
-        // Mocking the session, LockManager, and MongoDBConnection to ensure the same instance of MongoDBConnection
-        // is used throughout the test, allowing us to accurately verify the number of method calls made on it.
+        // Observe the lock manager so cache hits can be distinguished from backend reads.
         var spySession = spy(session);
         var spyLockManager = spy(spySession.getLockManager());
-        var spyMongoDBConnection = spy(((MongoDBRepository) spyLockManager).getConnection());
         when(spySession.getLockManager()).thenReturn(spyLockManager);
-        when(((MongoDBRepository) spyLockManager).getConnection()).thenReturn(spyMongoDBConnection);
 
-        // Creating a document and acquiring a lock. At this point, MongoDB should be invoked to set the lock on the document.
         var doc = DBSDocument.newUnCreatedDocument(spySession.getRootDocument(), "docToLock", SYS_FILE, spySession);
+        doc.create();
         var lock = new Lock("Peter", Instant.now());
         doc.setLock(lock);
-        verify(spyMongoDBConnection, times(1)).setLock(doc.getId(), lock);
+        verify(spyLockManager, times(1)).setLock(doc.getId(), lock);
 
-        // At this point, the lock should be retrieved from the cache, so MongoDB should not be invoked.
+        // The lock is cached on the document, so no backend read is needed.
         var lockInfo = doc.getLock();
         assertEquals(lock, lockInfo);
-        verify(spyMongoDBConnection, times(0)).getLock(doc.getId());
+        verify(spyLockManager, times(0)).getLock(doc.getId());
     }
 
 }

@@ -23,16 +23,12 @@ import java.nio.file.Files;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.common.utils.FileUtils;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 import java.io.IOException;
@@ -41,17 +37,14 @@ import tools.jackson.databind.ObjectMapper;
 
 import jakarta.inject.Inject;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestConfigTypesDefault {
+public class TestConfigTypesDefault extends NativeRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final String CONFIG = "config/types-default.json";
 
     @Inject
-    protected CoreSession session;
+    protected ObjectResolverService resolvers;
 
     private static String readFile(String filename) {
         File file = FileUtils.getResourceFileFromContext(filename);
@@ -80,7 +73,7 @@ public class TestConfigTypesDefault {
         // the SchemaManagerDTO constructor consumes the map it is given, so read a fresh copy
         @SuppressWarnings("unchecked")
         Map<String, Object> input = MAPPER.readValue(expected, Map.class);
-        SchemaManager schemaManager = new SchemaManagerDTO(input);
+        SchemaManager schemaManager = new SchemaManagerDTO(ModelMapCodec.read(input), null, false, resolvers);
         String actual = MAPPER.writeValueAsString(schemaManager.toMap());
         JSONAssert.assertEquals(actual, expected, actual, true);
     }
