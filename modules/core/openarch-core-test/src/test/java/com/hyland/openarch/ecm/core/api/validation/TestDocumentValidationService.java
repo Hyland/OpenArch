@@ -27,33 +27,62 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation.PathNode;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.NotNullConstraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.NumericIntervalConstraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.PatternConstraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-validation-service-contrib.xml")
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestDocumentValidationService {
+@ContextConfiguration(classes = TestDocumentValidationService.ValidationModel.class)
+public class TestDocumentValidationService extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ValidationModel {
+        @Bean
+        ObjectResolverFactory dummyResolver() {
+            return new ObjectResolverFactory("dummyResolver", DummyResolverForValidation::new);
+        }
+
+        @Bean
+        ContentModelResource validationSchemas() {
+            return model("test-validation-service-contrib-schemas.json");
+        }
+
+        @Bean
+        ContentModelResource validationTypes() {
+            return model("test-validation-service-contrib-types.json");
+        }
+
+        @Bean
+        ValidationActivation disableCreateValidation() {
+            return new ValidationActivation("createDocument", false);
+        }
+
+        @Bean
+        ValidationActivation disableSaveValidation() {
+            return new ValidationActivation("saveDocument", false);
+        }
+
+        private static ContentModelResource model(String name) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(TestDocumentValidationService.class.getResource("/model/" + name)), false);
+        }
+    }
 
     // it comes from the message bundle messages_en.properties
     private static final String MESSAGE_FOR_USERS_FIRSTNAME = "message_for_users_firstname";
@@ -91,9 +120,6 @@ public class TestDocumentValidationService {
     public static final String COMPLEX_DUMMY_RESOLVER_1 = "vs_dummyComplex1";
 
     public static final String COMPLEX_DUMMY_RESOLVER_2 = "vs_dummyComplex2";
-
-    @Inject
-    protected CoreSession session;
 
     @Inject
     protected DocumentValidationService validator;
