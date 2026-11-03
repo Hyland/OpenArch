@@ -26,29 +26,17 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.rmi.dgc.VMID;
 
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.event.Event;
-import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
 /**
  * TODO add tests on post commit.
  *
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ BasicClusterFeature.class, AsyncTasksFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.event")
 public class EventListenerTest {
 
     @Test
@@ -102,10 +90,6 @@ public class EventListenerTest {
         EventContextImpl ctx = new EventContextImpl();
         Event event = ctx.newEvent("test");
         assertTrue(tm <= event.getTime());
-    }
-
-    protected EventService getService() {
-        return Framework.getService(EventService.class);
     }
 
     @Test

@@ -58,28 +58,24 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeSchedulerAutoConfigurationTest {
 
-    private final JtaActivator transactions = new JtaActivator();
+    private ImperativeTransactionFacility transactions;
 
     @BeforeEach
     void startExistingImperativeTransactionFacility() {
         assertThat(Framework.isInitialized()).isFalse();
-        try (var legacy = mockStatic(Framework.class)) {
-            legacy.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            transactions.activate();
-        }
+        transactions = ImperativeTransactionFacility.open(300);
     }
 
     @AfterEach
     void stopTransactionFacility() {
         TransactionHelper.commitOrRollbackTransaction();
-        transactions.deactivate();
+        transactions.close();
     }
 
     @Test
