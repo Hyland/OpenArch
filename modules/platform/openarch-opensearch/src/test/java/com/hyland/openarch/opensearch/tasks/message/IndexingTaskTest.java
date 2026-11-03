@@ -21,20 +21,11 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
 import com.hyland.openarch.async.tasks.TaskServiceImpl;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({AsyncTasksFeature.class, BasicClusterFeature.class})
-@Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-nodeid.xml")
 public class IndexingTaskTest {
 
     @Test

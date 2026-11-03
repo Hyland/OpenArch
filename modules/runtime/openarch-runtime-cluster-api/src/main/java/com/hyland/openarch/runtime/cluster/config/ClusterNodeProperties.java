@@ -19,10 +19,17 @@ import jakarta.validation.constraints.Pattern;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.validation.annotation.Validated;
 
 @ConfigurationProperties("repository.clustering")
 @Validated
 public record ClusterNodeProperties(@DefaultValue("false") boolean enabled,
         @DefaultValue("") @Pattern(regexp = "[^:]*") String id) {
+
+    // Preserve blank-as-disabled XML semantics without changing the primitive accessor.
+    @ConstructorBinding
+    public ClusterNodeProperties(@DefaultValue("false") Boolean enabled, @DefaultValue("") String id) {
+        this(Boolean.TRUE.equals(enabled), id);
+    }
 }

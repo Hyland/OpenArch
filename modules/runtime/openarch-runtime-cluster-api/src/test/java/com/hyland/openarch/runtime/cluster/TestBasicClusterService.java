@@ -20,78 +20,90 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 
 /**
  * Unit tests for the {@link BasicClusterService}.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(BasicClusterFeature.class)
 public class TestBasicClusterService {
 
-    @Inject
-    protected ClusterService clusterService;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(ClusterNodeAutoConfiguration.class));
+
+    private ApplicationContextRunner enabled() {
+        return runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id=123");
+    }
+
+    private void check(ApplicationContextRunner configuration, Consumer<ClusterService> assertions) {
+        try (var legacy = mockStatic(Framework.class)) {
+            configuration.run(context -> {
+                assertThat(context).hasNotFailed();
+                assertions.accept(context.getBean(ClusterService.class));
+            });
+            legacy.verifyNoInteractions();
+        }
+    }
 
     @Test
     public void testNothing() {
-        // BasicClusterService always reports cluster as disabled
-        assertFalse(clusterService.isEnabled());
-        // A node id is always assigned (random when no config)
-        assertNotNull(clusterService.getNodeId());
+        check(runner, service -> {
+            assertFalse(service.isEnabled());
+            assertNotNull(service.getNodeId());
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-nodeid.xml")
     public void testClusterNodeId() {
-        // Even with enabled="true" in the config, BasicClusterService always returns false
-        assertTrue(clusterService.isEnabled());
-        // The node id from the contribution is respected
-        assertEquals("123", clusterService.getNodeId());
+        check(enabled(), service -> {
+            assertTrue(service.isEnabled());
+            assertEquals("123", service.getNodeId());
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-disable.xml")
     public void testDisable() {
-        assertFalse(clusterService.isEnabled());
-        assertNotNull(clusterService.getNodeId());
+        check(runner.withPropertyValues("repository.clustering.enabled=false"), service -> {
+            assertFalse(service.isEnabled());
+            assertNotNull(service.getNodeId());
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-blank.xml")
     public void testClusterNodeBlank() {
-        assertFalse(clusterService.isEnabled());
+        check(runner.withPropertyValues("repository.clustering.enabled="), service -> assertFalse(service.isEnabled()));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-nodeid.xml")
     public void testUpdateCachesStatusPerNodeIsIgnored() {
-        // BasicClusterService does not store cache status updates
-        clusterService.updateCachesStatusPerNode("node1", 123L);
-        assertTrue(clusterService.getCachesStatusPerNode().isEmpty());
-        assertNull(clusterService.getCachesStatusPerNode().get("node1"));
+        check(enabled(), service -> {
+            service.updateCachesStatusPerNode("node1", 123L);
+            assertTrue(service.getCachesStatusPerNode().isEmpty());
+            assertNull(service.getCachesStatusPerNode().get("node1"));
+        });
     }
 
     @Test
     public void testGetCachesStatusPerNodeReturnsEmptyMap() {
-        assertTrue(clusterService.getCachesStatusPerNode().isEmpty());
+        check(runner, service -> assertTrue(service.getCachesStatusPerNode().isEmpty()));
     }
 
     @Test
-    @Deploy("com.hyland.openarch.runtime.cluster.api.tests:OSGI-INF/test-nodeid.xml")
     public void testRunAtomicallyExecutesRunnable() {
-        AtomicBoolean executed = new AtomicBoolean(false);
-        clusterService.runAtomically("some-key", Duration.ofSeconds(5), Duration.ofMillis(100),
-                () -> executed.set(true));
-        assertTrue(executed.get());
+        check(enabled(), service -> {
+            AtomicBoolean executed = new AtomicBoolean(false);
+            service.runAtomically("some-key", Duration.ofSeconds(5), Duration.ofMillis(100), () -> executed.set(true));
+            assertTrue(executed.get());
+        });
     }
 }
