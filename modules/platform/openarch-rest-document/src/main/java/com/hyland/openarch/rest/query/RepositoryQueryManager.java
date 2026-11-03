@@ -20,8 +20,7 @@ import java.util.UUID;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.NotImplementedException;
-import org.apache.commons.lang3.StringUtils;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -35,7 +34,10 @@ import com.hyland.openarch.rest.query.io.EmbeddingQueryResultDTO;
 import com.hyland.openarch.rest.query.io.TermsAggregationQueryResultDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -60,6 +62,14 @@ public class RepositoryQueryManager extends AbstractQueryManager {
         super(queryConfig, namedQueryRegistry, translator);
     }
 
+    @Autowired
+    public RepositoryQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
+            DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
+            ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
+            ObjectProvider<EventService> events) {
+        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
+    }
+
     @Override
     protected DocumentQueryResultDTO executeAdvancedQuery(DocumentAdvancedQueryDTO query) {
         QuerySpecification spec = initQuerySpecification(query);
@@ -67,11 +77,8 @@ public class RepositoryQueryManager extends AbstractQueryManager {
 
         // execute the core query
         DocumentQueryResultDTO result;
-        String repositoryId = query.repositoryId();
-        if (StringUtils.isBlank(repositoryId)) {
-            repositoryId = Framework.getService(RepositoryManager.class).getDefaultRepositoryName();
-        }
-        CoreSession session = CoreInstance.getCoreSession(repositoryId);
+        String repositoryId = findRepositoryId(query.repositoryId());
+        CoreSession session = getSession(repositoryId);
         DocumentModelList docs = session.query(spec.statement(), spec.limit(), spec.offset(), spec.countUpTo());
         long totalSize = 0;
         if (docs != null) {

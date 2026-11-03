@@ -34,9 +34,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.rest.exception.RepositoryErrorResponse;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
@@ -82,14 +86,29 @@ public class QueryAPI {
 
     private final NamedQueryRegistry namedQueryRegistry;
 
+    private final Function<String, CoreSession> sessions;
+
     public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry) {
         this.osqm = osqm;
         this.rqm = rqm;
         this.namedQueryRegistry = namedQueryRegistry;
+        sessions = CoreInstance::getCoreSession;
+    }
+
+    @Autowired
+    public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry,
+            ObjectProvider<CoreSessionAccess> sessions) {
+        this.osqm = osqm;
+        this.rqm = rqm;
+        this.namedQueryRegistry = namedQueryRegistry;
+        this.sessions = repository -> {
+            var access = sessions.getIfAvailable();
+            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+        };
     }
 
     protected CoreSession getCoreSession(String repoId) {
-        return CoreInstance.getCoreSession(repoId);
+        return sessions.apply(repoId);
     }
 
     @PostMapping

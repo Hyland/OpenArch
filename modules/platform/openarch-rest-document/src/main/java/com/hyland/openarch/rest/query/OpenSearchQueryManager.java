@@ -43,12 +43,15 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.api.EmbeddingChunkTextFetcher;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -82,6 +85,7 @@ import com.hyland.openarch.runtime.metrics.MetricsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -90,6 +94,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import io.dropwizard.metrics5.Counter;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.SharedMetricRegistries;
+import io.dropwizard.metrics5.MetricRegistry;
 
 /**
  * {@link QueryManager} implementation targeting the OpenSearch API.
@@ -102,13 +107,35 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private final ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher;
 
-    private final Counter omittedOnPremChunksCounter = SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
-                                                                              .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+    private final Counter omittedOnPremChunksCounter;
+
+    private final Supplier<OpenSearchService> search;
+
+    private final Supplier<TaskService> tasks;
 
     public OpenSearchQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher) {
         super(queryConfig, namedQueryRegistry, translator);
         this.chunkTextFetcher = chunkTextFetcher;
+        omittedOnPremChunksCounter = SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
+                .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+        search = () -> Framework.getService(OpenSearchService.class);
+        tasks = () -> Framework.getService(TaskService.class);
+    }
+
+    @Autowired
+    public OpenSearchQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
+            DocumentMapper translator, ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher,
+            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
+            ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
+            ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
+            ObjectProvider<MetricRegistry> metrics) {
+        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
+        this.chunkTextFetcher = chunkTextFetcher;
+        this.search = () -> search.getIfAvailable(() -> Framework.getService(OpenSearchService.class));
+        this.tasks = () -> tasks.getIfAvailable(() -> Framework.getService(TaskService.class));
+        omittedOnPremChunksCounter = metrics.getIfAvailable(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
+                .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
     }
 
     @Override
@@ -120,7 +147,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         // build and execute the ES query
         DocumentQueryResultDTO result;
         String repositoryId = findRepositoryId(query.repositoryId());
-        CoreSession session = CoreInstance.getCoreSession(repositoryId);
+        CoreSession session = getSession(repositoryId);
         OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).hxql(spec.query())
                                                                        .parameters(spec.parameters())
                                                             .offset((int) spec.offset())
@@ -143,7 +170,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         if (limit >= 0) {
             nxQuery.limit(limit);
         }
-        OpenSearchResult ret = Framework.getService(OpenSearchService.class).queryAndAggregate(nxQuery);
+        OpenSearchResult ret = search.get().queryAndAggregate(nxQuery);
         DocumentModelList docs = ret.getDocuments();
         long totalSize = 0;
         long docCount = 0;
@@ -188,7 +215,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         QuerySpecification spec = initQuerySpecification(documentQuery);
 
         String repositoryId = findRepositoryId(repoId);
-        CoreSession session = CoreInstance.getCoreSession(repositoryId);
+        CoreSession session = getSession(repositoryId);
         OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).embeddingIdQuery(embeddingId, nxql).offset(0).limit(1);
 
         return getEmbeddingQueryResultDTO(session, spec, nxQuery, null);
@@ -204,7 +231,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         QuerySpecification spec = initQuerySpecification(documentQuery);
 
         String repositoryId = findRepositoryId(query.repositoryId());
-        CoreSession session = CoreInstance.getCoreSession(repositoryId);
+        CoreSession session = getSession(repositoryId);
         // the assembled query, not the request's own, as the request may have expressed it as an expression
         OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session)
                                                             .embeddingQuery(query.embeddingType(), query.vector(),
@@ -222,7 +249,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private EmbeddingQueryResultDTO getEmbeddingQueryResultDTO(CoreSession session, QuerySpecification spec,
             OpenSearchQueryBuilder nxQuery, List<Double> vector) {
-        OpenSearchResult ret = Framework.getService(OpenSearchService.class).queryAndAggregate(nxQuery);
+        OpenSearchResult ret = search.get().queryAndAggregate(nxQuery);
         HitsMetadata<com.hyland.openarch.opensearch.io.DocumentDTO> hits = ret.getOpenSearchResponse().hits();
         Long totalSize = Optional.ofNullable(hits).map(HitsMetadata::total).map(TotalHits::value).orElse(null);
         boolean totalCountTruncated = ret.isTotalCountTruncated();
@@ -311,7 +338,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
         // build and execute the ES query
         String repositoryId = findRepositoryId(query.repositoryId());
-        CoreSession session = CoreInstance.getCoreSession(repositoryId);
+        CoreSession session = getSession(repositoryId);
         OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).hxql(spec.query())
                                                                        .parameters(spec.parameters())
                                                             .offset((int) spec.offset())
@@ -325,7 +352,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
         aggregationLimit = (int) getLimit(aggregationLimit);
 
-        OpenSearchResult ret = Framework.getService(OpenSearchService.class)
+        OpenSearchResult ret = search.get()
                                         .queryWithTermsAggregation(nxQuery, termsAggregationField, searchTerm, aggregationLimit);
 
         DocumentModelList docs = ret.getDocuments();
@@ -425,17 +452,10 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
                 hit.score());
     }
 
-    private static String findRepositoryId(String repositoryId) {
-        if (StringUtils.isBlank(repositoryId)) {
-            repositoryId = Framework.getService(RepositoryManager.class).getDefaultRepositoryName();
-        }
-        return repositoryId;
-    }
-
     public boolean waitForIndexing(String repositoryId, int timeout, boolean refresh) {
         long start = System.currentTimeMillis();
-        OpenSearchService oss = Framework.getService(OpenSearchService.class);
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
+        OpenSearchService oss = search.get();
+        TaskService asyncTasksService = tasks.get();
         try {
             if (!asyncTasksService.awaitCompletion(Duration.ofSeconds(timeout),
                     FULLTEXT_EXTRACTOR_TASK_NAME)) {

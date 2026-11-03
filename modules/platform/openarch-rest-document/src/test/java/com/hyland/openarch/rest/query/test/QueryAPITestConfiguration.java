@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.query.test;
 
 import org.mockito.Mockito;
-import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.document.DocumentManager;
@@ -67,11 +66,5 @@ public class QueryAPITestConfiguration {
     UploadHandler uploadHandler() {
         return Mockito.mock(UploadHandler.class);
     }
-
-    @Bean
-    UserManager userManager() {
-        return Mockito.mock(UserManager.class);
-    }
-
 
 }
