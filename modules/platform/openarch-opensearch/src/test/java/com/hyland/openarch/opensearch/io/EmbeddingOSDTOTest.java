@@ -29,35 +29,21 @@ import java.util.stream.IntStream;
 
 import org.json.JSONException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
-import com.hyland.openarch.opensearch.test.RepositoryOpenSearchFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
 import org.skyscreamer.jsonassert.JSONAssert;
 
-import jakarta.inject.Inject;
 import jakarta.json.stream.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class EmbeddingOSDTOTest {
+public class EmbeddingOSDTOTest extends NativeRepositoryTest {
 
     private static final JsonpMapper MAPPER = new JacksonJsonpMapper(JsonMapper.builder().build());
 
-    @Inject
-    CoreSession session;
-
-    /**
-     * Creates a real DocumentModel for testing embedding serialization.
-     * Uses real OpenArch infrastructure just like in production.
-     */
     private DocumentModel createTestParentDoc() {
         DocumentModel doc = session.createDocumentModel("/", "test-doc-" + UUID.randomUUID(), "SysFile");
         doc.create();
