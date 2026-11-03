@@ -80,6 +80,23 @@ public class DBSExpressionEvaluatorOperatorTest {
     }
 
     @Test
+    void booleanLiteralsRetainNumericCompatibilityAndFalseStoredAsNullSemantics() {
+        State version = state(SYS_ID, "version", "sysver_isVersion", true);
+        State ordinary = state(SYS_ID, "ordinary");
+        assertTrue(whereMatches("sysver_isVersion = TRUE", version));
+        assertTrue(whereMatches("sysver_isVersion = 1", version));
+        assertTrue(whereMatches("sysver_isVersion <> FALSE", version));
+        assertTrue(whereMatches("sysver_isVersion IN (TRUE)", version));
+        assertFalse(whereMatches("sysver_isVersion = FALSE", version));
+        assertTrue(whereMatches("sysver_isVersion = FALSE", ordinary));
+        assertTrue(whereMatches("sysver_isVersion = 0", ordinary));
+        assertTrue(whereMatches("sysver_isVersion <> TRUE", ordinary));
+        assertTrue(whereMatches("sysver_isVersion NOT IN (TRUE)", ordinary));
+        assertFalse(whereMatches("sysver_isVersion = TRUE", ordinary));
+        assertTrue(whereMatches("1 = 1 AND sysver_isVersion = TRUE", version));
+    }
+
+    @Test
     public void equalityOperators() {
         assertTrue(whereMatches("cmp_addresses/*1/city = 'Paris'", oneAddress()));
         assertFalse(whereMatches("cmp_addresses/*1/city = 'London'", oneAddress()));

@@ -48,6 +48,8 @@ import com.hyland.openarch.ecm.core.query.sql.model.OrderByClause;
 import com.hyland.openarch.ecm.core.query.sql.model.OrderByExpr;
 import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
 import com.hyland.openarch.ecm.core.query.sql.model.Reference;
+import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
+import com.hyland.openarch.ecm.core.query.sql.model.Literal;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
@@ -442,6 +444,11 @@ public class DBSExpressionEvaluator extends ExpressionEvaluator {
     @Override
     public Object walkReference(Reference ref) {
         return walkReferenceGetValueInfo(ref).getValueForEvaluation();
+    }
+
+    @Override
+    public Object walkLiteral(Literal literal) {
+        return literal instanceof BooleanLiteral bool ? (bool.value() ? ONE : ZERO) : super.walkLiteral(literal);
     }
 
     protected ValueInfo walkReferenceGetValueInfo(Reference ref) {
