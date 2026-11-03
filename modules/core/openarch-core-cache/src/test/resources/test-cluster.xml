@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.cache.testsConfig.cluster">
-
-  <extension target="com.hyland.openarch.runtime.cluster.ClusterService" point="configuration">
-    <clusterNode id="123" enabled="true" />
-  </extension>
-
-</component>

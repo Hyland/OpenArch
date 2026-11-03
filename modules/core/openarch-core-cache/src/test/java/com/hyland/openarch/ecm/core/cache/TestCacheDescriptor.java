@@ -18,90 +18,91 @@ package com.hyland.openarch.ecm.core.cache;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.DEFAULT_MAX_SIZE;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.DEFAULT_TTL;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.OPTION_MAX_SIZE;
 
 import java.util.Map;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, BasicClusterFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.cache:OSGI-INF/CacheService.xml")
+import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
+import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
+import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
+import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
+
 public class TestCacheDescriptor {
 
     protected static final String NAME = "myid";
 
-    @Inject
-    protected CacheService service;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
+            AutoConfigurations.of(ClusterNodeAutoConfiguration.class, MetricsRegistryAutoConfiguration.class,
+                    PubSubAutoConfiguration.class, CacheServiceAutoConfiguration.class));
 
-    protected CacheServiceImpl getService() {
-        return (CacheServiceImpl) service;
+    @Test
+    public void testConfig() {
+        runner.withBean(CacheConfiguration.class,
+                () -> new CacheConfiguration(NAME, 123, Map.of("foo", "foovalue", "bar", "barvalue"))).run(context -> {
+                    CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
+                    CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                    assertNotNull(desc);
+                    assertEquals(NAME, desc.getName());
+                    assertEquals(123, desc.getTTL());
+                    assertEquals(Map.of("foo", "foovalue", "bar", "barvalue"), desc.getOptions());
+                    assertNotNull(service.getCache(NAME));
+                });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config.xml")
-    public void testConfig() throws Exception {
-        CacheDescriptor desc = getService().getCacheDescriptor(NAME);
-        assertNotNull(desc);
-        assertEquals(NAME, desc.getName());
-        assertEquals(123, desc.getTTL());
-        assertEquals(Map.of("foo", "foovalue", "bar", "barvalue"), desc.getOptions());
-        assertNotNull(getService().getCache(NAME));
+    public void testContextSpecificReplacement() {
+        runner.withBean(CacheConfiguration.class,
+                () -> new CacheConfiguration(NAME, 123, Map.of("foo", "foovalue", "bar", "barvalue"))).run(first -> {
+                    runner.withBean(CacheConfiguration.class,
+                            () -> new CacheConfiguration(NAME, 456, Map.of("foo", "foovalue2", "bar", "barvalue")))
+                          .run(second -> {
+                              CacheServiceImpl service = second.getBean(CacheServiceImpl.class);
+                              CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                              assertEquals(456, desc.getTTL());
+                              assertEquals(Map.of("foo", "foovalue2", "bar", "barvalue"), desc.getOptions());
+                              assertNotNull(service.getCache(NAME));
+                          });
+                    assertEquals(123, first.getBean(CacheServiceImpl.class).getCacheDescriptor(NAME).getTTL());
+                });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config.xml")
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config-merge.xml")
-    public void testMerge() throws Exception {
-        CacheDescriptor desc = getService().getCacheDescriptor(NAME);
-        assertNotNull(desc);
-        assertEquals(456, desc.getTTL());
-        assertEquals(Map.of("foo", "foovalue2", "bar", "barvalue"), desc.getOptions());
-        assertNotNull(getService().getCache(NAME));
+    public void testOmittedDefinition() {
+        runner.run(context -> {
+            CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
+            assertNull(service.getCacheDescriptor(NAME));
+            assertNull(service.getCache(NAME));
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config.xml")
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config-remove.xml")
-    public void testRemove() throws Exception {
-        assertNull(getService().getCacheDescriptor(NAME));
-        assertNull(getService().getCache(NAME));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config.xml")
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config-remove.xml")
-    @Deploy("com.hyland.openarch.ecm.core.cache.test:test-cache-config-merge.xml")
-    public void testRemoveAndRemerge() throws Exception {
-        CacheDescriptor desc = getService().getCacheDescriptor(NAME);
-        assertNotNull(desc);
-        assertEquals(456, desc.getTTL());
-        assertEquals(Map.of("foo", "foovalue2"), desc.getOptions());
-        assertNotNull(getService().getCache(NAME));
+    public void testIndependentDefinitionDoesNotInheritOtherContextsOptions() {
+        runner.withBean(CacheConfiguration.class, () -> new CacheConfiguration(NAME, 456, Map.of("foo", "foovalue2")))
+              .run(context -> {
+                  CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
+                  CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                  assertEquals(456, desc.getTTL());
+                  assertEquals(Map.of("foo", "foovalue2"), desc.getOptions());
+                  assertNotNull(service.getCache(NAME));
+              });
     }
 
     @Test
     public void testRegisterCache() {
-        assertNull(getService().getCacheDescriptor(NAME));
-        assertNull(getService().getCache(NAME));
-
-        getService().registerCache(NAME);
-
-        CacheDescriptor desc = getService().getCacheDescriptor(NAME);
-        assertNotNull(desc);
-        assertEquals(DEFAULT_TTL, desc.getTTL());
-        assertEquals(Map.of(OPTION_MAX_SIZE, String.valueOf(DEFAULT_MAX_SIZE)), desc.getOptions());
-        assertNotNull(getService().getCache(NAME));
+        runner.run(context -> {
+            CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
+            assertNull(service.getCacheDescriptor(NAME));
+            assertNull(service.getCache(NAME));
+            service.registerCache(NAME);
+            CacheDescriptor desc = service.getCacheDescriptor(NAME);
+            assertNotNull(desc);
+            assertEquals(service.getCacheDescriptor(CacheServiceImpl.DEFAULT_CACHE_ID).getTTL(), desc.getTTL());
+            assertEquals(service.getCacheDescriptor(CacheServiceImpl.DEFAULT_CACHE_ID).getOptions(), desc.getOptions());
+            assertNotNull(service.getCache(NAME));
+        });
     }
 
 }

@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.cache;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 import java.io.IOException;
 
@@ -25,29 +26,37 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
  * @author Maxime Hilaire
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ CacheFeature.class, InMemoryCacheFeature.class })
+@SpringJUnitConfig(NativeCacheTestConfiguration.class)
 public class TestInMemoryCacheService {
 
     @Inject
-    @Named(CacheFeature.DEFAULT_TEST_CACHE_NAME)
+    @Named(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
     Cache defaultCache;
 
     @Inject
-    @Named(InMemoryCacheFeature.MAXSIZE_TEST_CACHE_NAME)
+    @Named(NativeCacheTestConfiguration.MAXSIZE_TEST_CACHE_NAME)
     Cache maxSizeCache;
+
+    @BeforeEach
+    void seedCache() {
+        CacheManagement cache = (CacheManagement) defaultCache;
+        cache.invalidateLocalAll();
+        cache.putLocal(NativeCacheTestConfiguration.KEY, NativeCacheTestConfiguration.VAL);
+    }
 
     @Test
     public void getGuavaCache() {
-        InMemoryCacheImpl guavaCache = CacheFeature.unwrapImpl(InMemoryCacheImpl.class, defaultCache);
-        assertNotNull(guavaCache);
+        Cache backend = defaultCache;
+        while (backend instanceof CacheWrapper wrapper) {
+            backend = wrapper.cache;
+        }
+        assertInstanceOf(InMemoryCacheImpl.class, backend);
     }
 
     @Test

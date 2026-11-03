@@ -32,28 +32,35 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.metrics.MetricsService;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import io.dropwizard.metrics5.MetricName;
-import io.dropwizard.metrics5.SharedMetricRegistries;
+import io.dropwizard.metrics5.MetricRegistry;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ CacheFeature.class, InMemoryCacheFeature.class })
+@SpringJUnitConfig(NativeCacheTestConfiguration.class)
 public class TestCacheInMemory {
 
     @Inject
-    @Named(CacheFeature.DEFAULT_TEST_CACHE_NAME)
+    @Named(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
     protected Cache defaultCache;
+
+    @Inject
+    protected MetricRegistry metrics;
+
+    @BeforeEach
+    void seedCache() {
+        CacheManagement cache = (CacheManagement) defaultCache;
+        cache.invalidateLocalAll();
+        cache.putLocal(NativeCacheTestConfiguration.KEY, NativeCacheTestConfiguration.VAL);
+    }
 
     @Test
     public void getValue() throws IOException {
-        String cachedVal = (String) defaultCache.get(CacheFeature.KEY);
-        assertTrue(defaultCache.hasEntry(CacheFeature.KEY));
-        assertEquals(CacheFeature.VAL, cachedVal);
+        String cachedVal = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
+        assertTrue(defaultCache.hasEntry(NativeCacheTestConfiguration.KEY));
+        assertEquals(NativeCacheTestConfiguration.VAL, cachedVal);
     }
 
     @Test
@@ -65,7 +72,7 @@ public class TestCacheInMemory {
 
     @Test
     public void keySet() {
-        assertNotNull(defaultCache.get(CacheFeature.KEY));
+        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
         defaultCache.put("key2", "val2");
         Set<String> keys = defaultCache.keySet();
         assertTrue(keys.contains("key2"));
@@ -80,8 +87,8 @@ public class TestCacheInMemory {
     @Test
     public void putUpdateGet() throws IOException {
         String val2 = "val2";
-        defaultCache.put(CacheFeature.KEY, val2);
-        val2 = (String) defaultCache.get(CacheFeature.KEY);
+        defaultCache.put(NativeCacheTestConfiguration.KEY, val2);
+        val2 = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
         assertEquals("val2", val2);
     }
 
@@ -100,24 +107,24 @@ public class TestCacheInMemory {
     public void ttlExpire() throws InterruptedException, IOException {
         // Default config test set the TTL to 1mn, so wait 1mn and 1s
         Thread.sleep(61000);
-        String expiredVal = (String) defaultCache.get(CacheFeature.KEY);
+        String expiredVal = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
         assertNull(expiredVal);
     }
 
     @Test
     public void invalidateKey() throws IOException {
-        assertNotNull(defaultCache.get(CacheFeature.KEY));
-        defaultCache.invalidate(CacheFeature.KEY);
-        assertNull(defaultCache.get(CacheFeature.KEY));
+        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
+        defaultCache.invalidate(NativeCacheTestConfiguration.KEY);
+        assertNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
     }
 
     @Test
     public void invalidateAll() {
-        assertNotNull(defaultCache.get(CacheFeature.KEY));
+        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
         defaultCache.put("key2", "val2");
         assertNotNull(defaultCache.get("key2"));
         defaultCache.invalidateAll();
-        assertNull(defaultCache.get(CacheFeature.KEY));
+        assertNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
         assertNull(defaultCache.get("key2"));
     }
 
@@ -127,6 +134,6 @@ public class TestCacheInMemory {
                 "nuxeo.cache.invalidation", "nuxeo.cache.size")
                                           .map(name -> MetricName.build(name).tagged("cache", "default-test-cache"))
                                           .toList();
-        assertTrue(SharedMetricRegistries.getOrCreate(MetricsService.class.getName()).getNames().containsAll(expected));
+        assertTrue(metrics.getNames().containsAll(expected));
     }
 }
