@@ -23,19 +23,37 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.transaction.Synchronization;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
 import java.time.Instant;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, TransactionalFeature.class })
+@SpringJUnitConfig(TestTransactionHelper.Transactions.class)
 public class TestTransactionHelper {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @ImportAutoConfiguration(ImperativeTransactionAutoConfiguration.class)
+    static class Transactions {
+    }
+
+    @BeforeEach
+    void startTransaction() {
+        assertTrue(TransactionHelper.startTransaction());
+    }
+
+    @AfterEach
+    void rollbackTransaction() {
+        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+            TransactionHelper.setTransactionRollbackOnly();
+            TransactionHelper.commitOrRollbackTransaction();
+        }
+    }
 
     @Test
     public void testTransactionTtl() throws InterruptedException {

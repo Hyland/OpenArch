@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -44,33 +44,44 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.time.Instant;
 
 import jakarta.transaction.Status;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.storage.State;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.message.DocumentTask;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({CoreFeature.class, MockitoFeature.class})
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 public class TestDBSTransactionState {
 
     private static final String REPO_ID = "test";
 
     private DBSTransactionState state;
+
+    private MockedStatic<Framework> legacy;
+
+    private final DBSRepositoryServices.TaskBuffer buffer = new DBSRepositoryServices.TaskBuffer();
+
+    @Mock
+    private DBSRepositoryServices services;
 
     @Mock
     private SecurityService securityService;
@@ -89,6 +100,10 @@ public class TestDBSTransactionState {
 
     @BeforeEach
     public void setUp() {
+        legacy = mockStatic(Framework.class);
+        when(repository.getServices()).thenReturn(services);
+        when(services.security()).thenReturn(securityService);
+        when(services.bufferedTasks()).thenReturn(buffer);
         when(securityService.getSecurityPolicyService(REPO_ID)).thenReturn(securityPolicyService);
         doReturn(REPO_ID).when(repository).getName();
         doReturn(connection).when(repository).getConnection();
@@ -98,6 +113,18 @@ public class TestDBSTransactionState {
         when(schemaManager.getFulltextConfiguration()).thenReturn(mockFulltextConfiguration);
         when(mockFulltextConfiguration.isFulltextIndexable(any())).thenReturn(true);
         state = spy(new DBSTransactionState(repository, session));
+    }
+
+    @AfterEach
+    void closeScopedState() {
+        try {
+            state.close();
+            assertNull(buffer.tasks.get());
+            legacy.verifyNoInteractions();
+        } finally {
+            buffer.tasks.remove();
+            legacy.close();
+        }
     }
 
     @Test
@@ -114,8 +141,12 @@ public class TestDBSTransactionState {
         doReturn(List.of(SYSFILE_BLOB)).when(state).getDirtyBinariesPaths(doc, true);
         doReturn(List.of(SYSFILE_BLOB)).when(state).getDirtyBinariesPaths(doc2, true);
 
-        var tasks = state.getFulltextTasks();
-        tasks.forEach(task -> assertNull(task.getTimestamp()));
+        try (var transaction = mockStatic(TransactionHelper.class)) {
+            transaction.when(TransactionHelper::getTransactionStartTime).thenReturn(Instant.parse("2026-01-01T00:00:00Z"));
+            var tasks = state.getFulltextTasks();
+            assertEquals(2, tasks.size());
+            tasks.forEach(task -> assertNull(task.getTimestamp()));
+        }
     }
 
     @Test
@@ -130,8 +161,13 @@ public class TestDBSTransactionState {
         doReturn(List.of(SYSFILE_BLOB)).when(state).getDirtyBinariesPaths(doc, true);
         doReturn(List.of(SYSFILE_BLOB)).when(state).getDirtyBinariesPaths(doc2, true);
 
-        var tasks = state.getFulltextTasks();
-        tasks.forEach(task -> assertNotNull(task.getTimestamp()));
+        Instant timestamp = Instant.parse("2026-01-01T00:00:00Z");
+        try (var transaction = mockStatic(TransactionHelper.class)) {
+            transaction.when(TransactionHelper::getTransactionStartTime).thenReturn(timestamp);
+            var tasks = state.getFulltextTasks();
+            assertEquals(2, tasks.size());
+            tasks.forEach(task -> assertEquals(timestamp.toEpochMilli(), task.getTimestamp()));
+        }
     }
 
     @Test
@@ -310,7 +346,7 @@ public class TestDBSTransactionState {
 
     @Test
     public void afterCompletionSchedulesTasksOnCommit() {
-        DBSTransactionState.TASKS.set(new ArrayList<>(List.of(mock(DocumentTask.class))));
+        buffer.tasks.set(new ArrayList<>(List.of(mock(DocumentTask.class))));
         doNothing().when(state).scheduleTasks(anyList());
 
         state.afterCompletion(Status.STATUS_COMMITTED);
@@ -320,7 +356,7 @@ public class TestDBSTransactionState {
 
     @Test
     public void afterCompletionDoesNotScheduleTasksWhenNotCommitted() {
-        DBSTransactionState.TASKS.set(new ArrayList<>(List.of(mock(DocumentTask.class))));
+        buffer.tasks.set(new ArrayList<>(List.of(mock(DocumentTask.class))));
 
         state.afterCompletion(Status.STATUS_ROLLEDBACK);
 
