@@ -15,27 +15,110 @@
  */
 package com.hyland.openarch.ecm.core.mongodb;
 
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.DynamicPropertyRegistrar;
+
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
+import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesLoader;
-import com.hyland.openarch.runtime.test.runner.RunnerFeature;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
+import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 
-/**
- * Test feature enabling MongoDB sessions and transactions for the repository, which are otherwise opt-in.
- * <p>
- * The property must be set before the runtime starts, as the repository detects its capabilities when it is created.
- */
-@Features(CoreFeature.class)
-public class MongoDBTransactionsFeature implements RunnerFeature {
+import com.mongodb.client.MongoDatabase;
 
-    @Override
-    public void initialize(FeaturesLoader loader) {
-        System.setProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, "true");
+@Configuration(proxyBeanMethods = false)
+@Import({ ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class })
+@ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, MongoDBTransactionsFeature.Defaults.class })
+public class MongoDBTransactionsFeature {
+
+    private final String databaseName = "native_repository_fixture_" + UUID.randomUUID().toString().replace("-", "");
+
+    @Bean
+    DynamicPropertyRegistrar mongoProperties() {
+        return properties -> {
+            properties.add("nuxeo.mongodb.server", () -> System.getProperty("nuxeo.mongodb.server",
+                    "mongodb://localhost:27017/?directConnection=true"));
+            properties.add("nuxeo.mongodb.dbname", () -> databaseName);
+        };
     }
 
-    @Override
-    public void uninitialize() {
-        System.clearProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP);
+    @Bean(destroyMethod = "drop")
+    MongoDatabase ownedMongoDatabase(MongoDBConnectionService mongo) {
+        var database = mongo.getDatabase();
+        if (!databaseName.equals(database.getName())) {
+            throw new IllegalStateException("The MongoDB fixture requires its context-owned UUID database");
+        }
+        return database;
+    }
+
+    @Bean
+    CoreSession session(CoreSessionService sessions) {
+        return sessions.createCoreSession("test", new SystemPrincipal());
+    }
+
+    @Bean
+    @DependsOn("ownedMongoDatabase")
+    KeyValueStoreConfiguration defaultStore(MongoDBConnectionService mongo) {
+        return new KeyValueStoreConfiguration("default", () -> new MongoDBKeyValueStore(mongo),
+                null, Map.of("collection", "kv"), false);
+    }
+
+    @Bean
+    @DependsOn("ownedMongoDatabase")
+    KeyValueStoreConfiguration transactionalStore(MongoDBConnectionService mongo) {
+        return new KeyValueStoreConfiguration("transactional", () -> new MongoDBKeyValueStore(mongo),
+                null, Map.of("collection", "kv"), true);
+    }
+
+    @Bean
+    @DependsOn("ownedMongoDatabase")
+    KeyValueStoreConfiguration otherTransactionalStore(MongoDBConnectionService mongo) {
+        return new KeyValueStoreConfiguration("transactional-other", () -> new MongoDBKeyValueStore(mongo),
+                null, Map.of("collection", "kv"), true);
+    }
+
+    static Repository createRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
+            ConfigurationService configurations, Environment environment) {
+        boolean transactional = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false);
+        RepositoryFactory factory = () -> {
+            var descriptor = new MongoDBRepositoryDescriptor();
+            descriptor.name = "test";
+            descriptor.isFulltextDisabled = true;
+            return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations, transactional);
+        };
+        return new Repository("test", "Native MongoDB fixture", true, false, factory, new PoolConfiguration());
+    }
+
+    @AutoConfiguration
+    static class Defaults {
+        @Bean
+        @DependsOn("ownedMongoDatabase")
+        @ConditionalOnMissingBean(Repository.class)
+        Repository repository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
+                ConfigurationService configurations, Environment environment) {
+            return createRepository(services, mongo, configurations, environment);
+        }
     }
 }

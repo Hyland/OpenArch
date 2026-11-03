@@ -27,29 +27,22 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * Test that the MongoDB unique index on parent id + child name does its job.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-public class TestMongoDBIndices {
+public class TestMongoDBIndices extends AbstractNativeMongoDBTest {
 
-    @Inject
-    protected CoreSession session;
+    @Autowired
+    protected CoreSessionAccess sessions;
 
     @Test
     public void testConcurrentCopyWithSameName() throws Exception {
@@ -98,20 +91,23 @@ public class TestMongoDBIndices {
         List<Exception> errors = new CopyOnWriteArrayList<>();
         CyclicBarrier barrier = new CyclicBarrier(2);
         BiConsumer<String, String> consumer = (src, dst) -> {
-            TransactionHelper.runInTransaction(() -> {
-                try {
-                    barrier.await(5, TimeUnit.SECONDS);
-                    CoreSession s = CoreInstance.getCoreSession(session.getRepositoryName());
-                    barrier.await(5, TimeUnit.SECONDS);
-                    task.accept(s, src, dst);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new RuntimeException();
-                } catch (RuntimeException | BrokenBarrierException | TimeoutException e) {
-                    errors.add(e);
-                    TransactionHelper.setTransactionRollbackOnly();
-                }
-            });
+            try {
+                TransactionHelper.runInTransaction(() -> {
+                    try {
+                        barrier.await(5, TimeUnit.SECONDS);
+                        CoreSession s = sessions.getSystemSession(session.getRepositoryName());
+                        barrier.await(5, TimeUnit.SECONDS);
+                        task.accept(s, src, dst);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Concurrent index test interrupted", e);
+                    } catch (BrokenBarrierException | TimeoutException e) {
+                        throw new IllegalStateException("Concurrent index test barrier failed", e);
+                    }
+                });
+            } catch (RuntimeException e) {
+                errors.add(e);
+            }
         };
         Thread thread1 = new Thread(() -> consumer.accept(source1, dest));
         Thread thread2 = new Thread(() -> consumer.accept(source2, dest));

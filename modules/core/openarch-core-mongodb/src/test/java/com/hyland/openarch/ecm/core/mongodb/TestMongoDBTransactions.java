@@ -31,10 +31,9 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
@@ -47,10 +46,6 @@ import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
-import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.mongodb.MongoException;
@@ -60,20 +55,11 @@ import com.mongodb.client.ClientSession;
  * Tests the repository with MongoDB sessions and transactions enabled through
  * {@link MongoDBRepository#TRANSACTIONS_ENABLED_PROP}.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(MongoDBTransactionsFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.mongodb:OSGI-INF/mongodb-kvstore-config.xml")
-@Deploy("com.hyland.openarch.ecm.core.mongodb.test:OSGI-INF/test-mongodb-kvstore-transactional-config.xml")
-public class TestMongoDBTransactions {
+@TestPropertySource(properties = MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=true")
+public class TestMongoDBTransactions extends AbstractNativeMongoDBTest {
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
+    @Autowired
     protected KeyValueService keyValueService;
-
-    @Inject
-    protected MongoDBConnectionService mongoService;
 
     @Test
     public void testLockDocumentReadInTheSameTransaction() {

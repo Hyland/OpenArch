@@ -16,54 +16,47 @@
 package com.hyland.openarch.ecm.core.mongodb;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PARENT_ID;
 
 import org.bson.Document;
-import org.bson.conversions.Bson;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.ContextConfiguration;
 
-import com.mongodb.client.MongoCollection;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
+
+import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Indexes;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(TestMongoDBIndexMigration.CoreFeatureWithCustomDatabaseInit.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestMongoDBIndexMigration {
-
-    public static class CoreFeatureWithCustomDatabaseInit extends CoreFeature {
-        @Override
-        public void start() {
-            super.start();
-            if (storageConfiguration.isDBSMongoDB()) {
-                storageConfiguration.runWithMongoDatabase(db -> {
-                    String repositoryName = storageConfiguration.getRepositoryName();
-                    MongoCollection<Document> coll = db.getCollection(repositoryName);
-                    // create an "old" index, that doesn't have the unique characteristic
-                    // or the partial filter expression
-                    Bson keys = Indexes.ascending(SYS_PARENT_ID, SYS_NAME);
-                    coll.dropIndex(keys);
-                    coll.createIndex(keys);
-                });
-            }
-        }
-    }
-
-    @Inject
-    protected CoreSession session;
+@ContextConfiguration(classes = TestMongoDBIndexMigration.OldIndex.class)
+public class TestMongoDBIndexMigration extends AbstractNativeMongoDBTest {
 
     @Test
     public void testMigration() {
         assertNotNull(session);
+        Document keys = new Document(SYS_PARENT_ID, 1).append(SYS_NAME, 1);
+        var indexes = mongoService.getDatabase().getCollection("test").listIndexes();
+        Document migrated = indexes.into(new java.util.ArrayList<>()).stream()
+                .filter(index -> keys.equals(index.get("key"))).findFirst().orElseThrow();
+        assertEquals(true, migrated.getBoolean("unique"));
+        assertEquals(new Document(SYS_PARENT_ID, new Document("$exists", true)), migrated.get("partialFilterExpression"));
     }
 
+    @Configuration(proxyBeanMethods = false)
+    static class OldIndex {
+        @Bean
+        Repository repository(MongoDatabase ownedMongoDatabase, ObjectProvider<DBSRepositoryServices> services,
+                MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
+            ownedMongoDatabase.getCollection("test").createIndex(Indexes.ascending(SYS_PARENT_ID, SYS_NAME));
+            return MongoDBTransactionsFeature.createRepository(services, mongo, configurations, environment);
+        }
+    }
 }
