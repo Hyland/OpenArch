@@ -15,28 +15,37 @@
  */
 package com.hyland.openarch.async.tasks;
 
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesLoader;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
-/**
- * Test feature that sets the {@code test.async.tasks.required.present} system property before the runtime starts, so a
- * task gated on it is activated. The matching absent property is deliberately never set.
- */
-@Features(AsyncTasksFeature.class)
-@Deploy("com.hyland.openarch.async.tasks.tests:OSGI-INF/required-property-tasks-contrib.xml")
-public class RequiredPropertyTasksFeature extends AsyncTasksFeature {
+import com.hyland.openarch.async.tasks.message.BatchTask;
+
+@Configuration(proxyBeanMethods = false)
+@Import(NativeTaskTestConfiguration.class)
+public class RequiredPropertyTasksFeature {
 
     public static final String PRESENT_PROPERTY = "test.async.tasks.required.present";
 
-    @Override
-    public void initialize(FeaturesLoader loader) {
-        super.initialize(loader);
-        System.setProperty(PRESENT_PROPERTY, "content-lake-test-evStoreWrite");
+    @Bean
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText(@environment.getProperty('test.async.tasks.required.present'))")
+    TaskProcessorConfiguration<BatchTask> gatedPresentTask(TaskProcessorServices services) {
+        return task("gatedPresentTask", services);
     }
 
-    @Override
-    public void uninitialize() {
-        System.clearProperty(PRESENT_PROPERTY);
+    @Bean
+    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText(@environment.getProperty('test.async.tasks.required.absent'))")
+    TaskProcessorConfiguration<BatchTask> gatedAbsentTask(TaskProcessorServices services) {
+        return task("gatedAbsentTask", services);
+    }
+
+    private TaskProcessorConfiguration<BatchTask> task(String name, TaskProcessorServices services) {
+        return new TaskProcessorConfiguration<>(new DummyBatchTaskProcessor(services) {
+            @Override
+            public String getName() {
+                return name;
+            }
+        });
     }
 }

@@ -20,26 +20,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.DocumentTask;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import java.time.Instant;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(AsyncTasksFeature.class)
 public class TaskTest {
 
     @Test
     public void propertiesAutomaticallyFilledAtCreation() {
-        var task = new DocumentTask("TestTask", "default", "Administrator", "1234");
-        assertThat(task.getTimestamp()).isEqualTo(TransactionHelper.getTransactionStartTime().toEpochMilli());
-
-        // When the transaction is not started, the timestamp should be null
-        TransactionHelper.commitOrRollbackTransaction();
-        task = new DocumentTask("TestTask2", "default", "Administrator", "1234");
-        assertThat(task.getTimestamp()).isNull();
+        new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    TransactionHelper.startTransaction();
+                    try {
+                        var task = new DocumentTask("TestTask", "default", "Administrator", "1234");
+                        assertThat(task.getTimestamp()).isEqualTo(TransactionHelper.getTransactionStartTime().toEpochMilli());
+                    } finally {
+                        TransactionHelper.commitOrRollbackTransaction();
+                    }
+                    var task = new DocumentTask("TestTask2", "default", "Administrator", "1234");
+                    assertThat(task.getTimestamp()).isNull();
+                });
     }
 
     @Test

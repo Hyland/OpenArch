@@ -18,30 +18,45 @@ package com.hyland.openarch.async.tasks;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.util.StringUtils;
 
 /**
  * Verifies that a task declaring a {@code requiredProperty} is only activated when that property resolves to a non-blank
  * value, so a task can ship disabled by default and be turned on purely by configuration.
  */
-@SpringBootTest(classes = RuntimeTestState.class)
-@Features(RequiredPropertyTasksFeature.class)
-public class TaskRequiredPropertyTest extends RuntimeSpringBootTest {
+public class TaskRequiredPropertyTest {
 
-    @RuntimeInject
-    private TaskService asyncTasksService;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(RequiredPropertyTasksFeature.class);
 
     @Test
     public void activatesTaskWhenRequiredPropertyIsPresent() {
-        assertThat(((TaskServiceImpl) asyncTasksService).isTaskAvailable("gatedPresentTask")).isTrue();
+        runner.withPropertyValues(RequiredPropertyTasksFeature.PRESENT_PROPERTY + "=content-lake-test-evStoreWrite")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(TaskServiceImpl.class).isTaskAvailable("gatedPresentTask")).isTrue();
+                });
     }
 
     @Test
     public void disablesTaskWhenRequiredPropertyIsMissing() {
-        assertThat(((TaskServiceImpl) asyncTasksService).isTaskAvailable("gatedAbsentTask")).isFalse();
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(TaskServiceImpl.class).isTaskAvailable("gatedAbsentTask")).isFalse();
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", " ", "false", "topic-arn" })
+    void retainsNonblankPropertySemanticsRatherThanBooleanFlagSemantics(String value) {
+        runner.withPropertyValues(RequiredPropertyTasksFeature.PRESENT_PROPERTY + "=" + value)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(TaskServiceImpl.class).isTaskAvailable("gatedPresentTask"))
+                            .isEqualTo(StringUtils.hasText(value));
+                });
     }
 }

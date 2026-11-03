@@ -26,23 +26,21 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.MockedStatic;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.ScrollResultImpl;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
+import com.hyland.openarch.async.tasks.NativeTaskTestConfiguration;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(AsyncTasksFeature.class)
 public class ScrollerTaskProcessorTest {
 
     @Test
@@ -66,8 +64,8 @@ public class ScrollerTaskProcessorTest {
      * The scroller query is picked so it matches zero documents, since that path still exercises the exact
      * sequence under test: {@code handlePostProcessing} -&gt; {@code status.setState(COMPLETED)} -&gt;
      * {@code finally} -&gt; {@code asyncTasksService.setStatus(status)} -&gt; {@code handleFinalProcessing}. The
-     * underlying {@link CoreSession} is mocked (with a static mock of {@link CoreInstance}) since this module has
-     * no dependency on a real OpenArch core/repository test harness.
+     * underlying {@link CoreSession} is supplied through scoped session access since this module has no
+     * dependency on a real repository fixture.
      * <p>
      * The assertion fetches the status fresh from {@link TaskService#getStatus(String)} from within
      * {@code handleFinalProcessing} itself, rather than relying on the local {@code status} variable held by
@@ -76,34 +74,44 @@ public class ScrollerTaskProcessorTest {
      */
     @Test
     public void handleFinalProcessingObservesAlreadyPersistedCompletedStatus() {
-        var taskService = Framework.getService(TaskService.class);
-        var task = new ScrollerTask.Builder("testTask", "SELECT * FROM SysContent WHERE sys_id = 'no-such-doc'",
-                "test", LoginService.SYSTEM_USERNAME).withBatchSize(50).build();
-
-        var status = new TaskStatus(task.getTaskId());
-        status.setUsername(task.getUsername());
-        status.setState(TaskStatus.State.SCHEDULED);
-        status.setTask(task.getTaskId());
-        status.setSubmitTime(Instant.now());
-        taskService.setStatus(status);
-
-        CoreSession session = mock(CoreSession.class);
-        when(session.scroll(eq(task.getQuery()), eq(task.getBatchSize()), anyInt())).thenReturn(ScrollResultImpl.emptyResult());
-
-        var sut = new RecordingScrollerTaskProcessor();
-        try (MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(task.getRepository())).thenReturn(session);
-
-            sut.process(task);
+        try (var legacy = mockStatic(Framework.class)) {
+            new ApplicationContextRunner().withUserConfiguration(NativeTaskTestConfiguration.class)
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        var service = context.getBean(TaskService.class);
+                        var task = new ScrollerTask.Builder("testTask",
+                                "SELECT * FROM SysContent WHERE sys_id = 'no-such-doc'",
+                                "test", LoginService.SYSTEM_USERNAME).withBatchSize(50).build();
+                        var status = new TaskStatus(task.getTaskId());
+                        status.setUsername(task.getUsername());
+                        status.setState(TaskStatus.State.SCHEDULED);
+                        status.setTask(task.getTaskId());
+                        status.setSubmitTime(Instant.now());
+                        service.setStatus(status);
+                        var session = mock(CoreSession.class);
+                        when(session.scroll(eq(task.getQuery()), eq(task.getBatchSize()), anyInt()))
+                                .thenReturn(ScrollResultImpl.emptyResult());
+                        var access = mock(CoreSessionAccess.class);
+                        when(access.getSystemSession(task.getRepository())).thenReturn(session);
+                        var login = new LoginServiceImpl(name -> new SystemPrincipal());
+                        when(access.loginUserOrSystem(task.getUsername()))
+                                .thenAnswer(invocation -> login.loginUserOrSystem(task.getUsername()));
+                        var sut = new RecordingScrollerTaskProcessor(new TaskProcessorServices(() -> service, access));
+                        sut.process(task);
+                        assertThat(sut.observedStateDuringFinalProcessing).isEqualTo(TaskStatus.State.COMPLETED);
+                        assertThat(service.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
+                    });
+            legacy.verifyNoInteractions();
         }
-
-        assertThat(sut.observedStateDuringFinalProcessing).isEqualTo(TaskStatus.State.COMPLETED);
-        assertThat(taskService.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
     }
 
     private static final class RecordingScrollerTaskProcessor extends AbstractScrollerTaskProcessor {
 
         private TaskStatus.State observedStateDuringFinalProcessing;
+
+        RecordingScrollerTaskProcessor(TaskProcessorServices services) {
+            super(services);
+        }
 
         @Override
         public String getName() {
@@ -117,8 +125,7 @@ public class ScrollerTaskProcessorTest {
 
         @Override
         protected void handleFinalProcessing(ScrollerTask task, int documentCount, int bucketCount) {
-            var taskService = Framework.getService(TaskService.class);
-            observedStateDuringFinalProcessing = taskService.getStatus(task.getTaskId()).getState();
+            observedStateDuringFinalProcessing = getTaskService().getStatus(task.getTaskId()).getState();
         }
     }
 

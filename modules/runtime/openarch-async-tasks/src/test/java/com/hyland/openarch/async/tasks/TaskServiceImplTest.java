@@ -18,22 +18,18 @@ package com.hyland.openarch.async.tasks;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.reflect.Field;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.hyland.openarch.common.utils.BatchUtils;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import com.hyland.openarch.common.utils.TooLargeException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
 import com.hyland.openarch.async.tasks.message.AbstractTask;
+import com.hyland.openarch.async.tasks.message.Task;
 
 /**
  * Regression test for the fix restoring propagation of {@link TooLargeException} out of
@@ -45,15 +41,13 @@ import com.hyland.openarch.async.tasks.message.AbstractTask;
  * SNS "message too large" failures escape all the way up instead of being retried with a smaller batch
  * (HXCS-8685).
  * <p>
- * The default {@code mem} runner is contributed as a singleton and captured once when the component starts, so it
- * cannot be swapped afterwards through an additional test-only OSGi contribution. Instead, a {@link ThrowingTaskRunner}
- * fake is injected directly into {@link TaskServiceImpl}'s internal runner registry via reflection, replacing the
- * runner bound to the existing {@code dummyTask} task.
+ * A context-owned {@link ThrowingTaskRunner} is supplied by the normal runner factory, without reflection or
+ * shared failure state.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(AsyncTasksFeature.class)
-@Deploy("com.hyland.openarch.async.tasks.tests:OSGI-INF/test-async-tasks-contrib.xml")
 class TaskServiceImplTest {
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
+            NativeTaskTestConfiguration.class, NativeTaskTestConfiguration.DummyTasks.class, FailingRunner.class);
 
     private static final class TestTask extends AbstractTask {
 
@@ -65,55 +59,46 @@ class TaskServiceImplTest {
         }
     }
 
-    @BeforeEach
-    void injectThrowingRunner() throws ReflectiveOperationException {
-        var service = (TaskServiceImpl) Framework.getService(TaskService.class);
-        Field runnersField = TaskServiceImpl.class.getDeclaredField("runners");
-        runnersField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        var runners = (Map<String, TaskRunner<?>>) runnersField.get(service);
-        TaskRunner<?> previous = runners.put(DummyBatchTaskProcessor.DUMMY_TASK_NAME, new ThrowingTaskRunner<>());
-        previous.stopRunner();
-    }
-
-    @AfterEach
-    void resetThrowingRunner() {
-        ThrowingTaskRunner.exceptionToThrow = null;
-    }
-
     @Test
     void shouldPropagateTooLargeExceptionUnwrappedSoThatItCanBeSplitAndRetried() {
-        // given a runner that rejects the message as too large, as AWSSNSServiceImpl does for oversized SNS payloads
-        ThrowingTaskRunner.exceptionToThrow = new TooLargeException("message too large");
-        TaskService taskService = Framework.getService(TaskService.class);
-        var task = new TestTask();
-
-        // when submitting with throwOnError=true
-        // then the original TooLargeException must escape unwrapped, so callers such as
-        // BatchUtils#tryWithSplit can catch it by type and retry with a smaller batch
-        assertThatThrownBy(() -> taskService.submitTask(task, true)) //
-                .isInstanceOf(TooLargeException.class)
-                .hasMessage("message too large");
-
-        var status = taskService.getStatus(task.getTaskId());
-        assertThat(status.getState()).isEqualTo(TaskStatus.State.ABORTED);
-        assertThat(status.getErrorMessage()).isEqualTo("message too large");
+        runner.run(context -> {
+            context.getBean(FailingRunner.class).failure.set(new TooLargeException("message too large"));
+            var service = context.getBean(TaskService.class);
+            var task = new TestTask();
+            assertThatThrownBy(() -> service.submitTask(task, true))
+                    .isInstanceOf(TooLargeException.class).hasMessage("message too large");
+            var status = service.getStatus(task.getTaskId());
+            assertThat(status.getState()).isEqualTo(TaskStatus.State.ABORTED);
+            assertThat(status.getErrorMessage()).isEqualTo("message too large");
+        });
     }
 
     @Test
     void shouldStillWrapUnrelatedExceptionsInRepositoryException() {
-        // given a runner that fails for a reason unrelated to message size
-        ThrowingTaskRunner.exceptionToThrow = new IllegalStateException("broker unavailable");
-        TaskService taskService = Framework.getService(TaskService.class);
-        var task = new TestTask();
+        runner.run(context -> {
+            context.getBean(FailingRunner.class).failure.set(new IllegalStateException("broker unavailable"));
+            var service = context.getBean(TaskService.class);
+            var task = new TestTask();
+            assertThatThrownBy(() -> service.submitTask(task, true))
+                    .isInstanceOf(RepositoryException.class).hasCauseInstanceOf(IllegalStateException.class);
+            var status = service.getStatus(task.getTaskId());
+            assertThat(status.getState()).isEqualTo(TaskStatus.State.ABORTED);
+            assertThat(status.getErrorMessage()).isEqualTo("broker unavailable");
+        });
+    }
 
-        // when / then the pre-existing RepositoryException wrapping behavior is preserved for every other exception type
-        assertThatThrownBy(() -> taskService.submitTask(task, true)) //
-                .isInstanceOf(RepositoryException.class)
-                .hasCauseInstanceOf(IllegalStateException.class);
+    @Configuration(proxyBeanMethods = false)
+    static class FailingRunner {
+        final AtomicReference<RuntimeException> failure = new AtomicReference<>();
 
-        var status = taskService.getStatus(task.getTaskId());
-        assertThat(status.getState()).isEqualTo(TaskStatus.State.ABORTED);
-        assertThat(status.getErrorMessage()).isEqualTo("broker unavailable");
+        @Bean
+        TaskRunnerFactory runnerFactory() {
+            return new TaskRunnerFactory() {
+                @Override
+                public <T extends Task> TaskRunner<T> createRunner(TaskService service) {
+                    return new ThrowingTaskRunner<>(failure::get);
+                }
+            };
+        }
     }
 }

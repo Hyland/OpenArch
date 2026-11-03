@@ -19,6 +19,8 @@ import com.hyland.openarch.async.tasks.message.Task;
 import com.hyland.openarch.common.utils.BatchUtils;
 import com.hyland.openarch.common.utils.TooLargeException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Fake {@link TaskRunner} used to test how {@link TaskServiceImpl#submitTask} reacts to failures raised
@@ -26,14 +28,15 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
  * propagated unwrapped (as required by {@link BatchUtils#tryWithSplit}) or swallowed into a
  * generic {@link RepositoryException}.
  * <p>
- * Injected directly into {@link TaskServiceImpl}'s internal runner registry by tests (via reflection), replacing
- * the runner otherwise bound to a task by the {@code runner} extension point. The exception to raise is configured
- * through the static {@link #exceptionToThrow} field.
+ * Created through an injected {@link TaskRunnerFactory}; failure state belongs to the calling test context.
  */
 public class ThrowingTaskRunner<T extends Task> implements TaskRunner<T> {
 
-    /** Exception raised by {@link #submitTask}, or {@code null} to behave as a no-op (success). */
-    public static volatile RuntimeException exceptionToThrow;
+    private final Supplier<RuntimeException> failures;
+
+    public ThrowingTaskRunner(Supplier<RuntimeException> failures) {
+        this.failures = Objects.requireNonNull(failures);
+    }
 
     @Override
     public void initTaskProcessor(TaskProcessor<T> processor) {
@@ -42,8 +45,9 @@ public class ThrowingTaskRunner<T extends Task> implements TaskRunner<T> {
 
     @Override
     public void submitTask(String key, String message, boolean throwOnError) {
-        if (exceptionToThrow != null) {
-            throw exceptionToThrow;
+        var failure = failures.get();
+        if (failure != null) {
+            throw failure;
         }
     }
 

@@ -25,33 +25,29 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.mem.MemTaskRunner;
 import com.hyland.openarch.async.tasks.message.DocumentTask;
 
-@SpringBootTest(classes = RuntimeTestState.class)
-@Features(AsyncTasksFeature.class)
-@Deploy("com.hyland.openarch.async.tasks.tests:OSGI-INF/test-async-tasks-contrib.xml")
-public class TestAsyncTasksServiceAdmin extends RuntimeSpringBootTest {
+public class TestAsyncTasksServiceAdmin {
 
-    @RuntimeInject
-    private TaskService asyncTasksService;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(NativeTaskTestConfiguration.class, NativeTaskTestConfiguration.DummyTasks.class);
 
     @Test
     public void serviceCanDefineAsyncTasksRunner() {
-        assertThat(((TaskServiceImpl) asyncTasksService).getRunner(DUMMY_TASK_NAME)).isInstanceOf(MemTaskRunner.class);
+        runner.run(context -> assertThat(context.getBean(TaskServiceImpl.class).getRunner(DUMMY_TASK_NAME))
+                .isInstanceOf(MemTaskRunner.class));
     }
 
     @Test
     public void serviceChecksIfTaskAvailable() {
-        assertThat(((TaskServiceImpl) asyncTasksService).isTaskAvailable(DUMMY_TASK_NAME)).isTrue();
-        assertThat(((TaskServiceImpl) asyncTasksService).isTaskAvailable("unknown")).isFalse();
+        runner.run(context -> {
+            var service = context.getBean(TaskServiceImpl.class);
+            assertThat(service.isTaskAvailable(DUMMY_TASK_NAME)).isTrue();
+            assertThat(service.isTaskAvailable("unknown")).isFalse();
+        });
     }
 
     @Test
@@ -77,21 +73,25 @@ public class TestAsyncTasksServiceAdmin extends RuntimeSpringBootTest {
         status03.setSubmitTime(now);
         status03.setTask("task03");
         status03.setState(COMPLETED);
-        asyncTasksService.setStatus(status01);
-        asyncTasksService.setStatus(status02);
-        asyncTasksService.setStatus(status03);
-
-        var deadline = System.nanoTime() + Duration.ofMillis(100).toNanos();
-        assertThat(((TaskServiceImpl) asyncTasksService).isTasksCompleted(List.of(status01), deadline)).isFalse();
-        assertThat(((TaskServiceImpl) asyncTasksService).isTasksCompleted(List.of(status02), deadline)).isFalse();
-        assertThat(((TaskServiceImpl) asyncTasksService).isTasksCompleted(List.of(status03), deadline)).isTrue();
-        assertThat(((TaskServiceImpl) asyncTasksService).isTasksCompleted(List.of(status02, status03), deadline)).isFalse();
+        runner.run(context -> {
+            var service = context.getBean(TaskServiceImpl.class);
+            service.setStatus(status01);
+            service.setStatus(status02);
+            service.setStatus(status03);
+            var deadline = System.nanoTime() + Duration.ofMillis(100).toNanos();
+            assertThat(service.isTasksCompleted(List.of(status01), deadline)).isFalse();
+            assertThat(service.isTasksCompleted(List.of(status02), deadline)).isFalse();
+            assertThat(service.isTasksCompleted(List.of(status03), deadline)).isTrue();
+            assertThat(service.isTasksCompleted(List.of(status02, status03), deadline)).isFalse();
+        });
     }
 
     @Test
     public void defaultServiceDoesNotAddInfo() {
         var task = new  DocumentTask("task", "default", "test", "docid", null);
-        asyncTasksService.addExtraInfoToTaskMessage(task);
-        assertThat(task.getNodeId()).isNull();
+        runner.run(context -> {
+            context.getBean(TaskService.class).addExtraInfoToTaskMessage(task);
+            assertThat(task.getNodeId()).isNull();
+        });
     }
 }
