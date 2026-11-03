@@ -32,39 +32,26 @@ import static com.hyland.openarch.rest.query.QueryAPI.PATH;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.QueryManager;
 import com.hyland.openarch.rest.query.RepositoryQueryManager;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 
-import com.hyland.openarch.async.tasks.TaskService;
 
 import tools.jackson.databind.JsonNode;
 
@@ -72,19 +59,15 @@ import tools.jackson.databind.JsonNode;
  * HXCS-9083: navigation named queries (default searches) must not return documents marked
  * {@code SysHiddenInNavigation}, while plain HXQL queries must still find them.
  */
-@Features(RestQueryMultipleDocumentsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class, TestNamedQueryConfig.class })
-@SpringBootTest(classes = QueryAPI.class)
-class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
+@Import(TestNamedQueryConfig.class)
+class RenditionNamedQueryAPITest extends NativeQueryAPITest {
 
     private static final String SOURCE_NAME = "HXCS-5382-NDA";
 
     private static final String RENDITION_NAME = SOURCE_NAME + "-pdfPreview";
 
     private static final String NAMED_PATH = PATH + "/named";
-
-    private static final Duration WAIT = Duration.ofSeconds(20);
 
     /** A named query call and what it must return: the source, or nothing. */
     private record NamedCall(String queryName, Map<String, Object> parameters, List<String> quickFilters,
@@ -105,17 +88,15 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
     @Autowired
     NamedQueryRegistry namedQueryRegistry;
 
-    static String sourceId;
+    String sourceId;
 
-    static String containerId;
+    String containerId;
 
-    static String renditionId;
+    String renditionId;
 
-    /** Created once for the class, as no test changes it. */
-    @BeforeAll
-    static void createRenditionHierarchy(ApplicationContext context) throws Exception {
-        CoreSession session = coreSession(context);
-        TransactionHelper.startTransaction();
+    @BeforeEach
+    void createRenditionHierarchy() throws Exception {
+        createQueryDocuments();
         // same shape as the rendition service creates: a fixed container name, the rendition named after the source
         DocumentModel source = session.createDocumentModel("/", SOURCE_NAME, SYS_FILE);
         source.setPropertyValue(SYS_TITLE, SOURCE_NAME);
@@ -137,25 +118,6 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
 
         session.save();
         commitAndWaitForIndexing();
-    }
-
-    @AfterAll
-    static void deleteRenditionHierarchy(ApplicationContext context) {
-        CoreSession session = coreSession(context);
-        TransactionHelper.startTransaction();
-        if (sourceId != null && session.exists(new IdRef(sourceId))) {
-            session.removeDocument(new IdRef(sourceId));
-            session.save();
-        }
-        TransactionHelper.commitOrRollbackTransaction();
-    }
-
-    /**
-     * The repository is set up for the whole class (Granularity.CLASS), but the {@code @RuntimeInject} fields are only
-     * injected per test, so the class-level setup gets the session from the test state.
-     */
-    private static CoreSession coreSession(ApplicationContext context) {
-        return getState(context).getInjector().getInstance(CoreSession.class);
     }
 
     /** Every named query and alias, with parameters that would reach the rendition documents without the filter. */
@@ -232,7 +194,7 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
         SoftAssertions softly = new SoftAssertions();
         for (String name : List.of("folder_listing", "advanced_folder_listing", "tree_children",
                 "default_document_suggestion", "simple_search", "advanced_search")) {
-            JsonNode definition = MAPPER.readTree(checkResponse(OK, NAMED_PATH + "/" + name, GET, null).andReturn()
+            JsonNode definition = mapper.readTree(checkResponse(OK, NAMED_PATH + "/" + name, GET, null).andReturn()
                                                                                               .getResponse()
                                                                                               .getContentAsString());
             softly.assertThat(definition.at("/whereClauseDefinition/query").asString())
@@ -251,7 +213,7 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
                                           .extracting(DocumentDTO::getId)
                                           .containsExactlyInAnyOrder(containerId, renditionId);
         }
-        JsonNode body = MAPPER.readTree(checkResponse(OK, PATH, POST, Map.of("query", query)).andReturn()
+        JsonNode body = mapper.readTree(checkResponse(OK, PATH, POST, Map.of("query", query)).andReturn()
                                                                                            .getResponse()
                                                                                            .getContentAsString());
         assertThat(body.findValuesAsString(SYS_PRIMARY_TYPE)).as("REST")
@@ -279,7 +241,7 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
     private JsonNode postNamed(NamedCall call, String sync) throws Exception {
         Map<String, Object> body = Map.of("queryName", call.queryName(), "parameters", call.parameters(),
                 "selectedQuickFilters", call.quickFilters(), "trackTotalCount", true);
-        return MAPPER.readTree(checkResponse(OK, NAMED_PATH + "?sync=" + sync, POST, body).andReturn()
+        return mapper.readTree(checkResponse(OK, NAMED_PATH + "?sync=" + sync, POST, body).andReturn()
                                                                                          .getResponse()
                                                                                          .getContentAsString());
     }
@@ -290,11 +252,4 @@ class RenditionNamedQueryAPITest extends AbstractQueryAPITest {
         return ids;
     }
 
-    private static void commitAndWaitForIndexing() throws Exception {
-        TransactionHelper.commitOrRollbackTransaction();
-        assertThat(Framework.getService(TaskService.class).awaitCompletion(WAIT)).as("async tasks completed").isTrue();
-        OpenSearchService openSearchService = Framework.getService(OpenSearchService.class);
-        openSearchService.prepareWaitForIndexing().get(WAIT.toSeconds(), TimeUnit.SECONDS);
-        openSearchService.refresh();
-    }
 }
