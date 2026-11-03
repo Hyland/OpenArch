@@ -80,6 +80,11 @@
     <!-- test -->
 
     <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-test</artifactId>
       <scope>test</scope>
@@ -90,11 +95,6 @@
       <scope>test</scope>
     </dependency>
 
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-test</artifactId>
-      <scope>test</scope>
-    </dependency>
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-inline</artifactId>
@@ -115,9 +115,7 @@
         <executions>
           <execution>
             <configuration>
-              <archive>
-                <manifestFile>src/test/resources/META-INF/MANIFEST.MF</manifestFile>
-              </archive>
+              <archive combine.self="override" />
             </configuration>
             <goals>
               <goal>test-jar</goal>
