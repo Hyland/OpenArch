@@ -17,47 +17,31 @@ package com.hyland.openarch.ecm.core.version.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.extension.ExtendWith;
-
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.test.context.ContextConfiguration;
+import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * @since 9.1
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public abstract class AbstractTestVersioning {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public abstract class AbstractTestVersioning extends NativeRepositoryTest {
 
     protected static final String MY_FILE = "MyFile";
 
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected TransactionalFeature transactionalFeature;
-
-    @Inject
-    protected CoreSession session;
-
     protected void maybeSleepToNextSecond() {
-        coreFeature.getStorageConfiguration().maybeSleepToNextSecond();
+        try {
+            Thread.sleep(10);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RepositoryException("Interrupted waiting for the next document timestamp", e);
+        }
     }
 
     protected void waitForAsyncCompletion() {
-        transactionalFeature.nextTransaction();
+        nextTransaction();
     }
 
     protected void assertVersion(long expected, DocumentModel doc) {

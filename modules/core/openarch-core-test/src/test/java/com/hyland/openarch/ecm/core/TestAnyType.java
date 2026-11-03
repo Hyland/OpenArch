@@ -21,35 +21,34 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-anytype-contrib.xml")
-public class TestAnyType {
+@ContextConfiguration(classes = TestAnyType.Model.class)
+public class TestAnyType extends NativeRepositoryTest {
 
     private static final String MY_ANY = "MyAny";
 
-    @Inject
-    protected CoreFeature coreFeature;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Model {
+        @Bean
+        ContentModelResource anySchemas() {
+            return NativeRepositoryValueModelTestConfiguration.model("test-anytype-contrib-schemas.json", false);
+        }
 
-    @Inject
-    protected CoreSession session;
+        @Bean
+        ContentModelResource anyTypes() {
+            return NativeRepositoryValueModelTestConfiguration.model("test-anytype-contrib-types.json", false);
+        }
+    }
 
     protected void reopenSession() {
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
     }
 
     protected void nextTransaction() {

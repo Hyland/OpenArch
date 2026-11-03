@@ -24,12 +24,10 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 import java.util.Iterator;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
@@ -62,7 +60,7 @@ public class TestVersionACL extends AbstractTestVersioning {
         ver.setACL(acl, true);
 
         session.save();
-        coreFeature.waitForAsyncCompletion(); // DBS read ACL computation is async
+        waitForAsyncCompletion(); // DBS read ACL computation is async
 
         // check ACLs on the version
         ver.refresh();
@@ -115,7 +113,7 @@ public class TestVersionACL extends AbstractTestVersioning {
         String verId = ver.getId();
 
         session.save();
-        coreFeature.waitForAsyncCompletion(); // DBS read ACL computation is async
+        waitForAsyncCompletion(); // DBS read ACL computation is async
         ver.refresh();
 
         // check ACLs on the version
@@ -134,14 +132,12 @@ public class TestVersionACL extends AbstractTestVersioning {
     }
 
     protected void assertCanRead(boolean expected, DocumentRef docRef, String user) {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(user, false));
+        CoreSession userSession = getCoreSession(user);
         assertEquals(expected, userSession.exists(docRef));
     }
 
     protected void assertCanQuery(boolean expected, String docId, String user) {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(user, false));
+        CoreSession userSession = getCoreSession(user);
         DocumentModelList res = userSession.query(String.format("SELECT * FROM SysContent WHERE sys_id = '%s'", docId));
         // first check the pure query, without accessing the document
         int size = res.size();

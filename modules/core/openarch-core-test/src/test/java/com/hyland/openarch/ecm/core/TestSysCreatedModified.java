@@ -34,51 +34,21 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 
-import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
-import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.StorageConfiguration;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-public class TestSysCreatedModified {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public class TestSysCreatedModified extends NativeRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
-
-    @Inject
-    protected CoreFeature feature;
-
-    @Inject
-    protected CoreSession session;
-
-    protected StorageConfiguration storageConfiguration;
-
-    @BeforeEach
-    public void before() {
-        storageConfiguration = feature.getStorageConfiguration();
-    }
-
-    protected CoreSession getCoreSession(String username) {
-        return CoreInstance.getCoreSession(null, DummyLoginFeature.getTestPrincipal(username, false));
-    }
 
     private DocumentModelList getVersions(DocumentModel doc) {
         return session.query(
@@ -205,7 +175,7 @@ public class TestSysCreatedModified {
         session3.save();
 
         // Test if a previously contributor will be moved to the end of the list
-        CoreSession session4 = CoreInstance.getCoreSession(session.getRepositoryName());
+        CoreSession session4 = sessions.getSession(session.getRepositoryName());
         doc2 = session4.getDocument(doc.getRef());
         doc2.setPropertyValue(SYS_TITLE, "testing");
         session4.save();
@@ -219,7 +189,7 @@ public class TestSysCreatedModified {
     @Test
     public void testLastContributorForSystemSession() {
         // use a system session with no originating user name
-        CoreSession session2 = CoreInstance.getCoreSessionSystem(session.getRepositoryName(), null);
+        CoreSession session2 = sessions.getSystemSession(session.getRepositoryName(), null);
         DocumentModel file = session2.createDocumentModel("/", "file", SYS_FILE);
         file.create();
         session2.save();
@@ -251,40 +221,21 @@ public class TestSysCreatedModified {
     @Test
     public void testCreatorForUnrestrictedSessionCreatedDoc() {
         CoreSession session2 = getCoreSession("Jacky");
-        CreateDocumentUnrestricted runner = new CreateDocumentUnrestricted(session2);
-        runner.runUnrestricted();
-        String creator = runner.getCreator();
+        String creator = sessions.doPrivilegedResult(session2, privileged -> {
+            DocumentModel folder = privileged.createDocumentModel("/", "testfolder1", SYS_FOLDER);
+            folder.create();
+            privileged.save();
+            folder.refresh();
+            return (String) folder.getPropertyValue(SYS_CREATOR);
+        });
         assertEquals("Jacky", creator);
     }
 
-    public class CreateDocumentUnrestricted extends UnrestrictedSessionRunner {
-
-        private String creator;
-
-        public CreateDocumentUnrestricted(CoreSession session) {
-            super(session);
-        }
-
-        @Override
-        public void run() {
-            DocumentModel folder = session.createDocumentModel("/", "testfolder1", SYS_FOLDER);
-            folder.create();
-            session.save();
-            folder.refresh();
-            creator = (String) folder.getPropertyValue(SYS_CREATOR);
-        }
-
-        public String getCreator() {
-            return creator;
-        }
-
-    }
-
     @Test
-    public void testCopyDocument() {
+    public void testCopyDocument() throws InterruptedException {
         DocumentModel file = session.createDocumentModel("/", "file", SYS_FILE);
         file.create();
-        storageConfiguration.maybeSleepToNextSecond();
+        Thread.sleep(10);
         DocumentModel copy = session.copy(file.getRef(), file.getParentRef(), "filecopy");
 
         waitForAsyncCompletion();
@@ -297,10 +248,10 @@ public class TestSysCreatedModified {
     }
 
     @Test
-    public void testCopyDocumentWithResetCoreMetadata() {
+    public void testCopyDocumentWithResetCoreMetadata() throws InterruptedException {
         DocumentModel file = session.createDocumentModel("/", "file-007", SYS_FILE);
         file.create();
-        storageConfiguration.maybeSleepToNextSecond();
+        Thread.sleep(10);
         DocumentModel copy = session.copy(file.getRef(), file.getParentRef(), "file-008");
         session.save();
 
