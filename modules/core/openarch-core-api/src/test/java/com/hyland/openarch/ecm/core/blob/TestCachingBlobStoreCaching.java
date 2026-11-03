@@ -29,51 +29,58 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAmount;
+import java.util.List;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.ByteArrayBlob;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
 /**
  * Tests the pure caching aspects of the CachingBlobStore.
  *
  * @since 11.5
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.kv")
 public class TestCachingBlobStoreCaching {
 
     protected static final Blob BLOB_30 = new ByteArrayBlob(new byte[30]);
 
     protected static final Blob BLOB_150 = new ByteArrayBlob(new byte[150]);
 
+    @TempDir
     protected Path dir;
 
     protected MutableClock clock;
 
+    private DefaultKeyValueService keyValues;
+
+    private BlobStoreServices services;
+
     @BeforeEach
     public void setUp() throws IOException {
-        dir = Files.createTempDirectory("testcachingblobstore.");
+        keyValues = new DefaultKeyValueService(
+                List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+        services = new BlobStoreServices(() -> {
+            throw new AssertionError("Unexpected managed blob");
+        }, (provider, key) -> {
+            throw new AssertionError("Unexpected asynchronous digest");
+        }, keyValues, dir);
     }
 
     @AfterEach
     public void tearDown() {
-        FileUtils.deleteQuietly(dir.toFile());
+        keyValues.close();
     }
 
     protected CachingBlobStore getStore(long maxSize, long maxCount, long minAge) {
-        BlobStore emptyStore = new EmptyBlobStore("empty", "empty", KeyStrategyDocId.instance());
+        BlobStore emptyStore = new EmptyBlobStore("empty", "empty", KeyStrategyDocId.instance(), services);
         CachingConfiguration config = new CachingConfiguration(dir, maxSize, maxCount, minAge);
-        CachingBlobStore store = new CachingBlobStore("test", "test", emptyStore, config);
+        CachingBlobStore store = new CachingBlobStore("test", "test", emptyStore, config, services);
         store.clearOldBlobsInterval = 0; // clear immediately
         clock = new MutableClock();
         store.clock = clock;

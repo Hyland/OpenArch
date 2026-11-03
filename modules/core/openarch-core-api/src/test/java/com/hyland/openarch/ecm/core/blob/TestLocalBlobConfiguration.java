@@ -15,69 +15,55 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Map;
 
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.common.Environment;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import org.junit.jupiter.api.io.TempDir;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestLocalBlobConfiguration {
+
+    @TempDir
+    Path directory;
 
     @Test
     public void testPathDefault() throws IOException {
         Map<String, String> properties = Collections.emptyMap();
-        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties);
-        String path = config.storageDir.toString().replace(File.separatorChar, '/');
-        assertTrue(path.endsWith("/binaries/data"), path);
+        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties, directory);
+        assertEquals(directory.resolve("binaries/data"), config.storageDir);
     }
 
     @Test
     public void testPathRelative() throws IOException {
         Map<String, String> properties = Collections.singletonMap("path", "foo");
-        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties);
-        String path = config.storageDir.toString().replace(File.separatorChar, '/');
-        assertTrue(path.endsWith("/foo/data"), path);
+        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties, directory);
+        assertEquals(directory.resolve("foo/data"), config.storageDir);
     }
 
     @Test
     public void testPathAbsolute() throws IOException {
-        Path dir = Environment.getDefault().getData().toPath();
-        Map<String, String> properties = Collections.singletonMap("path", dir.resolve("foo").toString());
-        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties);
-        String path = config.storageDir.toString().replace(File.separatorChar, '/');
-        assertTrue(path.endsWith("/foo/data"), path);
+        Map<String, String> properties = Collections.singletonMap("path", directory.resolve("foo").toString());
+        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties, directory.resolve("unused"));
+        assertEquals(directory.resolve("foo/data"), config.storageDir);
     }
 
     @Test
     public void testPathDotDot() throws IOException {
-        // make sure the "binaries" base path doesn't exist
-        File oldbinaries = new File(Environment.getDefault().getData(), "binaries");
-        FileUtils.deleteDirectory(oldbinaries);
         // put binaries at a path that has to be canonicalized
         Map<String, String> properties = Collections.singletonMap("path", "binaries/../newbinaries");
-        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties);
-        String path = config.storageDir.toString().replace(File.separatorChar, '/');
-        assertTrue(path.endsWith("/newbinaries/data"), path);
+        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties, directory);
+        assertEquals(directory.resolve("newbinaries/data"), config.storageDir);
     }
 
     @Test
     public void testNamespace() throws IOException {
         Map<String, String> properties = Collections.singletonMap("namespace", "myns");
-        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties);
-        String path = config.storageDir.toString().replace(File.separatorChar, '/');
-        assertTrue(path.endsWith("/binaries_myns/data"), path);
+        LocalBlobStoreConfiguration config = new LocalBlobStoreConfiguration(properties, directory);
+        assertEquals(directory.resolve("binaries_myns/data"), config.storageDir);
     }
 
 }
