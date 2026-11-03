@@ -15,9 +15,26 @@
  */
 package com.hyland.openarch.runtime.metrics;
 
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import javax.management.MalformedObjectNameException;
+import javax.management.ObjectName;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import io.dropwizard.metrics5.Counter;
+import io.dropwizard.metrics5.Metric;
+import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
+import io.dropwizard.metrics5.MetricSet;
 import io.dropwizard.metrics5.jvm.BufferPoolMetricSet;
 import io.dropwizard.metrics5.jvm.FileDescriptorRatioGauge;
 import io.dropwizard.metrics5.jvm.GarbageCollectorMetricSet;
@@ -25,58 +42,65 @@ import io.dropwizard.metrics5.jvm.JmxAttributeGauge;
 import io.dropwizard.metrics5.jvm.MemoryUsageGaugeSet;
 import io.dropwizard.metrics5.jvm.ThreadStatesGaugeSet;
 
-import java.lang.management.ManagementFactory;
-import java.util.List;
-
-import javax.management.MalformedObjectNameException;
-import javax.management.ObjectName;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.DefaultComponent;
-
-public class MetricsServiceImpl extends DefaultComponent implements MetricsService {
+public class MetricsServiceImpl implements MetricsService {
 
     private static final Logger log = LogManager.getLogger(MetricsServiceImpl.class);
 
-    protected static final String CONFIGURATION_EP = "configuration";
+    protected final MetricRegistry registry;
 
-    protected static final String REPORTER_EP = "reporter";
+    protected final Counter instanceUp;
 
-    protected MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
-
-    protected final Counter instanceUp = registry.counter(MetricRegistry.name("nuxeo", "instance-up"));
-
-    protected MetricsConfigurationDescriptor config;
+    protected final MetricsConfigurationDescriptor config;
 
     protected List<MetricsReporter> reporters;
 
-    @Override
-    public void activate() {
-        log.debug("Activating component");
-        SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    private final Supplier<List<MetricsReporter>> reporterSource;
+
+    private final Function<String, String> properties;
+
+    private final Map<MetricName, Metric> ownedInstrumentation = new HashMap<>();
+
+    private boolean started;
+
+    public MetricsServiceImpl(MetricRegistry registry, MetricsConfigurationDescriptor config,
+            Supplier<List<MetricsReporter>> reporterSource, Function<String, String> properties) {
+        this.registry = Objects.requireNonNull(registry);
+        this.config = config;
+        this.reporterSource = Objects.requireNonNull(reporterSource);
+        this.properties = Objects.requireNonNull(properties);
+        instanceUp = registry.counter(MetricRegistry.name("nuxeo", "instance-up"));
     }
 
-    @Override
-    public void deactivate() {
-        log.debug("Deactivating component");
-        SharedMetricRegistries.remove(MetricsService.class.getName());
-    }
-
-    @Override
     public void start() {
-        log.debug("Starting component");
+        if (started) {
+            return;
+        }
         instanceUp.inc();
-        config = (MetricsConfigurationDescriptor) getRegistryContribution(CONFIGURATION_EP).orElse(null);
-        startReporters();
+        started = true;
+        try {
+            startReporters();
+        } catch (RuntimeException | Error failure) {
+            try {
+                stop();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure != cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
-    @Override
     public void stop() {
-        log.debug("Stopping component");
-        stopReporters();
-        instanceUp.dec();
+        if (!started) {
+            return;
+        }
+        try {
+            stopReporters();
+        } finally {
+            instanceUp.dec();
+            started = false;
+        }
     }
 
     protected boolean metricEnabled() {
@@ -90,30 +114,70 @@ public class MetricsServiceImpl extends DefaultComponent implements MetricsServi
             return;
         }
         log.debug("Starting reporters");
-        updateInstrumentation(config.getInstruments(), true);
-        List<MetricsReporterDescriptor> descs = getRegistryContributions(REPORTER_EP);
-        reporters = descs.stream().map(MetricsReporterDescriptor::newInstance).toList();
-        reporters.forEach(reporter -> reporter.start(registry, config, config.getDeniedExpansions()));
+        reporters = new ArrayList<>();
+        try {
+            updateInstrumentation(config.getInstruments(), true);
+            for (var reporter : reporterSource.get()) {
+                reporters.add(reporter);
+                reporter.start(registry, config, config.getDeniedExpansions());
+            }
+        } catch (RuntimeException | Error failure) {
+            try {
+                stopReporters();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure != cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     @Override
     public void stopReporters() {
-        if (!metricEnabled() || reporters == null) {
+        if (reporters == null) {
             log.debug("Metrics disabled or already stopped.");
             return;
         }
         log.debug("Stopping reporters");
-        reporters.forEach(MetricsReporter::stop);
-        updateInstrumentation(config.getInstruments(), false);
-        reporters = null;
+        Throwable failure = null;
+        for (int i = reporters.size() - 1; i >= 0; i--) {
+            try {
+                reporters.get(i).stop();
+            } catch (RuntimeException | Error e) {
+                if (failure == null) {
+                    failure = e;
+                } else if (failure != e) {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        try {
+            registry.removeMatching((name, metric) -> ownedInstrumentation.get(name) == metric);
+        } catch (RuntimeException | Error e) {
+            if (failure == null) {
+                failure = e;
+            } else if (failure != e) {
+                failure.addSuppressed(e);
+            }
+        } finally {
+            ownedInstrumentation.clear();
+            reporters = null;
+        }
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure instanceof Error error) {
+            throw error;
+        }
     }
 
     protected void updateInstrumentation(List<MetricsConfigurationDescriptor.InstrumentDescriptor> instruments,
             boolean activate) {
         for (String instrument : instruments.stream()
-                                            .filter(MetricsConfigurationDescriptor.InstrumentDescriptor::isEnabled)
-                                            .map(MetricsConfigurationDescriptor.InstrumentDescriptor::getId)
-                                            .toList()) {
+                                           .filter(MetricsConfigurationDescriptor.InstrumentDescriptor::isEnabled)
+                                           .map(MetricsConfigurationDescriptor.InstrumentDescriptor::getId)
+                                           .toList()) {
             switch (instrument) {
             case "tomcat":
                 instrumentTomcat(activate);
@@ -127,9 +191,18 @@ public class MetricsServiceImpl extends DefaultComponent implements MetricsServi
         }
     }
 
+    private void registerInstrumentation(MetricName name, Metric metric) {
+        if (metric instanceof MetricSet set) {
+            set.getMetrics().forEach((child, value) -> registerInstrumentation(name.append(child), value));
+        } else {
+            registry.register(name, metric);
+            ownedInstrumentation.put(name, metric);
+        }
+    }
+
     protected void registerTomcatGauge(String mbean, String attribute, MetricRegistry registry, String name) {
         try {
-            registry.register(MetricRegistry.name("tomcat", name),
+            registerInstrumentation(MetricRegistry.name("tomcat", name),
                     new JmxAttributeGauge(new ObjectName(mbean), attribute));
         } catch (MalformedObjectNameException | IllegalArgumentException e) {
             throw new UnsupportedOperationException("Cannot compute object name of " + mbean, e);
@@ -141,11 +214,9 @@ public class MetricsServiceImpl extends DefaultComponent implements MetricsServi
             // TODO: do not hard code the common datasource
             String pool = "com.hyland.openarch.ecm.core.management.jtajca:type=ConnectionPoolMonitor,name=jdbc/nuxeo";
             String connector = String.format("Catalina:type=ThreadPool,name=\"http-nio-%s-%s\"",
-                    Framework.getProperty("nuxeo.bind.address", "0.0.0.0"),
-                    Framework.getProperty("nuxeo.bind.port", "8080"));
+                    property("nuxeo.bind.address", "0.0.0.0"), property("nuxeo.bind.port", "8080"));
             String requestProcessor = String.format("Catalina:type=GlobalRequestProcessor,name=\"http-nio-%s-%s\"",
-                    Framework.getProperty("nuxeo.bind.address", "0.0.0.0"),
-                    Framework.getProperty("nuxeo.bind.port", "8080"));
+                    property("nuxeo.bind.address", "0.0.0.0"), property("nuxeo.bind.port", "8080"));
             String manager = "Catalina:type=Manager,host=localhost,context=/nuxeo";
             registerTomcatGauge(pool, "ConnectionCount", registry, "jdbc-numActive");
             registerTomcatGauge(pool, "IdleConnectionCount", registry, "jdbc-numIdle");
@@ -162,13 +233,19 @@ public class MetricsServiceImpl extends DefaultComponent implements MetricsServi
         }
     }
 
+    private String property(String name, String fallback) {
+        String value = properties.apply(name);
+        return value == null ? fallback : value;
+    }
+
     protected void instrumentJvm(boolean activate) {
         if (activate) {
-            registry.register(MetricRegistry.name("jvm.memory"), new MemoryUsageGaugeSet());
-            registry.register(MetricRegistry.name("jvm.garbage"), new GarbageCollectorMetricSet());
-            registry.register(MetricRegistry.name("jvm.threads"), new ThreadStatesGaugeSet());
-            registry.register(MetricRegistry.name("jvm.files"), new FileDescriptorRatioGauge());
-            registry.register(MetricRegistry.name("jvm.buffers"), new BufferPoolMetricSet(ManagementFactory.getPlatformMBeanServer()));
+            registerInstrumentation(MetricRegistry.name("jvm.memory"), new MemoryUsageGaugeSet());
+            registerInstrumentation(MetricRegistry.name("jvm.garbage"), new GarbageCollectorMetricSet());
+            registerInstrumentation(MetricRegistry.name("jvm.threads"), new ThreadStatesGaugeSet());
+            registerInstrumentation(MetricRegistry.name("jvm.files"), new FileDescriptorRatioGauge());
+            registerInstrumentation(MetricRegistry.name("jvm.buffers"),
+                    new BufferPoolMetricSet(ManagementFactory.getPlatformMBeanServer()));
         } else {
             registry.removeMatching((name, metric) -> name.getKey().startsWith("jvm."));
         }

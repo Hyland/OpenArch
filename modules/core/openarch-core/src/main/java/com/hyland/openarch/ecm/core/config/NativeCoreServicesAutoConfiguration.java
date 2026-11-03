@@ -35,6 +35,7 @@ import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
+import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
 /** Explicit runtime-free core assembly; applications supply repository/blob definitions and their login service. */
 @AutoConfiguration
@@ -48,6 +49,6 @@ import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfigurati
         DocumentEventRaiserAutoConfiguration.class, MetricsRegistryAutoConfiguration.class,
         RepositoryServiceAutoConfiguration.class, CoreSessionServiceAutoConfiguration.class,
         TrashServiceAutoConfiguration.class, CoreSessionAccessAutoConfiguration.class,
-        DBSRepositoryServicesAutoConfiguration.class })
+        DBSRepositoryServicesAutoConfiguration.class, MetricsServiceAutoConfiguration.class })
 public class NativeCoreServicesAutoConfiguration {
 }

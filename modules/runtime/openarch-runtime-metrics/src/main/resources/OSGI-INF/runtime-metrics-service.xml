@@ -9,7 +9,7 @@
     <provide interface="com.hyland.openarch.runtime.metrics.MetricsService" />
   </service>
 
-  <implementation class="com.hyland.openarch.runtime.metrics.MetricsServiceImpl" />
+  <implementation class="com.hyland.openarch.runtime.metrics.MetricsServiceComponent" />
 
   <extension-point name="configuration">
     <object class="com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor" />

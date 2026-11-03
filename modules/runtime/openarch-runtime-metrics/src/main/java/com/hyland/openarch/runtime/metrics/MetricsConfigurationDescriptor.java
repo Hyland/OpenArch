@@ -43,8 +43,28 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
     @XNode(value = XEnable.ENABLE, fallback = "@enabled")
     protected boolean isEnabled = true;
 
+    public MetricsConfigurationDescriptor() {
+    }
+
+    public MetricsConfigurationDescriptor(boolean enabled, List<InstrumentDescriptor> instruments,
+            List<String> allowedPrefixes, List<String> deniedPrefixes, List<String> deniedExpansions) {
+        isEnabled = enabled;
+        this.instruments = List.copyOf(instruments);
+        filter.allowedPrefix = List.copyOf(allowedPrefixes);
+        filter.deniedPrefix = List.copyOf(deniedPrefixes);
+        filter.deniedExpansions = List.copyOf(deniedExpansions);
+    }
+
     @XObject(value = "instrument")
     public static class InstrumentDescriptor {
+
+        public InstrumentDescriptor() {
+        }
+
+        public InstrumentDescriptor(String name, boolean enabled) {
+            this.name = name;
+            isEnabled = enabled;
+        }
 
         @XNode("@name")
         protected String name;

@@ -28,6 +28,8 @@ import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -65,6 +67,16 @@ public abstract class AbstractMetricsReporter implements MetricsReporter {
     protected Map<String, String> options;
 
     protected long pollInterval;
+
+    private final Function<String, String> properties;
+
+    protected AbstractMetricsReporter() {
+        this(Framework::getProperty);
+    }
+
+    protected AbstractMetricsReporter(Function<String, String> properties) {
+        this.properties = Objects.requireNonNull(properties);
+    }
 
     public void enableTracing() {
         TraceConfig traceConfig = Tracing.getTraceConfig();
@@ -104,7 +116,7 @@ public abstract class AbstractMetricsReporter implements MetricsReporter {
 
     protected String getHostnameFromRepositoryUrl() {
         try {
-            String url = Framework.getProperty("nuxeo.url");
+            String url = properties.apply("nuxeo.url");
             if (isBlank(url)) {
                 return "";
             }
