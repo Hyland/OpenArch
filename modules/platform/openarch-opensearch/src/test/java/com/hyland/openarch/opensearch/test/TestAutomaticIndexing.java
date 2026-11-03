@@ -29,31 +29,40 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
-
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.async.tasks.TaskService;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
+
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.runtime.test.runner.ConsoleLogLevelThreshold;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -66,25 +75,26 @@ import org.opensearch.client.opensearch.core.search.Hit;
 /**
  * Test "on the fly" indexing via the listener system
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class TestAutomaticIndexing {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        DocumentEventTasksAutoConfiguration.class, TestAutomaticIndexing.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestAutomaticIndexing extends NativeRepositoryTest {
 
     private static final String IDX_NAME = "nxutest";
 
     private static final String MY_FILE = "MyFile";
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
+    @Autowired
     protected OpenSearchService oss;
 
-    @Inject
+    @Autowired
     protected TrashService trashService;
 
-    @Inject
+    @Autowired
     protected TaskService asyncTasksService;
+
+    @Autowired
+    protected SecurityService security;
 
     private boolean syncMode = false;
 
@@ -95,6 +105,38 @@ public class TestAutomaticIndexing {
     private DocumentRef v2Ref;
 
     private DocumentRef v3Ref;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testSearchIndex() throws IOException {
+            return new OpenSearchIndexConfig(IDX_NAME, "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-schemas.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-schemas.json"), false, 100);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-types.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-types.json"), false, 200);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return new ContentModelResource("opensearch-test:opensearch-test-contrib-types.patch.json",
+                    SearchConfiguration.class.getResource("/model/opensearch-test-contrib-types.patch.json"), true, 300);
+        }
+
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
 
     private void nextTransactionWithWait() throws Exception {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(-1);
@@ -119,7 +161,7 @@ public class TestAutomaticIndexing {
      * Wait for async worker completion then wait for indexing completion
      */
     public void waitForCompletion() throws Exception {
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(20));
+        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20)));
         oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
         oss.refresh();
     }
@@ -327,9 +369,9 @@ public class TestAutomaticIndexing {
         nextTransactionWithWait();
 
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'search'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'search'"));
         assertEquals(1, ret.totalSize());
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'bar'"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_fulltext.sys_title = 'bar'"));
         assertEquals(1, ret.totalSize());
 
     }
@@ -369,14 +411,14 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // 1 update
 
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_isTrashed = FALSE"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_isTrashed = FALSE"));
         assertEquals(1, ret.totalSize());
         doc = session.getDocument(doc.getRef());
         trashService.untrashDocument(doc);
 
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1);
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sys_isTrashed = FALSE"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sys_isTrashed = FALSE"));
         assertEquals(2, ret.totalSize());
 
         SearchResponse<DocumentDTO> searchResponse = searchAll();
@@ -441,7 +483,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1);
 
         DocumentModelList docs = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent Where sys_title='NewTitle'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent Where sys_title='NewTitle'"));
         assertEquals(1, docs.totalSize());
     }
 
@@ -473,7 +515,7 @@ public class TestAutomaticIndexing {
 
         nextTransactionWithWaitAssertNumberOfCommandProcessed(6);
 
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 String.format("SELECT * FROM SysContent WHERE sys_parentId='%s' ORDER BY sys_pos", ofolder.getId())));
         assertEquals(4, ret.totalSize());
         assertEquals(file1.getId(), ret.get(0).getId());
@@ -485,7 +527,7 @@ public class TestAutomaticIndexing {
         // only the 4 direct children are reindexed
         nextTransactionWithWaitAssertNumberOfCommandProcessed(7);
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 String.format("SELECT * FROM SysContent WHERE sys_parentId='%s' ORDER BY sys_pos", ofolder.getId())));
         assertEquals(4, ret.totalSize());
         assertEquals(file1.getId(), ret.get(0).getId());
@@ -514,7 +556,7 @@ public class TestAutomaticIndexing {
         // 3 docs (2 files + 1 folder checkout) + 1 update on folder when first version is created + 2 versions of folder
         nextTransactionWithWaitAssertNumberOfCommandProcessed(6);
 
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent"));
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent"));
         assertEquals(5, ret.totalSize());
 
         // delete the first version
@@ -522,7 +564,7 @@ public class TestAutomaticIndexing {
 
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1);
 
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent"));
         assertEquals(4, ret.totalSize());
     }
 
@@ -534,7 +576,7 @@ public class TestAutomaticIndexing {
         createADocumentWith3Versions();
 
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sysver_isVersion = FALSE AND sys_title='v3'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sysver_isVersion = FALSE AND sys_title='v3'"));
         assertEquals(1, ret.totalSize());
         DocumentModel doc = ret.get(0);
         assertEquals("v3", doc.getPropertyValue(SYS_TITLE));
@@ -545,7 +587,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWait();
 
         ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent WHERE sysver_isVersion = FALSE AND sys_title='v2'"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent WHERE sysver_isVersion = FALSE AND sys_title='v2'"));
         assertEquals(1, ret.totalSize());
         assertEquals("v2", ret.get(0).getPropertyValue(SYS_TITLE));
     }
@@ -581,7 +623,7 @@ public class TestAutomaticIndexing {
         doc.refresh();
 
         // check ES
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_path = '/file' and sysver_isVersion = FALSE AND sys_title='v2'"));
         assertEquals(1, ret.totalSize());
         assertEquals("v2", ret.get(0).getPropertyValue(SYS_TITLE));
@@ -592,7 +634,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWait();
 
         // check ES
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_path = '/file' and sysver_isVersion = FALSE AND sys_title='v1'"));
         assertEquals(1, ret.totalSize());
         assertEquals("v1", ret.get(0).getPropertyValue(SYS_TITLE));
@@ -625,11 +667,11 @@ public class TestAutomaticIndexing {
 
         // sort on a field that does not exist on the mapping and not present in the index
         DocumentModelList ret = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent ORDER BY mydc_source"));
+                new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent ORDER BY mydc_source"));
         assertEquals(0, ret.totalSize());
 
         // sort on internal field
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent ORDER BY sys_pos"));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent ORDER BY sys_pos"));
         assertEquals(0, ret.totalSize());
 
     }
@@ -645,7 +687,7 @@ public class TestAutomaticIndexing {
 
         // no record found in index
         String nxql = "SELECT * FROM SysContent WHERE sysgov_isRecord = TRUE";
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql));
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql));
         assertEquals(0, ret.totalSize());
 
         // make the doc a record
@@ -654,7 +696,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // update
 
         // record is now found
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql));
         assertEquals(1, ret.totalSize());
 
     }
@@ -669,7 +711,7 @@ public class TestAutomaticIndexing {
 
         // no retention found in index
         String nxql1 = "SELECT * FROM SysContent WHERE sysgov_retainUntil IS NOT NULL";
-        DocumentModelList ret1 = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql1));
+        DocumentModelList ret1 = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql1));
         assertEquals(0, ret1.totalSize());
 
         // set retention to two seconds in the future
@@ -680,7 +722,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // update
 
         // retention is now found
-        ret1 = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql1));
+        ret1 = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql1));
         assertEquals(1, ret1.totalSize());
 
         // wait 2s to pass retention expiration date
@@ -693,7 +735,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // update
 
         // null retention is not found anymore
-        ret1 = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql1));
+        ret1 = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql1));
         assertEquals(0, ret1.totalSize());
     }
 
@@ -707,7 +749,7 @@ public class TestAutomaticIndexing {
 
         // no retention found in index
         String nxql = "SELECT * FROM SysContent WHERE sysgov_hasLegalHold = TRUE";
-        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql));
+        DocumentModelList ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql));
         assertEquals(0, ret.totalSize());
 
         // set legal hold
@@ -717,7 +759,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // update
 
         // legal hold is now found
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql));
         assertEquals(1, ret.totalSize());
 
         // remove legal hold
@@ -726,7 +768,7 @@ public class TestAutomaticIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(1); // update
 
         // legal hold is not found anymore
-        ret = oss.query(new OpenSearchQueryBuilder(session).hxql(nxql));
+        ret = oss.query(new OpenSearchQueryBuilder(session, security).hxql(nxql));
         assertEquals(0, ret.totalSize());
     }
 
