@@ -28,19 +28,15 @@ import java.lang.reflect.Field;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration;
-import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.NativeCoreModelTestConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
-@SpringJUnitConfig(SystemPropertyCatalogTest.ModelConfiguration.class)
+@SpringJUnitConfig(NativeCoreModelTestConfiguration.class)
 public class SystemPropertyCatalogTest {
 
     @Inject
@@ -48,12 +44,6 @@ public class SystemPropertyCatalogTest {
 
     @Inject
     ObjectResolverService resolvers;
-
-    @Configuration(proxyBeanMethods = false)
-    @Import({ ConfigurationPersistenceAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
-            SchemaAutoConfiguration.class })
-    static class ModelConfiguration {
-    }
 
     @Test
     public void testAllSystemConstantsAreRepositoryManaged() throws IllegalAccessException {

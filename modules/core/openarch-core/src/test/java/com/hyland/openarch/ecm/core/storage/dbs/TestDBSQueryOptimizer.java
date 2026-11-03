@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.query.sql.HXQLParser;
 import com.hyland.openarch.ecm.core.query.sql.model.MultiExpression;
 import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
@@ -34,12 +33,6 @@ import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.storage.QueryAnnotations;
 import com.hyland.openarch.ecm.core.storage.QueryAnnotations.PrefixInfo;
 import com.hyland.openarch.ecm.core.storage.QueryOptimizer;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestDBSQueryOptimizer {
 
     protected DBSQueryOptimizer getOptimizer() {

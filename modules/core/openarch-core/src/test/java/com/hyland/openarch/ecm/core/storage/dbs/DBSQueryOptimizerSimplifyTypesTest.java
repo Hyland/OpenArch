@@ -23,19 +23,13 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.query.sql.HXQLParser;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
 /**
  * Exercises {@link com.hyland.openarch.ecm.core.storage.QueryOptimizer#simplifyTypes} for {@code sys_primaryType}: the FROM types
  * and a WHERE primary-type constraint are intersected and re-added in simplified form.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class DBSQueryOptimizerSimplifyTypesTest {
 
     /** Builds an optimizer whose FROM-type expansion is driven by the given map (avoids a SchemaManager). */

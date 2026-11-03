@@ -25,6 +25,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_IS_FOLDERISH;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
@@ -40,18 +41,25 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
 import java.time.Instant;
 import java.util.Set;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.WriteResult;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.config.NativeCoreModelTestConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.ValueSource;
@@ -61,18 +69,9 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.storage.State;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.api.Framework;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
-@Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-dbsdocument.xml")
+@SpringJUnitConfig(TestDBSDocument.DocumentModelConfiguration.class)
 public class TestDBSDocument {
     @Inject
     private TypeService typeService;
@@ -81,20 +80,45 @@ public class TestDBSDocument {
 
     private DBSSession dbsSession;
 
-    @Mock
-    @RuntimeService
     private SecurityService securityService;
 
-    @Mock
     private SecurityPolicyService securityPolicyService;
+
+    private MockedStatic<Framework> legacy;
+
+    @Configuration(proxyBeanMethods = false)
+    @Import(NativeCoreModelTestConfiguration.class)
+    static class DocumentModelConfiguration {
+
+        @Bean
+        ContentModelResource documentTypesPatch() {
+            return new ContentModelResource("dbs-document-test",
+                    Objects.requireNonNull(getClass().getResource("/model/test-dbsdocument-types.patch.json")), true);
+        }
+    }
 
     @BeforeEach
     public void setUp() {
+        legacy = mockStatic(Framework.class);
         schemaManager = typeService.getDefaultSchemaManager();
+        securityService = mock(SecurityService.class);
+        securityPolicyService = mock(SecurityPolicyService.class);
         dbsSession = mock(DBSSession.class);
+        var services = mock(DBSRepositoryServices.class);
+        when(services.security()).thenReturn(securityService);
+        when(dbsSession.getServices()).thenReturn(services);
         when(dbsSession.getSchemaManager()).thenReturn(schemaManager);
         when(dbsSession.getRepositoryName()).thenReturn("test");
         when(securityService.getSecurityPolicyService("test")).thenReturn(securityPolicyService);
+    }
+
+    @AfterEach
+    void verifyNativeAcquisition() {
+        try {
+            legacy.verifyNoInteractions();
+        } finally {
+            legacy.close();
+        }
     }
 
     @Test
