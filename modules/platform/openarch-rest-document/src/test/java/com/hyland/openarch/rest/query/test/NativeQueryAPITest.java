@@ -16,9 +16,7 @@
 package com.hyland.openarch.rest.query.test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
@@ -31,6 +29,7 @@ import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
@@ -44,6 +43,7 @@ import tools.jackson.databind.ObjectMapper;
 @Import(NativeQueryAPITestConfiguration.class)
 @WebAppConfiguration
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+@WithMockUser(username = NativeRepositoryTest.ADMIN_USER)
 public abstract class NativeQueryAPITest extends NativeRepositoryTest {
 
     protected static final String REPO_ID = "test";
@@ -60,7 +60,7 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest {
     void setUpQueryHttp(WebApplicationContext context, @Autowired RepositoryLoginFilter login,
             @Autowired TransactionFilter transaction) {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity())
-                .defaultRequest(get("/").with(user(ADMIN_USER))).addFilters(login, transaction).build();
+                .addFilters(login, transaction).build();
     }
 
     protected void createQueryDocuments() throws Exception {

@@ -24,10 +24,13 @@ import org.springframework.boot.http.converter.autoconfigure.HttpMessageConverte
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.env.Environment;
+import org.springframework.util.PropertyPlaceholderHelper;
 
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
@@ -59,7 +62,8 @@ public class NativeQueryAPITestConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    AutoCloseable queryTestIndexCleanup(OpenSearchService search, OpenSearchIndexConfig queryTestIndex) {
+    AutoCloseable queryTestIndexCleanup(OpenSearchService search,
+            @Qualifier("queryTestIndex") OpenSearchIndexConfig queryTestIndex) {
         return () -> {
             if (search.getClient().indexExists(queryTestIndex.getName())) {
                 search.getClient().deleteIndex(queryTestIndex.getName(), 30);
@@ -89,5 +93,33 @@ public class NativeQueryAPITestConfiguration {
     private static ContentModelResource model(String name, boolean patch, int order) {
         return new ContentModelResource("query-api:" + name,
                 NativeQueryAPITestConfiguration.class.getResource("/model/" + name), patch, order);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    public static class EmbeddingsConfiguration {
+
+        @Bean
+        OpenSearchIndexConfig queryTestEmbeddingsIndex(Environment environment) throws IOException {
+            return new OpenSearchIndexConfig("native-query-embeddings-" + UUID.randomUUID(), "test", "embeddings",
+                    false, 1, resource("opensearch-embeddings-settings.json", environment),
+                    resource("opensearch-embeddings-dynamic-settings.json", environment),
+                    resource("opensearch-embeddings-mapping.json", environment),
+                    new String[] { "*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        @Bean(destroyMethod = "close")
+        AutoCloseable queryTestEmbeddingsIndexCleanup(OpenSearchService search,
+                @Qualifier("queryTestEmbeddingsIndex") OpenSearchIndexConfig index) {
+            return () -> {
+                if (search.getClient().indexExists(index.getName())) {
+                    search.getClient().deleteIndex(index.getName(), 30);
+                }
+            };
+        }
+
+        private static String resource(String name, Environment environment) throws IOException {
+            return new PropertyPlaceholderHelper("${", "}", ":=", null, false)
+                    .replacePlaceholders(NativeQueryAPITestConfiguration.resource(name), environment::getProperty);
+        }
     }
 }
