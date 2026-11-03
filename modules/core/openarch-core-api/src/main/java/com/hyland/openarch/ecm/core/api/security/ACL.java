@@ -35,6 +35,11 @@ public interface ACL extends List<ACE>, Serializable, Cloneable {
     boolean blockInheritance(String userId);
 
     /**
+     * Blocks inheritance using the receiving caller's administrator groups, without acquiring a runtime service.
+     */
+    boolean blockInheritance(String userId, Collection<String> administratorGroups);
+
+    /**
      * Unblock the inheritance.
      *
      * @return true if the ACL was changed.

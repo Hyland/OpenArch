@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Collection;
 
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
@@ -46,9 +47,23 @@ public class ACLImpl extends ArrayList<ACE> implements ACL {
         if (this.contains(ACE.BLOCK)) {
             return false;
         }
+        return blockInheritanceWithAdministrators(username, getAdminEverythingACES());
+    }
+
+    @Override
+    public boolean blockInheritance(String username, Collection<String> administratorGroups) {
+        if (this.contains(ACE.BLOCK)) {
+            return false;
+        }
+        List<ACE> administrators = administratorGroups.stream()
+                .map(group -> ACE.builder().group(group).permission(SecurityConstants.EVERYTHING).build()).toList();
+        return blockInheritanceWithAdministrators(username, administrators);
+    }
+
+    private boolean blockInheritanceWithAdministrators(String username, List<ACE> administrators) {
         List<ACE> aces = new ArrayList<>();
         aces.add(ACE.builder().user(username).permission(SecurityConstants.EVERYTHING).creator(username).build());
-        aces.addAll(getAdminEverythingACES());
+        aces.addAll(administrators);
         aces.add(ACE.BLOCK);
         this.addAll(0, aces);
         return true;

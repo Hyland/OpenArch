@@ -20,53 +20,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.security.Access.GRANT;
 import static com.hyland.openarch.ecm.core.api.security.Access.UNKNOWN;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ_WRITE;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeService;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.api.Framework;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
 public class TestACL {
 
-    @Mock
-    @RuntimeService
-    protected AdministratorGroupsProvider administratorGroupsProvider;
+    private static final List<String> ADMINISTRATORS = List.of("theAdministrators");
+
+    private MockedStatic<Framework> legacy;
 
     private ACL acl;
 
     @BeforeEach
-    public void doBefore() {
-        when(administratorGroupsProvider.getAdministratorsGroups()).thenReturn(
-                Collections.singletonList("theAdministrators"));
-    }
-
-    @BeforeEach
     public void setUp() {
+        legacy = mockStatic(Framework.class);
         acl = new ACLImpl();
     }
 
     @AfterEach
     public void tearDown() {
-        acl = null;
+        try {
+            legacy.verifyNoInteractions();
+        } finally {
+            legacy.close();
+        }
     }
 
     private Access getAccess(ACL acl, String principal, String permission) {
@@ -145,7 +136,7 @@ public class TestACL {
         ACL acl = getInheritedReadWriteACL();
 
         // When i add the permission to a user with blocking inheritance
-        acl.blockInheritance("johnId");
+        acl.blockInheritance("johnId", ADMINISTRATORS);
         // XXXX
         // acl.add(ACE.builder().user("johnId").permission(READ_WRITE).creator("johnId").build());
 
@@ -171,7 +162,7 @@ public class TestACL {
         acl.add(ACE.builder().user("john").permission(READ_WRITE).build());
 
         // When i add the permission to a user with blocking inheritance
-        acl.blockInheritance("john");
+        acl.blockInheritance("john", ADMINISTRATORS);
         acl.add(ACE.builder().user("john").permission(READ_WRITE).creator("john").build());
 
         // Then he still have access and local ACL have an entry
@@ -250,7 +241,7 @@ public class TestACL {
         assertEquals(Access.UNKNOWN, getAccess(acl, "john", "comment"));
 
         // When i set Permission to a user with inheritance block
-        acl.blockInheritance("john");
+        acl.blockInheritance("john", ADMINISTRATORS);
         acl.add(ACE.builder().user("john").permission(READ_WRITE).creator("john").build());
 
         // only john have Permission
@@ -271,6 +262,30 @@ public class TestACL {
         ACL acl = new ACLImpl();
         acl.add(ACE.builder().principal(SecurityConstants.EVERYONE).permission(SecurityConstants.READ_WRITE).build());
         return acl;
+    }
+
+    @Test
+    void explicitAdministratorGroupsKeepTheirOrderAndBlockingIsIdempotent() {
+        assertTrue(acl.blockInheritance("john", List.of("first", "second")));
+        assertEquals(ACE.builder().user("john").permission(EVERYTHING).creator("john").build(), acl.get(0));
+        assertEquals(ACE.builder().group("first").permission(EVERYTHING).build(), acl.get(1));
+        assertEquals(ACE.builder().group("second").permission(EVERYTHING).build(), acl.get(2));
+        assertEquals(ACE.BLOCK, acl.get(3));
+        assertFalse(acl.blockInheritance("john", List.of("different")));
+        assertEquals(4, acl.size());
+    }
+
+    @Test
+    void legacyAdministratorHookRetainsTheSameEntryOrdering() {
+        ACL legacyAcl = new ACLImpl() {
+            @Override
+            protected List<ACE> getAdminEverythingACES() {
+                return List.of(ACE.builder().group("theAdministrators").permission(EVERYTHING).build());
+            }
+        };
+        assertTrue(legacyAcl.blockInheritance("john"));
+        assertTrue(acl.blockInheritance("john", ADMINISTRATORS));
+        assertEquals(acl, legacyAcl);
     }
 
 }

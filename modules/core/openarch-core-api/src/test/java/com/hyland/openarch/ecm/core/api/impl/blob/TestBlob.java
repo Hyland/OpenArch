@@ -20,6 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -27,23 +30,31 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.Random;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  * @author <a href="mailto:sf@nuxeo.com">Stefane Fermigier</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestBlob {
+
+    @TempDir
+    Path temporary;
+
+    private MockedStatic<Framework> legacy;
 
     private URL url;
 
@@ -53,6 +64,7 @@ public class TestBlob {
 
     @BeforeEach
     public void setUp() throws Exception {
+        legacy = mockStatic(Framework.class);
         url = Thread.currentThread().getContextClassLoader().getResource("test.blob");
         File file = new File(url.toURI());
         length = (int) file.length();
@@ -60,6 +72,15 @@ public class TestBlob {
         try (InputStream is = new FileInputStream(file)) {
             int bytesRead = is.read(blobContent);
             assertTrue(bytesRead > 0);
+        }
+    }
+
+    @AfterEach
+    void verifyNoRuntimeFileTracking() {
+        try {
+            legacy.verifyNoInteractions();
+        } finally {
+            legacy.close();
         }
     }
 
@@ -88,9 +109,74 @@ public class TestBlob {
     @Test
     public void testFileBlobFromStream() throws Exception {
         try (InputStream in = new FileInputStream(new File(url.toURI()))) {
-            Blob blob = Blobs.createBlob(in);
+            Blob blob = FileBlob.fromStream(in, temporary);
             checkFileBlob(blob);
         }
+    }
+
+    @Test
+    void streamFactoryClosesItsInputAndUsesTheOwnedDirectory() throws Exception {
+        var closed = new AtomicBoolean();
+        var input = new ByteArrayInputStream(blobContent) {
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+        var blob = FileBlob.fromStream(input, temporary);
+        assertTrue(closed.get());
+        assertEquals(temporary, blob.getFile().toPath().getParent());
+        checkFileBlob(blob);
+    }
+
+    @Test
+    void streamFactoryClosesInputAndRemovesAPartialFileOnFailure() throws Exception {
+        var failure = new IOException("Cannot read input");
+        var closed = new AtomicBoolean();
+        var input = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw failure;
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary)));
+        assertTrue(closed.get());
+        try (var files = Files.list(temporary)) {
+            assertEquals(0, files.count());
+        }
+    }
+
+    @Test
+    void streamFactoryRemovesTheFileWhenClosingTheInputFails() throws Exception {
+        var failure = new IOException("Cannot close input");
+        var input = new ByteArrayInputStream(blobContent) {
+            @Override
+            public void close() throws IOException {
+                throw failure;
+            }
+        };
+        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary)));
+        try (var files = Files.list(temporary)) {
+            assertEquals(0, files.count());
+        }
+    }
+
+    @Test
+    void streamFactoryClosesInputWhenFileCreationFails() {
+        var closed = new AtomicBoolean();
+        var input = new ByteArrayInputStream(blobContent) {
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+        assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary.resolve("missing")));
+        assertTrue(closed.get());
     }
 
     @Test

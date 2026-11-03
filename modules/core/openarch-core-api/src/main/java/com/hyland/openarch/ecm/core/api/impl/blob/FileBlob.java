@@ -29,6 +29,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Objects;
 import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -51,6 +52,30 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
     protected File file;
 
     protected boolean isTemporary;
+
+    /**
+     * Copies and closes a stream into a temporary file in a caller-owned directory. The directory's owner is
+     * responsible for deleting its files; no runtime file tracker is used.
+     */
+    public static FileBlob fromStream(InputStream in, Path directory) throws IOException {
+        Objects.requireNonNull(in, "Input stream must not be null");
+        Objects.requireNonNull(directory, "Temporary directory must not be null");
+        Path file = null;
+        try (in) {
+            file = Files.createTempFile(directory, "blob-", ".tmp");
+            Files.copy(in, file, REPLACE_EXISTING);
+        } catch (IOException | RuntimeException | Error failure) {
+            if (file != null) {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        }
+        return new FileBlob(file.toFile(), true);
+    }
 
     public FileBlob(File file) {
         this(file, null, null, null, null);
