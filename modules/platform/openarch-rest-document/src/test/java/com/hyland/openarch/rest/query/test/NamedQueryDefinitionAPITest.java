@@ -20,7 +20,6 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.query.QueryAPI.PATH;
 import static com.hyland.openarch.rest.query.conf.NamedQueryHelper.TITLE_SORT;
 import static com.hyland.openarch.rest.query.spec.QueryAssembler.DEFAULT_SELECT_STATEMENT;
@@ -34,29 +33,31 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.QueryManager;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryDefinition;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import jakarta.ws.rs.core.Response.Status;
 
-@Features(RestQueryMultipleDocumentsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class, TestNamedQueryConfig.class })
-@SpringBootTest(classes = { QueryAPI.class })
-public class NamedQueryDefinitionAPITest extends AbstractQueryAPITest {
+@Import(TestNamedQueryConfig.class)
+public class NamedQueryDefinitionAPITest extends NativeQueryAPITest {
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        createQueryDocuments();
+    }
 
     protected static final String API_PATH = PATH + "/named";
 
@@ -141,7 +142,7 @@ public class NamedQueryDefinitionAPITest extends AbstractQueryAPITest {
     // check rest endpoint
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testNamedQueryNamesNoAuth() throws Exception {
         mvc.perform(MockMvcRequestBuilders.request(GET, API_PATH))
                 .andExpect(status().is(UNAUTHORIZED.getStatusCode()));
@@ -154,14 +155,14 @@ public class NamedQueryDefinitionAPITest extends AbstractQueryAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testNamedQueryUnauthorized() throws Exception {
         mvc.perform(MockMvcRequestBuilders.request(GET, API_PATH + "/folder_listing"))
                 .andExpect(status().is(UNAUTHORIZED.getStatusCode()));
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae")
     public void testNamedQueryNoPermissions() throws Exception {
         checkResponse(OK, GET, REPO_ID, API_PATH + "/folder_listing");
     }
@@ -199,13 +200,13 @@ public class NamedQueryDefinitionAPITest extends AbstractQueryAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testQueryUnauthorized() throws Exception {
         checkResponse(UNAUTHORIZED, Map.of());
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae")
     public void testQueryNoPermissions() throws Exception {
         var result = checkPostResponse(OK, "rest/query_req_named.json");
         checkResponseBody("rest/query_res_named_empty.json", result);

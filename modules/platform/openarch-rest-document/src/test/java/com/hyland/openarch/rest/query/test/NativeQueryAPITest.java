@@ -61,6 +61,8 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
 
     protected static final String REPO_ID = "test";
 
+    protected static final String ROOT_ID = "00000000-0000-0000-0000-000000000000";
+
     @Autowired
     protected OpenSearchService search;
 
@@ -87,6 +89,8 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
             blob.setFilename("file" + i + ".txt");
             document.setPropertyValue("sysfile_blob", blob);
             document.create();
+            // Keep sys_modified distinct for mostRecent sorting.
+            Thread.sleep(10);
         }
         session.save();
         commitAndWaitForIndexing();
@@ -104,7 +108,19 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
             Map<String, Object> parameters) throws Exception {
         var headers = new HttpHeaders();
         headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        return checkResponse(expected, path, method, headers, parameters);
+    }
+
+    protected ResultActions checkResponse(Status expected, String path, HttpMethod method, HttpHeaders headers,
+            Map<String, Object> parameters) throws Exception {
         return QueryTestRequests.checkResponse(mvc, mapper, REPO_ID, expected, path, method, headers, parameters);
+    }
+
+    protected ResultActions checkResponse(StatusType expected, HttpMethod method, String repository, String path)
+            throws Exception {
+        return mvc.perform(request(method, path).header(HXCS_REPOSITORY, repository)
+                .accept(Versions.APP_HXCS_JSON_V1).with(csrf()))
+                .andExpect(status().is(expected.getStatusCode()));
     }
 
     protected ResultActions checkResponseWithReferencePayload(StatusType expected, String path, HttpMethod method,

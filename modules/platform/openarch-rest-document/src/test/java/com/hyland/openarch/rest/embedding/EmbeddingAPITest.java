@@ -23,9 +23,6 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDIN
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.rest.embedding.EmbeddingAPI.PATH;
 import static org.springframework.http.HttpMethod.GET;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -49,8 +46,6 @@ import com.hyland.openarch.rest.query.test.NativeQueryEmbeddingsTestConfiguratio
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.http.HttpMethod;
-import jakarta.ws.rs.core.Response.Status;
 
 @Tag("useOpenSearch")
 @Import({ EmbeddingAPI.class, EmbeddingManager.class,
@@ -142,8 +137,4 @@ public class EmbeddingAPITest extends NativeQueryAPITest {
         return embeddingId;
     }
 
-    private void checkResponse(Status expectedStatus, HttpMethod method, String repository, String path) throws Exception {
-        mvc.perform(request(method, path).header(HXCS_REPOSITORY, repository))
-                .andExpect(status().is(expectedStatus.getStatusCode()));
-    }
 }
