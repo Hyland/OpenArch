@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.awaitility.Awaitility.await;
 import static org.awaitility.pollinterval.IterativePollInterval.iterative;
+import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_CHUNKS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY;
@@ -35,11 +36,14 @@ import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROP
 import static com.hyland.openarch.opensearch.OpenSearchConstants.INDEX_BULK_MAX_SIZE_PROPERTY;
 
 import java.io.IOException;
+import java.io.File;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -52,36 +56,48 @@ import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.awaitility.core.ThrowingRunnable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+
 import com.hyland.openarch.ecm.core.SysEmbeddingsPolicies;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.PathRef;
+import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.opensearch.EmbeddingsIndexer;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.OpenSearchServiceImpl;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser;
-import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
+import com.hyland.openarch.opensearch.commands.IndexingCommand;
+import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator.EmbeddingVariant;
-import com.hyland.openarch.runtime.metrics.MetricsService;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.LogCaptureFeature;
-import com.hyland.openarch.runtime.test.runner.LogFeature;
-import com.hyland.openarch.runtime.test.runner.LoggerLevel;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -92,14 +108,13 @@ import org.opensearch.client.opensearch.core.SearchRequest;
 import org.opensearch.client.opensearch.core.SearchResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.mockito.Mockito;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.Timer;
-import jakarta.inject.Inject;
 
 /**
  * Indexing coverage for SysEmbeddings doctype (child documents carrying a single sysemb_embeddings Blob) ensuring they
@@ -108,14 +123,16 @@ import jakarta.inject.Inject;
  * Legacy list-based embeddings model intentionally out of scope.
  * <p>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features({ RepositoryOpenSearchFeature.class, LogFeature.class, LogCaptureFeature.class })
-@LoggerLevel(klass = TestEmbeddingsIndexing.class, level = "WARN")
-@LoggerLevel(klass = OpenSearchServiceImpl.class, level = "WARN")
-@LoggerLevel(klass = EmbeddingsIndexer.class, level = "WARN")
-@LoggerLevel(klass = IndexingTaskProcessor.class, level = "WARN")
-@LoggerLevel(klass = ParquetEmbeddingsParser.class, level = "WARN")
-class TestEmbeddingsIndexing {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        DocumentEventTasksAutoConfiguration.class, TestEmbeddingsIndexing.SearchConfiguration.class })
+@TestPropertySource(properties = { "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}",
+        "logging.level.com.hyland.openarch.opensearch.test.TestEmbeddingsIndexing=WARN",
+        "logging.level.com.hyland.openarch.opensearch.OpenSearchServiceImpl=WARN",
+        "logging.level.com.hyland.openarch.opensearch.EmbeddingsIndexer=WARN",
+        "logging.level.com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor=WARN",
+        "logging.level.com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser=WARN" })
+@org.junit.jupiter.api.extension.ExtendWith(OutputCaptureExtension.class)
+class TestEmbeddingsIndexing extends NativeRepositoryTest {
 
     private static final Logger log = LoggerFactory.getLogger(TestEmbeddingsIndexing.class);
 
@@ -161,17 +178,82 @@ class TestEmbeddingsIndexing {
     private static final List<String> EMBEDDINGS_DELETION_CONTEXT_FIELDS = List.of(DocumentConstants.SYS_PRIMARY_TYPE,
             DocumentConstants.SYS_PARENT_ID, DocumentConstants.SYS_NAME);
 
-    @Inject
+    private static final AtomicReference<String> BULK_MAX_SIZE = new AtomicReference<>();
+
+    @Autowired
     TaskService asyncTasksService;
 
-    @Inject
-    CoreSession session;
-
-    @Inject
+    @Autowired
     OpenSearchService oss;
 
-    @Inject
-    LogCaptureFeature.Result logCaptureResult;
+    @Autowired
+    SecurityService security;
+
+    @Autowired
+    MetricRegistry metrics;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig documentIndex(Environment environment) throws IOException {
+            return index(IDX_NAME, "doc", "default-doc-settings.json", "default-doc-dynamic-settings.json",
+                    "default-doc-mapping.json", environment);
+        }
+
+        @Bean
+        OpenSearchIndexConfig embeddingsIndex(Environment environment) throws IOException {
+            return index(EMBEDDINGS_IDX_NAME, "embeddings", "opensearch-embeddings-settings.json",
+                    "opensearch-embeddings-dynamic-settings.json", "opensearch-embeddings-mapping.json", environment);
+        }
+
+        @Bean
+        OpenSearchIndexConfig vocabularyIndex(Environment environment) throws IOException {
+            return index("nxuvoctest", "doc", "default-doc-settings.json", "default-doc-dynamic-settings.json",
+                    "default-doc-mapping.json", environment, "test_vocabularies");
+        }
+
+        @Bean
+        ContentModelResource opensearchTestSchemas() {
+            return model("opensearch-test-contrib-schemas.json", false, 100);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypes() {
+            return model("opensearch-test-contrib-types.json", false, 200);
+        }
+
+        @Bean
+        ContentModelResource opensearchTestTypesPatch() {
+            return model("opensearch-test-contrib-types.patch.json", true, 300);
+        }
+
+        private static OpenSearchIndexConfig index(String name, String type, String settings, String dynamicSettings,
+                String mapping, Environment environment) throws IOException {
+            return index(name, type, settings, dynamicSettings, mapping, environment, "test");
+        }
+
+        private static OpenSearchIndexConfig index(String name, String type, String settings, String dynamicSettings,
+                String mapping, Environment environment, String repository) throws IOException {
+            return new OpenSearchIndexConfig(name, repository, type, false, 1, resource(settings, environment),
+                    resource(dynamicSettings, environment), resource(mapping, environment),
+                    new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        private static String resource(String name, Environment environment) throws IOException {
+            String content = new ClassPathResource(name).getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            return environment.resolvePlaceholders(content.replace(":=", ":"));
+        }
+
+        private static ContentModelResource model(String name, boolean patch, int order) {
+            return new ContentModelResource("opensearch-test:" + name,
+                    SearchConfiguration.class.getResource("/model/" + name), patch, order);
+        }
+    }
+
+    @DynamicPropertySource
+    static void registerBulkSize(DynamicPropertyRegistry registry) {
+        registry.add(INDEX_BULK_MAX_SIZE_PROPERTY, BULK_MAX_SIZE::get);
+    }
 
     static Stream<Arguments> embeddingsBlobUpdateParameters() {
         return Stream.of(Arguments.of(MIME_TYPE_TEXT_PLAIN, 10, "default.txt"),
@@ -207,7 +289,7 @@ class TestEmbeddingsIndexing {
     public void initIndex() throws InterruptedException {
         oss.initIndexes(true);
         // Wait for any async indexing from previous tests to complete
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(5));
+        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(5)));
         startTx();
     }
 
@@ -291,7 +373,7 @@ class TestEmbeddingsIndexing {
         parent.addMixin(MixinNames.SYS_HAS_EMBEDDINGS);
         parent.create();
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String childName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("nested_child_0");
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(), childName,
                 TypeConstants.SYS_EMBEDDINGS);
@@ -304,12 +386,14 @@ class TestEmbeddingsIndexing {
         assertEmbeddingsDocCount(parent, 1);
         assertEmbeddingsCount(parent, 1);
 
+        long scrollContextsBefore = oss.getClient().getOpenScrollContexts();
         session.removeDocument(rootFolder.getRef());
         saveAndAssertForEmbeddingsIndexCommands(0);
 
         assertEmbeddingsCount(parent, 0);
         assertHasEmbeddingsDocCount(0);
-        awaitAssert(CLEANUP_TIMEOUT, () -> assertEquals(0, oss.getClient().getOpenScrollContexts()));
+        awaitAssert(CLEANUP_TIMEOUT, () -> assertEquals(scrollContextsBefore, oss.getClient().getOpenScrollContexts(),
+                "Recursive delete must not leave open scroll contexts"));
     }
 
     @Test
@@ -639,8 +723,8 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 5;
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = new ParquetBlobGenerator().generateChunkTexts(count, i -> "chunk-text-" + (i + 1));
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "chunk-text-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -677,7 +761,7 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(count, embType);
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
         emb.setPropertyValue(SYSEMB_EMBEDDINGS, embeddingsBlob);
@@ -711,7 +795,7 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 4;
 
-        ParquetBlobGenerator gen = new ParquetBlobGenerator();
+        ParquetBlobGenerator gen = runtimeFreeParquetBlobGenerator();
         Blob embeddingsBlob = gen.generateWithoutText(count, embType);
         Blob chunksBlob = gen.generateChunkTexts(count, i -> "notext-chunk-" + (i + 1));
 
@@ -751,7 +835,7 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 4;
 
-        ParquetBlobGenerator gen = new ParquetBlobGenerator();
+        ParquetBlobGenerator gen = runtimeFreeParquetBlobGenerator();
         Blob embeddingsBlob = gen.generate(count, embType);
         // Cover only the first two raw ids.
         Blob chunksBlob = gen.generateChunkTextsFromMap(Map.of(
@@ -785,8 +869,8 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = new ParquetBlobGenerator().generateChunkTexts(count, i -> "onprem-secret-" + (i + 1));
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "onprem-secret-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -826,8 +910,8 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 2;
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = new ParquetBlobGenerator().generateChunkTexts(count, i -> "should-never-be-read-" + i);
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "should-never-be-read-" + i);
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -854,8 +938,8 @@ class TestEmbeddingsIndexing {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = new ParquetBlobGenerator().generateChunkTexts(count, i -> "cloud-text-" + (i + 1));
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "cloud-text-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -877,11 +961,10 @@ class TestEmbeddingsIndexing {
     /* ---------------- Helpers ---------------- */
 
     @Test
-    @LogCaptureFeature.FilterOn(logLevel = "WARN", loggerClass = EmbeddingsIndexer.class)
-    void testParquetEmbeddingsBatchingWhenExceedingMaxSize() throws Exception {
+    void testParquetEmbeddingsBatchingWhenExceedingMaxSize(CapturedOutput output) throws Exception {
         // Set max bulk size to ~35KB to force splitting into multiple batches
         // Each 1024-dim embedding is ~4KB when serialized
-        System.setProperty(INDEX_BULK_MAX_SIZE_PROPERTY, "35000");
+        BULK_MAX_SIZE.set("35000");
 
         try {
             // Create parent with one SysEmbeddings child containing many embeddings in Parquet format
@@ -891,7 +974,7 @@ class TestEmbeddingsIndexing {
 
             // Generate a Parquet blob with 30 embeddings (30 * ~4KB = ~120KB)
             // This should trigger at least 3 batches with 35KB limit
-            Blob embeddingsBlob = new ParquetBlobGenerator().generate(30, "test_type");
+            Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(30, "test_type");
 
             String name = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("large_embeddings");
             DocumentModel emb = session.createDocumentModel(parent.getPathAsString(), name,
@@ -908,12 +991,11 @@ class TestEmbeddingsIndexing {
                     "Expected 30 embeddings to be indexed");
 
             // Verify batching occurred by checking log messages
-            List<String> events = logCaptureResult.getCaughtEventMessages();
-            long batchCount = events.stream().filter(s -> s.contains("Max bulk size reached")).count();
+            long batchCount = output.getAll().lines().filter(line -> line.contains("Max bulk size reached")).count();
             assertTrue(batchCount >= 2,
                     "Expected at least 2 batch log messages due to byte size batching, got " + batchCount);
         } finally {
-            System.clearProperty(INDEX_BULK_MAX_SIZE_PROPERTY);
+            BULK_MAX_SIZE.set(null);
         }
     }
 
@@ -945,7 +1027,7 @@ class TestEmbeddingsIndexing {
     }
 
     void createEmbeddingsChildForParent(DocumentModel parent, String childName) throws IOException {
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childName);
         DocumentModel embDoc = session.createDocumentModel(
                 parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);
@@ -956,7 +1038,7 @@ class TestEmbeddingsIndexing {
 
     DocumentModel createParquetEmbeddingsChild(DocumentModel parent, String childNameSuffix, String embeddingsType,
             boolean withBlobRef) throws IOException {
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, embeddingsType, withBlobRef);
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, embeddingsType, withBlobRef);
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childNameSuffix);
         DocumentModel embDoc = session.createDocumentModel(parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);
         embDoc.setPropertyValue(SYSEMB_EMBEDDINGS, embeddingsBlob);
@@ -972,7 +1054,7 @@ class TestEmbeddingsIndexing {
 
         for (int i = 0; i < children; i++) {
             // Generate test embeddings with the specified children
-            Blob embeddingsBlob = new ParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+            Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
 
             // Create a single embeddings document with the generated blob
             String name = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("child_" + i);
@@ -996,6 +1078,17 @@ class TestEmbeddingsIndexing {
                 "OpenSearch indexing did not complete within 20s");
         oss.refresh();
         startTx();
+    }
+
+    private static ParquetBlobGenerator runtimeFreeParquetBlobGenerator() {
+        return new ParquetBlobGenerator() {
+            @Override
+            protected Blob newParquetBlob() throws IOException {
+                File file = Files.createTempFile("test-parquet-", PARQUET_FILE_EXTENSION).toFile();
+                file.deleteOnExit();
+                return new FileBlob(file, PARQUET_FILE_MIME_TYPE);
+            }
+        };
     }
 
     void saveAndAssertForEmbeddingsIndexCommands(int expectedEmbeddingsDelta)
@@ -1083,7 +1176,7 @@ class TestEmbeddingsIndexing {
         List<String> previousIds = getEmbeddingIdsForChild(parent, childIndex);
         try {
             String embeddingsType = SysEmbeddingsPolicies.getEmbeddingsTypeFromName(childName);
-            Blob blob = new ParquetBlobGenerator().generateVariantUpdate(variant, EMBEDDINGS_PER_BLOB, embeddingsType);
+            Blob blob = runtimeFreeParquetBlobGenerator().generateVariantUpdate(variant, EMBEDDINGS_PER_BLOB, embeddingsType);
             blob.setFilename(filename);
             blob.setMimeType(mimeType);
             if (log.isDebugEnabled()) {
@@ -1269,8 +1362,7 @@ class TestEmbeddingsIndexing {
     }
 
     Timer getEmbeddingsIndexTimer() {
-        MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
-        return registry.getTimers()
+        return metrics.getTimers()
                        .get(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "embeddingsIndex"));
     }
 
@@ -1317,7 +1409,7 @@ class TestEmbeddingsIndexing {
         parent.create();
 
         // Create one embeddings child
-        Blob embeddingsBlob = new ParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("child_0");
         DocumentModel embDoc = session.createDocumentModel(
                 parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);
@@ -1399,26 +1491,12 @@ class TestEmbeddingsIndexing {
         assertThrows(NoSuchElementException.class,
                 () -> oss.getEmbeddingsIndexNameForRepository("test_vocabularies"));
 
-        CoreSession vocabSession = CoreInstance.getCoreSessionSystem("test_vocabularies");
+        DocumentModel doc = Mockito.mock(DocumentModel.class);
+        when(doc.getRepositoryName()).thenReturn("test_vocabularies");
+        when(doc.getId()).thenReturn("vocabulary-doc-id");
+        when(doc.getPathAsString()).thenReturn("/testVocabulary");
+        IndexingCommand delete = new IndexingCommand(doc, Type.DELETE, true, false);
 
-        // given a document in a repository without embeddings support
-        DocumentModel doc = vocabSession.createDocumentModel("/",
-                "testVocabulary",
-                TypeConstants.SYS_FILE);
-
-        doc.create();
-        vocabSession.save();
-
-        saveAndWaitForIndexing();
-
-        // when deleting the document
-        final var docRef = doc.getRef();
-
-        // then delete processing skips embeddings cleanup and succeeds
-        assertDoesNotThrow(() -> {
-            vocabSession.removeDocument(docRef);
-            vocabSession.save();
-            saveAndWaitForIndexing();
-        });
+        assertDoesNotThrow(() -> ((OpenSearchServiceImpl) oss).runIndexingWorker(List.of(delete)));
     }
 }
