@@ -30,33 +30,30 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * Abstract base test for {@link UserManagerResolver} that exercises the resolver with a concrete {@link UserManager}
  * implementation.
  * <p>
- * Subclasses provide the feature and Spring configuration needed to boot a specific UserManager backend.
+ * Subclasses provide native repository and UserManager backend configurations.
  * </p>
  */
-@Features({ CoreFeature.class })
-@Deploy("com.hyland.openarch.ecm.platform.usermanager.test:test-usermanager-resolver.xml")
-@RepositoryConfig(cleanup = Granularity.METHOD)
 @SuppressWarnings("java:S5960") // using Assert for production code...this is testcode
-public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringBootTest {
+public abstract class AbstractUserManagerResolverTestCase {
 
     private static final String USER_MANAGER_RESOLVER = "userManagerResolver";
 
@@ -78,25 +75,51 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     private static final String VALIDATION = "validation";
 
-    @RuntimeInject
     protected CoreSession session;
 
-    @RuntimeInject
+    @Autowired
     protected DocumentValidationService validator;
 
-    @RuntimeInject
+    @Autowired
     protected UserManager userManager;
+
+    @Autowired
+    private CoreSessionAccess sessions;
+
+    @Autowired
+    private LoginService logins;
+
+    private LoginContext login;
 
     protected DocumentModel doc;
 
     @BeforeEach
     public void setupBeforeEachTest() {
+        assertFalse(Framework.isInitialized());
+        login = logins.loginSystem();
+        assertTrue(TransactionHelper.startTransaction());
+        session = sessions.getSession(null);
         doc = session.createDocumentModel("/", "doc1", "TestResolver");
+    }
+
+    @AfterEach
+    void finishTransaction() {
+        try {
+            if (TransactionHelper.isTransactionActive()) {
+                TransactionHelper.setTransactionRollbackOnly();
+                TransactionHelper.commitOrRollbackTransaction();
+            }
+        } finally {
+            if (login != null) {
+                login.close();
+            }
+            assertFalse(Framework.isInitialized());
+        }
     }
 
     @Test
     public void defaultSupportedClasses() {
-        List<Class<?>> classes = new UserManagerResolver().getManagedClasses();
+        List<Class<?>> classes = new UserManagerResolver(() -> userManager).getManagedClasses();
         assertEquals(2, classes.size());
         assertTrue(classes.contains(RepositoryPrincipal.class));
         assertTrue(classes.contains(RepositoryGroup.class));
@@ -104,7 +127,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void userAndGroupSupportedClasses() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         umr.configure(parameters);
         List<Class<?>> classes = umr.getManagedClasses();
@@ -115,7 +138,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void userSupportedClasses() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_USER);
         umr.configure(parameters);
@@ -126,7 +149,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void groupSupportedClasses() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_GROUP);
         umr.configure(parameters);
@@ -137,35 +160,35 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testLifecycleNoConfigurationFetch() {
-        assertThrows(IllegalStateException.class, () -> new UserManagerResolver().fetch("usr:Administrator"));
+        assertThrows(IllegalStateException.class, () -> new UserManagerResolver(() -> userManager).fetch("usr:Administrator"));
     }
 
     @Test
     public void testLifecycleNoConfigurationFetchCast() {
         assertThrows(IllegalStateException.class,
-                () -> new UserManagerResolver().fetch(RepositoryPrincipal.class, "usr:Administrator"));
+                () -> new UserManagerResolver(() -> userManager).fetch(RepositoryPrincipal.class, "usr:Administrator"));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetReference() {
         assertThrows(IllegalStateException.class,
-                () -> new UserManagerResolver().getReference(userManager.getPrincipal(ADMIN_USER)));
+                () -> new UserManagerResolver(() -> userManager).getReference(userManager.getPrincipal(ADMIN_USER)));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetParameters() {
-        assertThrows(IllegalStateException.class, () -> new UserManagerResolver().getParameters());
+        assertThrows(IllegalStateException.class, () -> new UserManagerResolver(() -> userManager).getParameters());
     }
 
     @Test
     public void testLifecycleNoConfigurationGetConstraintErrorMessage() {
         assertThrows(IllegalStateException.class,
-                () -> new UserManagerResolver().getConstraintErrorMessage(null, Locale.ENGLISH));
+                () -> new UserManagerResolver(() -> userManager).getConstraintErrorMessage(null, Locale.ENGLISH));
     }
 
     @Test
     public void testLifecycleConfigurationTwice() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         umr.configure(parameters);
         assertThrows(IllegalStateException.class, () -> umr.configure(parameters));
@@ -173,7 +196,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testConfigurationDefaultUserOrGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER));
         assertTrue(umr.isIncludingGroups());
         assertTrue(umr.isIncludingUsers());
@@ -182,7 +205,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testConfigurationUser() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER, UserManagerResolver.INPUT_PARAM_FILTER,
                 UserManagerResolver.FILTER_USER));
         assertFalse(umr.isIncludingGroups());
@@ -192,7 +215,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testConfigurationGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER, UserManagerResolver.INPUT_PARAM_FILTER,
                 UserManagerResolver.FILTER_GROUP));
         assertTrue(umr.isIncludingGroups());
@@ -202,14 +225,14 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testValidateGoodUserWithDefaultConf() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertTrue(umr.validate(PREFIXED_ADMIN));
     }
 
     @Test
     public void testValidateGoodUserWithFilterUser() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_USER);
         umr.configure(parameters);
@@ -218,21 +241,21 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testValidateUserFailedWithBadValue() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertFalse(umr.validate("toto"));
     }
 
     @Test
     public void testValidateUserSucceedWithoutPrefix() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertTrue(umr.validate(ADMIN_USER));
     }
 
     @Test
     public void testValidateUserFailedWithFilterGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_GROUP);
         umr.configure(parameters);
@@ -241,14 +264,14 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testValidateGoodGroupWithDefaultConf() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertTrue(umr.validate(PREFIXED_MEMBERS_GROUP));
     }
 
     @Test
     public void testValidateGoodGroupWithFilterGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_GROUP);
         umr.configure(parameters);
@@ -257,14 +280,14 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testValidateGroupSucceedWithoutPrefix() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertTrue(umr.validate(MEMBERS_GROUP));
     }
 
     @Test
     public void testValidateGroupFailedWithFilterGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_USER);
         umr.configure(parameters);
@@ -273,7 +296,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchGoodUserWithDefaultConf() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         Object entity = umr.fetch(PREFIXED_ADMIN);
         assertTrue(entity instanceof RepositoryPrincipal);
@@ -282,7 +305,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchGoodUserWithFilterUser() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_USER);
         umr.configure(parameters);
@@ -293,21 +316,21 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchUserFailedWithBadValue() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNull(umr.fetch("user:toto"));
     }
 
     @Test
     public void testFetchUserSucceedWithoutPrefix() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNotNull(umr.fetch(ADMIN_USER));
     }
 
     @Test
     public void testFetchUserFailedWithFilterGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_GROUP);
         umr.configure(parameters);
@@ -316,7 +339,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchGoodGroupWithDefaultConf() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         Object entity = umr.fetch(PREFIXED_MEMBERS_GROUP);
         assertTrue(entity instanceof RepositoryGroup);
@@ -325,7 +348,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchGoodGroupWithFilterGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_GROUP);
         umr.configure(parameters);
@@ -336,21 +359,21 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchGroupFailedWithBadValue() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNull(umr.fetch("group:toto"));
     }
 
     @Test
     public void testFetchGroupSucceedWithoutPrefix() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNotNull(umr.fetch(MEMBERS_GROUP));
     }
 
     @Test
     public void testFetchGroupFailedWithFilterUser() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(UserManagerResolver.INPUT_PARAM_FILTER, UserManagerResolver.FILTER_USER);
         umr.configure(parameters);
@@ -359,7 +382,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchCastRepositoryPrincipal() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryPrincipal principal = umr.fetch(RepositoryPrincipal.class, PREFIXED_ADMIN);
         assertNotNull(principal);
@@ -371,7 +394,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchCastRepositoryGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryGroup group = umr.fetch(RepositoryGroup.class, PREFIXED_MEMBERS_GROUP);
         assertNotNull(group);
@@ -383,21 +406,21 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testFetchCastDoesntSupportDocumentModel() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNull(umr.fetch(DocumentModel.class, PREFIXED_ADMIN));
     }
 
     @Test
     public void testFetchCastDoesntSupportStupidTypes() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNull(umr.fetch(List.class, PREFIXED_ADMIN));
     }
 
     @Test
     public void testGetReferenceUser() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryPrincipal principal = userManager.getPrincipal(ADMIN_USER);
         assertEquals(PREFIXED_ADMIN, umr.getReference(principal));
@@ -405,7 +428,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testGetReferenceGroup() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryGroup group = userManager.getGroup(MEMBERS_GROUP);
         assertEquals(PREFIXED_MEMBERS_GROUP, umr.getReference(group));
@@ -413,7 +436,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testGetReferenceWithNonExistingUserWorks() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryPrincipal principal = new RepositoryPrincipalImpl("chaps");
         assertEquals("user:chaps", umr.getReference(principal));
@@ -421,7 +444,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testGetReferenceWithNonExistingGroupWorks() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         RepositoryGroup group = new RepositoryGroupImpl("chapsId", "chaps");
         assertEquals("group:chapsId", umr.getReference(group));
@@ -429,7 +452,7 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testGetReferenceInvalid() {
-        UserManagerResolver umr = new UserManagerResolver();
+        UserManagerResolver umr = new UserManagerResolver(() -> userManager);
         umr.configure(new HashMap<>());
         assertNull(umr.getReference("nothing"));
     }
@@ -554,21 +577,21 @@ public abstract class AbstractUserManagerResolverTestCase extends RuntimeSpringB
 
     @Test
     public void testTranslation() {
-        UserManagerResolver allUMR = new UserManagerResolver();
+        UserManagerResolver allUMR = new UserManagerResolver(() -> userManager);
         allUMR.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER));
         checkMessage("\"abc123\" is not a valid user name or a valid group name.", allUMR);
 
-        UserManagerResolver userUMR = new UserManagerResolver();
+        UserManagerResolver userUMR = new UserManagerResolver(() -> userManager);
         userUMR.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER, UserManagerResolver.INPUT_PARAM_FILTER,
                 UserManagerResolver.FILTER_USER));
         checkMessage("\"abc123\" is not a valid user name.", userUMR);
 
-        UserManagerResolver groupUMR = new UserManagerResolver();
+        UserManagerResolver groupUMR = new UserManagerResolver(() -> userManager);
         groupUMR.configure(Map.of(NAME_KEY, USER_MANAGER_RESOLVER, UserManagerResolver.INPUT_PARAM_FILTER,
                 UserManagerResolver.FILTER_GROUP));
         checkMessage("\"abc123\" is not a valid group name.", groupUMR);
 
-        UserManagerResolver groupUMR2 = new UserManagerResolver();
+        UserManagerResolver groupUMR2 = new UserManagerResolver(() -> userManager);
         groupUMR2.configure(Map.of(NAME_KEY, "myResolver", UserManagerResolver.INPUT_PARAM_FILTER,
                 UserManagerResolver.FILTER_GROUP));
         checkMessage("myResolver cannot resolve reference abc123", groupUMR2);
