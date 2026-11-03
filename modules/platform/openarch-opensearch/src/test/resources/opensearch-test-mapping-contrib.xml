@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.opensearch.test.mapping.contrib">
-  <extension point="openSearchIndex" target="com.hyland.openarch.opensearch.OpenSearchService">
-    <openSearchIndex name="nxutest" repository="test" type="doc">
-      <mapping file="ngram-mapping.json" />
-    </openSearchIndex>
-  </extension>
-</component>

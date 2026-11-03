@@ -62,7 +62,6 @@ import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.test.runner.ConsoleLogLevelThreshold;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -471,7 +470,6 @@ public class TestAutomaticIndexing extends NativeRepositoryTest {
     }
 
     @Test
-    @ConsoleLogLevelThreshold("ERROR")
     public void shouldHandleUpdateOnTransientDocBis() throws Exception {
         startTransaction();
         DocumentModel tmpDoc = session.createDocumentModel("/", "file", SYS_FILE);
@@ -488,7 +486,6 @@ public class TestAutomaticIndexing extends NativeRepositoryTest {
     }
 
     @Test
-    @ConsoleLogLevelThreshold("ERROR")
     public void shouldHandleUpdateBeforeInsertOnTransientDoc() throws Exception {
         startTransaction();
         DocumentModel folder = session.createDocumentModel("/", "section", SYS_FOLDER);

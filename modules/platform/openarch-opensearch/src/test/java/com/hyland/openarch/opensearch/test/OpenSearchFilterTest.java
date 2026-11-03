@@ -24,22 +24,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.opensearch.OpenSearchFilter;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.WebApplicationContext;
 
 /**
  * Unit tests for {@link OpenSearchFilter}.
  */
-@SpringBootTest(classes = { OpenSearchFilterTest.ExceptionTestResource.class, OpenSearchFilter.class })
-class OpenSearchFilterTest extends RuntimeSpringBootTest {
+class OpenSearchFilterTest {
+
+    MockMvc mvc;
 
     @RestController
     @RequestMapping("/es")
@@ -52,19 +48,19 @@ class OpenSearchFilterTest extends RuntimeSpringBootTest {
     }
 
     @Test
-    @WithMockUser
     void testESSyncHeader() throws Exception {
         mvc.perform(get("/es/sync")).andExpectAll(status().isOk(), content().string(is("false")));
 
         mvc.perform(get("/es/sync").header(OpenSearchFilter.OPENSEARCH_SYNC_FLAG, "true"))
            .andExpectAll(status().isOk(), content().string(is("true")));
+
+        mvc.perform(get("/es/sync")).andExpectAll(status().isOk(), content().string(is("false")));
     }
 
     @BeforeEach
-    public void setup(@Autowired WebApplicationContext context, @Autowired OpenSearchFilter openSearchFilter) {
-        mvc = MockMvcBuilders.webAppContextSetup(context)
-                             .apply(SecurityMockMvcConfigurers.springSecurity())
-                             .addFilters(openSearchFilter)
+    public void setup() {
+        mvc = MockMvcBuilders.standaloneSetup(new ExceptionTestResource())
+                             .addFilters(new OpenSearchFilter())
                              .build();
     }
 }

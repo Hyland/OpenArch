@@ -176,27 +176,12 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-platform-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-springboot-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.dropwizard.metrics5</groupId>
       <artifactId>metrics-core</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.google.inject</groupId>
-      <artifactId>guice</artifactId>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.mockito</groupId>
@@ -246,11 +231,7 @@
         <executions>
           <execution>
             <configuration>
-              <archive>
-                <manifestFile>
-                  src/test/resources/META-INF/MANIFEST.MF
-                </manifestFile>
-              </archive>
+              <archive combine.self="override" />
             </configuration>
             <goals>
               <goal>test-jar</goal>

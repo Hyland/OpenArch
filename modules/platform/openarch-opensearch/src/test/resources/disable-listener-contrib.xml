@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.opensearch.core.listener.disable">
-
-  <extension point="listener" target="com.hyland.openarch.ecm.core.event.EventService">
-
-    <listener name="elasticSearchInlineListener" enabled="false" />
-
-  </extension>
-</component>

@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.opensearch.test.securitypolicy.clearance">
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-security-policy-types-schemas.json" />
-  </extension>
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-security-policy-types-types.json" />
-  </extension>
-</component>

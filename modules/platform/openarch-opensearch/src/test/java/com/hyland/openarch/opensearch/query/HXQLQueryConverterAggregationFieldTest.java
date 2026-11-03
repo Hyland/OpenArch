@@ -105,7 +105,7 @@ class HXQLQueryConverterAggregationFieldTest {
     void allowsADynamicSubPropertyOfAnOpenType() {
         // 'any_obj' is declared xs:anyType, so its sub-properties exist only in indexed documents and resolve to
         // nothing in the content model. Requiring the leaf to resolve would refuse a supported aggregation, so
-        // only the root is required. This is what RestQueryAggregationsFeature exercises end to end.
+        // Only the root is required, as exercised end to end by TermsAggregationQueryAPITest.
         declareField("any_obj", FieldCharacteristics.DEFAULT);
 
         assertDoesNotThrow(() -> converter.validateAggregationField("any_obj.myStringList", user));
