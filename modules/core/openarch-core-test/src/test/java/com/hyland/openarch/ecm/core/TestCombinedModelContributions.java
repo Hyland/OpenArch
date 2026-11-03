@@ -19,47 +19,97 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
+import java.util.Objects;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Nested;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ContextConfiguration;
 
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/testquery-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib-2.xml")
 public class TestCombinedModelContributions {
 
-    @Inject
-    protected TypeService typeService;
+    @TestConfiguration(proxyBeanMethods = false)
+    @Import(TestSQLRepositoryQuery.QueryModel.class)
+    static class CombinedModel {
+        @Bean
+        ContentModelResource repositorySchemas() {
+            return model("test-repo-core-types-contrib-schemas.json", false, 0);
+        }
 
-    @Test
-    public void testCombinedFulltextFixturesUseExplicitOverrides() {
-        var manager = typeService.getDefaultSchemaManager();
-        assertTrue(manager.getDocumentType("Note").hasSchema("note"));
-        assertTrue(manager.getDocumentType("MyDocType").hasSchema("myschema"));
-        assertEquals(Set.of("system", "info"), manager.getDocumentType("MyDocType2").getSchemaNames());
-        assertTrue(manager.getDocumentType("GovernableFile").hasSchema("info"));
-        assertTrue(manager.getDocumentType("GovernableFile").hasMixin("SysGovernable"));
-        assertTrue(manager.getDocumentType("Tag").hasSchema("mydublincore"));
+        @Bean
+        ContentModelResource repositorySchemaPatch() {
+            return model("test-repo-core-types-contrib-schemas.patch.json", true, 150);
+        }
+
+        @Bean
+        ContentModelResource repositoryTypes() {
+            return model("test-repo-core-types-contrib-types.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource repositoryTypePatch() {
+            return model("test-repo-core-types-contrib-types.patch.json", true, 150);
+        }
     }
 
-    @Test
-    @Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-note-not-indexable-contrib.xml")
-    public void testExplicitNoteReplacementDeclaresItsMarkerMixins() {
-        var manager = typeService.getDefaultSchemaManager();
-        assertEquals(Set.of("system", "sysversionable", "note", "sysfiles"),
-                manager.getDocumentType("Note").getSchemaNames());
-        assertTrue(manager.getDocumentType("Note").hasMixin("Publishable"));
-        assertTrue(manager.getDocumentType("Note").hasMixin("Commentable"));
+    @TestConfiguration(proxyBeanMethods = false)
+    static class NoteModel {
+        @Bean
+        ContentModelResource replacementNoteTypes() {
+            return model("test-repo-core-types-note-not-indexable-contrib-types.json", false, 0);
+        }
+
+        @Bean
+        ContentModelResource replacementNotePatch() {
+            return model("test-repo-core-types-note-not-indexable-contrib-types.patch.json", true, 300);
+        }
     }
+
+    @ContextConfiguration(classes = CombinedModel.class)
+    abstract static class ModelContext extends NativeRepositoryTest {
+        @Inject
+        protected TypeService typeService;
+    }
+
+    @Nested
+    class Combined extends ModelContext {
+        @Test
+        void testCombinedFulltextFixturesUseExplicitOverrides() {
+            var manager = typeService.getDefaultSchemaManager();
+            assertTrue(manager.getDocumentType("Note").hasSchema("note"));
+            assertTrue(manager.getDocumentType("MyDocType").hasSchema("myschema"));
+            assertEquals(Set.of("system", "info"), manager.getDocumentType("MyDocType2").getSchemaNames());
+            assertTrue(manager.getDocumentType("GovernableFile").hasSchema("info"));
+            assertTrue(manager.getDocumentType("GovernableFile").hasMixin("SysGovernable"));
+            assertTrue(manager.getDocumentType("Tag").hasSchema("mydublincore"));
+        }
+    }
+
+    @Nested
+    @ContextConfiguration(classes = NoteModel.class)
+    class NoteReplacement extends ModelContext {
+        @Test
+        void testExplicitNoteReplacementDeclaresItsMarkerMixins() {
+            var manager = typeService.getDefaultSchemaManager();
+            assertEquals(Set.of("system", "sysversionable", "note", "sysfiles"),
+                    manager.getDocumentType("Note").getSchemaNames());
+            assertTrue(manager.getDocumentType("Note").hasMixin("Publishable"));
+            assertTrue(manager.getDocumentType("Note").hasMixin("Commentable"));
+        }
+    }
+
+    private static ContentModelResource model(String name, boolean patch, int order) {
+        return new ContentModelResource(name,
+                Objects.requireNonNull(TestCombinedModelContributions.class.getResource("/model/" + name)),
+                patch, order);
+    }
+
 }
