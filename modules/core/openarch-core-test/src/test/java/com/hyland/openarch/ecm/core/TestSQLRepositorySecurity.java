@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.isA;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
@@ -53,55 +55,56 @@ import java.util.Set;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.PartialList;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
+import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.Access;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.security.PermissionConfiguration;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-permissions-contrib.xml")
-public class TestSQLRepositorySecurity {
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
+@ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
+        TestSQLRepositorySecurity.Permissions.class })
+public class TestSQLRepositorySecurity extends NativeRepositoryTest {
 
     @Inject
     protected EventService eventService;
 
+    @Inject
+    protected SecurityService securityService;
+
+    @MockitoSpyBean
+    TaskService taskSpy;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Permissions {
+        @Bean
+        PermissionConfiguration viewTestPermission() {
+            return new PermissionConfiguration("ViewTest", List.of(READ));
+        }
+    }
+
     protected CoreSession openSessionAs(String username) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(username, false));
+        return getCoreSession(username);
     }
 
     protected CoreSession openAdminSessionAs(String username) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(username, true));
+        return getCoreSession(new UserPrincipal(username, null, true));
     }
 
     // assumes that the global "session" belongs to an Administrator
@@ -539,7 +542,6 @@ public class TestSQLRepositorySecurity {
     public void testReadAclSecurity() {
         // Check that all permissions that contain Read enable to list a
         // document using aclOptimization
-        SecurityService securityService = Framework.getService(SecurityService.class);
         Set<String> readPermissions = securityService.getAllPermissionsContaining(READ);
         // Check for test permission contribution
         assertTrue(readPermissions.contains("ViewTest"));
@@ -756,7 +758,7 @@ public class TestSQLRepositorySecurity {
 
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
 
         doc = session.getDocument(doc.getRef());
         acl = doc.getLocalACL();
@@ -779,16 +781,8 @@ public class TestSQLRepositorySecurity {
 
     @Test
     public void testReadAclOnLargeTree() {
-        String enabledProp = "nuxeo.core.readacl.async.enabled";
-        String thresholdProp = "nuxeo.core.readacl.async.threshold";
-        Framework.getProperties().put(enabledProp, "true");
-        Framework.getProperties().put(thresholdProp, "10");
-        try {
-            doTestReadAclOnLargeTree();
-        } finally {
-            Framework.getProperties().remove(enabledProp);
-            Framework.getProperties().remove(thresholdProp);
-        }
+        doTestReadAclOnLargeTree();
+        verify(taskSpy).submitTask(isA(ScrollerTask.class));
     }
 
     protected void doTestReadAclOnLargeTree() {
@@ -803,7 +797,7 @@ public class TestSQLRepositorySecurity {
         rootFolder.setACL(acl, true);
 
         int nbLevels = 10;
-        int nbPerLevel = 10;
+        int nbPerLevel = 55;
         DocumentModel parent = rootFolder;
         for (int level = 0; level < nbLevels; level++) {
             DocumentModel folder = session.createDocumentModel(parent.getPathAsString(), "folder-" + level, SYS_FOLDER);
@@ -828,7 +822,7 @@ public class TestSQLRepositorySecurity {
         session.save();
 
         // wait for asynchronous stuff to finish
-        coreFeature.waitForAsyncCompletion();
+        nextTransaction();
 
         // check that both users now have access to everything
         assertEquals(nbDocs, numberOfReadableDocuments(firstUser));
