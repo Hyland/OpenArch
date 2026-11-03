@@ -22,7 +22,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
@@ -36,21 +36,18 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACL;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
-import org.springframework.boot.test.context.SpringBootTest;
+import jakarta.inject.Inject;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-import com.hyland.openarch.async.tasks.AbstractTestAsyncTask;
-import com.hyland.openarch.async.tasks.TaskService;
 
 /**
  * @since 7.4
  */
-@SpringBootTest(classes = RuntimeTestState.class)
-public class TestACEStatusUpdate extends AbstractTestAsyncTask {
+public class TestACEStatusUpdate extends NativeRepositoryTest {
 
-    @RuntimeInject
-    protected TaskService asyncTasksService;
+    @Inject
+    protected RepositoryManager repositories;
 
     @Test
     public void shouldUpdateStatusToEffective() throws InterruptedException {
@@ -62,7 +59,7 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         ACE ace = ACE.builder()
                      .user("leela")
                      .permission(READ)
-                     .creator(TEST_ADMIN_USER)
+                     .creator(ADMIN_USER)
                      .begin(begin)
                      .build();
         acl.add(ace);
@@ -80,7 +77,7 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         assertTrue(leelaACE.isPending());
 
         // wait for the ACE to be effective
-        runUpdateACEStatusScheduledJobAndWait();
+        runUpdateACEStatusScheduledJobAndWait(begin);
 
         doc = session.getDocument(doc.getRef());
         acl = doc.getLocalACL();
@@ -99,12 +96,14 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         return foundACE;
     }
 
-    protected void runUpdateACEStatusScheduledJobAndWait() throws InterruptedException {
-        new UpdateACEStatusScheduledJob().run();
-        await().atMost(Duration.ofSeconds(5L))
-                .with()
-                .pollInterval(Duration.ofSeconds(1L))
-                .until(() -> asyncTasksService.awaitCompletion(Duration.ofMillis(200L)));
+    protected void runUpdateACEStatusScheduledJobAndWait(Instant boundary) {
+        session.save();
+        nextTransaction();
+        await().atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(100))
+                .until(() -> Instant.now().isAfter(boundary));
+        new UpdateACEStatusScheduledJob(tasks, repositories).run();
+        nextTransaction();
     }
 
     @Test
@@ -118,7 +117,7 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         ACE ace = ACE.builder()
                      .user("leela")
                      .permission(READ)
-                     .creator(TEST_ADMIN_USER)
+                     .creator(ADMIN_USER)
                      .begin(begin)
                      .end(end)
                      .build();
@@ -137,7 +136,7 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         assertTrue(leelaACE.isEffective());
 
         // wait for the ACE to be effective
-        runUpdateACEStatusScheduledJobAndWait();
+        runUpdateACEStatusScheduledJobAndWait(end);
 
         doc = session.getDocument(doc.getRef());
         acl = doc.getLocalACL();
