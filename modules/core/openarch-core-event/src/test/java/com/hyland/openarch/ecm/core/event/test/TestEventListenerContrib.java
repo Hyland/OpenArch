@@ -15,50 +15,41 @@
  */
 package com.hyland.openarch.ecm.core.event.test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
-import java.util.List;
-
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.runtime.RuntimeMessage.Level;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import com.hyland.openarch.ecm.core.event.EventListener;
+import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
+import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ BasicClusterFeature.class, AsyncTasksFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.event")
 public class TestEventListenerContrib {
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event.test:test-InvalidListeners.xml")
-    public void testInvalidListeners() throws Exception {
-        List<String> errors = Framework.getRuntime().getMessageHandler().getMessages(Level.ERROR);
-        assertNotNull(errors);
-        assertEquals(3, errors.size());
-
-        assertEquals("Failed to register event listener in component 'test-invalid-listeners#listener': "
-                + "error initializing event listener 'invalidListenerUnknown' (com.hyland.openarch.ecm.core.api.RepositoryException: "
-                + "java.lang.ClassNotFoundException: org.nuxeo.invalid.listener.UnknownClass)", errors.get(0));
-        assertEquals("Failed to register event listener in component 'test-invalid-listeners#listener': "
-                + "error initializing event listener 'invalidListenerNotEventListener' "
-                + "(java.lang.IllegalArgumentException: Listener extension must define a class extending "
-                + "EventListener or PostCommitEventListener: 'com.hyland.openarch.ecm.core.event.test.InvalidEventListener'.)",
-                errors.get(1));
-        assertEquals("Failed to register event listener in component 'test-invalid-listeners#listener': "
-                + "error initializing event listener 'invalidListenerNoRef' (java.lang.IllegalArgumentException: "
-                + "Listener extension must define either a class or a script)", errors.get(2));
+    public void rejectsInvalidListenerDefinitionsAtConstruction() {
+        assertThatThrownBy(() -> new EventListenerDescriptor("", 0, null, event -> { }))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Event listener name must be nonblank");
+        assertThatThrownBy(() -> new EventListenerDescriptor("inline", 0, null, (EventListener) null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new EventListenerDescriptor("postcommit", 0, null,
+                (PostCommitEventListener) null, null, null, false))
+                .isInstanceOf(NullPointerException.class);
     }
 
-    protected EventService getService() {
-        return Framework.getService(EventService.class);
+    @Test
+    public void conflictingListenerBeansFailContextStartupRatherThanLoggingAnIncompleteRuntime() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(EventServiceAutoConfiguration.class))
+                .withBean("first", EventListenerDescriptor.class,
+                        () -> new EventListenerDescriptor("duplicate", 0, null, event -> { }))
+                .withBean("second", EventListenerDescriptor.class,
+                        () -> new EventListenerDescriptor("duplicate", 0, null, event -> { }))
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(IllegalArgumentException.class)
+                            .hasStackTraceContaining("Duplicate event listener: duplicate");
+                });
     }
-
 }
