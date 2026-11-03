@@ -22,7 +22,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 import org.apache.commons.io.IOUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
@@ -44,6 +46,16 @@ public class DummyBlobProvider extends AbstractBlobProvider {
     protected AtomicLong counter;
 
     protected static List<AtomicLong> COUNTERS = new ArrayList<>();
+
+    private final Supplier<BlobService> blobServices;
+
+    public DummyBlobProvider() {
+        blobServices = null;
+    }
+
+    public DummyBlobProvider(Supplier<BlobService> blobServices) {
+        this.blobServices = Objects.requireNonNull(blobServices);
+    }
 
     @Override
     public void initialize(String blobProviderId, Map<String, String> properties) throws IOException {
@@ -124,7 +136,8 @@ public class DummyBlobProvider extends AbstractBlobProvider {
              */
             @Override
             public InputStream getStream() throws IOException {
-                BlobService blobService = Framework.getService(BlobService.class);
+                BlobService blobService = blobServices == null ? Framework.getService(BlobService.class)
+                        : blobServices.get();
                 // use another blob provider from which we can extract byte ranges
                 BlobProvider blobProvider = blobService.getBlobProvider(MEMWITHBYTERANGE);
                 InputStream stream = blobProvider.getStream(subkey, byteRange);

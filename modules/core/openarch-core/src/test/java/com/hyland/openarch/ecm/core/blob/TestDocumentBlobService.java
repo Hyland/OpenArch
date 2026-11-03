@@ -22,46 +22,92 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mockStatic;
 
 import java.util.Collections;
-
-import jakarta.inject.Inject;
+import java.util.Map;
+import java.nio.file.Path;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ BlobManagerFeature.class, DocumentBlobServiceFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.api.tests:OSGI-INF/dummy-blob-provider.xml")
 public class TestDocumentBlobService {
 
     private static final String DUMMY = "dummy";
 
-    @Inject
     protected BlobService blobService;
 
-    @Inject
     protected DocumentBlobService documentBlobService;
 
-    @Mock
-    @RuntimeService
-    RepositoryManager repositoryManager;
+    @TempDir
+    Path directory;
+
+    private AnnotationConfigApplicationContext context;
+
+    private MockedStatic<Framework> legacy;
 
     @BeforeEach
-    public void mockRepositoryManager() {
+    public void startServices() {
+        legacy = mockStatic(Framework.class);
+        start(null);
+    }
+
+    private void start(BlobDispatcher dispatcher) {
+        if (context != null) {
+            context.close();
+        }
+        var owner = new AnnotationConfigApplicationContext();
+        context = owner;
+        owner.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class,
+                DocumentBlobServiceAutoConfiguration.class);
+        RepositoryManager repositoryManager = mock(RepositoryManager.class);
         when(repositoryManager.getRepositoryNames()).thenReturn(Collections.emptyList());
+        owner.registerBean(RepositoryManager.class, () -> repositoryManager);
+        owner.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
+                () -> owner.getBean(BlobService.class), (provider, key) -> {
+                    throw new AssertionError("Unexpected asynchronous digest");
+                }, owner.getBean(KeyValueService.class), directory));
+        for (String name : new String[] { "default", DUMMY, "dummy2", DummyBlobProvider.FROMDOC,
+                DummyBlobProvider.FROMDOC2 }) {
+            owner.registerBean(name + "Definition", BlobProviderConfiguration.class,
+                    () -> new BlobProviderConfiguration(name,
+                            () -> new DummyBlobProvider(() -> owner.getBean(BlobService.class)), Map.of()));
+        }
+        owner.registerBean("memoryDefinition", BlobProviderConfiguration.class,
+                () -> new BlobProviderConfiguration(DummyBlobProvider.MEMWITHBYTERANGE,
+                        () -> new InMemoryBlobProvider(owner.getBean(BlobStoreServices.class)),
+                        Map.of("allowByteRange", "true")));
+        if (dispatcher != null) {
+            dispatcher.initialize(Map.of("providers", "dummy dummy2"));
+            owner.registerBean(BlobDispatcher.class, () -> dispatcher);
+        }
+        owner.refresh();
+        blobService = owner.getBean(BlobService.class);
+        documentBlobService = owner.getBean(DocumentBlobService.class);
+    }
+
+    @AfterEach
+    void stopServices() {
+        try {
+            context.close();
+            legacy.verifyNoInteractions();
+        } finally {
+            legacy.close();
+        }
     }
 
     @Test
@@ -72,7 +118,6 @@ public class TestDocumentBlobService {
         when(doc.getRepositoryName()).thenReturn(DUMMY);
         when(doc.getId()).thenReturn("123");
 
-        DummyBlobProvider.resetAllCounters();
         String key = documentBlobService.writeBlob(b, doc, "somexpath");
         assertEquals("1", key);
 
@@ -109,9 +154,8 @@ public class TestDocumentBlobService {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-blob-dispatch.xml")
     public void testDispatch() throws Exception {
-        DummyBlobProvider.resetAllCounters();
+        start(new DummyBlobDispatcher());
         // blob that's not a video gets stored on the first dummy repo
         Blob blob = Blobs.createBlob("foo", "text/plain");
         InternalDocument doc = mock(InternalDocument.class, "doc1");
@@ -138,9 +182,8 @@ public class TestDocumentBlobService {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-blob-dispatch-xpath.xml")
     public void testDispatchXPath() throws Exception {
-        DummyBlobProvider.resetAllCounters();
+        start(new DummyBlobDispatcherXpath());
         Blob blob = Blobs.createBlob("foo", "text/plain");
         InternalDocument doc = mock(InternalDocument.class, "doc1");
         when(doc.getRepositoryName()).thenReturn(DUMMY);

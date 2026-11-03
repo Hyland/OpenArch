@@ -38,6 +38,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -45,17 +47,12 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import io.dropwizard.metrics5.MetricRegistry;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(BasicClusterFeature.class)
 public class TestDBSCachingRepository {
 
     private DBSCachingRepository repository;
@@ -65,6 +62,8 @@ public class TestDBSCachingRepository {
     private DBSConnection subConnection;
 
     private DBSClusterInvalidator invalidator;
+
+    private MetricRegistry metrics;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -88,6 +87,10 @@ public class TestDBSCachingRepository {
         invalidator = mock(DBSClusterInvalidator.class);
         DBSRepositoryDescriptor descriptor = newDBSRepositoryDescriptor();
         DBSRepository subRepository = mock(DBSRepository.class);
+        var fixture = new NativeDBSConstructionTest.Fixture();
+        metrics = fixture.services.metrics();
+        when(subRepository.getServices()).thenReturn(fixture.services);
+        when(subRepository.getName()).thenReturn("test");
         repository = new DBSCachingRepository(subRepository, descriptor);
         var spiedRepository = Mockito.spy(repository);
         doReturn(invalidator).when(spiedRepository).getClusterInvalidator();
@@ -96,8 +99,8 @@ public class TestDBSCachingRepository {
 
     @AfterEach
     public void after() {
-        // Used to remove metrics
         repository.shutdown();
+        assertTrue(metrics.getMetrics().isEmpty());
     }
 
     @Test
@@ -260,7 +263,7 @@ public class TestDBSCachingRepository {
      * assertion fails: the cache serves the stale V1.
      */
     @Test
-    public void testConcurrentReadDoesNotRepopulateStaleAfterInvalidate() throws InterruptedException {
+    public void testConcurrentReadDoesNotRepopulateStaleAfterInvalidate() throws Exception {
         String id = "ID";
         String key = "my_title";
 
@@ -280,16 +283,19 @@ public class TestDBSCachingRepository {
             return state;
         }).when(subConnection).readState(eq(id));
 
-        Thread t1 = new Thread(() -> connection.readState(id));
-        t1.start();
-
-        // wait until t1 is inside the repository read holding V1, then commit V2 and evict
-        readerHoldsV1.await();
-        title.set("title-v2");
-        connection.updateState(id, mock(StateDiff.class), null);
-        updateDone.countDown();
-
-        t1.join();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var read = executor.submit(() -> connection.readState(id));
+            try {
+                assertTrue(readerHoldsV1.await(10, TimeUnit.SECONDS));
+                title.set("title-v2");
+                connection.updateState(id, mock(StateDiff.class), null);
+                updateDone.countDown();
+                read.get(10, TimeUnit.SECONDS);
+            } finally {
+                updateDone.countDown();
+                read.cancel(true);
+            }
+        }
 
         // next reader must NOT see the stale V1: t1's putInCache must have been denied by the write clock guard,
         // so this read misses the cache and reloads fresh V2 from the repository
@@ -300,7 +306,7 @@ public class TestDBSCachingRepository {
 
     private static void await(CountDownLatch latch) {
         try {
-            latch.await();
+            assertTrue(latch.await(10, TimeUnit.SECONDS), "Timed out waiting for the cache update");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(e);
@@ -411,13 +417,15 @@ public class TestDBSCachingRepository {
     }
 
     @Test
-    public void testCreateClusterInvalidatorInstantiatesConfiguredClass() {
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
-        descriptor.clusterInvalidatorClass = DummyClusterInvalidator.class;
-
-        DBSClusterInvalidator createdInvalidator = repository.createClusterInvalidator(descriptor);
-
-        assertTrue(createdInvalidator instanceof DummyClusterInvalidator);
+    public void testCreateClusterInvalidatorUsesInjectedFactory() {
+        var fixture = new NativeDBSConstructionTest.Fixture();
+        var candidate = new DBSCachingRepository(fixture.repository, newDBSRepositoryDescriptor(),
+                DummyClusterInvalidator::new);
+        try {
+            assertTrue(candidate.createClusterInvalidator(newDBSRepositoryDescriptor()) instanceof DummyClusterInvalidator);
+        } finally {
+            candidate.shutdown();
+        }
     }
 
     public static class DummyClusterInvalidator implements DBSClusterInvalidator {

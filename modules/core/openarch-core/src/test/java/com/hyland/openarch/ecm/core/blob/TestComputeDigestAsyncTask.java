@@ -16,7 +16,6 @@
 
 package com.hyland.openarch.ecm.core.blob;
 
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,12 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class TestComputeDigestAsyncTask {
 
     @Test
