@@ -27,43 +27,124 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Path;
 
 import jakarta.inject.Inject;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.blob.BlobInfo;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.SimpleManagedBlob;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * Sample test showing how to use a direct access to the binaries storage.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-blob-dispatcher.xml")
-public class TestBlobDispatcher {
+@ContextConfiguration(classes = TestBlobDispatcher.DispatchConfiguration.class)
+public class TestBlobDispatcher extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class DispatchConfiguration {
+        private final BlobStoreServices stores;
+
+        private final Path directory;
+
+        DispatchConfiguration(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+            this.stores = stores;
+            this.directory = directory;
+        }
+
+        @Bean
+        BlobProviderConfiguration secondProvider() {
+            return local("test2", "binaries2", false);
+        }
+
+        @Bean
+        BlobProviderConfiguration thirdProvider() {
+            return local("test3", "binaries3", false);
+        }
+
+        @Bean
+        BlobProviderConfiguration fourthProvider() {
+            return local("test4", "binaries4", false);
+        }
+
+        @Bean
+        BlobProviderConfiguration transientProvider() {
+            return local("transient", "binariestransient", true);
+        }
+
+        @Bean
+        BlobProviderConfiguration dummyProvider() {
+            return new BlobProviderConfiguration("dummy", DummyBlobProvider::new, Map.of());
+        }
+
+        @Bean
+        @Order(1)
+        BlobDispatcherRule titleRule() {
+            return new BlobDispatcherRule("sys_title=video", "test2");
+        }
+
+        @Bean
+        @Order(2)
+        BlobDispatcherRule missingPropertyRule() {
+            return new BlobDispatcherRule("nosuchschema_nosuchprop=foo", "test2");
+        }
+
+        @Bean
+        @Order(3)
+        BlobDispatcherRule compoundRule() {
+            return new BlobDispatcherRule("blob_mimeType=video/mp4,nosuchschema_nosuchprop=foo", "test3");
+        }
+
+        @Bean
+        @Order(4)
+        BlobDispatcherRule videoRule() {
+            return new BlobDispatcherRule("blob_mimeType=video/mp4", "test2");
+        }
+
+        @Bean
+        @Order(5)
+        BlobDispatcherRule xpathRule() {
+            return new BlobDispatcherRule("blob_xpath~sysfiles_blobs/*/?lob", "test2");
+        }
+
+        @Bean
+        @Order(6)
+        BlobDispatcherRule pathRule() {
+            return new BlobDispatcherRule("sys_path^(/..*)*/folder(/..*)*/my.*", "test4");
+        }
+
+        @Bean
+        @Order(7)
+        BlobDispatcherRule defaultRule() {
+            return new BlobDispatcherRule("default", "test");
+        }
+
+        private BlobProviderConfiguration local(String name, String path, boolean transientProvider) {
+            return new BlobProviderConfiguration(name, () -> new LocalBlobProvider(stores, directory),
+                    Map.of("path", path, "transient", Boolean.toString(transientProvider)));
+        }
+    }
 
     @Inject
     protected BlobService blobService;

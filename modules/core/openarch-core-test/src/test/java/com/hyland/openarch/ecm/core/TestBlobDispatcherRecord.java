@@ -27,10 +27,15 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Objects;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
@@ -38,25 +43,46 @@ import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * Tests of the record blob dispatcher.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-blob-dispatcher-record.xml")
-public class TestBlobDispatcherRecord {
+@ContextConfiguration(classes = TestBlobDispatcherRecord.RecordConfiguration.class)
+public class TestBlobDispatcherRecord extends NativeRepositoryTest {
 
     private static final String GOVERNABLE_FILE = "GovernableFile";
-    @Inject
-    protected CoreSession session;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class RecordConfiguration {
+        @Bean
+        BlobProviderConfiguration recordProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+            return new BlobProviderConfiguration("records1", () -> new LocalBlobProvider(stores, directory),
+                    Map.of("record", "true", "path", "records1"));
+        }
+
+        @Bean
+        BlobDispatcherRule recordRule() {
+            return new BlobDispatcherRule("records", "records1");
+        }
+
+        @Bean
+        BlobDispatcherRule defaultRule() {
+            return new BlobDispatcherRule("default", "test");
+        }
+
+        @Bean
+        ContentModelResource recordTypes() {
+            return new ContentModelResource("record-dispatch-types",
+                    Objects.requireNonNull(TestBlobDispatcherRecord.class.getResource(
+                            "/model/test-blob-dispatcher-record-types.json")), false);
+        }
+    }
 
     @Inject
     protected BlobService blobService;
