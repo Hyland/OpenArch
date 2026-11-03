@@ -32,10 +32,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.function.Function;
 
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -59,6 +62,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -80,11 +85,45 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
 
     PermissionsMapper permissionsMapper;
 
+    private final Supplier<SecurityService> security;
+
+    private final Supplier<RepositoryService> repositoryServices;
+
+    private final Supplier<UserManager> users;
+
+    private final Supplier<RepositoryManager> repositories;
+
+    private final Function<String, CoreSession> sessions;
+
     public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager, ACLMapper aclMapper, PermissionsMapper permissionsMapper) {
         super(documentManager);
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
+        security = () -> Framework.getService(SecurityService.class);
+        repositoryServices = () -> Framework.getService(RepositoryService.class);
+        users = () -> Framework.getService(UserManager.class);
+        repositories = () -> Framework.getService(RepositoryManager.class);
+        sessions = CoreInstance::getCoreSession;
+    }
+
+    @Autowired
+    public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager,
+            ACLMapper aclMapper, PermissionsMapper permissionsMapper, ObjectProvider<SecurityService> security,
+            ObjectProvider<RepositoryService> repositoryServices, ObjectProvider<UserManager> users,
+            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions) {
+        super(documentManager);
+        this.permissionsManager = permissionsManager;
+        this.aclMapper = aclMapper;
+        this.permissionsMapper = permissionsMapper;
+        this.security = () -> security.getIfAvailable(() -> Framework.getService(SecurityService.class));
+        this.repositoryServices = () -> repositoryServices.getIfAvailable(() -> Framework.getService(RepositoryService.class));
+        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
+        this.sessions = repository -> {
+            var access = sessions.getIfAvailable();
+            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+        };
     }
 
     @Target(ElementType.PARAMETER)
@@ -151,9 +190,9 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
         checkDocumentExists(session, docRef);
 
         var users = getUsersPrincipals(userIds);
-        var securityPolicyService = Framework.getService(SecurityService.class)
+        var securityPolicyService = security.get()
                                              .getSecurityPolicyService(session.getRepositoryName());
-        var repositoryService = Framework.getService(RepositoryService.class);
+        var repositoryService = repositoryServices.get();
         var internalSession = repositoryService.getSession(repoId);
         var mapPermissions = new HashMap<String, Set<String>>();
         users.forEach(principal -> {
@@ -175,12 +214,12 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
             }
         });
         // Fetch the updated list of users with their groups from IDP
-        UserManager userManager = Framework.getService(UserManager.class);
+        UserManager userManager = users.get();
         return userManager.getPrincipals(sanitizedUsernames);
     }
 
     private CoreSession getSession(String repoId) {
-        return CoreInstance.getCoreSession(repoId);
+        return sessions.apply(repoId);
     }
 
     private void authorizeUser(CoreSession session, DocumentRef docRef) {
@@ -191,7 +230,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
     }
 
     private void checkRepoExists(String repoId) {
-        RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
+        RepositoryManager repositoryManager = repositories.get();
         if (repositoryManager.getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.value());
         }
