@@ -22,11 +22,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
@@ -34,23 +34,16 @@ import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
+import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.opensearch.io.EmbeddingsParser;
+import io.dropwizard.metrics5.MetricRegistry;
 import org.opensearch.client.opensearch.core.BulkRequest;
 
 /**
- * Runtime-backed test of {@link EmbeddingsIndexer#process} for an on-prem child with no embeddings and no existing ids.
- * <p>
- * Needs the runtime because {@link OpenSearchServiceImpl} cannot be mocked until its static initializer can read
- * Framework properties.
- * </p>
+ * Unit test of {@link EmbeddingsIndexer#process} for an on-prem child with no embeddings and no existing ids.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 class EmbeddingsIndexerProcessTest {
 
     private static final String REPOSITORY = "default";
@@ -82,13 +75,22 @@ class EmbeddingsIndexerProcessTest {
         when(service.getClient()).thenReturn(client);
         doReturn(embeddingsDoc).when(service).getTargetDocument(REPOSITORY, EMBEDDINGS_DOC_ID);
         doReturn(parentDoc).when(service).getTargetDocument(REPOSITORY, parentRef);
-        EmbeddingsIndexer indexer = Mockito.spy(new EmbeddingsIndexer(service));
-        doReturn(Set.of()).when(indexer).fetchExistingIds(anyString(), anyString(), any());
+        var parser = new EmbeddingsParser() {
+            @Override
+            public Collection<EmbeddingModel> parse(Blob blob, String repositoryName, String parentDocId,
+                    String embeddingsType) {
+                return List.of();
+            }
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            indexer.process(cmd, false, Integer.MAX_VALUE);
-        }
+            @Override
+            public ChunkTexts parseChunkTexts(Blob blob, String embeddingsType) {
+                return ChunkTexts.EMPTY;
+            }
+        };
+        EmbeddingsIndexer indexer = Mockito.spy(
+                new EmbeddingsIndexer(service, new MetricRegistry(), parser, () -> writer, key -> null));
+        doReturn(Set.of()).when(indexer).fetchExistingIds(anyString(), anyString(), any());
+        indexer.process(cmd, false, Integer.MAX_VALUE);
 
         verify(writer).writeChunkText(REPOSITORY, TENANT, EMBEDDINGS_DOC_ID, PARENT_DOC_ID, EMBEDDING_TYPE,
                 ChunkTexts.EMPTY, EMBEDDINGS_VERSION);
