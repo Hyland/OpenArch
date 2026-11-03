@@ -41,6 +41,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
@@ -82,20 +83,24 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
 
     protected void createQueryDocuments() throws Exception {
         for (int i = 0; i < 10; i++) {
-            var document = session.createDocumentModel("/", "doc" + i, "SysFile");
-            document.setPropertyValue("sys_title", "File" + i);
-            document.setPropertyValue("mydc_source", "Source " + i);
-            document.setPropertyValue("mydc_nature", "Nature" + i % 2);
-            document.setPropertyValue("mydc_coverage", "Coverage" + i % 3);
-            var blob = new StringBlob("x".repeat(1024 * i));
-            blob.setFilename("file" + i + ".txt");
-            document.setPropertyValue("sysfile_blob", blob);
-            document.create();
+            queryDocument(i).create();
             // Keep sys_modified distinct for mostRecent sorting.
             Thread.sleep(10);
         }
         session.save();
         commitAndWaitForIndexing();
+    }
+
+    protected DocumentModel queryDocument(int index) {
+        var document = session.createDocumentModel("/", "doc" + index, "SysFile");
+        document.setPropertyValue("sys_title", "File" + index);
+        document.setPropertyValue("mydc_source", "Source " + index);
+        document.setPropertyValue("mydc_nature", "Nature" + index % 2);
+        document.setPropertyValue("mydc_coverage", "Coverage" + index % 3);
+        var blob = new StringBlob("x".repeat(1024 * index));
+        blob.setFilename("file" + index + ".txt");
+        document.setPropertyValue("sysfile_blob", blob);
+        return document;
     }
 
     protected void commitAndWaitForIndexing() throws Exception {

@@ -18,31 +18,97 @@ package com.hyland.openarch.rest.query.test;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static java.util.stream.Collectors.toList;
 import static com.hyland.openarch.ecm.core.model.EmbeddingModel.VECTOR_SIZE;
-import static com.hyland.openarch.rest.query.test.RestQueryMultipleEmbeddingsFeature.EMBEDDING_TYPE;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDINGS;
+import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_HAS_EMBEDDINGS;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
-import com.hyland.openarch.rest.query.QueryAPI;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.hyland.openarch.ecm.core.SysEmbeddingsPolicies;
+import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
+import com.hyland.openarch.ecm.core.api.security.ACE;
+import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
+import com.hyland.openarch.ecm.core.model.EmbeddingModel;
+import com.hyland.openarch.ecm.core.model.LocationModel;
+import com.hyland.openarch.ecm.core.schema.TypeConstants;
+import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
 
 import jakarta.ws.rs.core.Response.Status;
 
-@SpringBootTest(classes = { QueryAPI.class })
 @Tag("useOpenSearch")
-@Features(RestQueryMultipleEmbeddingsFeature.class)
-@Import({ QueryAPITestConfiguration.class })
-public class EmbeddingQueryAPITest extends AbstractQueryAPITest {
+@Import(NativeQueryEmbeddingsTestConfiguration.class)
+public class EmbeddingQueryAPITest extends NativeQueryAPITest {
+
+    static final String EMBEDDING_TYPE = "some_embedding_type_123";
+
+    static final List<String> ENGLISH_WORDS = List.of("anteater", "bear", "cheetah", "dingo", "elephant", "frog",
+            "giraffe", "hog", "iguana", "jaguar");
+
+    @TempDir
+    Path temporaryDirectory;
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        var generator = new ParquetBlobGenerator() {
+            @Override
+            protected Blob newParquetBlob() throws IOException {
+                return new FileBlob(Files.createTempFile(temporaryDirectory, "query-embedding-", PARQUET_FILE_EXTENSION)
+                        .toFile(), PARQUET_FILE_MIME_TYPE);
+            }
+        };
+        for (int docIndex = 0; docIndex < 10; docIndex++) {
+            var doc = queryDocument(docIndex);
+            if (docIndex == 2) {
+                var acl = doc.getLocalACL();
+                acl.add(ACE.builder().user(ALT_USER_WITH_RESTRICTED_ACCESS).permission(SecurityConstants.READ).build());
+                doc.setACL(acl, true);
+            }
+            doc.addMixin(SYS_HAS_EMBEDDINGS);
+            doc.create();
+            int index = docIndex;
+            var embeddings = IntStream.range(0, 10)
+                    .mapToObj(embeddingIndex -> createEmbedding(doc.getId(), index, embeddingIndex)).toList();
+            var child = session.createDocumentModel(doc.getPathAsString(),
+                    SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(EMBEDDING_TYPE), TypeConstants.SYS_EMBEDDINGS);
+            child.setPropertyValue(SYSEMB_EMBEDDINGS, generator.generateFromEmbeddingModels(embeddings));
+            child.create();
+        }
+        session.save();
+        commitAndWaitForIndexing();
+    }
+
+    private EmbeddingModel createEmbedding(String docId, int docIndex, int embeddingIndex) {
+        List<Double> vector = IntStream.range(0, VECTOR_SIZE)
+                .map(x -> (137 * x + 173 * docIndex + 317 * embeddingIndex) % 1000)
+                .mapToObj(x -> Double.valueOf(x) / 1000).toList();
+        String phrase = IntStream.range(0, 3)
+                .map(x -> (137 * x + 173 * docIndex + 317 * embeddingIndex) % ENGLISH_WORDS.size())
+                .mapToObj(ENGLISH_WORDS::get).collect(Collectors.joining(" "));
+        String text = "This is the text found in doc %d and page %d and a phrase %s"
+                .formatted(docIndex, embeddingIndex, phrase);
+        String embeddingId = UUID.nameUUIDFromBytes(
+                ("doc" + docIndex + "-emb" + embeddingIndex).getBytes(StandardCharsets.UTF_8)).toString();
+        return new EmbeddingModel(embeddingId, "default", docId, EMBEDDING_TYPE, vector, text,
+                new LocationModel(docIndex, 0), null);
+    }
 
     static final List<Double> VECTOR = List.of(0.402, 0.539, 0.676, 0.813, 0.950, 0.087, 0.224, 0.361, 0.498, 0.635,
             0.772, 0.909, 0.046, 0.183, 0.320, 0.457, 0.594, 0.731, 0.868, 0.605, 0.142, 0.279, 0.416, 0.553, 0.690,
@@ -118,7 +184,7 @@ public class EmbeddingQueryAPITest extends AbstractQueryAPITest {
 
     static final String SELECT_ALL_QUERY = "SELECT * FROM SysContent";
 
-    static final String ALT_USER_WITH_RESTRICTED_ACCESS = ALT_USER_ID;
+    static final String ALT_USER_WITH_RESTRICTED_ACCESS = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae";
 
     protected ResultActions checkResponse(Status expectedStatus, HttpMethod method, Map<String, Object> queryParameters)
             throws Exception {
@@ -167,7 +233,7 @@ public class EmbeddingQueryAPITest extends AbstractQueryAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_WITH_RESTRICTED_ACCESS)
     public void testEmbeddingQueryWithAltUser() throws Exception {
         Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "vector", VECTOR, "limit", 1);
         var result = checkResponse(OK, POST, postBodyData);
