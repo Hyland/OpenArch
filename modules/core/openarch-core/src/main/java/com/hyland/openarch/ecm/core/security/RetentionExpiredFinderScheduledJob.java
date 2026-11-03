@@ -18,7 +18,9 @@ package com.hyland.openarch.ecm.core.security;
 import static com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTaskProcessor.BATCH_RETENTION_EXPIRED_TASK_NAME;
 
 import java.time.Instant;
+import java.util.Objects;
 
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
@@ -37,15 +39,30 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
     public static final String QUERY = "SELECT * FROM SysContent, SysRelation"
             + " WHERE sysgov_retainUntil < TIMESTAMP '%s'";
 
+    private final TaskService tasks;
+
+    private final RepositoryManager repositories;
+
+    public RetentionExpiredFinderScheduledJob() {
+        tasks = null;
+        repositories = null;
+    }
+
+    public RetentionExpiredFinderScheduledJob(TaskService tasks, RepositoryManager repositories) {
+        this.tasks = Objects.requireNonNull(tasks);
+        this.repositories = Objects.requireNonNull(repositories);
+    }
+
     @Override
     public void run() {
-        TaskService service = Framework.getService(TaskService.class);
-        RepositoryService repositoryService = Framework.getService(RepositoryService.class);
+        TaskService service = tasks == null ? Framework.getService(TaskService.class) : tasks;
+        var names = repositories == null ? Framework.getService(RepositoryService.class).getRepositoryNames()
+                : repositories.getRepositoryNames();
 
         Instant now = Instant.now();
         String nxql = String.format(QUERY, now);
 
-        for (String repositoryName : repositoryService.getRepositoryNames()) {
+        for (String repositoryName : names) {
             // Force the timestamp to be null as it is not related to a cache invalidation
             ScrollerTask task = new ScrollerTask.Builder(BATCH_RETENTION_EXPIRED_TASK_NAME, nxql, repositoryName,
                     SecurityConstants.SYSTEM_USERNAME).withTimestamp(null).build();

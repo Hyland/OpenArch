@@ -38,13 +38,17 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 /**
  * Unit tests for {@link RetentionExpiredBatchTaskProcessor#process}, driven with a mocked {@link CoreSession}.
  */
 class RetentionExpiredBatchTaskProcessorTest {
 
-    private final RetentionExpiredBatchTaskProcessor processor = new RetentionExpiredBatchTaskProcessor();
+    private final EventService eventService = mock(EventService.class);
+
+    private final RetentionExpiredBatchTaskProcessor processor = new RetentionExpiredBatchTaskProcessor(
+            mock(TaskProcessorServices.class), eventService);
 
     @Test
     void name() {
@@ -61,10 +65,9 @@ class RetentionExpiredBatchTaskProcessorTest {
         when(session.getDocument(ref)).thenReturn(mock(DocumentModel.class));
         when(session.getRepositoryName()).thenReturn("repo");
 
-        EventService eventService = mock(EventService.class);
         try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
             processor.process(mock(BatchTask.class), List.of("doc1"), session);
+            fw.verifyNoInteractions();
         }
 
         verify(session).setRetainUntil(ref, null);

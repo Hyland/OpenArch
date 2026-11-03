@@ -78,7 +78,7 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_SECURITY_UPDATED;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_UPDATED;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_UNLOCKED;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.DELETE;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.GENERIC_DOCUMENT_SECURITY_ERROR;
@@ -92,7 +92,9 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_ORDERED_FOLDER;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import jakarta.inject.Inject;
+import javax.security.auth.login.LoginException;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -109,6 +111,8 @@ import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -121,7 +125,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.annotation.DirtiesContext;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.common.function.ThrowableRunnable;
@@ -129,7 +134,6 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.ConditionFailedException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
@@ -143,7 +147,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.PropertyException;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
@@ -157,12 +160,12 @@ import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.model.Repository;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.DocumentTypeImpl;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
@@ -171,24 +174,14 @@ import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSConnection;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/disable-schedulers.xml")
-public class TestSQLRepositoryAPI {
+@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+public class TestSQLRepositoryAPI extends NativeRepositoryTest {
 
     private long previousWriteTTL;
 
@@ -215,25 +208,22 @@ public class TestSQLRepositoryAPI {
 
     private static final String AGE_AGE = "age_age";
 
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected TransactionalFeature transactionalFeature;
-
-    @Inject
-    protected CoreSession session;
-
     protected SchemaManager schemaManager;
 
     @Inject
     protected BlobService blobService;
 
     @Inject
-    protected RepositoryService repositoryService;
+    protected TaskService asyncTasksService;
 
     @Inject
-    protected TaskService asyncTasksService;
+    protected EventService events;
+
+    @Inject
+    protected TaskProcessorServices taskProcessors;
+
+    @Inject
+    protected RepositoryManager repositories;
 
     @BeforeEach
     public void setUp() {
@@ -241,34 +231,19 @@ public class TestSQLRepositoryAPI {
     }
 
     protected CoreSession openSessionAs(String username) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(username, false));
+        return getCoreSession(username);
     }
 
     protected CoreSession openSessionAs(RepositoryPrincipal principal) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(), principal);
+        return getCoreSession(principal);
     }
 
     protected void reopenSession() {
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
     }
 
     protected void waitForAsyncCompletion() {
         nextTransaction();
-    }
-
-    protected void nextTransaction() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
-        }
-    }
-
-    /**
-     * Sleep 1s, useful for stupid databases (like MySQL) that don't have subsecond resolution in TIMESTAMP fields.
-     */
-    protected void maybeSleepToNextSecond() {
-        coreFeature.getStorageConfiguration().maybeSleepToNextSecond();
     }
 
     private DocumentModelList getVersions(DocumentModel doc) {
@@ -351,7 +326,7 @@ public class TestSQLRepositoryAPI {
 
         // remove the parent
         session.removeDocument(parent.getRef());
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.exists(parent.getRef()));
         assertFalse(session.exists(child.getRef()));
@@ -1146,7 +1121,7 @@ public class TestSQLRepositoryAPI {
         firstUserSession.removeDocument(docs[0].getRef());
 
         // wait for asynchronous stuff to finish
-        coreFeature.waitForAsyncCompletion();
+        awaitTasks();
 
         // Make sure the deepest document was removed despite permission was blocked
         assertTrue(session.query("SELECT * FROM SysContent WHERE sys_id = '%s'".formatted(docs[nbLevels - 1].getRef()))
@@ -1198,7 +1173,7 @@ public class TestSQLRepositoryAPI {
         DocumentRef[] refs = { childFolder.getRef(), folderChildFile.getRef(), folderChildFile2.getRef(),
                 childFile.getRef(), childFile2.getRef() };
         session.removeDocuments(refs);
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.exists(childFolder.getRef()));
         assertFalse(session.exists(folderChildFile.getRef()));
@@ -1253,7 +1228,7 @@ public class TestSQLRepositoryAPI {
         DocumentRef[] refs = { folderChildFile.getRef(), childFolder.getRef(), childFile2.getRef(), childFile.getRef(),
                 folderChildFile2.getRef() };
         session.removeDocuments(refs);
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.exists(childFolder.getRef()));
         assertFalse(session.exists(folderChildFile.getRef()));
@@ -1276,12 +1251,12 @@ public class TestSQLRepositoryAPI {
         doc2.create();
         // set ACL on root
         acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(EVERYTHING).build());
         root.setACL(acl, true);
         // set ACL on doc1 to block bob
         acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.BLOCK);
         doc1.setACL(acl, true);
         session.save();
@@ -2112,23 +2087,11 @@ public class TestSQLRepositoryAPI {
         session.getDocument(doc.getRef());
 
         // in other thread, move doc into folder
-        MutableObject<RuntimeException> me = new MutableObject<>();
-        Thread thread = new Thread(() -> {
-            TransactionHelper.runInTransaction(() -> {
-                try {
-                    CoreSession session2 = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
-                    session2.move(new PathRef("/doc"), new PathRef("/folder"), null);
-                    session2.save();
-                } catch (RuntimeException e) {
-                    me.setValue(e);
-                }
-            });
-        });
-        thread.start();
-        thread.join();
-        if (me.getValue() != null) {
-            throw new RuntimeException(me.getValue());
-        }
+        runConcurrently(() -> runInWorkerTransaction(() -> {
+            CoreSession session2 = sessions.getSession("test");
+            session2.move(new PathRef("/doc"), new PathRef("/folder"), null);
+            session2.save();
+        }));
     }
 
     // TODO NXP-2514: fix this test
@@ -2441,7 +2404,7 @@ public class TestSQLRepositoryAPI {
         doc.setPropertyValue(SYS_TITLE, "My Title");
         doc.create();
 
-        try (CapturingEventListener listener = new CapturingEventListener("documentCreated")) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, "documentCreated")) {
             session.save();
             List<Event> events = listener.getCapturedEvents();
             Assertions.assertEquals(1, events.size());
@@ -2463,7 +2426,7 @@ public class TestSQLRepositoryAPI {
         doc.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob("some blob"));
         doc.create();
 
-        try (CapturingEventListener listener = new CapturingEventListener("documentCreated")) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, "documentCreated")) {
             session.save();
             List<Event> events = listener.getCapturedEvents();
             Assertions.assertEquals(1, events.size());
@@ -2487,7 +2450,7 @@ public class TestSQLRepositoryAPI {
                 List.of(Map.of("content", Blobs.createBlob("some vignette content")))));
         doc.create();
 
-        try (CapturingEventListener listener = new CapturingEventListener("documentCreated")) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, "documentCreated")) {
             session.save();
             List<Event> events = listener.getCapturedEvents();
             Assertions.assertEquals(1, events.size());
@@ -2512,7 +2475,7 @@ public class TestSQLRepositoryAPI {
         doc.create();
         session.save();
 
-        try (CapturingEventListener listener = new CapturingEventListener("documentModified")) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, "documentModified")) {
             doc.setPropertyValue(SYS_TITLE, "title2");
             session.save();
             List<Event> events = listener.getCapturedEvents();
@@ -2531,7 +2494,7 @@ public class TestSQLRepositoryAPI {
         doc.create();
         session.save();
 
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_UPDATED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_UPDATED)) {
             doc.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob("some blob"));
             session.save();
             Event docModifiedEvent = listener.getCapturedEvents().getFirst();
@@ -2548,7 +2511,7 @@ public class TestSQLRepositoryAPI {
         doc.create();
         session.save();
 
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_UPDATED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_UPDATED)) {
             doc.setPropertyValue("cmpf_attachedFile", Map.of("name", "someVignette", "vignettes",
                     List.of(Map.of("content", Blobs.createBlob("some vignette content")))));
             session.save();
@@ -2570,7 +2533,7 @@ public class TestSQLRepositoryAPI {
         session.save();
         doc.refresh();
 
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_BLOB_MODIFIED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_BLOB_MODIFIED)) {
             doc.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob("some other blob"));
             session.save();
             List<Event> events = listener.getCapturedEvents();
@@ -2589,7 +2552,7 @@ public class TestSQLRepositoryAPI {
         session.save();
 
         String cmpfAttachedFileXpath = "cmpf_attachedFile";
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_BLOB_MODIFIED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_BLOB_MODIFIED)) {
             doc.setPropertyValue("cmpf_attachedFile", Map.of("name", "someVignette", "vignettes",
                     List.of(Map.of("content", Blobs.createBlob("some vignette content")))));
             session.save();
@@ -2608,7 +2571,7 @@ public class TestSQLRepositoryAPI {
         folder.create();
         session.save();
 
-        try (CapturingEventListener listener = new CapturingEventListener()) {
+        try (CapturingEventListener listener = new CapturingEventListener(events)) {
             DocumentRef verRef = session.checkIn(doc.getRef());
             session.save();
             assertEvents(listener, //
@@ -2725,7 +2688,7 @@ public class TestSQLRepositoryAPI {
 
         // remove the parent
         session.removeDocument(parent.getRef());
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
         assertFalse(session.exists(parent.getRef()));
         assertFalse(session.exists(child.getRef()));
@@ -2943,6 +2906,7 @@ public class TestSQLRepositoryAPI {
     }
 
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     public void testBinaryGC() throws Exception {
         // GC binaries from previous tests
         runBinariesGC(true, false);
@@ -3069,6 +3033,7 @@ public class TestSQLRepositoryAPI {
 
     /** Test that stores blobs in attachments (complex list). */
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     public void testBinaryGC2() throws Exception {
         // GC binaries from previous tests
         runBinariesGC(true, false);
@@ -3149,23 +3114,23 @@ public class TestSQLRepositoryAPI {
 
         ACL acl = new ACLImpl();
         acl.add(ACE.builder().user("bob").permission(READ).build());
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_SECURITY_UPDATED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_SECURITY_UPDATED)) {
             doc.setPropertyValue(SYS_ACL, acl);
             assertEquals(1, listener.getCapturedEvents().size());
         }
         assertEquals(acl, doc.getLocalACL());
 
-        try (CapturingEventListener listener = new CapturingEventListener(DOCUMENT_LOCKED, DOCUMENT_UNLOCKED)) {
-            doc.setPropertyValue(SYS_LOCK_OWNER, TEST_ADMIN_USER);
-            assertEquals(TEST_ADMIN_USER, doc.getLockInfo().getOwner());
+        try (CapturingEventListener listener = new CapturingEventListener(events, DOCUMENT_LOCKED, DOCUMENT_UNLOCKED)) {
+            doc.setPropertyValue(SYS_LOCK_OWNER, ADMIN_USER);
+            assertEquals(ADMIN_USER, doc.getLockInfo().getOwner());
             assertEquals(doc.getLockInfo().getCreated(), doc.getPropertyValue(SYS_LOCK_CREATED));
-            doc.setPropertyValue(SYS_LOCK_OWNER, TEST_ADMIN_USER);
+            doc.setPropertyValue(SYS_LOCK_OWNER, ADMIN_USER);
             doc.setPropertyValue(SYS_LOCK_OWNER, null);
             assertNull(doc.getLockInfo());
             doc.setPropertyValue(SYS_LOCK_OWNER, null);
 
             Lock lock = doc.setLock();
-            assertEquals(TEST_ADMIN_USER, lock.getOwner());
+            assertEquals(ADMIN_USER, lock.getOwner());
             Lock relock = doc.setLock();
             assertEquals(lock.getOwner(), relock.getOwner());
             assertEquals(lock.getCreated().truncatedTo(MILLIS), relock.getCreated().truncatedTo(MILLIS));
@@ -3227,12 +3192,12 @@ public class TestSQLRepositoryAPI {
 
         lock = doc.setLock();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
         assertNotNull(lock.getCreated());
 
         Lock lock2 = doc.getLockInfo();
         assertNotNull(lock2);
-        assertEquals(TEST_ADMIN_USER, lock2.getOwner());
+        assertEquals(ADMIN_USER, lock2.getOwner());
 
         // a user can call setLock again on their own lock without error
         Lock relock = doc.setLock();
@@ -3261,7 +3226,7 @@ public class TestSQLRepositoryAPI {
 
         lock = doc.removeLock();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
 
         lock = doc.getLockInfo();
         assertNull(lock);
@@ -3291,21 +3256,21 @@ public class TestSQLRepositoryAPI {
 
         lock = doc.setLock();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
 
         lock = doc.removeLock();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
 
         lock = doc.setLock();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
 
         session.save();
 
         lock = doc.getLockInfo();
         assertNotNull(lock);
-        assertEquals(TEST_ADMIN_USER, lock.getOwner());
+        assertEquals(ADMIN_USER, lock.getOwner());
     }
 
     @Test
@@ -3357,7 +3322,7 @@ public class TestSQLRepositoryAPI {
         Instant retainUntil = Instant.now().plus(1, HOURS);
         Instant extendedRetainUntil = retainUntil.plus(1, HOURS);
 
-        try (CapturingEventListener listener = new CapturingEventListener(AFTER_MAKE_RECORD, AFTER_SET_RETENTION,
+        try (CapturingEventListener listener = new CapturingEventListener(events, AFTER_MAKE_RECORD, AFTER_SET_RETENTION,
                 AFTER_EXTEND_RETENTION, AFTER_SET_LEGAL_HOLD, AFTER_REMOVE_LEGAL_HOLD)) {
             doc.setPropertyValue(SYSGOV_IS_RECORD, true);
             session.setRetainUntil(doc.getRef(), retainUntil);
@@ -3390,7 +3355,7 @@ public class TestSQLRepositoryAPI {
         doc.create();
         session.setRecord(doc.getRef(), true);
 
-        try (CapturingEventListener listener = new CapturingEventListener(AFTER_SET_RETENTION)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, AFTER_SET_RETENTION)) {
             doc.setPropertyValue(SYSGOV_RETAIN_UNTIL, null);
 
             assertEquals(1, listener.getCapturedEvents().size());
@@ -3626,6 +3591,10 @@ public class TestSQLRepositoryAPI {
 
         // Let's launch a task with a valid and and invalid doc id
         class DummyRetentionExpiredTaskProcessor extends RetentionExpiredBatchTaskProcessor {
+            DummyRetentionExpiredTaskProcessor() {
+                super(taskProcessors, events);
+            }
+
             public boolean wentThrough(List<String> ids) {
                 try {
                     super.process(null, ids, session);
@@ -3664,7 +3633,7 @@ public class TestSQLRepositoryAPI {
         nextTransaction();
         Thread.sleep(3_000);
         // trigger manually instead of waiting for scheduler
-        new RetentionExpiredFinderScheduledJob().run();
+        new RetentionExpiredFinderScheduledJob(asyncTasksService, repositories).run();
         // wait for all bulk tasks to be executed
         assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(60)), "Bulk tasks didn't finish");
 
@@ -3885,25 +3854,13 @@ public class TestSQLRepositoryAPI {
         doc = session.getDocument(docRef);
 
         // in other thread, update the doc as a user change
-        MutableObject<RuntimeException> me = new MutableObject<>();
-        Thread thread = new Thread(() -> {
-            TransactionHelper.runInTransaction(() -> {
-                try {
-                    CoreSession session2 = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
-                    DocumentModel doc2 = session2.getDocument(docRef);
-                    doc2.setPropertyValue(SYS_TITLE, "bar parallel");
-                    doc2.markUserChange();
-                    session2.save(); // save succeeds
-                } catch (RuntimeException e) {
-                    me.setValue(e);
-                }
-            });
-        });
-        thread.start();
-        thread.join();
-        if (me.getValue() != null) {
-            throw me.getValue();
-        }
+        runConcurrently(() -> runInWorkerTransaction(() -> {
+            CoreSession session2 = sessions.getSession("test");
+            DocumentModel doc2 = session2.getDocument(docRef);
+            doc2.setPropertyValue(SYS_TITLE, "bar parallel");
+            doc2.markUserChange();
+            session2.save();
+        }));
 
         // now try to save the doc as a user change as well
         try {
@@ -3942,10 +3899,10 @@ public class TestSQLRepositoryAPI {
         CountDownLatch firstCommitted = new CountDownLatch(1);
         MutableObject<RuntimeException> firstThreadException = new MutableObject<>();
         MutableObject<RuntimeException> secondThreadException = new MutableObject<>();
-        Thread first = new Thread(() -> {
+        Runnable first = () -> {
             try {
-                TransactionHelper.runInTransaction(() -> {
-                    CoreSession session2 = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
+                runInWorkerTransaction(() -> {
+                    CoreSession session2 = sessions.getSession("test");
                     DocumentModel doc2 = session2.getDocument(embeddingsRef);
                     doc2.setPropertyValue(SYSEMB_CHUNKS, Blobs.createBlob("chunks-main"));
                     try {
@@ -3963,12 +3920,12 @@ public class TestSQLRepositoryAPI {
             } finally {
                 firstCommitted.countDown();
             }
-        });
+        };
 
-        Thread second = new Thread(() -> {
+        Runnable second = () -> {
             try {
-                TransactionHelper.runInTransaction(() -> {
-                    CoreSession session2 = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
+                runInWorkerTransaction(() -> {
+                    CoreSession session2 = sessions.getSession("test");
                     DocumentModel doc2 = session2.getDocument(embeddingsRef);
                     doc2.setPropertyValue(SYSEMB_CHUNKS, Blobs.createBlob("chunks-thread"));
                     try {
@@ -3985,12 +3942,8 @@ public class TestSQLRepositoryAPI {
             } catch (RuntimeException e) {
                 secondThreadException.setValue(e);
             }
-        });
-
-        first.start();
-        second.start();
-        first.join();
-        second.join();
+        };
+        runWorkers(List.of(first, second));
 
         assertNull(firstThreadException.get(),
                 () -> "first writer should succeed but failed with: " + firstThreadException.get());
@@ -4042,7 +3995,7 @@ public class TestSQLRepositoryAPI {
         assertEquals("chunks-updated", ((Blob) reloaded.getPropertyValue(SYSEMB_CHUNKS)).getString());
     }
 
-    protected static class SavingJob implements Runnable {
+    protected class SavingJob implements Runnable {
 
         protected final List<DocumentRef> docRefs;
 
@@ -4059,9 +4012,9 @@ public class TestSQLRepositoryAPI {
         public void run() {
             try {
                 barrier.await(5, TimeUnit.SECONDS);
-                TransactionHelper.runInTransaction(() -> {
+                runInWorkerTransaction(() -> {
                     try {
-                        CoreSession session = CoreInstance.getCoreSession(null);
+                        CoreSession session = sessions.getSession("test");
                         for (DocumentRef docRef : docRefs) {
                             DocumentModel doc = session.getDocument(docRef);
                             doc.setPropertyValue(SYS_TITLE, "foo" + System.nanoTime());
@@ -4105,7 +4058,6 @@ public class TestSQLRepositoryAPI {
 
             CyclicBarrier barrier = new CyclicBarrier(CONCUR);
             List<SavingJob> jobs = new ArrayList<>(CONCUR);
-            List<Thread> threads = new ArrayList<>(CONCUR);
             for (int i = 0; i < CONCUR; i++) {
                 List<DocumentModel> list = new ArrayList<>(docs);
                 // randomize list
@@ -4115,13 +4067,8 @@ public class TestSQLRepositoryAPI {
                 list = list.subList(0, s);
                 SavingJob job = new SavingJob(list, barrier);
                 jobs.add(job);
-                Thread thread = new Thread(job);
-                threads.add(thread);
-                thread.start();
             }
-            for (int i = 0; i < CONCUR; i++) {
-                threads.get(i).join();
-            }
+            runWorkers(jobs);
             Exception err = new Exception("");
             for (int i = 0; i < CONCUR; i++) {
                 Exception e = jobs.get(i).exc;
@@ -4197,12 +4144,9 @@ public class TestSQLRepositoryAPI {
 
     @SafeVarargs
     protected final void runConcurrently(ThrowableRunnable<Exception>... runnables) {
-        ExecutorService executor = Executors.newFixedThreadPool(runnables.length);
         var exceptions = Collections.synchronizedList(new ArrayList<Exception>());
 
-        // convert throwable runnables to regular runnable
-        // and submit the to the executor
-        Arrays.stream(runnables).map(r -> (Runnable) () -> {
+        List<Runnable> jobs = Arrays.stream(runnables).map(r -> (Runnable) () -> {
             try {
                 r.run();
             } catch (InterruptedException e) {
@@ -4211,22 +4155,40 @@ public class TestSQLRepositoryAPI {
             } catch (Exception e) {
                 exceptions.add(e);
             }
-        }).forEach(executor::submit);
-
-        // shutdown executor and wait for termination
-        executor.shutdown();
-        try {
-            assertTrue(executor.awaitTermination(50, TimeUnit.SECONDS));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RepositoryException("Interrupted", e);
-        }
+        }).toList();
+        runWorkers(jobs);
 
         // rethrow any exception that occurred during thread execution
         if (!exceptions.isEmpty()) {
             var e = new RepositoryException("Exceptions in threads");
             exceptions.forEach(e::addSuppressed);
             throw e;
+        }
+    }
+
+    private void runInWorkerTransaction(Runnable work) {
+        try (var login = sessions.loginUserOrSystem(ADMIN_USER)) {
+            TransactionHelper.runInTransaction(work);
+        } catch (LoginException e) {
+            throw new RepositoryException("Cannot log in repository worker", e);
+        }
+    }
+
+    private void runWorkers(List<? extends Runnable> jobs) {
+        try (ExecutorService executor = Executors.newFixedThreadPool(jobs.size())) {
+            List<? extends Future<?>> futures = jobs.stream().map(executor::submit).toList();
+            try {
+                for (Future<?> future : futures) {
+                    future.get(50, TimeUnit.SECONDS);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RepositoryException("Interrupted waiting for repository workers", e);
+            } catch (ExecutionException | TimeoutException e) {
+                throw new RepositoryException("Repository worker failed or timed out", e);
+            } finally {
+                futures.forEach(future -> future.cancel(true));
+            }
         }
     }
 
@@ -4342,26 +4304,21 @@ public class TestSQLRepositoryAPI {
 
         var exc = Collections.synchronizedList(new ArrayList<Exception>());
         Runnable run = () -> {
-            TransactionHelper.runInTransaction(() -> {
+            runInWorkerTransaction(() -> {
                 try {
-                    CoreSession s = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
+                    CoreSession s = sessions.getSession("test");
                     String name = "doc" + Thread.currentThread().threadId();
                     DocumentModel doc = s.createDocumentModel("/", name, SYS_FILE);
                     doc.setId(id);
                     doc.create();
-                    session.save();
+                    s.save();
                 } catch (RuntimeException e) {
                     exc.add(e);
                     TransactionHelper.setTransactionRollbackOnly();
                 }
             });
         };
-        Thread thread1 = new Thread(run);
-        Thread thread2 = new Thread(run);
-        thread1.start();
-        thread2.start();
-        thread1.join();
-        thread2.join();
+        runWorkers(List.of(run, run));
 
         // one of the thread failed with a ConcurrentUpdateException
         assertEquals(1, exc.size());

@@ -17,6 +17,8 @@ package com.hyland.openarch.ecm.core.config;
 
 import static com.hyland.openarch.ecm.core.async.tasks.UpdateACEStatusTaskProcessor.UPDATE_ACE_STATUS_TASK_NAME;
 import static com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor.BLOB_GC_TASK_NAME;
+import static com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTaskProcessor.BATCH_RETENTION_EXPIRED_TASK_NAME;
+import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -33,12 +36,48 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
+import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 import com.hyland.openarch.runtime.api.Framework;
 
 class CoreSchedulesAutoConfigurationTest {
+
+    @Test
+    void retentionFinderUsesOwnedServicesWithoutAddingAnAutomaticSchedule() {
+        var tasks = mock(TaskService.class);
+        var repositories = mock(RepositoryManager.class);
+        when(repositories.getRepositoryNames()).thenReturn(List.of("first", "second"));
+        try (var legacy = mockStatic(Framework.class)) {
+            runner().withBean(TaskService.class, () -> tasks)
+                    .withBean(RepositoryManager.class, () -> repositories).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBeansOfType(ScheduleDefinition.class)).hasSize(3);
+                        var job = context.getBean(RetentionExpiredFinderScheduledJob.class);
+                        assertThat(job).isNotSameAs(context.getBean(RetentionExpiredFinderScheduledJob.class));
+                        Instant before = Instant.now();
+                        job.run();
+                        Instant after = Instant.now();
+                        var submitted = ArgumentCaptor.forClass(ScrollerTask.class);
+                        verify(tasks, times(2)).submitTask(submitted.capture());
+                        assertThat(submitted.getAllValues()).extracting(ScrollerTask::getRepository)
+                                .containsExactly("first", "second");
+                        assertThat(submitted.getAllValues()).allSatisfy(task -> {
+                            assertThat(task.getBulkTaskName()).isEqualTo(BATCH_RETENTION_EXPIRED_TASK_NAME);
+                            assertThat(task.getUsername()).isEqualTo(SYSTEM_USERNAME);
+                            assertThat(task.getTimestamp()).isNull();
+                            String query = task.getQuery();
+                            Instant cutoff = Instant.parse(
+                                    query.substring(query.indexOf('\'') + 1, query.lastIndexOf('\'')));
+                            assertThat(cutoff).isBetween(before, after);
+                            assertThat(query).isEqualTo(RetentionExpiredFinderScheduledJob.QUERY.formatted(cutoff));
+                        });
+                    });
+            legacy.verifyNoInteractions();
+        }
+    }
 
     @Test
     void preservesScheduleIdsAndCreatesInjectedJobsForEachFiring() {

@@ -31,9 +31,18 @@ import com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorScheduledJob;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.security.UpdateACEStatusScheduledJob;
+import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 
 @AutoConfiguration
 public class CoreSchedulesAutoConfiguration {
+
+    @Bean
+    @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
+    @ConditionalOnMissingBean
+    public RetentionExpiredFinderScheduledJob retentionExpiredFinderScheduledJob(TaskService tasks,
+            RepositoryManager repositories) {
+        return new RetentionExpiredFinderScheduledJob(tasks, repositories);
+    }
 
     @Bean
     @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
