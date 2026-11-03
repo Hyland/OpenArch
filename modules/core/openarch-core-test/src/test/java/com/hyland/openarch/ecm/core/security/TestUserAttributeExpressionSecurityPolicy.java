@@ -25,32 +25,18 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicy;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-import jakarta.inject.Inject;
-
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-public class TestUserAttributeExpressionSecurityPolicy {
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
+public class TestUserAttributeExpressionSecurityPolicy extends NativeRepositoryTest {
 
     protected DocumentModel doc;
 
@@ -81,7 +67,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testAccessWhenExpressionTrue() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userExprTrue", false));
+        CoreSession testSession = getCoreSession("userExprTrue");
 
         // Set external security expression on the principal to allow everything
         RepositoryPrincipal principal = testSession.getPrincipal();
@@ -99,8 +85,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testNoAccessWhenExpressionFalse() {
-        CoreSession testSession = coreFeature.getCoreSession(
-                DummyLoginFeature.getTestPrincipal("userExprFalse", false));
+        CoreSession testSession = getCoreSession("userExprFalse");
 
         // Set external security expression on the principal to deny everything
         RepositoryPrincipal principal = testSession.getPrincipal();
@@ -118,7 +103,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testAccessWhenPolicyNotApplied() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userNoAttr", false));
+        CoreSession testSession = getCoreSession("userNoAttr");
 
         // No _SecurityExpression attribute set on principal -> policy not applied
         // Access by ID
@@ -131,7 +116,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testAccessWithDocumentPropertyValue() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userDocProp", false));
+        CoreSession testSession = getCoreSession("userDocProp");
 
         // Expression checks a specific document property value
         RepositoryPrincipal principal = testSession.getPrincipal();
@@ -150,7 +135,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testAccessWithUserAttributesValue() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userAttr", false));
+        CoreSession testSession = getCoreSession("userAttr");
 
         // Expression checks a specific user attribute value
         RepositoryPrincipal principal = testSession.getPrincipal();
@@ -170,7 +155,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testAccessWithUserPropertiesValue() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userProp", false));
+        CoreSession testSession = getCoreSession("userProp");
 
         // Expression checks a specific user property value
         RepositoryPrincipal principal = testSession.getPrincipal();
@@ -192,7 +177,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
     @Test
     public void testNoAccessWithoutACL() {
-        CoreSession testSession = coreFeature.getCoreSession(DummyLoginFeature.getTestPrincipal("userNoACL", false));
+        CoreSession testSession = getCoreSession("userNoACL");
 
         // Set external security expression on the principal to allow everything and check it does not bypass ACL
         RepositoryPrincipal principal = testSession.getPrincipal();

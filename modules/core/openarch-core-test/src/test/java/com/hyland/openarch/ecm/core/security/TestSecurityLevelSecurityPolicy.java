@@ -37,22 +37,17 @@ import java.util.Set;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.TestInstance.Lifecycle;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
@@ -62,20 +57,13 @@ import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-@TestInstance(Lifecycle.PER_CLASS)
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-security-level-security-policy.xml")
-public class TestSecurityLevelSecurityPolicy {
+@ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
+public class TestSecurityLevelSecurityPolicy extends NativeRepositoryTest {
 
     private static final String REPOSITORY = "test";
 
@@ -97,7 +85,11 @@ public class TestSecurityLevelSecurityPolicy {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static SecurityService securityService;
+    @Inject
+    private SecurityService securityService;
+
+    @Inject
+    private SecurityPolicyServices policyServices;
 
     private DocumentRef fileRefRegular;
 
@@ -111,17 +103,12 @@ public class TestSecurityLevelSecurityPolicy {
 
     private UserPrincipal userWithoutClearance;
 
-    @Inject
-    protected CoreSession session;
-
-    @BeforeAll
-    public static void beforeClass() {
-        securityService = Framework.getService(SecurityService.class);
+    public void beforeClass() {
         // set a custom SecurityLevelSecurityPolicy as the only security policy
         setSinglePolicyWithPermissions(Set.of(READ, MANAGE_SECURITY));
     }
 
-    private static void setSinglePolicyWithPermissions(Set<String> permissions) {
+    private void setSinglePolicyWithPermissions(Set<String> permissions) {
         SecurityPolicyConfig config = new SecurityLevelSecurityPolicyConfig(null, Set.of(TYPE_NAME), permissions,
                 POLICY_MIXIN, POLICY_USER_ATTRIBUTE);
         ((SecurityServiceImpl) securityService).setLocalFromConfigMap(REPOSITORY, Map.of(POLICY_NAME, asMap(config)));
@@ -137,23 +124,24 @@ public class TestSecurityLevelSecurityPolicy {
 
     @BeforeEach
     public void before() {
+        beforeClass();
         // create test documents
         fileRefRegular = createRegularFile("Regular File").getRef();
         fileRefLevel1 = createFileWithClearanceLevel("File Level 1", 1L, session).getRef();
         fileRefLevel2 = createFileWithClearanceLevel("File Level 2", 2L, session).getRef();
         fileRefLevel3 = createFileWithClearanceLevel("File Level 3", 3L, session).getRef();
         // create test users
-        userLevel2 = DummyLoginFeature.getTestPrincipal("userLevel2", false);
+        userLevel2 = new UserPrincipal("userLevel2", null, false);
         userLevel2.setProperties(Collections.singletonMap(POLICY_USER_ATTRIBUTE, 2));
-        userWithoutClearance = DummyLoginFeature.getTestPrincipal("userWithoutClearance", false);
+        userWithoutClearance = new UserPrincipal("userWithoutClearance", null, false);
     }
 
-    private static void assertConstructorViolation(String expected, Set<String> contentTypes, Set<String> permissions,
+    private void assertConstructorViolation(String expected, Set<String> contentTypes, Set<String> permissions,
             String mixin, String userAttribute) {
         SecurityLevelSecurityPolicyConfig config = new SecurityLevelSecurityPolicyConfig(null, contentTypes,
                 permissions, mixin, userAttribute);
         List<ValidationViolation> violations = new ArrayList<>();
-        config.newSecurityPolicy(REPOSITORY, POLICY_NAME, violations);
+        config.newSecurityPolicy(REPOSITORY, POLICY_NAME, violations, policyServices);
         assertEquals(1, violations.size());
         assertEquals(expected, violations.get(0).getMessage(null));
     }
@@ -169,7 +157,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testReadUserWithClearance() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userLevel2);
+        CoreSession userSession = getCoreSession(userLevel2);
         // regular document is accessible
         assertNotNull(userSession.getDocument(fileRefRegular));
         // documents up to level 2 are accessible, 3 and above are not
@@ -180,7 +168,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testUserReadWithoutClearance() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userWithoutClearance);
+        CoreSession userSession = getCoreSession(userWithoutClearance);
         // regular document is accessible
         assertNotNull(userSession.getDocument(fileRefRegular));
         // no document under security policy is accessible
@@ -191,7 +179,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testUserReadAsCreator() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userLevel2);
+        CoreSession userSession = getCoreSession(userLevel2);
         DocumentModel doc = createFileWithClearanceLevel("File Level 4", 4L, userSession);
         // document has a higher clearance level but is still accessible by the creator
         assertNotNull(userSession.getDocument(doc.getRef()));
@@ -211,7 +199,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testSearchUserWithClearance() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userLevel2);
+        CoreSession userSession = getCoreSession(userLevel2);
         DocumentModelList docs = userSession.query(QUERY);
         List<DocumentRef> docRefs = docs.stream().map(DocumentModel::getRef).toList();
         assertEquals(3, docs.size());
@@ -225,7 +213,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testSearchUserWithoutClearance() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userWithoutClearance);
+        CoreSession userSession = getCoreSession(userWithoutClearance);
         DocumentModelList docs = userSession.query(QUERY);
         List<DocumentRef> docRefs = docs.stream().map(DocumentModel::getRef).toList();
         assertEquals(1, docs.size());
@@ -239,7 +227,7 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testSearchUserAsCreator() {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userLevel2);
+        CoreSession userSession = getCoreSession(userLevel2);
         DocumentModel doc = createFileWithClearanceLevel("File Level 4", 4L, userSession);
         DocumentModelList docs = userSession.query(QUERY);
         // document has a higher clearance level but is still accessible by the creator
@@ -388,9 +376,9 @@ public class TestSecurityLevelSecurityPolicy {
 
     @Test
     public void testReadUserWithClearanceStringValue() {
-        UserPrincipal user = DummyLoginFeature.getTestPrincipal("userWithStringAttributeValue", false);
+        UserPrincipal user = new UserPrincipal("userWithStringAttributeValue", null, false);
         user.setProperties(Collections.singletonMap(POLICY_USER_ATTRIBUTE, "2"));
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), user);
+        CoreSession userSession = getCoreSession(user);
         // document with level 2 is accessible
         assertNotNull(userSession.getDocument(fileRefLevel2));
         // document with level 3 is not
@@ -406,7 +394,7 @@ public class TestSecurityLevelSecurityPolicy {
      * @param canDoAll whether the user has the EVERYTHING permission
      */
     private void assertHasPermission(boolean canRead, boolean canWrite, boolean canDoAll) {
-        CoreSession userSession = CoreInstance.getCoreSession(session.getRepositoryName(), userLevel2);
+        CoreSession userSession = getCoreSession(userLevel2);
         Assertions.assertEquals(canRead, userSession.hasPermission(fileRefLevel3, READ));
         Assertions.assertEquals(canWrite, userSession.hasPermission(fileRefLevel3, WRITE));
         Assertions.assertEquals(canDoAll, userSession.hasPermission(fileRefLevel3, EVERYTHING));

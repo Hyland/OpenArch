@@ -39,8 +39,7 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -53,15 +52,10 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-security-level-security-policy.xml")
-public class TestSecurityPoliciesProperty {
+@ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
+public class TestSecurityPoliciesProperty extends NativeRepositoryTest {
 
     private static final String REPOSITORY = "test";
 
@@ -74,12 +68,6 @@ public class TestSecurityPoliciesProperty {
     private static final String POLICY_PROPERTY = "clearance_level";
 
     private static final String POLICY_USER_ATTRIBUTE = "clearance";
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
 
     @Inject
     protected SecurityService securityService;
@@ -115,7 +103,7 @@ public class TestSecurityPoliciesProperty {
         }
         session.getDocument(new PathRef("/")).setACL(acl, false);
         RepositoryPrincipal principal = new UserPrincipal(userId);
-        return CoreInstance.getCoreSession(REPOSITORY, principal);
+        return getCoreSession(principal);
     }
 
     @Test

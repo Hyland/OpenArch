@@ -23,32 +23,16 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ_W
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestLockSecurityPolicy {
+public class TestLockSecurityPolicy extends NativeRepositoryTest {
 
     protected static String USER1 = "jsmith";
 
     protected static String USER2 = "jdoe";
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession adminSession;
 
     public static void checkLockPermissions(CoreSession session, DocumentRef docRef, boolean canWrite) {
         assertEquals(canWrite, session.hasPermission(docRef, WRITE));
@@ -57,6 +41,7 @@ public class TestLockSecurityPolicy {
 
     @Test
     public void testLockSecurityPolicy() throws Exception {
+        CoreSession adminSession = session;
         DocumentModel root = adminSession.getRootDocument();
         // add read/write to user1 and user2 with admin session
         ACL acl = root.getLocalACL();
@@ -66,7 +51,7 @@ public class TestLockSecurityPolicy {
         adminSession.save();
 
         // create folder
-        CoreSession session1 = coreFeature.getCoreSession(USER1);
+        CoreSession session1 = getCoreSession(USER1);
         checkLockPermissions(session1, root.getRef(), true);
         DocumentModel folder = session1.createDocumentModel(root.getPathAsString(), "folder#1", SYS_FOLDER);
         folder.create();
@@ -75,7 +60,7 @@ public class TestLockSecurityPolicy {
         // write granted to user1 on folder
         checkLockPermissions(session1, folderRef, true);
 
-        CoreSession session2 = coreFeature.getCoreSession(USER2);
+        CoreSession session2 = getCoreSession(USER2);
         // write granted to user2 on folder
         checkLockPermissions(session2, folderRef, true);
 
