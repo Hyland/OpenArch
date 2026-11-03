@@ -20,14 +20,12 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.query.QueryAPI.PATH;
-import static com.hyland.openarch.rest.query.test.RestQueryAggregationsFeature.BOOLEAN_PROP_PATH;
-import static com.hyland.openarch.rest.query.test.RestQueryAggregationsFeature.STRING_LIST_PROP_PATH;
 import static org.springframework.http.HttpMethod.POST;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -37,29 +35,76 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.ecm.core.api.security.ACE;
+import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.query.QuerySyntax;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
-import com.hyland.openarch.rest.query.QueryAPI;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.io.TermsAggregationQueryResultDTO;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 
-@Features(RestQueryAggregationsFeature.class)
 @Tag("useOpenSearch")
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class })
+@Import({ NativeQueryDocumentModelConfiguration.class, TermsAggregationQueryAPITest.ModelConfiguration.class })
 @Disabled("Temporarily disabled due to limit behavior change")
-public class TermsAggregationQueryAPITest extends AbstractQueryAPITest {
+public class TermsAggregationQueryAPITest extends NativeQueryAPITest {
+
+    static final String STRING_LIST_PROP_PATH = "any_obj.myStringList";
+
+    static final String BOOLEAN_PROP_PATH = "any_obj.myBoolean";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ModelConfiguration {
+        @Bean
+        ContentModelResource aggregationTypes() {
+            return new ContentModelResource("aggregation-types",
+                    getClass().getResource("/model/query-aggregation-types.patch.json"), true, 1000);
+        }
+    }
+
+    @BeforeEach
+    void createDocuments() throws Exception {
+        var values = List.of(
+                List.of("objectId", "sourceId", "createdAt", "modifiedAt", "createdBy"),
+                List.of("objectId", "sourceId", "sourceTimestamp", "cm:description"),
+                List.of("sourceId", "modifiedBy", "modifiedAt"),
+                List.of("objectId", "createdAt", "createdBy", "ALLOW_ACCESS"),
+                List.of("sourceTimestamp", "cm:description", "modifiedBy", "ALLOW_ACCESS"),
+                List.of("objectId", "sourceId", "createdAt"), List.of("modifiedAt", "modifiedBy", "ALLOW_ACCESS"),
+                List.of("objectId", "sourceTimestamp", "cm:description"),
+                List.of("sourceId", "createdBy", "ALLOW_ACCESS"), List.of("objectId", "modifiedAt", "modifiedBy"));
+        for (int i = 0; i < values.size(); i++) {
+            var doc = session.createDocumentModel("/", "aggdoc" + i, "MyFile");
+            doc.setPropertyValue("sys_title", "AggFile" + i);
+            doc.setPropertyValue("any_obj", Map.of("myStringList", values.get(i), "myBoolean", i % 2 == 0));
+            doc.setPropertyValue("sys_description", "source-" + i % 3);
+            var blob = new StringBlob("aggregation test content " + i);
+            blob.setFilename("aggfile" + i + ".txt");
+            doc.setPropertyValue("sysfile_blob", blob);
+            if (i == 2) {
+                var acl = doc.getLocalACL();
+                acl.add(ACE.builder().user("ced9ee59-c4d5-4b58-866a-b84cd6cc6fae")
+                        .permission(SecurityConstants.READ).build());
+                doc.setACL(acl, true);
+            }
+            doc.create();
+        }
+        session.save();
+        commitAndWaitForIndexing();
+    }
 
     protected static final String API_PATH = PATH + "/termsAggregation";
 
@@ -169,13 +214,13 @@ public class TermsAggregationQueryAPITest extends AbstractQueryAPITest {
     class RestAPITests {
 
         @Test
-        @WithUser(TEST_ANONYMOUS_USER)
+        @WithAnonymousUser
         void testQueryUnauthorized() throws Exception {
             checkResponse(UNAUTHORIZED, API_PATH, POST, Map.of());
         }
 
         @Test
-        @WithUser(ALT_USER)
+        @WithMockUser(username = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae")
         void testQueryWithAltUser() throws Exception {
             ResultActions result = checkTermsAggregationResponse(STRING_LIST_PROP_PATH, "so", DEFAULT_LIMIT);
             checkResponseBody("rest/terms_aggregation_query_res_alt_user.json", result);
