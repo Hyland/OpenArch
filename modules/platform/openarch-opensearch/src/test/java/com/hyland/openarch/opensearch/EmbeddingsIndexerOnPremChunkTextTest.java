@@ -24,9 +24,9 @@ import static org.mockito.Mockito.when;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.DocumentConstants;
@@ -35,7 +35,6 @@ import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
 import com.hyland.openarch.opensearch.EmbeddingsIndexer.ProcessingContext;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
-import com.hyland.openarch.runtime.api.Framework;
 
 class EmbeddingsIndexerOnPremChunkTextTest {
 
@@ -64,10 +63,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         verify(writer).writeChunkText(REPOSITORY, TENANT, EMBEDDINGS_DOC_ID, PARENT_DOC_ID, EMBEDDING_TYPE,
                 new ChunkTexts(chunks, 0), EMBEDDINGS_VERSION);
@@ -88,10 +84,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         verify(writer).writeChunkText(REPOSITORY, TENANT, EMBEDDINGS_DOC_ID, PARENT_DOC_ID, EMBEDDING_TYPE,
                 ChunkTexts.EMPTY, 0L);
@@ -112,10 +105,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         verify(parser, never()).parseChunkTexts(any(), any());
         verifyNoInteractions(writer);
@@ -137,10 +127,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         // The writer decides what to do with invalid rows; the indexer must hand it the count, not hide it.
         verify(writer).writeChunkText(REPOSITORY, TENANT, EMBEDDINGS_DOC_ID, PARENT_DOC_ID, EMBEDDING_TYPE,
@@ -149,30 +136,22 @@ class EmbeddingsIndexerOnPremChunkTextTest {
 
     @Test
     void skipsWhenReindexing() {
-        OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
         ProcessingContext ctx = context(Mockito.mock(DocumentModel.class), Mockito.mock(DocumentModel.class),
                 DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, true);
-            framework.verifyNoInteractions();
-        }
-
-        verifyNoInteractions(writer);
+        Supplier<OnPremChunkTextWriter> writers = Mockito.mock(Supplier.class);
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, true, writers);
+        verifyNoInteractions(writers);
     }
 
     @Test
     void skipsForCloudResidency() {
-        OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
         ProcessingContext ctx = context(Mockito.mock(DocumentModel.class), Mockito.mock(DocumentModel.class),
                 DocumentConstants.SYSEMB_RESIDENCY_CLOUD);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-            framework.verifyNoInteractions();
-        }
-
-        verifyNoInteractions(writer);
+        Supplier<OnPremChunkTextWriter> writers = Mockito.mock(Supplier.class);
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, writers);
+        verifyNoInteractions(writers);
     }
 
     @Test
@@ -182,10 +161,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, Mockito.mock(DocumentModel.class),
                 DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(null);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> null);
 
         verify(parser, never()).parseChunkTexts(any(), any());
     }
@@ -199,10 +175,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
                 DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         verify(parser, never()).parseChunkTexts(any(), any());
         verifyNoInteractions(writer);
@@ -222,10 +195,7 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false);
-        }
+        EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer);
 
         verify(writer).writeChunkText(REPOSITORY, TENANT, EMBEDDINGS_DOC_ID, PARENT_DOC_ID, EMBEDDING_TYPE,
                 ChunkTexts.EMPTY, EMBEDDINGS_VERSION);
@@ -245,11 +215,8 @@ class EmbeddingsIndexerOnPremChunkTextTest {
         ProcessingContext ctx = context(embeddingsDoc, parentDoc, DocumentConstants.SYSEMB_RESIDENCY_ON_PREM);
         OnPremChunkTextWriter writer = Mockito.mock(OnPremChunkTextWriter.class);
 
-        try (MockedStatic<Framework> framework = Mockito.mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(OnPremChunkTextWriter.class)).thenReturn(writer);
-            assertThrows(IllegalStateException.class,
-                    () -> EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false));
-        }
+        assertThrows(IllegalStateException.class,
+                () -> EmbeddingsIndexer.writeOnPremChunkText(parser, REPOSITORY, ctx, false, () -> writer));
 
         verify(writer, never()).writeChunkText(any(), any(), any(), any(), any(), any(), any());
     }
