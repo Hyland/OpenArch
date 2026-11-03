@@ -102,8 +102,16 @@ public final class HXQLQueryConverter {
 
     private final SchemaManager schemaManager;
 
+    private final java.util.function.Function<String, SecurityPolicyService> policies;
+
     public HXQLQueryConverter(SchemaManager schemaManager) {
+        this(schemaManager, repository -> Framework.getService(SecurityService.class).getSecurityPolicyService(repository));
+    }
+
+    public HXQLQueryConverter(SchemaManager schemaManager,
+            java.util.function.Function<String, SecurityPolicyService> policies) {
         this.schemaManager = schemaManager;
+        this.policies = java.util.Objects.requireNonNull(policies);
     }
 
     public ObjectBuilder<? extends QueryVariant> toESQueryBuilder(final Statement hxqlQuery, final CoreSession session) {
@@ -112,9 +120,7 @@ public final class HXQLQueryConverter {
         final List<ExpressionBuilder> builders = new ArrayList<>();
         Statement query = hxqlQuery;
         if (session != null) {
-            SecurityPolicyService securityPolicyService = Framework.getService(SecurityService.class)
-                                                                   .getSecurityPolicyService(
-                                                                           session.getRepositoryName());
+            SecurityPolicyService securityPolicyService = policies.apply(session.getRepositoryName());
             QueryParameters queryParams = new QueryParameters(session.getPrincipal(), 0, 0);
             query = securityPolicyService.addSecurityPolicies(query, queryParams);
         }

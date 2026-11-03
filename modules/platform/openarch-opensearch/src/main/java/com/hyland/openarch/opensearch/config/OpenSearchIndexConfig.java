@@ -125,6 +125,24 @@ public class OpenSearchIndexConfig {
     @XNodeList(value = "fetchFromSource/include", type = String[].class, componentType = String.class)
     protected String[] includes;
 
+    public OpenSearchIndexConfig() {
+    }
+
+    public OpenSearchIndexConfig(String name, String repositoryName, String type, boolean manageAlias,
+            Integer numberOfShards, String settings, String dynamicSettings, String mapping,
+            String[] includes, String[] excludes) {
+        this.name = java.util.Objects.requireNonNull(name);
+        this.repositoryName = java.util.Objects.requireNonNull(repositoryName);
+        this.type = java.util.Objects.requireNonNull(type);
+        this.manageAlias = manageAlias;
+        this.numberOfShards = numberOfShards;
+        this.settings = java.util.Objects.requireNonNull(settings);
+        this.dynamicSettings = java.util.Objects.requireNonNull(dynamicSettings);
+        this.mapping = java.util.Objects.requireNonNull(mapping);
+        this.includes = includes.clone();
+        this.excludes = excludes.clone();
+    }
+
     @Override
     public String toString() {
         if (isEnabled()) {

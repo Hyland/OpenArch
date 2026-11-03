@@ -42,10 +42,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -55,6 +57,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import java.io.IOException;
 
@@ -73,11 +77,12 @@ import org.apache.hc.core5.http.HttpStatus;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.BatchUtils;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.BulkIndexingException;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
@@ -86,7 +91,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
 import com.hyland.openarch.ecm.core.api.model.BlobNotFoundException;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.api.OpenSearchIndexStoreStats;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
@@ -100,15 +104,13 @@ import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.core.OpenSearchResultSetImpl;
 import com.hyland.openarch.opensearch.fetcher.Fetcher;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
+import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.opensearch.query.WildcardUtils;
 import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
-import com.hyland.openarch.runtime.model.Component;
-import com.hyland.openarch.runtime.model.ComponentManager;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -138,13 +140,9 @@ import org.opensearch.client.opensearch.core.search.TotalHits;
 /**
  * Component used to configure and manage OpenSearch integration
  */
-public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearchService, ComponentManager.Listener {
+public class OpenSearchServiceImpl implements OpenSearchService {
 
     private static final Logger log = LogManager.getLogger(OpenSearchServiceImpl.class);
-
-    private static final String EP_INDEX = "openSearchIndex";
-
-    private static final String EP_EMBEDDINGS_PARSER = "embeddingsParser"; // kept for EmbeddingsIndexer access
 
     private static final long REINDEX_TIMEOUT = 20;
 
@@ -161,9 +159,6 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
             SYS_PARENT_ID, SYS_NAME);
 
     private static final java.lang.String LOG_MIN_DURATION_FETCH_KEY = "org.nuxeo.OpenSearch.core.log_min_duration_fetch_ms";
-
-    private static final long LOG_MIN_DURATION_FETCH_NS = Long.parseLong(
-            Framework.getProperty(LOG_MIN_DURATION_FETCH_KEY, "200")) * 1000000;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -232,8 +227,58 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
 
     private String[] excludeSourceFields;
 
+    private final MetricRegistry metrics;
+
+    private final Supplier<Map<String, OpenSearchIndexConfig>> indexDefinitions;
+
+    private final Supplier<Map<String, EmbeddingsParserDescriptor>> parserDescriptors;
+
+    private final Supplier<OpenSearchClient> clients;
+
+    private final Function<String, String> properties;
+
+    private final CoreSessionAccess sessions;
+
+    private final Supplier<TaskService> tasks;
+
+    private final EmbeddingsParser parser;
+
+    private final Supplier<OnPremChunkTextWriter> chunkWriters;
+
+    private boolean started;
+
     public OpenSearchServiceImpl() {
-        MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+        this(Map::of, Map::of);
+    }
+
+    public OpenSearchServiceImpl(Supplier<Map<String, OpenSearchIndexConfig>> indexes,
+            Supplier<Map<String, EmbeddingsParserDescriptor>> parsers) {
+        this(SharedMetricRegistries.getOrCreate(MetricsService.class.getName()), indexes, parsers,
+                null, null, null, null, null, null);
+    }
+
+    public OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
+            Supplier<OpenSearchClient> clients, Function<String, String> properties,
+            CoreSessionAccess sessions, Supplier<TaskService> tasks, EmbeddingsParser parser,
+            Supplier<OnPremChunkTextWriter> chunkWriters) {
+        this(registry, indexes, Map::of, Objects.requireNonNull(clients), Objects.requireNonNull(properties),
+                Objects.requireNonNull(sessions), Objects.requireNonNull(tasks), Objects.requireNonNull(parser),
+                Objects.requireNonNull(chunkWriters));
+    }
+
+    private OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
+            Supplier<Map<String, EmbeddingsParserDescriptor>> parsers, Supplier<OpenSearchClient> clients,
+            Function<String, String> properties, CoreSessionAccess sessions, Supplier<TaskService> tasks,
+            EmbeddingsParser parser, Supplier<OnPremChunkTextWriter> chunkWriters) {
+        metrics = Objects.requireNonNull(registry);
+        indexDefinitions = Objects.requireNonNull(indexes);
+        parserDescriptors = Objects.requireNonNull(parsers);
+        this.clients = clients;
+        this.properties = properties;
+        this.sessions = sessions;
+        this.tasks = tasks;
+        this.parser = parser;
+        this.chunkWriters = chunkWriters;
         indexTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "index"));
         deleteTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "delete"));
         bulkIndexTimer = registry.timer(
@@ -249,20 +294,39 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     }
 
     // OpenArch Component impl ====================================================
-    @Override
-    public void start() {
-        indexConfig = this.<MapRegistry> getExtensionPointRegistry(EP_INDEX).getContributions();
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        indexConfig = new LinkedHashMap<>(indexDefinitions.get());
+        indexNames.clear();
+        embeddingsIndexNames.clear();
+        repoNames.clear();
+        writeIndexNames.clear();
+        includeSourceFields = null;
+        excludeSourceFields = null;
         // embeddings parser now loaded inside EmbeddingsIndexer
-        embeddingsIndexer = new EmbeddingsIndexer(this);
-        connect();
-        initializeIndexes();
-        ensureHybridSearchPipeline();
-        initListenerThreadPool();
-        processStackedCommands();
+        embeddingsIndexer = parser == null ? new EmbeddingsIndexer(this)
+                : new EmbeddingsIndexer(this, metrics, parser, chunkWriters, properties);
+        try {
+            connect();
+            initializeIndexes();
+            ensureHybridSearchPipeline();
+            initListenerThreadPool();
+            processStackedCommands();
+            started = true;
+        } catch (RuntimeException | Error failure) {
+            try {
+                stop();
+            } catch (RuntimeException | Error cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
     }
 
-    @Override
-    public void stop() {
+    public synchronized void stop() {
+        started = false;
         try {
             shutdownListenerThreadPool();
         } finally {
@@ -271,7 +335,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     }
 
     protected void reindexOnStartup() {
-        boolean reindexOnStartup = Boolean.parseBoolean(Framework.getProperty(REINDEX_ON_STARTUP_PROPERTY, "false"));
+        boolean reindexOnStartup = Boolean.parseBoolean(property(REINDEX_ON_STARTUP_PROPERTY, "false"));
         if (!reindexOnStartup) {
             return;
         }
@@ -291,15 +355,21 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
         });
     }
 
-    @Override
-    public int getApplicationStartedOrder() {
-        Component component = Framework.getRuntime().getComponent(RepositoryManager.REPOSITORY_COMPONENT_NAME);
-        return component.getApplicationStartedOrder() / 2;
+    String property(String name, String defaultValue) {
+        String value = properties == null ? Framework.getProperty(name) : properties.apply(name);
+        return value == null ? defaultValue : value;
     }
 
-    @Override
-    public void afterRuntimeStart(ComponentManager mgr) {
-        reindexOnStartup();
+    private boolean isTestMode() {
+        return properties == null && Framework.isTestModeSet();
+    }
+
+    private TaskService getTasks() {
+        return tasks == null ? Framework.getService(TaskService.class) : tasks.get();
+    }
+
+    private CoreSession getSystemSession(String repository) {
+        return sessions == null ? CoreInstance.getCoreSessionSystem(repository) : sessions.getSystemSession(repository);
     }
 
     void processStackedCommands() {
@@ -318,7 +388,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
             return;
         }
         log.info("Connecting to OpenSearch");
-        client = new OpenSearchRestClientFactory().create();
+        client = clients == null ? new OpenSearchRestClientFactory().create() : clients.get();
         try {
             checkClusterHealth();
             log.info("OpenSearch Connected");
@@ -638,7 +708,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
         String writeIndex = getClient().getFirstIndexForAlias(writeAlias);
         if (searchIndex == null) {
             if (getClient().indexExists(searchAlias)) {
-                if (Framework.isTestModeSet()) {
+                if (isTestMode()) {
                     // in test mode we drop an index that have the target alias name
                     getClient().deleteIndex(searchAlias, TIMEOUT_DELETE_SECOND);
                 }
@@ -701,7 +771,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
                     }
                 }
             } else {
-                if (!Framework.isTestModeSet()) {
+                if (!isTestMode()) {
                     log.warn("Initializing index: {}, type: {} with dropIfExists flag, deleting an existing index",
                             indexName, conf.getType());
                 }
@@ -745,7 +815,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     @Override
     public Future<Boolean> prepareWaitForIndexing() {
         return waiterExecutorService.submit(() -> {
-            TaskService asyncTasksService = Framework.getService(TaskService.class);
+            TaskService asyncTasksService = getTasks();
             boolean completed;
             do {
                 completed = asyncTasksService.awaitCompletion(Duration.ofSeconds(30L), INDEXING_TASK_NAME,
@@ -762,7 +832,9 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
 
     protected void shutdownListenerThreadPool() {
         try {
-            waiterExecutorService.shutdown();
+            if (waiterExecutorService != null) {
+                waiterExecutorService.shutdown();
+            }
         } finally {
             waiterExecutorService = null;
         }
@@ -848,7 +920,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     }
 
     private int getMaxBulkSize() {
-        String value = Framework.getProperty(INDEX_BULK_MAX_SIZE_PROPERTY, String.valueOf(DEFAULT_MAX_BULK_SIZE));
+        String value = property(INDEX_BULK_MAX_SIZE_PROPERTY, String.valueOf(DEFAULT_MAX_BULK_SIZE));
         return Integer.parseInt(value);
     }
 
@@ -958,7 +1030,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
                 // cross-check document existence
                 String repositoryName = cmd.getRepositoryName();
                 String targetDocumentId = cmd.getTargetDocumentId();
-                CoreSession session = CoreInstance.getCoreSessionSystem(repositoryName);
+                CoreSession session = getSystemSession(repositoryName);
                 if (!session.exists(new IdRef(targetDocumentId))) {
                     throw new DocumentNotFoundException(
                             "Document " + targetDocumentId + " does not exist in repository " + repositoryName);
@@ -1016,7 +1088,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
             if (e.getMessage() != null && e.getMessage().contains("Request failed: [illegal_argument_exception] Limit of total fields")) {
                 // do something to rescue indexing process
                 // increase the limit by 200 fields, max up to double of the default limit to avoid uncontrolled index growth
-                int defaultTotalFieldsLimit = Framework.getIntProperty("opensearch.index.mapping.total_fields.limit", 1000);
+                int defaultTotalFieldsLimit = Integer.parseInt(property("opensearch.index.mapping.total_fields.limit", "1000"));
                 int currentTotalFieldsLimit = Integer.parseInt(
                         e.getMessage().replaceAll(".*Limit of total fields \\[(\\d+)\\] has been exceeded.*", "$1").strip());
                 if (currentTotalFieldsLimit <= 2 * defaultTotalFieldsLimit) {
@@ -1078,7 +1150,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
         // already removed
         String docPath = getPathOfDocFromEs(cmd.getRepositoryName(), cmd.getTargetDocumentId());
         if (docPath == null) {
-            if (!Framework.isTestModeSet()) {
+            if (!isTestMode()) {
                 log.warn("Trying to delete a non existing doc: {}", cmd);
             }
             // best effort to delete the doc by id
@@ -1176,7 +1248,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
      * Returns true if the document exists in the repository and is not under the deleted document anymore.
      */
     boolean isMovedOutOfDeletedDocument(String repositoryName, String docId, String deletedDocId) {
-        CoreSession session = CoreInstance.getCoreSessionSystem(repositoryName);
+        CoreSession session = getSystemSession(repositoryName);
         IdRef ref = new IdRef(docId);
         try {
             return session.exists(ref) && !session.getDocument(ref).getAncestorIds().contains(deletedDocId);
@@ -1323,7 +1395,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     }
 
     protected DocumentModel getTargetDocument(String repositoryName, DocumentRef targetDocumentRef) {
-        CoreSession session = CoreInstance.getCoreSessionSystem(repositoryName);
+        CoreSession session = getSystemSession(repositoryName);
         if (!session.exists(targetDocumentRef)) {
             // Doc was deleted : no way we can fetch it
             return null;
@@ -1390,7 +1462,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
         if (asyncCommands.isEmpty()) {
             return;
         }
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
+        TaskService asyncTasksService = getTasks();
         asyncCommands.forEach((k, v) -> BatchUtils.tryWithSplit(v,
                 list -> asyncTasksService.submitTask(new IndexingTask(k, list), true))); // throwOnError=true
     }
@@ -1400,7 +1472,8 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
             return;
         }
         TransactionHelper.runWithoutTransaction(
-                () -> syncCommands.forEach((k, v) -> new IndexingTaskProcessor().process(new IndexingTask(k, v))));
+                () -> syncCommands.forEach((k, v) -> (tasks == null ? new IndexingTaskProcessor()
+                        : new IndexingTaskProcessor(() -> this, tasks, properties)).process(new IndexingTask(k, v))));
     }
 
     @Override
@@ -1415,7 +1488,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
                 repositoryName, SYSTEM_USERNAME).withProperties(properties) //
                                                 .withBatchSize(getBatchSize())
                                                 .build();
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
+        TaskService asyncTasksService = getTasks();
         asyncTasksService.submitTask(task);
     }
 
@@ -1533,7 +1606,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     }
 
     private void logMinDurationFetch(long duration, long totalSize) {
-        if (log.isDebugEnabled() && (duration > LOG_MIN_DURATION_FETCH_NS)) {
+        if (log.isDebugEnabled() && (duration > Long.parseLong(property(LOG_MIN_DURATION_FETCH_KEY, "200")) * 1000000)) {
             String msg = String.format("Slow fetch duration_ms:\t%.2f\treturning:\t%d documents", duration / 1000000.0,
                     totalSize);
             if (log.isTraceEnabled()) {
@@ -1663,7 +1736,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
     // misc ====================================================================
 
     protected int getBatchSize() {
-        String value = Framework.getProperty(REINDEX_BUCKET_READ_PROPERTY, DEFAULT_BUCKET_SIZE);
+        String value = property(REINDEX_BUCKET_READ_PROPERTY, DEFAULT_BUCKET_SIZE);
         return Integer.parseInt(value);
     }
 
@@ -1674,7 +1747,7 @@ public class OpenSearchServiceImpl extends DefaultComponent implements OpenSearc
 
     // package-private helper for same-package parser loading/indexing access to parser contributions
     Map<String, EmbeddingsParserDescriptor> getEmbeddingsParserDescriptors() { // NOSONAR
-        return this.<MapRegistry> getExtensionPointRegistry(EP_EMBEDDINGS_PARSER).getContributions();
+        return parserDescriptors.get();
     }
 
 }

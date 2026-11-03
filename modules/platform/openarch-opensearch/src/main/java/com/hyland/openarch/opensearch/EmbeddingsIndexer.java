@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -69,6 +71,7 @@ import org.opensearch.client.opensearch.core.bulk.BulkOperation;
 import org.opensearch.client.opensearch.core.search.Hit;
 
 import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.Timer;
 
@@ -91,13 +94,25 @@ public class EmbeddingsIndexer {
      */
     private final EmbeddingsParser embeddingsParser;
 
+    private final Supplier<OnPremChunkTextWriter> writers;
+
+    private final Function<String, String> properties;
+
     EmbeddingsIndexer(OpenSearchServiceImpl service) {
+        this(service, SharedMetricRegistries.getOrCreate(MetricsService.class.getName()),
+                EmbeddingsParserLoader.load(service), () -> Framework.getService(OnPremChunkTextWriter.class),
+                Framework::getProperty);
+    }
+
+    EmbeddingsIndexer(OpenSearchServiceImpl service, MetricRegistry metrics, EmbeddingsParser parser,
+            Supplier<OnPremChunkTextWriter> writers, Function<String, String> properties) {
         this.service = service;
         // local timer registration (kept separate to avoid expanding service surface)
-        this.embeddingsIndexTimer = SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
-                                                          .timer(MetricName.build("nuxeo.opensearch.service.timer")
+        this.embeddingsIndexTimer = metrics.timer(MetricName.build("nuxeo.opensearch.service.timer")
                                                                            .tagged("service", "embeddingsIndex"));
-        this.embeddingsParser = EmbeddingsParserLoader.load(service);
+        this.embeddingsParser = Objects.requireNonNull(parser);
+        this.writers = Objects.requireNonNull(writers);
+        this.properties = Objects.requireNonNull(properties);
     }
 
     void process(IndexingCommand cmd, boolean isReindexing, int maxBulkSize) {
@@ -127,7 +142,7 @@ public class EmbeddingsIndexer {
 
             // onPrem chunk text is kept out of the cloud index and instead written to the EV Store. This runs even when
             // no vectors remain, so an empty replacement still purges the prior scope in EV Store.
-            writeOnPremChunkText(embeddingsParser, cmd.getRepositoryName(), ctx, isReindexing);
+            writeOnPremChunkText(embeddingsParser, cmd.getRepositoryName(), ctx, isReindexing, writers);
         }
     }
 
@@ -145,11 +160,17 @@ public class EmbeddingsIndexer {
      */
     static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,
             boolean isReindexing) {
+        writeOnPremChunkText(embeddingsParser, repository, ctx, isReindexing,
+                () -> Framework.getService(OnPremChunkTextWriter.class));
+    }
+
+    static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,
+            boolean isReindexing, Supplier<OnPremChunkTextWriter> writers) {
         boolean alreadyProcessed = ctx.embeddingsDoc().getPropertyValue(SYSEMB_ON_PREM_PROCESSING_SUCCESS) != null;
         if (isReindexing || !SYSEMB_RESIDENCY_ON_PREM.equals(ctx.residency()) || alreadyProcessed) {
             return;
         }
-        OnPremChunkTextWriter writer = Framework.getService(OnPremChunkTextWriter.class);
+        OnPremChunkTextWriter writer = writers.get();
         if (writer == null) {
             log.debug("No OnPremChunkTextWriter registered; onPrem chunk text for SysEmbeddings {} is not written to the EV Store",
                     ctx.embeddingsDoc().getId());
@@ -268,7 +289,8 @@ public class EmbeddingsIndexer {
                                        .toQuery();
             query = Query.of(b -> b.bool(bb -> bb.filter(sysIdQuery).filter(typeQ)));
         }
-        String keepAliveValue = Framework.getProperty(EMBEDDINGS_INDEXING_SCROLL_KEEP_ALIVE_PROPERTY, "1m");
+        String configured = properties.apply(EMBEDDINGS_INDEXING_SCROLL_KEEP_ALIVE_PROPERTY);
+        String keepAliveValue = configured == null ? "1m" : configured;
         Time keepAlive = Time.of(b -> b.time(keepAliveValue));
         SearchRequest request = SearchRequest.of(b -> b.index(embeddingsIndex)
                                                        .query(query)

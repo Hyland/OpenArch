@@ -148,6 +148,14 @@ public class OpenSearchQueryBuilder {
         schemaManager = coreSession.getSchemaManager();
     }
 
+    public OpenSearchQueryBuilder(CoreSession coreSession,
+            com.hyland.openarch.ecm.core.security.SecurityService security) {
+        session = coreSession;
+        repository = session.getRepositoryName();
+        schemaManager = session.getSchemaManager();
+        hxqlQueryConverter = new HXQLQueryConverter(schemaManager, security::getSecurityPolicyService);
+    }
+
     /** Used by tests. */
     protected OpenSearchQueryBuilder(CoreSession coreSession, String repositoryName, HXQLQueryConverter hxqlQueryConverter,
             SchemaManager schemaManager) {

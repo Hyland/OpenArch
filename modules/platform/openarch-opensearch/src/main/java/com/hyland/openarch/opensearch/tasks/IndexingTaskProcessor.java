@@ -36,6 +36,9 @@ import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.async.tasks.message.Task;
+import java.util.Objects;
+import java.util.function.Supplier;
+import java.util.function.Function;
 
 public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
 
@@ -44,6 +47,25 @@ public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
     private static final Logger log = LoggerFactory.getLogger(IndexingTaskProcessor.class);
 
     private static final String OPENSEARCH_INDEXING_TASK_TAG = "OpenSearchService indexing task";
+
+    private final Supplier<OpenSearchService> search;
+
+    private final Supplier<TaskService> tasks;
+
+    private final Function<String, String> properties;
+
+    public IndexingTaskProcessor() {
+        search = () -> Framework.getService(OpenSearchService.class);
+        tasks = () -> Framework.getService(TaskService.class);
+        properties = Framework::getProperty;
+    }
+
+    public IndexingTaskProcessor(Supplier<OpenSearchService> search, Supplier<TaskService> tasks,
+            Function<String, String> properties) {
+        this.search = Objects.requireNonNull(search);
+        this.tasks = Objects.requireNonNull(tasks);
+        this.properties = Objects.requireNonNull(properties);
+    }
 
     @Override
     public String getName() {
@@ -58,12 +80,12 @@ public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
     @Override
     public void process(IndexingTask task) {
         TransactionHelper.runInTransaction(() -> {
-            OpenSearchService oss = Framework.getService(OpenSearchService.class);
+            OpenSearchService oss = search.get();
             doIndexingWork(oss, task);
         });
 
         // Update the status of the indexing task
-        var asyncTasksService = Framework.getService(TaskService.class);
+        var asyncTasksService = tasks.get();
         var status = asyncTasksService.getStatus(task.getTaskId());
         if (status != null) {
             // The status can be null if the task has been triggered synchronously
@@ -84,7 +106,7 @@ public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
             cmd.setOrder(now);
         }
         oss.indexNonRecursive(cmds, (Boolean) task.getProperties().getOrDefault(PROPERTY_REINDEXING_COMMAND, false));
-        TaskService asyncTasksService = Framework.getService(TaskService.class);
+        TaskService asyncTasksService = tasks.get();
         for (IndexingCommand cmd : cmds) {
             if (needRecurse(cmd)) {
                 asyncTasksService.submitTask(getTask(cmd, task.getTaskId(), task.getNodeId(), task.getTimestamp()));
@@ -124,7 +146,8 @@ public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
     }
 
     protected int getBatchSize() {
-        String value = Framework.getProperty(REINDEX_BUCKET_READ_PROPERTY, DEFAULT_BUCKET_SIZE);
+        String configured = properties.apply(REINDEX_BUCKET_READ_PROPERTY);
+        String value = configured == null ? DEFAULT_BUCKET_SIZE : configured;
         return Integer.parseInt(value);
     }
 }

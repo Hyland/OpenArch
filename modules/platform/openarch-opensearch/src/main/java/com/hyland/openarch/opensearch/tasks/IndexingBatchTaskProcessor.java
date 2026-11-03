@@ -20,6 +20,8 @@ import static com.hyland.openarch.opensearch.tasks.IndexingScrollerTaskProcessor
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -32,12 +34,24 @@ import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     public static final String BATCH_INDEXING_TASK_NAME = "bucketIndexing";
 
     private static final Logger log = LoggerFactory.getLogger(IndexingBatchTaskProcessor.class);
+
+    private final Supplier<OpenSearchService> search;
+
+    public IndexingBatchTaskProcessor() {
+        search = () -> Framework.getService(OpenSearchService.class);
+    }
+
+    public IndexingBatchTaskProcessor(TaskProcessorServices services, Supplier<OpenSearchService> search) {
+        super(services);
+        this.search = Objects.requireNonNull(search);
+    }
 
     @Override
     public String getName() {
@@ -46,7 +60,7 @@ public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     @Override
     public void process(BatchTask task, List<String> documentIds, CoreSession session) {
-        var oss = Framework.getService(OpenSearchService.class);
+        var oss = search.get();
         log.debug("Start index non recursive for task {}", task.getTaskId());
         var commandReindexing = (Boolean) task.getProperties().getOrDefault(PROPERTY_REINDEXING_COMMAND, false);
         oss.indexNonRecursive(getIndexingCommands(session, documentIds), commandReindexing);
@@ -65,7 +79,7 @@ public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     @Override
     public void handlePostProcessing(BatchTask task) {
-        var oss = Framework.getService(OpenSearchService.class);
+        var oss = search.get();
         var syncAlias = (Boolean) task.getProperties().getOrDefault(PROPERTY_SYNC_ALIAS, false);
         if (syncAlias) {
             log.debug("Sync alias for task {}", task.getTaskId());

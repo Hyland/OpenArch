@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.async.tasks.scroller.BatchingScrollerTaskProcessor;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 
 /**
  * Processes ScrollerTask tasks for document indexing
@@ -39,6 +40,13 @@ public class IndexingScrollerTaskProcessor extends BatchingScrollerTaskProcessor
     public static final String PROPERTY_SYNC_ALIAS = "syncAlias";
 
     private static final int WARN_DOC_COUNT = 500;
+
+    public IndexingScrollerTaskProcessor() {
+    }
+
+    public IndexingScrollerTaskProcessor(TaskProcessorServices services) {
+        super(services);
+    }
 
     @Override
     public String getName() {
@@ -83,7 +91,7 @@ public class IndexingScrollerTaskProcessor extends BatchingScrollerTaskProcessor
         properties.put(PROPERTY_SYNC_ALIAS, syncAlias);
         properties.put(PROPERTY_REINDEXING_COMMAND,
                 task.getProperties().getOrDefault(PROPERTY_REINDEXING_COMMAND, false));
-        Framework.getService(TaskService.class).submitTask(batchTask);
+        getTaskService().submitTask(batchTask);
     }
 
 }

@@ -52,6 +52,7 @@ import com.hyland.openarch.ecm.core.api.EmbeddingChunkTextFetcher;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -113,6 +114,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private final Supplier<TaskService> tasks;
 
+    private final ObjectProvider<SecurityService> security;
+
     public OpenSearchQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher) {
         super(queryConfig, namedQueryRegistry, translator);
@@ -121,6 +124,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
         search = () -> Framework.getService(OpenSearchService.class);
         tasks = () -> Framework.getService(TaskService.class);
+        security = null;
     }
 
     @Autowired
@@ -129,13 +133,19 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
             ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
             ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
-            ObjectProvider<MetricRegistry> metrics) {
+            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security) {
         super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
         this.chunkTextFetcher = chunkTextFetcher;
         this.search = () -> search.getIfAvailable(() -> Framework.getService(OpenSearchService.class));
         this.tasks = () -> tasks.getIfAvailable(() -> Framework.getService(TaskService.class));
+        this.security = security;
         omittedOnPremChunksCounter = metrics.getIfAvailable(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+    }
+
+    private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
+        var service = security == null ? null : security.getIfAvailable();
+        return service == null ? new OpenSearchQueryBuilder(session) : new OpenSearchQueryBuilder(session, service);
     }
 
     @Override
@@ -148,7 +158,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         DocumentQueryResultDTO result;
         String repositoryId = findRepositoryId(query.repositoryId());
         CoreSession session = getSession(repositoryId);
-        OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).hxql(spec.query())
+        OpenSearchQueryBuilder nxQuery = queryBuilder(session).hxql(spec.query())
                                                                        .parameters(spec.parameters())
                                                             .offset((int) spec.offset())
                                                             .trackTotalCountUpTo(spec.trackTotalCountUpTo())
@@ -216,7 +226,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
         String repositoryId = findRepositoryId(repoId);
         CoreSession session = getSession(repositoryId);
-        OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).embeddingIdQuery(embeddingId, nxql).offset(0).limit(1);
+        OpenSearchQueryBuilder nxQuery = queryBuilder(session).embeddingIdQuery(embeddingId, nxql).offset(0).limit(1);
 
         return getEmbeddingQueryResultDTO(session, spec, nxQuery, null);
     }
@@ -233,7 +243,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         String repositoryId = findRepositoryId(query.repositoryId());
         CoreSession session = getSession(repositoryId);
         // the assembled query, not the request's own, as the request may have expressed it as an expression
-        OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session)
+        OpenSearchQueryBuilder nxQuery = queryBuilder(session)
                                                             .embeddingQuery(query.embeddingType(), query.vector(),
                                                                     query.chunkFTS(), spec.query())
                                                             .offset((int) query.offset())
@@ -339,7 +349,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         // build and execute the ES query
         String repositoryId = findRepositoryId(query.repositoryId());
         CoreSession session = getSession(repositoryId);
-        OpenSearchQueryBuilder nxQuery = new OpenSearchQueryBuilder(session).hxql(spec.query())
+        OpenSearchQueryBuilder nxQuery = queryBuilder(session).hxql(spec.query())
                                                                        .parameters(spec.parameters())
                                                             .offset((int) spec.offset())
                                                             .onlyOpenSearchResponse();
