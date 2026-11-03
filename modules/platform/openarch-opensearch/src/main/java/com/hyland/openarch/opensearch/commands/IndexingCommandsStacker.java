@@ -59,6 +59,10 @@ public abstract class IndexingCommandsStacker {
 
     protected abstract boolean isSyncIndexingByDefault();
 
+    protected CoreSession getSystemSession(String repository) {
+        return CoreInstance.getCoreSessionSystem(repository);
+    }
+
     protected IndexingCommands getCommands(DocumentModel doc) {
         return getAllCommands().get(getDocKey(doc));
     }
@@ -76,7 +80,7 @@ public abstract class IndexingCommandsStacker {
                 if (log.isDebugEnabled()) {
                     log.debug("Indexing root document children to update their permissions");
                 }
-                CoreSession systemSession = CoreInstance.getCoreSessionSystem(doc.getRepositoryName());
+                CoreSession systemSession = getSystemSession(doc.getRepositoryName());
                 DocumentModelList children = systemSession.getChildren(doc.getRef());
                 children.forEach(child -> stackCommand(child, docCtx, eventId));
             }
