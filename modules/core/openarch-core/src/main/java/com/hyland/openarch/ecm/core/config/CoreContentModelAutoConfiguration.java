@@ -18,15 +18,25 @@ package com.hyland.openarch.ecm.core.config;
 import java.util.Objects;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.model.DocumentModelResolver;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
 
 @AutoConfiguration(before = SchemaAutoConfiguration.class)
 public class CoreContentModelAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(name = "documentResolver")
+    public ObjectResolverFactory documentResolver(ObjectProvider<CoreSessionAccess> sessions) {
+        return new ObjectResolverFactory("documentResolver", () -> new DocumentModelResolver(sessions::getObject));
+    }
 
     @Bean
     @ConditionalOnMissingBean(name = "bootstrapModel")

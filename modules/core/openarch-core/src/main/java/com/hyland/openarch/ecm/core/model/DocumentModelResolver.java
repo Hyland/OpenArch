@@ -20,12 +20,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.apache.commons.lang3.mutable.MutableObject;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -107,6 +110,21 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
     protected static final String MESSAGES_BUNDLE = "core_messages";
 
     private MODE mode = MODE.REPO_AND_ID_REF;
+
+    private final Supplier<CoreSessionAccess> sessions;
+
+    public DocumentModelResolver() {
+        sessions = null;
+    }
+
+    public DocumentModelResolver(Supplier<CoreSessionAccess> sessions) {
+        this.sessions = Objects.requireNonNull(sessions);
+    }
+
+    private CoreSession openSession(String repositoryName) {
+        return sessions == null ? CoreInstance.getCoreSession(repositoryName)
+                : sessions.get().getSession(repositoryName);
+    }
 
     public MODE getMode() {
         return mode;
@@ -207,14 +225,14 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
                 session = (CoreSession) context;
             } else {
                 // otherwise open a new one
-                session = CoreInstance.getCoreSession(ref.repo);
+                session = openSession(ref.repo);
             }
         } else {
             // use session from context
             session = (CoreSession) context;
             if (session == null) {
                 // use the default repository if none is provided in the context
-                session = CoreInstance.getCoreSession(null);
+                session = openSession(null);
             }
         }
         DocumentRef docRef;

@@ -1,0 +1,90 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.model;
+
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.IdRef;
+import com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
+
+class NativeDocumentModelResolverTest {
+
+    @Test
+    void opensNamedAndDefaultRepositoriesThroughTheReceivingScope() {
+        var access = mock(CoreSessionAccess.class);
+        var session = mock(CoreSession.class);
+        var document = mock(DocumentModel.class);
+        var ref = new IdRef("document");
+        when(access.getSession("repository")).thenReturn(session);
+        when(access.getSession(null)).thenReturn(session);
+        when(session.exists(ref)).thenReturn(true);
+        when(session.getDocument(ref)).thenReturn(document);
+        var resolver = new DocumentModelResolver(() -> access);
+        resolver.configure(Map.of());
+        try (var legacy = mockStatic(CoreInstance.class)) {
+            assertSame(document, resolver.fetch("repository:document"));
+            assertSame(document, resolver.fetch("document"));
+            verify(access).getSession("repository");
+            verify(access).getSession(null);
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void reusesAnExplicitMatchingSessionWithoutOpeningAnother() {
+        var access = mock(CoreSessionAccess.class);
+        var session = mock(CoreSession.class);
+        var document = mock(DocumentModel.class);
+        var ref = new IdRef("document");
+        when(session.getRepositoryName()).thenReturn("repository");
+        when(session.exists(ref)).thenReturn(true);
+        when(session.getDocument(ref)).thenReturn(document);
+        var resolver = new DocumentModelResolver(() -> access);
+        resolver.configure(Map.of());
+        try (var legacy = mockStatic(CoreInstance.class)) {
+            assertSame(document, resolver.fetch("repository:document", session));
+            assertSame(document, resolver.fetch("document", session));
+            verifyNoInteractions(access);
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void nativeFactoryIsLazyAndCreatesIndependentResolverInstances() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
+                .run(context -> {
+                    var factory = context.getBean("documentResolver", ObjectResolverFactory.class);
+                    assertNotSame(factory.factory().get(), factory.factory().get());
+                });
+    }
+}

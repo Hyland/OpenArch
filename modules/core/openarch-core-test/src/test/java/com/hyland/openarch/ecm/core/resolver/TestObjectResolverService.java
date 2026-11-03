@@ -20,18 +20,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.hyland.openarch.ecm.core.schema.types.resolver.AbstractObjectResolver.VALIDATION_PARAMETER_KEY;
 import static com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver.COLOR_MODE;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.ArrayList;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
+import com.hyland.openarch.ecm.core.api.validation.ValidationActivation;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
+import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
+import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.SimpleType;
@@ -41,23 +49,54 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.ConstraintUtils;
 import com.hyland.openarch.ecm.core.schema.types.constraints.ObjectResolverConstraint;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver.MODE;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import java.util.Objects;
 
-@ExtendWith(FeaturesExtension.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-resolver-service-contrib.xml")
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestObjectResolverService {
+@ContextConfiguration(classes = TestObjectResolverService.ResolverModel.class)
+public class TestObjectResolverService extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ResolverModel {
+        @Bean
+        ObjectResolverFactory colorResolver() {
+            return new ObjectResolverFactory("colorResolver", TestingColorResolver::new);
+        }
+
+        @Bean
+        ContentModelResource resolverSchemas() {
+            return model("test-resolver-service-contrib-schemas.json");
+        }
+
+        @Bean
+        ContentModelResource resolverTypes() {
+            return model("test-resolver-service-contrib-types.json");
+        }
+
+        @Bean
+        ContentModelResource validResolverFields() {
+            return new ContentModelResource("valid-resolver-fields",
+                    Objects.requireNonNull(TestObjectResolverService.class.getResource(
+                            "/model/test-resolver-service-valid-fields.patch.json")), true, 100);
+        }
+
+        @Bean
+        ValidationActivation disableCreateValidation() {
+            return new ValidationActivation("createDocument", false);
+        }
+
+        @Bean
+        ValidationActivation disableSaveValidation() {
+            return new ValidationActivation("saveDocument", false);
+        }
+
+        private static ContentModelResource model(String name) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(TestObjectResolverService.class.getResource("/model/" + name)), false);
+        }
+    }
 
     @Inject
     protected ObjectResolverService referenceService;
@@ -111,15 +150,23 @@ public class TestObjectResolverService {
     }
 
     @Test
-    public void testFieldFieldWithMissingParamIsNotReference() {
-        Field field = schemaManager.getField("res_isReferenceButParamMissingFailed1");
-        checkNoResolver(field);
+    public void testModelRejectsResolverWithMissingParameter() {
+        checkInvalidResolver(Map.of("name", "colorResolver"));
     }
 
     @Test
-    public void testFieldFieldWithWrongParamIsNotReference() {
-        Field field = schemaManager.getField("res_isReferenceButWrongParamFailed1");
-        checkNoResolver(field);
+    public void testModelRejectsResolverWithWrongParameter() {
+        checkInvalidResolver(Map.of("name", "colorResolver", "mode", "BRIGHT"));
+    }
+
+    private void checkInvalidResolver(Map<String, String> parameters) {
+        var dto = ModelMapCodec.read(Map.of(
+                "types", Map.of("invalidColor", Map.of("extends", "string", "constraints",
+                        Map.of("resolver", parameters))),
+                "primaryTypes", Map.of("SysContent", Map.of())), new ArrayList<>());
+        var error = assertThrows(SchemaValidationException.class,
+                () -> new SchemaManagerDTO(dto, new ArrayList<>(), false, referenceService));
+        assertTrue(error.getMessage().contains("types/invalidColor/constraints"), error.getMessage());
     }
 
     private void checkNoResolver(Field field) {

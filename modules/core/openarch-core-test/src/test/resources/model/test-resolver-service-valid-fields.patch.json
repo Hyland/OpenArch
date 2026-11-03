@@ -1,0 +1,10 @@
+[
+  {
+    "op": "remove",
+    "path": "/schemas/resolverSample/fields/res_isReferenceButParamMissingFailed1"
+  },
+  {
+    "op": "remove",
+    "path": "/schemas/resolverSample/fields/res_isReferenceButWrongParamFailed1"
+  }
+]

@@ -39,7 +39,9 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
@@ -49,33 +51,35 @@ import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.DocumentModelResolver;
 import com.hyland.openarch.ecm.core.model.DocumentModelResolver.MODE;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
+import java.util.Objects;
 
-@ExtendWith(FeaturesExtension.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-document-resolver-contrib.xml")
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestDocumentModelResolver {
+@ContextConfiguration(classes = TestDocumentModelResolver.ResolverModel.class)
+public class TestDocumentModelResolver extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ResolverModel {
+        @Bean
+        ContentModelResource resolverSchemas() {
+            return model("test-document-resolver-contrib-schemas.json");
+        }
+
+        @Bean
+        ContentModelResource resolverTypes() {
+            return model("test-document-resolver-contrib-types.json");
+        }
+
+        private static ContentModelResource model(String name) {
+            return new ContentModelResource(name,
+                    Objects.requireNonNull(TestDocumentModelResolver.class.getResource("/model/" + name)), false);
+        }
+    }
 
     protected static final String REPO_AND_ID_XPATH = "dr_docRepoAndIdRef";
 
     protected static final String REPO_AND_PATH_XPATH = "dr_docRepoAndPathRef";
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected TransactionalFeature transactionalFeature;
-
-    @Inject
-    protected CoreSession session;
 
     @Inject
     protected DocumentValidationService validator;
@@ -106,41 +110,41 @@ public class TestDocumentModelResolver {
 
     @Test
     public void supportedClasses() throws Exception {
-        List<Class<?>> classes = new DocumentModelResolver().getManagedClasses();
+        List<Class<?>> classes = new DocumentModelResolver(() -> sessions).getManagedClasses();
         assertEquals(1, classes.size());
         assertTrue(classes.contains(DocumentModel.class));
     }
 
     @Test
     public void testLifecycleNoConfigurationFetch() {
-        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver().fetch("/doc1"));
+        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver(() -> sessions).fetch("/doc1"));
     }
 
     @Test
     public void testLifecycleNoConfigurationFetchCast() {
         assertThrows(IllegalStateException.class,
-                () -> new DocumentModelResolver().fetch(DocumentModel.class, repoAndIdRef));
+                () -> new DocumentModelResolver(() -> sessions).fetch(DocumentModel.class, repoAndIdRef));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetReference() {
-        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver().getReference(doc));
+        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver(() -> sessions).getReference(doc));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetParameters() {
-        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver().getParameters());
+        assertThrows(IllegalStateException.class, () -> new DocumentModelResolver(() -> sessions).getParameters());
     }
 
     @Test
     public void testLifecycleNoConfigurationGetConstraintErrorMessage() {
         assertThrows(IllegalStateException.class,
-                () -> new DocumentModelResolver().getConstraintErrorMessage(null, Locale.ENGLISH));
+                () -> new DocumentModelResolver(() -> sessions).getConstraintErrorMessage(null, Locale.ENGLISH));
     }
 
     @Test
     public void testLifecycleConfigurationTwice() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         dmrr.configure(parameters);
         assertThrows(IllegalStateException.class, () -> dmrr.configure(parameters));
@@ -148,7 +152,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testConfigurationDefaultIdRef() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertEquals(MODE.REPO_AND_ID_REF, dmrr.getMode());
         Map<String, Object> outputParameters = dmrr.getParameters();
@@ -157,7 +161,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testConfigurationIdRef() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -168,7 +172,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testConfigurationPathRef() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -179,7 +183,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateGoodIdRefWithDefaultConf() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertTrue(dmrr.validate(repoAndIdRef));
         assertTrue(dmrr.validate(idOnlyRef));
@@ -187,7 +191,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateGoodIdRefWithIdRefMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -197,14 +201,14 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateIdRefFailedWithBadValue() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertFalse(dmrr.validate("BAD uuid !"));
     }
 
     @Test
     public void testValidateIdRefFailedWithPathMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -214,7 +218,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateGoodPathRefWithDefaultConf() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertFalse(dmrr.validate(repoAndPathRef));
         assertFalse(dmrr.validate(pathOnlyRef));
@@ -222,7 +226,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateGoodPathRefWithPathMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -232,21 +236,21 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidatePathRedFailedWithBadValue() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertFalse(dmrr.validate("test:BAD path !"));
     }
 
     @Test
     public void testValidatePathRedFailedWithBadRepository() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertFalse(dmrr.validate("badrepo:" + doc.getPathAsString()));
     }
 
     @Test
     public void testValidatePathRefFailedWithIdMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -256,7 +260,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testValidateInvalidValueWhenDisablingValidation() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(VALIDATION_PARAMETER_KEY, Boolean.FALSE.toString());
         dmrr.configure(parameters);
@@ -265,7 +269,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchGoodIdRefWithDefaultConf() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
 
         Object entity = dmrr.fetch(repoAndIdRef);
@@ -279,7 +283,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchGoodIdRefWithIdRef() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -295,21 +299,21 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchIdRefFailedWithBadValue() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.fetch("test:BAD value !"));
     }
 
     @Test
     public void testFetchIdRefFailedWithBadRepository() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.fetch("badrepo:" + doc.getId()));
     }
 
     @Test
     public void testFetchIdRefFailedWithPathMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -319,7 +323,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchGoodPathRefWithDefaultConf() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.fetch(repoAndPathRef));
         assertNull(dmrr.fetch(pathOnlyRef));
@@ -327,7 +331,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchGoodPathRefWithPathMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -343,7 +347,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchPathRefFailedWithBadValue() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -352,7 +356,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchPathRefFailedWithBadRepository() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -361,7 +365,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchPathRefFailedWithIdMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -371,7 +375,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchCastDocumentModelIdMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -390,7 +394,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchCastDocumentModelPathMode() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -408,7 +412,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchCastDoesntSupportDocumentType() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.fetch(InternalDocument.class, repoAndIdRef));
         assertNull(dmrr.fetch(InternalDocument.class, idOnlyRef));
@@ -416,7 +420,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testFetchCastDoesntSupportStupidTypes() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.fetch(List.class, repoAndIdRef));
         assertNull(dmrr.fetch(List.class, idOnlyRef));
@@ -424,7 +428,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testGetReferenceRepoAndId() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_ID);
         dmrr.configure(parameters);
@@ -433,7 +437,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testGetReferenceRepoAndPath() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_REPO_AND_PATH);
         dmrr.configure(parameters);
@@ -442,7 +446,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testGetReferenceIdOnly() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_ID_ONLY);
         dmrr.configure(parameters);
@@ -451,7 +455,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testGetReferencePathOnly() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_STORE, STORE_PATH_ONLY);
         dmrr.configure(parameters);
@@ -460,7 +464,7 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testGetReferenceInvalid() {
-        DocumentModelResolver dmrr = new DocumentModelResolver();
+        DocumentModelResolver dmrr = new DocumentModelResolver(() -> sessions);
         dmrr.configure(new HashMap<>());
         assertNull(dmrr.getReference("nothing"));
     }
@@ -562,13 +566,13 @@ public class TestDocumentModelResolver {
 
     @Test
     public void testTranslation() {
-        DocumentModelResolver iddmrr = new DocumentModelResolver();
+        DocumentModelResolver iddmrr = new DocumentModelResolver(() -> sessions);
         iddmrr.configure(Map.of(NAME_KEY, "documentResolver", PARAM_STORE, STORE_REPO_AND_ID));
         checkMessage("document \"abc123\" not found.", iddmrr);
-        DocumentModelResolver pathdmrr = new DocumentModelResolver();
+        DocumentModelResolver pathdmrr = new DocumentModelResolver(() -> sessions);
         pathdmrr.configure(Map.of(NAME_KEY, "documentResolver", PARAM_STORE, STORE_REPO_AND_PATH));
         checkMessage("\"abc123\" is not a valid document path.", pathdmrr);
-        DocumentModelResolver pathdmrr2 = new DocumentModelResolver();
+        DocumentModelResolver pathdmrr2 = new DocumentModelResolver(() -> sessions);
         pathdmrr2.configure(Map.of(NAME_KEY, "myResolver", PARAM_STORE, STORE_REPO_AND_PATH));
         checkMessage("myResolver cannot resolve reference abc123", pathdmrr2);
     }
@@ -576,7 +580,7 @@ public class TestDocumentModelResolver {
     @Test
     public void testUserWithNoAccessToDocument() {
         String userid = "foo";
-        DocumentModelResolver resolver = new DocumentModelResolver();
+        DocumentModelResolver resolver = new DocumentModelResolver(() -> sessions);
         Map<String, String> params = Collections.singletonMap(PARAM_STORE, STORE_REPO_AND_ID);
         resolver.configure(params);
 
@@ -608,9 +612,9 @@ public class TestDocumentModelResolver {
         acl.add(ACE.builder().user("bob").permission("Read").build());
         fooDoc.setACL(acl, true);
         session.save();
-        transactionalFeature.nextTransaction();
+        nextTransaction();
 
-        CoreSession bobSession = coreFeature.getCoreSession("bob");
+        CoreSession bobSession = getCoreSession("bob");
         DocumentModel resolvedDoc = (DocumentModel) fooDoc.getObjectResolver(REPO_AND_ID_XPATH).fetch(bobSession);
         // bob cannot read the referenced document
         assertNull(resolvedDoc);
