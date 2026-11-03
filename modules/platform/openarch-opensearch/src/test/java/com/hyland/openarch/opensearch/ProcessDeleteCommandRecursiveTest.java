@@ -38,7 +38,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
@@ -50,9 +49,7 @@ import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.api.Framework;
 import org.opensearch.client.opensearch._types.query_dsl.TermQuery;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.BulkResponse;
@@ -69,8 +66,6 @@ import org.opensearch.client.opensearch.core.search.TotalHits;
  * Uses Mockito spies to stub out OpenSearch client and infrastructure calls so the pre-check retry logic, interrupt
  * handling, and scroll cleanup can be exercised deterministically without a running OpenSearch cluster.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
 public class ProcessDeleteCommandRecursiveTest {
 
     private static final String REPO = "test";
@@ -434,7 +429,10 @@ public class ProcessDeleteCommandRecursiveTest {
         Method method = OpenSearchServiceImpl.class.getDeclaredMethod("processDeleteCommandRecursive",
                 IndexingCommand.class);
         method.setAccessible(true);
-        method.invoke(service, cmd);
+        try (MockedStatic<Framework> runtime = mockStatic(Framework.class)) {
+            runtime.when(Framework::isTestModeSet).thenReturn(false);
+            method.invoke(service, cmd);
+        }
     }
 
     private SearchResponse<DocumentDTO> emptySearchResponse() {
