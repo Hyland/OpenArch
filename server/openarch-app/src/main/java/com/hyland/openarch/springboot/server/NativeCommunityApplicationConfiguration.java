@@ -25,6 +25,7 @@ import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConf
 import com.hyland.openarch.ecm.core.config.CoreSchedulesAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.management.jtajca.config.NativeCoreManagementAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
@@ -49,6 +50,6 @@ import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfigur
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
         NativeSearchIndexingAutoConfiguration.class, SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
-        FulltextBlobProviderAutoConfiguration.class })
+        FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }

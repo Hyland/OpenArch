@@ -15,11 +15,19 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
 import org.apache.commons.pool2.impl.GenericKeyedObjectPool;
+import org.springframework.jmx.export.MBeanExporter;
+
 import com.hyland.openarch.ecm.core.management.jtajca.ConnectionPoolMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
+import io.dropwizard.metrics5.Gauge;
+import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
@@ -30,7 +38,17 @@ import io.dropwizard.metrics5.jvm.JmxAttributeGauge;
  */
 public class ObjectPoolMonitor implements ConnectionPoolMonitor {
 
-    protected static final MetricRegistry METRICS = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    private static class LegacyMetrics {
+        static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    }
+
+    private final MetricRegistry metrics;
+
+    private final MBeanExporter exporter;
+
+    private final Map<MetricName, Metric> ownedGauges = new HashMap<>();
+
+    private SpringJmxRegistration registration;
 
     protected final String monitorName;
 
@@ -48,30 +66,78 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
         this.monitorName = name;
         this.pool = pool;
         this.key = key;
+        metrics = LegacyMetrics.REGISTRY;
+        exporter = null;
+    }
+
+    public ObjectPoolMonitor(String name, GenericKeyedObjectPool<String, ?> pool, String key,
+            MetricRegistry metrics, MBeanExporter exporter) {
+        monitorName = Objects.requireNonNull(name);
+        this.pool = Objects.requireNonNull(pool);
+        this.key = Objects.requireNonNull(key);
+        this.metrics = Objects.requireNonNull(metrics);
+        this.exporter = Objects.requireNonNull(exporter);
     }
 
     protected ServerInstance self;
 
     @Override
     public void install() {
-        self = DefaultMonitorComponent.bind(this, monitorName);
+        if (exporter == null) {
+            self = DefaultMonitorComponent.bind(this, monitorName);
+        } else {
+            registration = new SpringJmxRegistration(exporter, ConnectionPoolMonitor.class, this, monitorName);
+        }
         countGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "count")
                                .tagged("repository", monitorName);
         idleGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "idle")
                               .tagged("repository", monitorName);
         killedGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "killed")
                                 .tagged("repository", monitorName);
-        METRICS.register(countGauge, new JmxAttributeGauge(self.name, "ConnectionCount"));
-        METRICS.register(idleGauge, new JmxAttributeGauge(self.name, "IdleConnectionCount"));
-        METRICS.register(killedGauge, new JmxAttributeGauge(self.name, "KilledActiveConnectionCount"));
+        if (exporter == null) {
+            metrics.register(countGauge, new JmxAttributeGauge(self.name, "ConnectionCount"));
+            metrics.register(idleGauge, new JmxAttributeGauge(self.name, "IdleConnectionCount"));
+            metrics.register(killedGauge, new JmxAttributeGauge(self.name, "KilledActiveConnectionCount"));
+        } else {
+            try {
+                registerGauge(countGauge, (Gauge<Integer>) this::getConnectionCount);
+                registerGauge(idleGauge, (Gauge<Integer>) this::getIdleConnectionCount);
+                registerGauge(killedGauge, (Gauge<Long>) this::getKilledActiveConnectionCount);
+            } catch (RuntimeException | Error failure) {
+                try {
+                    uninstall();
+                } catch (RuntimeException | Error cleanupFailure) {
+                    if (failure != cleanupFailure) {
+                        failure.addSuppressed(cleanupFailure);
+                    }
+                }
+                throw failure;
+            }
+        }
+    }
+
+    private void registerGauge(MetricName name, Metric gauge) {
+        metrics.register(name, gauge);
+        ownedGauges.put(name, gauge);
     }
 
     @Override
     public void uninstall() {
+        if (exporter != null) {
+            try {
+                if (registration != null) {
+                    registration.close();
+                }
+            } finally {
+                metrics.removeMatching((name, metric) -> ownedGauges.get(name) == metric);
+                ownedGauges.clear();
+            }
+            return;
+        }
         DefaultMonitorComponent.unbind(self);
-        METRICS.remove(countGauge);
-        METRICS.remove(idleGauge);
-        METRICS.remove(killedGauge);
+        metrics.remove(countGauge);
+        metrics.remove(idleGauge);
+        metrics.remove(killedGauge);
         self = null;
     }
 

@@ -16,6 +16,10 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-autoconfigure</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-common</artifactId>
     </dependency>

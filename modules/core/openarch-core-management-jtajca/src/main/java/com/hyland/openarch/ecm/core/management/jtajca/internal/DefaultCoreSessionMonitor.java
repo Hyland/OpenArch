@@ -15,12 +15,18 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import java.util.Objects;
+
+import org.springframework.jmx.export.MBeanExporter;
+
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.management.jtajca.CoreSessionMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
+import io.dropwizard.metrics5.Gauge;
+import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
@@ -29,13 +35,33 @@ import io.dropwizard.metrics5.jvm.JmxAttributeGauge;
 public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     // @since 5.7.2
-    protected final MetricRegistry registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    protected final MetricRegistry registry;
 
     protected MetricName sessionGauge;
 
+    private final CoreSessionService sessions;
+
+    private final MBeanExporter exporter;
+
+    private SpringJmxRegistration registration;
+
+    private Metric ownedGauge;
+
+    public DefaultCoreSessionMonitor() {
+        registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+        sessions = null;
+        exporter = null;
+    }
+
+    public DefaultCoreSessionMonitor(CoreSessionService sessions, MetricRegistry registry, MBeanExporter exporter) {
+        this.sessions = Objects.requireNonNull(sessions);
+        this.registry = Objects.requireNonNull(registry);
+        this.exporter = Objects.requireNonNull(exporter);
+    }
+
     @Override
     public int getCount() {
-        return Framework.getService(CoreSessionService.class).getNumberOfOpenCoreSessions();
+        return (sessions == null ? Framework.getService(CoreSessionService.class) : sessions).getNumberOfOpenCoreSessions();
     }
 
     @Override
@@ -47,6 +73,24 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     @Override
     public void install() {
+        if (exporter != null) {
+            registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
+            sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
+            try {
+                ownedGauge = (Gauge<Integer>) this::getCount;
+                registry.register(sessionGauge, ownedGauge);
+            } catch (RuntimeException | Error failure) {
+                try {
+                    registration.close();
+                } catch (RuntimeException | Error cleanupFailure) {
+                    if (failure != cleanupFailure) {
+                        failure.addSuppressed(cleanupFailure);
+                    }
+                }
+                throw failure;
+            }
+            return;
+        }
         self = DefaultMonitorComponent.bind(CoreSessionMonitor.class, this);
         sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
         registry.register(sessionGauge, new JmxAttributeGauge(self.name, "Count"));
@@ -54,6 +98,17 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     @Override
     public void uninstall() {
+        if (exporter != null) {
+            try {
+                if (registration != null) {
+                    registration.close();
+                }
+            } finally {
+                registry.removeMatching((name, metric) -> name.equals(sessionGauge) && metric == ownedGauge);
+                ownedGauge = null;
+            }
+            return;
+        }
         DefaultMonitorComponent.unbind(self);
         registry.remove(sessionGauge);
         self = null;

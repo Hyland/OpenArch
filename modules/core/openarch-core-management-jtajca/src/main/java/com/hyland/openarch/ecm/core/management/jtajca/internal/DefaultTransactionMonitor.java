@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
@@ -33,6 +34,7 @@ import org.apache.geronimo.transaction.manager.TransactionManagerImpl;
 import org.apache.geronimo.transaction.manager.TransactionManagerMonitor;
 import org.apache.geronimo.transaction.manager.XidImpl;
 import org.apache.logging.log4j.ThreadContext;
+import org.springframework.jmx.export.MBeanExporter;
 import com.hyland.openarch.ecm.core.management.jtajca.TransactionMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.TransactionStatistics;
 import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
@@ -49,6 +51,22 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
 
     protected boolean enabled;
 
+    private final TransactionManager suppliedManager;
+
+    private final MBeanExporter exporter;
+
+    private SpringJmxRegistration registration;
+
+    public DefaultTransactionMonitor() {
+        suppliedManager = null;
+        exporter = null;
+    }
+
+    public DefaultTransactionMonitor(TransactionManager manager, MBeanExporter exporter) {
+        suppliedManager = Objects.requireNonNull(manager);
+        this.exporter = Objects.requireNonNull(exporter);
+    }
+
     @Override
     public void install() {
         tm = lookup();
@@ -57,7 +75,20 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
             return;
         }
         bindManagementInterface();
-        toggle();
+        try {
+            toggle();
+        } catch (RuntimeException | Error failure) {
+            try {
+                tm.removeTransactionAssociationListener(this);
+                enabled = false;
+                unbindManagementInterface();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure != cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     @Override
@@ -65,25 +96,36 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
         if (tm == null) {
             return;
         }
-        unbindManagementInterface();
-        if (enabled) {
-            toggle();
+        try {
+            unbindManagementInterface();
+        } finally {
+            if (enabled) {
+                toggle();
+            }
         }
     }
 
     protected ServerInstance self;
 
     protected void bindManagementInterface() {
-        self = DefaultMonitorComponent.bind(TransactionMonitor.class, this);
+        if (exporter == null) {
+            self = DefaultMonitorComponent.bind(TransactionMonitor.class, this);
+        } else {
+            registration = new SpringJmxRegistration(exporter, TransactionMonitor.class, this, "default");
+        }
     }
 
     protected void unbindManagementInterface() {
-        DefaultMonitorComponent.unbind(self);
-        self = null;
+        if (exporter == null) {
+            DefaultMonitorComponent.unbind(self);
+            self = null;
+        } else if (registration != null) {
+            registration.close();
+        }
     }
 
     protected TransactionManagerImpl lookup() {
-        TransactionManager localtm = RepositoryContainer.getTransactionManager();
+        TransactionManager localtm = suppliedManager == null ? RepositoryContainer.getTransactionManager() : suppliedManager;
         if (!(localtm instanceof TransactionManagerImpl tmi)) {
             return null;
         }
