@@ -15,214 +15,173 @@
  */
 package com.hyland.openarch.ecm.core.event.test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.Mockito.mockStatic;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.ContextConsumer;
+
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
-import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.BasicClusterFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.TransactionalFeature;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ TransactionalFeature.class, AsyncTasksFeature.class, BasicClusterFeature.class })
-@Deploy("com.hyland.openarch.runtime.jtajca")
-@Deploy("com.hyland.openarch.ecm.core.event")
 public class TestEventServiceComponent {
 
-    @Inject
-    protected TransactionalFeature txFeature;
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(NativeEventTestConfiguration.class)
+            .withPropertyValues("com.hyland.openarch.ecm.core.event.tx.post-commit-executor.timeout-ms=100",
+                    "com.hyland.openarch.ecm.core.event.tx.bulk-executor.timeout=1");
 
-    @Inject
-    protected EventService eventService;
+    private void check(String mode, ContextConsumer<AssertableApplicationContext> assertions) {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.withPropertyValues("test.listener.mode=" + mode).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertTrue(TransactionHelper.startTransaction());
+                try {
+                    assertions.accept(context);
+                } finally {
+                    context.getBean(DummyPostCommitEventListener.class).releaseProcessing();
+                    if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+                        TransactionHelper.commitOrRollbackTransaction();
+                    }
+                }
+            });
+            legacy.verifyNoInteractions();
+        }
+    }
 
-    protected int initialThreadCount;
-
-    @BeforeEach
-    public void setUp() throws InterruptedException {
-        Framework.getProperties().setProperty(PostCommitEventExecutor.TIMEOUT_MS_PROP, "100"); // 0.1s
-        Thread.sleep(100);
-        initialThreadCount = Thread.activeCount();
-        DummyPostCommitEventListener.handledCountReset();
-        DummyPostCommitEventListener.eventCountReset();
+    private static void nextTransaction() {
+        TransactionHelper.commitOrRollbackTransaction();
+        assertTrue(TransactionHelper.startTransaction());
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-async-listeners.xml")
-    public void testAsync() throws InterruptedException {
-        // send two events, only one of which is recognized by the listener
-        // (the other is filtered out of the bundle passed to this listener)
-        Event test1 = new EventImpl("testasync", new EventContextImpl()); // NOSONAR
-        eventService.fireEvent(test1);
-        assertEquals(0, DummyPostCommitEventListener.handledCount());
-        Event test2 = new EventImpl("testnotmached", new EventContextImpl()); // NOSONAR
-        test2.setIsCommitEvent(true);
-        eventService.fireEvent(test2);
-        txFeature.nextTransaction();
-
-        assertEquals(1, DummyPostCommitEventListener.handledCount());
-        assertEquals(1, DummyPostCommitEventListener.eventCount());
-
-        // check new information from sync event are retrieved in postcommit
-        // listener
-        assertEquals("bar", DummyPostCommitEventListener.properties.get("foo"));
+    public void testAsync() {
+        check("async", context -> {
+            var service = context.getBean(EventService.class);
+            var probe = context.getBean(DummyPostCommitEventListener.class);
+            service.fireEvent(new EventImpl("testasync", new EventContextImpl()));
+            assertEquals(0, probe.handledCount());
+            var commit = new EventImpl("testnotmached", new EventContextImpl());
+            commit.setIsCommitEvent(true);
+            service.fireEvent(commit);
+            nextTransaction();
+            assertTrue(probe.awaitCompleted(1));
+            assertEquals(1, probe.handledCount());
+            assertEquals(1, probe.eventCount());
+            assertEquals("bar", probe.properties.get("foo"));
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-sync-postcommit-listeners.xml")
-    public void testSyncPostCommitError() throws Exception {
-        // second handler done even though there's an error
-        doTestSyncPostCommit(false, true, 0, 2, 4);
+    public void testSyncPostCommitError() {
+        checkPostCommit(false, true, false, 2, 4);
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-sync-postcommit-listeners.xml")
-    public void testSyncPostCommitTimeout() throws Exception {
-        // returned after timeout (100ms), so only one listener done at this time
-        doTestSyncPostCommit(false, false, 150, 1, 2);
-        txFeature.nextTransaction();
-
-        assertEquals(2, DummyPostCommitEventListener.handledCount());
-        assertEquals(4, DummyPostCommitEventListener.eventCount());
+    public void testSyncPostCommitTimeout() {
+        checkPostCommit(false, false, true, 1, 2);
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-sync-postcommit-listeners.xml")
-    public void testSyncPostCommitBulk() throws Exception {
-        doTestSyncPostCommit(true, false, 0, 2, 4);
+    public void testSyncPostCommitBulk() {
+        checkPostCommit(true, false, false, 2, 4);
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-sync-postcommit-listeners.xml")
-    public void testSyncPostCommitErrorBulk() throws Exception {
-        // second handler not done because error in first one (bulk)
-        doTestSyncPostCommit(true, true, 0, 1, 2);
+    public void testSyncPostCommitErrorBulk() {
+        checkPostCommit(true, true, false, 1, 2);
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-sync-postcommit-listeners.xml")
-    public void testSyncPostCommitTimeoutBulk() throws Exception {
-        // returned after timeout (100ms), so only one listener done
-        doTestSyncPostCommit(true, false, 1100, 1, 2); // 1s timeout on bulk
-        txFeature.nextTransaction();
-
-        // other listener was never run due to interrupt
-        assertEquals(1, DummyPostCommitEventListener.handledCount());
-        assertEquals(2, DummyPostCommitEventListener.eventCount());
+    public void testSyncPostCommitTimeoutBulk() {
+        checkPostCommit(true, false, true, 1, 2);
     }
 
-    protected void doTestSyncPostCommit(boolean bulk, boolean error, long timeoutMS, int expectedHandled,
-            int expectedEvents) throws Exception {
-        EventService eventService = Framework.getService(EventService.class);
-        try {
-            eventService.setBulkModeEnabled(bulk);
-            if (timeoutMS > 0) {
-                Framework.getProperties().setProperty(PostCommitEventExecutor.BULK_TIMEOUT_PROP, "1"); // 1s
+    private void checkPostCommit(boolean bulk, boolean error, boolean block, int expectedHandled, int expectedEvents) {
+        check("postcommit", context -> {
+            var service = context.getBean(EventService.class);
+            var probe = context.getBean(DummyPostCommitEventListener.class);
+            service.setBulkModeEnabled(bulk);
+            service.fireEvent(new EventImpl("testnotmached", new EventContextImpl()));
+            var properties = new EventContextImpl();
+            if (error) {
+                properties.setProperty("throw", true);
             }
-            doTestSyncPostCommit(error, timeoutMS, expectedHandled, expectedEvents);
-        } finally {
-            eventService.setBulkModeEnabled(false);
-            Framework.getProperties().remove(PostCommitEventExecutor.BULK_TIMEOUT_PROP);
-        }
-    }
-
-    private void doTestSyncPostCommit(boolean error, long timeoutMS, int expectedHandled, int expectedEvents)
-            throws InterruptedException {
-        // Send 4 events, only 2 of which are recognized by the listeners
-        // (the last one is filtered out of the bundle passed to the listeners
-        // and also servers as a trigger for the event bundle execution).
-        Event event1 = new EventImpl("testnotmached", new EventContextImpl());
-        eventService.fireEvent(event1);
-        EventContextImpl context = new EventContextImpl();
-        if (error) {
-            // Provoke an error in the first listener, to check whether the
-            // second one is done or not (depending on bulk mode)
-            context.setProperty("throw", Boolean.TRUE);
-        }
-        if (timeoutMS > 0) {
-            // Provoke a sleep that makes the work time out
-            context.setProperty("sleep", timeoutMS);
-        }
-        Event event2 = new EventImpl("testsyncpostcommit", context);
-        eventService.fireEvent(event2);
-        Event event3 = new EventImpl("testsyncpostcommit", new EventContextImpl());
-        eventService.fireEvent(event3);
-        Event event4 = new EventImpl("testnotmached", new EventContextImpl());
-        event4.setIsCommitEvent(true);
-        assertEquals(0, DummyPostCommitEventListener.handledCount());
-        eventService.fireEvent(event4);
-        txFeature.nextTransaction();
-
-        assertEquals(expectedHandled, DummyPostCommitEventListener.handledCount());
-        assertEquals(expectedEvents, DummyPostCommitEventListener.eventCount());
-        if (timeoutMS > 0) {
-            // wait for listeners to finish
-            Thread.sleep(timeoutMS + 10);
-        }
+            if (block) {
+                properties.setProperty("block", true);
+            }
+            service.fireEvent(new EventImpl("testsyncpostcommit", properties));
+            service.fireEvent(new EventImpl("testsyncpostcommit", new EventContextImpl()));
+            var commit = new EventImpl("testnotmached", new EventContextImpl());
+            commit.setIsCommitEvent(true);
+            assertEquals(0, probe.handledCount());
+            service.fireEvent(commit);
+            nextTransaction();
+            if (block) {
+                assertTrue(probe.awaitStarted());
+            } else {
+                assertTrue(probe.awaitCompleted(expectedHandled));
+            }
+            assertEquals(expectedHandled, probe.handledCount());
+            assertEquals(expectedEvents, probe.eventCount());
+            if (block && !bulk) {
+                probe.releaseProcessing();
+                assertTrue(probe.awaitCompleted(2));
+                assertEquals(2, probe.handledCount());
+                assertEquals(4, probe.eventCount());
+            } else if (block) {
+                assertTrue(probe.awaitCompleted(expectedHandled));
+                assertEquals(1, probe.interruptCount());
+                assertEquals(1, probe.handledCount());
+            }
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-async-listeners.xml") // contains a sync listener too
     public void testConcurrentUpdateExceptionNotSwallowed() {
-        Event event = new EventImpl("testasync", new EventContextImpl());
-        event.getContext().setProperty("throw-concurrent", "yes");
-        try {
-            eventService.fireEvent(event);
-            fail("should throw ConcurrentUpdateException");
-        } catch (ConcurrentUpdateException e) {
-            assertEquals("too fast bro", e.getMessage());
-        }
+        check("async", context -> {
+            var event = new EventImpl("testasync", new EventContextImpl());
+            event.getContext().setProperty("throw-concurrent", "yes");
+            var exception = assertThrows(ConcurrentUpdateException.class,
+                    () -> context.getBean(EventService.class).fireEvent(event));
+            assertEquals("too fast bro", exception.getMessage());
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-rollback-listener.xml")
     public void testMarkRollbackWithRepositoryException() {
-        Event event = new EventImpl("markRollback", new EventContextImpl());
-        try {
-            eventService.fireEvent(event);
-            fail("should throw RepositoryException");
-        } catch (RepositoryException e) {
-            assertEquals("RepositoryException", e.getMessage());
-            assertEquals(400, e.getStatusCode());
+        check("rollback", context -> {
+            var event = new EventImpl("markRollback", new EventContextImpl());
+            var exception = assertThrows(RepositoryException.class,
+                    () -> context.getBean(EventService.class).fireEvent(event));
+            assertEquals("RepositoryException", exception.getMessage());
+            assertEquals(400, exception.getStatusCode());
             assertTrue(TransactionHelper.isTransactionMarkedRollback());
-        }
+        });
     }
 
     @Test
-    @Deploy("com.hyland.openarch.ecm.core.event:test-rollback-listener.xml")
     public void testMarkRollbackWithRuntimeException() {
-        Event event = new EventImpl("markRollback", new EventContextImpl());
-        event.getContext().setProperty("RuntimeException", true);
-        try {
-            eventService.fireEvent(event);
-            fail("should throw RepositoryException");
-        } catch (RepositoryException e) {
-            assertEquals(
-                    "Exception during testRollbackListener sync listener execution, transaction will be rolled back",
-                    e.getMessage());
-            assertEquals(500, e.getStatusCode());
+        check("rollback", context -> {
+            var event = new EventImpl("markRollback", new EventContextImpl());
+            event.getContext().setProperty("RuntimeException", true);
+            var exception = assertThrows(RepositoryException.class,
+                    () -> context.getBean(EventService.class).fireEvent(event));
+            assertEquals("Exception during testRollbackListener sync listener execution, transaction will be rolled back",
+                    exception.getMessage());
+            assertEquals(500, exception.getStatusCode());
             assertTrue(TransactionHelper.isTransactionMarkedRollback());
-            Throwable cause = e.getCause();
-            assertTrue(cause instanceof RuntimeException);
-            assertEquals("RuntimeException", cause.getMessage());
-        }
+            assertThat(exception.getCause()).isInstanceOf(RuntimeException.class).hasMessage("RuntimeException");
+        });
     }
-
 }

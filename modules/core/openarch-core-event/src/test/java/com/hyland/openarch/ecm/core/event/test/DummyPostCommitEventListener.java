@@ -19,6 +19,9 @@ package com.hyland.openarch.ecm.core.event.test;
 import java.io.Serializable;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -27,59 +30,70 @@ import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 
 public class DummyPostCommitEventListener implements PostCommitEventListener {
 
-    private static AtomicInteger handledCount = new AtomicInteger(0);
+    private final AtomicInteger handledCount = new AtomicInteger(0);
 
-    private static AtomicInteger eventCount = new AtomicInteger(0);
+    private final AtomicInteger eventCount = new AtomicInteger(0);
 
-    private static AtomicInteger interruptCount = new AtomicInteger(0);
+    private final AtomicInteger interruptCount = new AtomicInteger(0);
 
-    public static volatile Map<String, Serializable> properties;
+    public volatile Map<String, Serializable> properties;
+
+    private final CountDownLatch release = new CountDownLatch(1);
+
+    private final CountDownLatch started = new CountDownLatch(1);
+
+    private final Semaphore completed = new Semaphore(0);
 
     @Override
     public void handleEvent(EventBundle events) {
-        handledCount.incrementAndGet();
-        eventCount.addAndGet(events.size());
-        // get properties from first event context
-        properties = events.peek().getContext().getProperties();
-
-        if (properties.get("throw") != null) {
-            throw new RepositoryException("testing error case");
-        }
-        if (properties.get("sleep") != null) {
-            try {
-                Thread.sleep((Long) properties.get("sleep"));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                interruptCount.incrementAndGet();
+        try {
+            handledCount.incrementAndGet();
+            eventCount.addAndGet(events.size());
+            properties = events.peek().getContext().getProperties();
+            started.countDown();
+            if (properties.get("throw") != null) {
+                throw new RepositoryException("testing error case");
             }
-        }
-        if (properties.get("concurrentexception") != null && handledCount() == 1) {
-            throw new ConcurrentUpdateException();
+            if (properties.get("block") != null) {
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Test did not release post-commit listener");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    interruptCount.incrementAndGet();
+                }
+            }
+            if (properties.get("concurrentexception") != null && handledCount() == 1) {
+                throw new ConcurrentUpdateException();
+            }
+        } finally {
+            completed.release();
         }
     }
 
-    public static int handledCount() {
+    public int handledCount() {
         return handledCount.get();
     }
 
-    public static int eventCount() {
+    public int eventCount() {
         return eventCount.get();
     }
 
-    public static int interruptCount() {
+    public int interruptCount() {
         return interruptCount.get();
     }
 
-    public static void handledCountReset() {
-        handledCount.set(0);
+    public void releaseProcessing() {
+        release.countDown();
     }
 
-    public static void eventCountReset() {
-        eventCount.set(0);
+    public boolean awaitCompleted(int callbacks) throws InterruptedException {
+        return completed.tryAcquire(callbacks, 5, TimeUnit.SECONDS);
     }
 
-    public static void interruptCountReset() {
-        interruptCount.set(0);
+    public boolean awaitStarted() throws InterruptedException {
+        return started.await(5, TimeUnit.SECONDS);
     }
 
 }
