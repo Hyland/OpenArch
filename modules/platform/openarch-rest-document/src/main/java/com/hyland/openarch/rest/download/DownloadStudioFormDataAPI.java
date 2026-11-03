@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.download;
 
 import static com.hyland.openarch.rest.document.DocumentManager.DEFAULT_REPOSITORY_ID;
-import static com.hyland.openarch.rest.download.DownloadManager.getXPathAndFilename;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_OCTET_STREAM;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_OCTET_STREAM_V1;
@@ -76,7 +75,7 @@ public class DownloadStudioFormDataAPI {
             @RequestParam(name = "inline", required = false) @Parameter(description = "Inline content disposition enablement.") Boolean inline,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId)
             throws IOException {
-        DownloadManager.Result xPathAndFilename = getXPathAndFilename(propertyXPathAndFilename, repoId);
+        DownloadManager.Result xPathAndFilename = downloadManager.resolveXPathAndFilename(propertyXPathAndFilename, repoId);
         return downloadManager.generatePresignedUrl(repoId, docId, xPathAndFilename.xpath(), xPathAndFilename.filename(),
             expirationSeconds, Boolean.TRUE.equals(inline));
     }

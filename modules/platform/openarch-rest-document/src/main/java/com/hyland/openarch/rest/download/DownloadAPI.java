@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.download;
 
 import static com.hyland.openarch.rest.document.DocumentManager.DEFAULT_REPOSITORY_ID;
-import static com.hyland.openarch.rest.download.DownloadManager.getXPathAndFilename;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_OCTET_STREAM;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_OCTET_STREAM_V1;
@@ -121,7 +120,7 @@ public class DownloadAPI {
 
     private ResponseEntity<StreamingResponseBody> getStreamingResponseBodyResponseEntity(String docId,
             String propertyXPathAndFilename, Boolean inline, String repoId) throws IOException {
-        DownloadManager.Result xPathAndFilename = getXPathAndFilename(propertyXPathAndFilename, repoId);
+        DownloadManager.Result xPathAndFilename = downloadManager.resolveXPathAndFilename(propertyXPathAndFilename, repoId);
         try {
             return downloadManager.download(repoId, docId, xPathAndFilename.xpath(), xPathAndFilename.filename(),
                 Boolean.TRUE.equals(inline));

@@ -19,6 +19,8 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,6 +28,9 @@ import java.io.OutputStream;
 import java.io.Serializable;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
@@ -34,6 +39,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.apache.commons.codec.DecoderException;
 import org.apache.commons.codec.binary.Base64;
@@ -43,6 +51,7 @@ import com.hyland.openarch.common.utils.RFC2231;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -76,6 +85,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.PreDestroy;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
@@ -100,9 +113,48 @@ public class DownloadManager {
 
     private final String requestMethod;
 
+    private final HttpServletRequest request;
+
     private HttpHeaders headers;
 
+    private final Function<String, CoreSession> sessions;
+
+    private final Supplier<BlobService> blobs;
+
+    private final Supplier<EventService> events;
+
+    private final Supplier<TypeService> types;
+
+    private final Path temporaryDirectory;
+
+    private final Set<Path> ownedTemporaryDownloads = ConcurrentHashMap.newKeySet();
+
     public DownloadManager(HttpServletRequest request) {
+        this(request, CoreInstance::getCoreSession, () -> Framework.getService(BlobService.class),
+                () -> Framework.getService(EventService.class), () -> Framework.getService(TypeService.class), null);
+    }
+
+    @Autowired
+    public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
+            ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types,
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+        this(request, repository -> {
+            var access = sessions.getIfAvailable();
+            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+        }, () -> blobs.getIfAvailable(() -> Framework.getService(BlobService.class)),
+                () -> events.getIfAvailable(() -> Framework.getService(EventService.class)),
+                () -> types.getIfAvailable(() -> Framework.getService(TypeService.class)), temporaryDirectory);
+    }
+
+    private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,
+            Supplier<BlobService> blobs, Supplier<EventService> events, Supplier<TypeService> types,
+            Path temporaryDirectory) {
+        this.sessions = sessions;
+        this.blobs = blobs;
+        this.events = events;
+        this.types = types;
+        this.temporaryDirectory = temporaryDirectory;
+        this.request = request;
         this.requestMethod = request.getMethod();
         this.headers = new HttpHeaders();
         if (request.getHeaderNames() != null)
@@ -122,7 +174,7 @@ public class DownloadManager {
     public ResponseEntity<StreamingResponseBody> download(String repoId, String docId, String xpath, String filename,
             boolean inline) throws IOException {
         try {
-            CoreSession session = CoreInstance.getCoreSession(repoId);
+            CoreSession session = sessions.apply(repoId);
             DocumentRef docRef = new IdRef(docId);
             if (!session.exists(docRef)) {
                 throw new DocumentNotFoundException("No document found");
@@ -280,11 +332,28 @@ public class DownloadManager {
             if (!isHead()) {
                 // Only try to get the blob URL when the request is a GET method
                 if (isGet()) {
-                    URI uri = Framework.getService(BlobService.class)
-                                       .getURI(blob, BlobService.UsageHint.DOWNLOAD, -1, null);
+                    URI uri = blobs.get().getURI(blob, BlobService.UsageHint.DOWNLOAD, -1, null);
                     if (uri != null) {
                         // check Blob Manager external download link (servlet request is not used)
                         try (InputStream is = uri.toURL().openStream()) {
+                            if (temporaryDirectory != null) {
+                                Files.createDirectories(temporaryDirectory);
+                                Path temporary = Files.createTempFile(temporaryDirectory, "download-", ".tmp");
+                                ownedTemporaryDownloads.add(temporary);
+                                try {
+                                    Files.copy(is, temporary, StandardCopyOption.REPLACE_EXISTING);
+                                    return ResponseEntity.status(responseStatus).headers(responseHeaders)
+                                            .body(new BlobStreamingOutput(new FileBlob(temporary.toFile(), contentType,
+                                                    blob.getEncoding()), byteRange, temporary));
+                                } catch (IOException | RuntimeException | Error failure) {
+                                    try {
+                                        deleteTemporaryDownload(temporary);
+                                    } catch (IOException cleanup) {
+                                        failure.addSuppressed(cleanup);
+                                    }
+                                    throw failure;
+                                }
+                            }
                             // execute the final download from url
                             return ResponseEntity.status(responseStatus)
                                                  .headers(responseHeaders)
@@ -323,7 +392,7 @@ public class DownloadManager {
 
     public ResponseEntity<String> generatePresignedUrl(String repoId, String docId, String xpath, String filename,
             Long expirationSeconds, boolean inline) throws IOException {
-        CoreSession session = CoreInstance.getCoreSession(repoId);
+        CoreSession session = sessions.apply(repoId);
         DocumentRef docRef = new IdRef(docId);
         if (!session.exists(docRef)) {
             throw new DocumentNotFoundException("No document found");
@@ -344,8 +413,7 @@ public class DownloadManager {
             log.info("Inline pre-signed URL refused for content type '{}' on document with id '{}',"
                     + " property='{}': issued as an attachment", blob.getMimeType(), docId, xpath);
         }
-        URI uri = Framework.getService(BlobService.class)
-                           .getURI(blob, BlobService.UsageHint.DOWNLOAD, expirationSeconds, renderInline, null);
+        URI uri = blobs.get().getURI(blob, BlobService.UsageHint.DOWNLOAD, expirationSeconds, renderInline, null);
         if (uri == null) {
             throw new RepositoryException("Pre-signed URL not available for this blob provider",
                     HttpStatus.NOT_IMPLEMENTED.value());
@@ -442,7 +510,7 @@ public class DownloadManager {
             // don't log HEAD requests
             return;
         }
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = events.get();
         if (eventService == null) {
             return;
         }
@@ -478,7 +546,7 @@ public class DownloadManager {
     protected void fireDownloadUsageEvent(Blob blob, boolean isPresignedUrl) {
         DownloadEvent downloadEvent = new DownloadEvent(blob.getLength(), blob.getMimeType(),
                 isPresignedUrl);
-        downloadEvent.fire();
+        downloadEvent.fire(events.get());
     }
 
     public class BlobStreamingOutput implements StreamingResponseBody {
@@ -487,13 +555,24 @@ public class DownloadManager {
 
         private final ByteRange byteRange;
 
+        private final Path ownedTemporaryFile;
+
         public BlobStreamingOutput(Blob blob, ByteRange byteRange) {
+            this(blob, byteRange, null);
+        }
+
+        private BlobStreamingOutput(Blob blob, ByteRange byteRange, Path ownedTemporaryFile) {
             this.blob = blob;
             this.byteRange = byteRange;
+            this.ownedTemporaryFile = ownedTemporaryFile;
         }
 
         @Override
         public void writeTo(OutputStream out) {
+            if (ownedTemporaryFile != null && !ownedTemporaryDownloads.remove(ownedTemporaryFile)) {
+                throw new UncheckedIOException(new IOException("Download completed before streaming started"));
+            }
+            Throwable failure = null;
             try (InputStream in = blob.getStream()) {
                 // Spring MVC will flush and close the stream
                 // The servlet container will automatically close the stream
@@ -507,7 +586,22 @@ public class DownloadManager {
                     substream.transferTo(out);
                 }
             } catch (IOException e) {
+                failure = e;
                 throw new UncheckedIOException(e);
+            } catch (RuntimeException | Error e) {
+                failure = e;
+                throw e;
+            } finally {
+                if (ownedTemporaryFile != null) {
+                    try {
+                        deleteTemporaryDownload(ownedTemporaryFile);
+                    } catch (IOException cleanup) {
+                        if (failure == null) {
+                            throw new UncheckedIOException(cleanup);
+                        }
+                        failure.addSuppressed(cleanup);
+                    }
+                }
             }
         }
 
@@ -525,11 +619,19 @@ public class DownloadManager {
     }
 
     public static Result getXPathAndFilename(String propertyXPathAndFilename, String repoId) {
+        return getXPathAndFilenameForSchema(propertyXPathAndFilename,
+                Framework.getService(TypeService.class).getSchemaManager(repoId));
+    }
+
+    public Result resolveXPathAndFilename(String propertyXPathAndFilename, String repoId) {
+        return getXPathAndFilenameForSchema(propertyXPathAndFilename, types.get().getSchemaManager(repoId));
+    }
+
+    private static Result getXPathAndFilenameForSchema(String propertyXPathAndFilename, SchemaManager schemaManager) {
         propertyXPathAndFilename = propertyXPathAndFilename.charAt(0) == '/' ? propertyXPathAndFilename.substring(1)
                 : propertyXPathAndFilename;
         String xpath = propertyXPathAndFilename;
         String filename = null;
-        SchemaManager schemaManager = Framework.getService(TypeService.class).getSchemaManager(repoId);
         if (schemaManager.getField(propertyXPathAndFilename) == null) {
             int lastSlash = propertyXPathAndFilename.lastIndexOf("/");
             if (lastSlash > -1) {
@@ -538,6 +640,75 @@ public class DownloadManager {
             }
         }
         return new Result(xpath, filename);
+    }
+
+    private void deleteTemporaryDownload(Path file) throws IOException {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException failure) {
+            ownedTemporaryDownloads.add(file);
+            throw failure;
+        }
+        ownedTemporaryDownloads.remove(file);
+    }
+
+    @PreDestroy
+    public void closeTemporaryDownloads() throws IOException {
+        if (ownedTemporaryDownloads.isEmpty()) {
+            return;
+        }
+        if (request.isAsyncStarted()) {
+            try {
+                request.getAsyncContext().addListener(new AsyncListener() {
+                    @Override
+                    public void onComplete(AsyncEvent event) throws IOException {
+                        deleteUnclaimedDownloads();
+                    }
+
+                    @Override
+                    public void onTimeout(AsyncEvent event) throws IOException {
+                        deleteUnclaimedDownloads();
+                    }
+
+                    @Override
+                    public void onError(AsyncEvent event) throws IOException {
+                        deleteUnclaimedDownloads();
+                    }
+
+                    @Override
+                    public void onStartAsync(AsyncEvent event) {
+                        event.getAsyncContext().addListener(this);
+                    }
+                });
+                return;
+            } catch (IllegalStateException completed) {
+                // Completion raced request-scope destruction; no streaming work can claim these files now.
+                deleteUnclaimedDownloads();
+                return;
+            }
+        }
+        deleteUnclaimedDownloads();
+    }
+
+    private void deleteUnclaimedDownloads() throws IOException {
+        IOException failure = null;
+        for (Path file : Set.copyOf(ownedTemporaryDownloads)) {
+            if (!ownedTemporaryDownloads.remove(file)) {
+                continue;
+            }
+            try {
+                deleteTemporaryDownload(file);
+            } catch (IOException cleanup) {
+                if (failure == null) {
+                    failure = cleanup;
+                } else {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
 }
