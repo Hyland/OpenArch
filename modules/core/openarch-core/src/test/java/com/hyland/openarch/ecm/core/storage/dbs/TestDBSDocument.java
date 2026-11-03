@@ -25,6 +25,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_IS_FOLDERISH;
@@ -38,6 +39,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_IS_VERSI
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_FOLDERISH;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
+import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 
 import java.time.Instant;
 import java.util.Set;
@@ -54,6 +56,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.IdRef;
+import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.model.WriteResult;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
@@ -212,6 +218,26 @@ public class TestDBSDocument {
 
         assertSame(WriteResult.EMPTY, result);
         verifyNoInteractions(dbsSession);
+    }
+
+    @Test
+    void autoCheckoutUsesTheReceivingSessionFactory() {
+        var factory = mock(CoreSessionService.class);
+        var facade = mock(CoreSession.class);
+        var principal = new SystemPrincipal();
+        when(dbsSession.getServices().coreSessions()).thenReturn(() -> factory);
+        when(factory.createCoreSession("test", principal)).thenReturn(facade);
+        DocumentType type = schemaManager.getDocumentType(SYS_FILE);
+        DBSDocumentState state = getFolderDBSDocumentState(type);
+        state.put(SYS_ID, "auto-checkout");
+        state.put(SYSVER_IS_CHECKED_IN, true);
+        var document = new DBSDocument(state, type, dbsSession, false);
+        when(securityPolicyService.hasPermission(document, principal, WRITE)).thenReturn(true);
+
+        document.setValue(SYS_TITLE, "changed", principal);
+
+        verify(factory).createCoreSession("test", principal);
+        verify(facade).checkOut(new IdRef(document.getId()));
     }
 
     @Test

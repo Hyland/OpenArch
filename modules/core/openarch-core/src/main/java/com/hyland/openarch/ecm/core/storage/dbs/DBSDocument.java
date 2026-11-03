@@ -303,7 +303,8 @@ public class DBSDocument implements InternalDocument {
     }
 
     private CoreSession getSession(RepositoryPrincipal principal) {
-        return new SessionImpl(getRepositoryName(), principal);
+        return services == null ? new SessionImpl(getRepositoryName(), principal)
+                : services.coreSessions().get().createCoreSession(getRepositoryName(), principal);
     }
 
     @Override
