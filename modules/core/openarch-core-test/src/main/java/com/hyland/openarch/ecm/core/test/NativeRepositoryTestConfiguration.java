@@ -153,6 +153,8 @@ public class NativeRepositoryTestConfiguration {
             descriptor.name = "test";
             descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
                     Boolean.class, false);
+            descriptor.fulltextStoredInBlob = environment.getProperty("native.test.repository.fulltext.stored-in-blob",
+                    Boolean.class, false);
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
                     environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
         };

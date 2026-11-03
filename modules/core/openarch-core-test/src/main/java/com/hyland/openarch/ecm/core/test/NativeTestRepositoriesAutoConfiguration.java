@@ -47,6 +47,8 @@ public class NativeTestRepositoriesAutoConfiguration {
                 descriptor.name = "test";
                 descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
                         Boolean.class, false);
+                descriptor.fulltextStoredInBlob = environment.getProperty(
+                        "native.test.repository.fulltext.stored-in-blob", Boolean.class, false);
                 return new MemRepository(descriptor, services.getObject());
             };
             return new Repository("test", "Native memory test repository", true, false, factory, new PoolConfiguration());
