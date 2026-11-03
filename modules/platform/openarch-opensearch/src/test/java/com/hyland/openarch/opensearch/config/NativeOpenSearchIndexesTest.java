@@ -53,6 +53,7 @@ class NativeOpenSearchIndexesTest {
                             "opensearch.indexNumberOfShards=2", "opensearch.vocabularies.indexNumberOfShards=3",
                             "opensearch.configuration.indexNumberOfShards=4", "opensearch.embeddings.indexNumberOfShards=5",
                             "opensearch.indexNumberOfReplicas=1", "native.fieldLimit=1700",
+                            "opensearch.vocabularies.writeAlias=vocabularies-write",
                             "opensearch.manageAlias.enabled=true").run(context -> {
                                 assertThat(context).hasNotFailed();
                                 assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
@@ -69,8 +70,9 @@ class NativeOpenSearchIndexesTest {
                                 assertThat(mapper.readTree(documents.getSettings()).get("number_of_replicas").asInt())
                                         .isEqualTo(1);
                                 assertThat(documents.getDynamicSettings()).contains("1700").doesNotContain("${");
-                                assertThat(context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class)
-                                        .getNumberOfShards()).isEqualTo(3);
+                                var vocabularies = context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class);
+                                assertThat(vocabularies.getNumberOfShards()).isEqualTo(3);
+                                assertThat(vocabularies.writeIndexOrAlias()).isEqualTo("vocabularies-write");
                                 assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
                                         .getNumberOfShards()).isEqualTo(4);
                                 var embeddings = context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class);
