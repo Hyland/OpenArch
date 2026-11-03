@@ -19,166 +19,117 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
+import static org.mockito.Mockito.when;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.async.tasks.TaskService;
-
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
+
 import com.hyland.openarch.ecm.core.schema.types.Type;
+import com.hyland.openarch.opensearch.api.OpenSearchIterableQueryResultImpl;
 import com.hyland.openarch.opensearch.api.OpenSearchScrollResult;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
-import com.hyland.openarch.opensearch.api.OpenSearchIterableQueryResultImpl;
+import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.opensearch.test.RepositoryOpenSearchFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import org.opensearch.client.opensearch.core.SearchResponse;
+import org.opensearch.client.opensearch.core.search.Hit;
+import org.opensearch.client.opensearch.core.search.TotalHitsRelation;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-@Deploy("com.hyland.openarch.opensearch.core:schemas-test-contrib.xml")
-public class TestOpenSearchIterableQueryResultImpl {
+class TestOpenSearchIterableQueryResultImpl {
 
-    @Inject
-    protected CoreSession session;
+    private static final int PAGE_SIZE = 20;
 
-    @Inject
-    protected OpenSearchService oss;
-
-    @Inject
-    protected TaskService asyncTasksService;
-
-    @BeforeEach
-    public void setupIndex() throws Exception {
-        oss.initIndexes(true);
-    }
+    private static final int TOTAL_HITS = 100;
 
     @Test
-    public void testIterableScroll() throws Exception {
+    void iteratesAllResultsAcrossScrollPagesAndClosesScroll() {
+        OpenSearchService service = mock(OpenSearchService.class);
+        OpenSearchQueryBuilder query = queryWithSelectedFields();
+        OpenSearchScrollResult firstPage = page(query, 0);
+        when(service.scroll(any())).thenReturn(page(query, 20), page(query, 40), page(query, 60), page(query, 80));
 
-        buildAndIndexTree(100);
-
-        String nxql = "select sys_id, sys_path FROM SysContent";
-        // Request the first batch
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql(nxql).limit(20).onlyOpenSearchResponse();
-        OpenSearchScrollResult res = oss.scroll(queryBuilder, 10000);
-
-        // Init wrapper
-        OpenSearchService spiedEss = spy(oss);
-        OpenSearchIterableQueryResultImpl iterable = new OpenSearchIterableQueryResultImpl(spiedEss, res);
-        assertEquals(100, iterable.size());
+        OpenSearchIterableQueryResultImpl iterable = new OpenSearchIterableQueryResultImpl(service, firstPage);
+        assertEquals(TOTAL_HITS, iterable.size());
         assertEquals(0, iterable.pos());
         assertTrue(iterable.mustBeClosed());
         assertTrue(iterable.hasNext());
 
-        List<Map<String, Object>> rows = new ArrayList<>(100);
-        while (iterable.hasNext()) {
-            rows.add(iterable.next());
-        }
-        assertEquals(100, rows.size());
-        // Each 20 items, a request is made to ES, check that
-        // So a request is made at 20, 40, 60, 80
-        verify(spiedEss, times(4)).scroll(any());
-        assertEquals(1, oss.getClient().getOpenScrollContexts());
+        List<Map<String, Object>> rows = new ArrayList<>(TOTAL_HITS);
+        iterable.forEachRemaining(rows::add);
+
+        assertEquals(TOTAL_HITS, rows.size());
+        assertEquals("folder0", rows.getFirst().get("sys_id"));
+        assertEquals("/folder99", rows.getLast().get("sys_path"));
+        verify(service, times(4)).scroll(any());
 
         iterable.close();
-        verify(spiedEss, times(1)).clearScroll(any());
-        assertEquals(0, oss.getClient().getOpenScrollContexts());
-
+        iterable.close();
+        verify(service, times(1)).clearScroll(any());
+        assertEquals(-1, iterable.pos());
+        assertThrows(IllegalStateException.class, iterable::hasNext);
     }
 
     @Test
-    public void testIterableSkipTo() throws Exception {
+    void skipToAdvancesAcrossPagesAndRemainingRowsCanBeRead() {
+        OpenSearchService service = mock(OpenSearchService.class);
+        OpenSearchQueryBuilder query = queryWithSelectedFields();
+        when(service.scroll(any())).thenReturn(page(query, 20), page(query, 40), page(query, 60), page(query, 80));
 
-        buildAndIndexTree(100);
-
-        String nxql = "select sys_id, sys_path FROM SysContent";
-        // Request the first batch
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql(nxql).limit(20).onlyOpenSearchResponse();
-        OpenSearchScrollResult res = oss.scroll(queryBuilder, 10000);
-
-        // Init wrapper
-        OpenSearchService spiedEss = spy(oss);
-        OpenSearchIterableQueryResultImpl iterable = new OpenSearchIterableQueryResultImpl(spiedEss, res);
+        OpenSearchIterableQueryResultImpl iterable = new OpenSearchIterableQueryResultImpl(service, page(query, 0));
         iterable.skipTo(70);
-        // Each 20 items, a request is made to ES, check that
-        // So a request is made at 20, 40, 60
-        verify(spiedEss, times(3)).scroll(any());
+        verify(service, times(3)).scroll(any());
 
-        List<Map<String, Object>> rows = new ArrayList<>(30);
-        while (iterable.hasNext()) {
-            rows.add(iterable.next());
-        }
-        assertEquals(30, rows.size());
+        List<Map<String, Object>> remaining = new ArrayList<>();
+        iterable.forEachRemaining(remaining::add);
 
-        // A request is made at 80
-        verify(spiedEss, times(4)).scroll(any());
-
+        assertEquals(30, remaining.size());
+        assertEquals("folder70", remaining.getFirst().get("sys_id"));
+        assertEquals("folder99", remaining.getLast().get("sys_id"));
+        verify(service, times(4)).scroll(any());
         iterable.close();
-        verify(spiedEss, times(1)).clearScroll(any());
-
+        verify(service, times(1)).clearScroll(any());
     }
 
     @Test
-    public void testConstructor() {
-        Map<String, Type> map = new HashMap<>();
-        String nxql = "select sys_id, sys_path FROM SysContent";
-        OpenSearchQueryBuilder queryBuilder = new OpenSearchQueryBuilder(session).hxql(nxql).limit(20).onlyOpenSearchResponse();
-        OpenSearchScrollResult res = oss.scroll(queryBuilder, 10000);
-        res.getQueryBuilder().setSelectFieldsAndTypes(map);
-        assertThrows(IllegalArgumentException.class, () -> new OpenSearchIterableQueryResultImpl(oss, res));
+    void rejectsScrollResultWithoutSelectedFields() {
+        OpenSearchQueryBuilder query = mock(OpenSearchQueryBuilder.class);
+        when(query.getSelectFieldsAndTypes()).thenReturn(Map.of());
+        OpenSearchScrollResult result = new OpenSearchScrollResult(response(0, 0), query, "scroll-id", 10_000);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new OpenSearchIterableQueryResultImpl(mock(OpenSearchService.class), result));
     }
 
-    protected void buildAndIndexTree(int docCount) throws Exception {
-        startTransaction();
-        buildTree(docCount);
-        TransactionHelper.commitOrRollbackTransaction();
-        waitForCompletion();
-        startTransaction();
+    private static OpenSearchQueryBuilder queryWithSelectedFields() {
+        OpenSearchQueryBuilder query = mock(OpenSearchQueryBuilder.class);
+        Map<String, Type> fields = new HashMap<>();
+        fields.put("sys_id", mock(Type.class));
+        fields.put("sys_path", mock(Type.class));
+        when(query.getSelectFieldsAndTypes()).thenReturn(fields);
+        return query;
     }
 
-    protected void buildTree(int docCount) {
-        String root = "/";
-        for (int i = 0; i < docCount; i++) {
-            String name = "folder" + i;
-            DocumentModel doc = session.createDocumentModel(root, name, SYS_FOLDER);
-            doc.setPropertyValue(SYS_TITLE, "Folder" + i);
-            doc.create();
+    private static OpenSearchScrollResult page(OpenSearchQueryBuilder query, int start) {
+        return new OpenSearchScrollResult(response(start, Math.min(start + PAGE_SIZE, TOTAL_HITS)), query, "scroll-id",
+                10_000);
+    }
+
+    private static SearchResponse<DocumentDTO> response(int start, int end) {
+        List<Hit<DocumentDTO>> hits = new ArrayList<>(end - start);
+        for (int i = start; i < end; i++) {
+            String id = "folder" + i;
+            hits.add(Hit.of(hit -> hit.id(id).score(1.0).source(new DocumentDTO(Map.of("sys_id", id,
+                    "sys_path", "/" + id)))));
         }
-        session.save();
+        return SearchResponse.searchResponseOf(search -> search.took(1).timedOut(false)
+                .shards(shards -> shards.total(1).successful(1).failed(0))
+                .hits(result -> result.total(total -> total.value(TOTAL_HITS).relation(TotalHitsRelation.Eq))
+                        .hits(hits)));
     }
-
-    protected void startTransaction() {
-        if (!TransactionHelper.isTransactionActive()) {
-            TransactionHelper.startTransaction();
-        }
-    }
-
-    /**
-     * Wait for async worker completion then wait for indexing completion
-     */
-    public void waitForCompletion() throws Exception {
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(20));
-        oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
-        oss.refresh();
-    }
-
 }
