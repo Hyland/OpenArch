@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
@@ -25,24 +24,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
-@Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-security-policy-service.xml")
+@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class SecurityLevelSecurityPolicyTest {
 
     private static final String REPO_ID = "test";
@@ -55,21 +44,13 @@ public class SecurityLevelSecurityPolicyTest {
 
     private static final String POLICY_NAME = "policy";
 
-    @Mock
-    private SecurityService securityService;
-
-    @Mock
-    private SecurityPolicyService securityPolicyService;
+    @Autowired
+    private SecurityPolicyServices services;
 
     private final List<ValidationViolation> violations = new ArrayList<>();
 
-    @BeforeEach
-    public void setUp() {
-        when(securityService.getSecurityPolicyService(REPO_ID)).thenReturn(securityPolicyService);
-    }
-
     private void build(Set<String> contentTypes, Set<String> permissions, String mixin, String userAttribute) {
-        new SecurityPolicyServiceImpl(securityService, REPO_ID, Map.of(POLICY_NAME,
+        new SecurityPolicyServiceImpl(services, REPO_ID, Map.of(POLICY_NAME,
                 new SecurityLevelSecurityPolicyConfig(PROJECT_ID, contentTypes, permissions, mixin, userAttribute)), violations);
     }
 

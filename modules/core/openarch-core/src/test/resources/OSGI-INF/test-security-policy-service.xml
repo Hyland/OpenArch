@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.security.tests">
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-security-policy-service-schemas.json" />
-  </extension>
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <model src="model/test-security-policy-service-types.json" />
-  </extension>
-</component>

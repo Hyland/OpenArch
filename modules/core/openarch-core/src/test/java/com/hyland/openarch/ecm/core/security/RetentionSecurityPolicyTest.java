@@ -17,17 +17,12 @@ package com.hyland.openarch.ecm.core.security;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.RetentionSecurityPolicyConfig;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,21 +42,15 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.RECORD
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
+@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class RetentionSecurityPolicyTest {
 
     private static final String REPO_ID = "test";
 
     private static final String POLICY_NAME = "test";
 
-    @Mock
-    private SecurityService securityService;
-
-    @Mock
-    private SecurityPolicyService securityPolicyService;
+    @Autowired
+    private SecurityPolicyServices services;
 
     private RetentionSecurityPolicy retentionSecurityPolicy;
 
@@ -69,12 +58,12 @@ public class RetentionSecurityPolicyTest {
 
     @BeforeEach
     public void setUp() {
-        when(securityService.getSecurityPolicyService(REPO_ID)).thenReturn(securityPolicyService);
-        retentionSecurityPolicy = new RetentionSecurityPolicy(REPO_ID, new RetentionSecurityPolicyConfig());
+        retentionSecurityPolicy = new RetentionSecurityPolicyConfig().newSecurityPolicy(REPO_ID, "retention",
+                new ArrayList<>(), services);
     }
 
     private void build() {
-        new SecurityPolicyServiceImpl(securityService, REPO_ID,
+        new SecurityPolicyServiceImpl(services, REPO_ID,
                 Map.of(POLICY_NAME, new RetentionSecurityPolicyConfig()), violations);
     }
 

@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.security;
 
 import static java.util.stream.Collectors.toSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 
 import java.util.ArrayList;
@@ -28,22 +27,13 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ RuntimeFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core")
-@Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-security-policy-service.xml")
+@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class SecurityPolicyServiceImplTest {
 
     private static final String REPO_ID = "test";
@@ -90,8 +80,8 @@ public class SecurityPolicyServiceImplTest {
 
     private static final String POLICY_NAME_5 = "policy5";
 
-    @Mock
-    private SecurityService securityService;
+    @Autowired
+    private SecurityPolicyServices services;
 
     private SecurityPolicyService securityPolicyService;
 
@@ -99,22 +89,21 @@ public class SecurityPolicyServiceImplTest {
 
     @BeforeEach
     public void setUp() {
-        mocksUsingSecurityPolicyService(new SecurityPolicyServiceImpl(securityService, REPO_ID));
+        useSecurityPolicyService(new SecurityPolicyServiceImpl(services, REPO_ID));
     }
 
-    private void mocksUsingSecurityPolicyService(SecurityPolicyService securityPolicyService) {
+    private void useSecurityPolicyService(SecurityPolicyService securityPolicyService) {
         this.securityPolicyService = securityPolicyService;
-        when(securityService.getSecurityPolicyService(REPO_ID)).thenReturn(securityPolicyService);
     }
 
     private void init(Map<String, SecurityPolicyConfig> config) {
-        SecurityPolicyService service = new SecurityPolicyServiceImpl(securityService, REPO_ID, config, violations);
+        SecurityPolicyService service = new SecurityPolicyServiceImpl(services, REPO_ID, config, violations);
         assertEquals(0, violations.size());
-        mocksUsingSecurityPolicyService(service);
+        useSecurityPolicyService(service);
     }
 
     private void build(Map<String, SecurityPolicyConfig> config) {
-        new SecurityPolicyServiceImpl(securityService, REPO_ID, config, violations);
+        new SecurityPolicyServiceImpl(services, REPO_ID, config, violations);
     }
 
     private SecurityPolicyService applyUpdate(Map<String, SecurityPolicyConfig> config, String projectId) {

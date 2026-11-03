@@ -28,25 +28,22 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.ecm.core.security.NativeSecurityPolicyTestConfiguration;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/SecurityService.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/permissions-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/CoreExtensions.xml")
+@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class TestUserAttributeExpressionSecurityPolicy {
+
+    @Autowired
+    private SecurityPolicyServices services;
 
     @Test
     public void testBasicBehavior() {
@@ -55,7 +52,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
         var config = new UserAttributeExpressionSecurityPolicyConfig();
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
         assertEquals(List.of(), violations);
 
         String permission = null;
@@ -105,7 +102,7 @@ public class TestUserAttributeExpressionSecurityPolicy {
 
         var config = new UserAttributeExpressionSecurityPolicyConfig();
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
         assertEquals(List.of(), violations);
 
         String permission = null;

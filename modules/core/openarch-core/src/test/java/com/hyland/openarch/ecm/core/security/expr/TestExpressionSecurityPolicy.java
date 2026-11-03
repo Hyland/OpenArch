@@ -31,26 +31,22 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.ecm.core.security.NativeSecurityPolicyTestConfiguration;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.schema")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/SecurityService.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/permissions-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core:OSGI-INF/CoreExtensions.xml")
-@Deploy("com.hyland.openarch.ecm.core.tests:OSGI-INF/test-expression-security-policy.xml")
+@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class TestExpressionSecurityPolicy {
+
+    @Autowired
+    private SecurityPolicyServices services;
 
     private static final String MIXIN = "Clearance";
 
@@ -66,7 +62,7 @@ public class TestExpressionSecurityPolicy {
         String expression = "user.id == \"alice\" || content.clearance_level < 10";
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), MIXIN, expression);
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
         assertEquals(List.of(), violations);
 
         String permission = null;
@@ -106,7 +102,7 @@ public class TestExpressionSecurityPolicy {
     public void testNullExpressionAddsViolation() {
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), MIXIN, null);
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertNotNull(policy);
         assertEquals(1, violations.size());
@@ -118,7 +114,7 @@ public class TestExpressionSecurityPolicy {
     public void testBlankExpressionAddsViolation() {
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), MIXIN, "   ");
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertNotNull(policy);
         assertEquals(1, violations.size());
@@ -130,7 +126,7 @@ public class TestExpressionSecurityPolicy {
     public void testInvalidExpressionAddsViolation() {
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), MIXIN, "user.id ==");
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertNotNull(policy);
         assertEquals(1, violations.size());
@@ -143,7 +139,7 @@ public class TestExpressionSecurityPolicy {
         String expression = "user.id == \"alice\"";
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(), MIXIN, expression);
         List<ValidationViolation> violations = new ArrayList<>();
-        config.newSecurityPolicy("test", "myexpr", violations);
+        config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertEquals(1, violations.size());
         assertEquals(ERROR, violations.getFirst().getType());
@@ -156,7 +152,7 @@ public class TestExpressionSecurityPolicy {
         String expression = "user.id == \"alice\"";
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), null, MIXIN, expression);
         List<ValidationViolation> violations = new ArrayList<>();
-        config.newSecurityPolicy("test", "myexpr", violations);
+        config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertEquals(1, violations.size());
         assertEquals(ERROR, violations.getFirst().getType());
@@ -169,7 +165,7 @@ public class TestExpressionSecurityPolicy {
         String expression = "user.id == \"alice\"";
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), null, expression);
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertNotNull(policy);
         assertEquals(List.of(), violations);
@@ -180,7 +176,7 @@ public class TestExpressionSecurityPolicy {
         String expression = "user.id == \"alice\"";
         var config = new ExpressionSecurityPolicyConfig(null, Set.of(SYS_FILE), Set.of(READ), "   ", expression);
         List<ValidationViolation> violations = new ArrayList<>();
-        var policy = config.newSecurityPolicy("test", "myexpr", violations);
+        var policy = config.newSecurityPolicy("test", "myexpr", violations, services);
 
         assertNotNull(policy);
         assertEquals(List.of(), violations);
