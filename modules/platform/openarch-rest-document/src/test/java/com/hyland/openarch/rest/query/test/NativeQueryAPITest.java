@@ -63,6 +63,8 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
 
     protected static final String ROOT_ID = "00000000-0000-0000-0000-000000000000";
 
+    protected static final String ADMIN = ADMIN_USER;
+
     @Autowired
     protected OpenSearchService search;
 
@@ -144,5 +146,23 @@ public abstract class NativeQueryAPITest extends NativeRepositoryTest implements
 
     protected void checkResponseBody(String reference, ResultActions result) throws Exception {
         ContentTestHelper.checkJson(reference, result);
+    }
+
+    protected HttpHeaders getBaseHeaders() {
+        var headers = new HttpHeaders();
+        headers.set(HXCS_REPOSITORY, REPO_ID);
+        return headers;
+    }
+
+    protected HttpHeaders getV1Headers() {
+        var headers = getBaseHeaders();
+        headers.set(HttpHeaders.ACCEPT, Versions.APP_HXCS_JSON_V1);
+        return headers;
+    }
+
+    protected HttpHeaders getV0Headers() {
+        var headers = getBaseHeaders();
+        headers.set(HttpHeaders.ACCEPT, "application/vnd.hxcs.v0+json");
+        return headers;
     }
 }

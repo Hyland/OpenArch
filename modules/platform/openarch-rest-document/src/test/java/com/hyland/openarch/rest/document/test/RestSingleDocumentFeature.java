@@ -15,16 +15,6 @@
  */
 package com.hyland.openarch.rest.document.test;
 
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-
-import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -85,42 +75,11 @@ public class RestSingleDocumentFeature implements RunnerFeature {
     }
 
     protected static Object getBlob(String name, String content) {
-        Blob blob = Blobs.createBlob(content);
-        blob.setFilename(name);
-        return blob;
+        return RestTestDocuments.blob(name, content);
     }
 
     protected DocumentModel createDocument(CoreSession session) {
-        DocumentModel doc = session.createDocumentModel("/", "doc", "TestDocument");
-        // title
-        doc.setPropertyValue(SYS_TITLE, "title");
-        // misc
-        doc.setPropertyValue("tp_decimal", new BigDecimal("1234567890.12345678901234567890"));
-        // misc lists
-        doc.setPropertyValue("tp_stringArray", new String[] { "foo", "bar" });
-        Instant cal = Instant.parse("2013-02-28T13:24:56Z");
-        doc.setPropertyValue("tp_dateArray", new Object[] { cal });
-        doc.setPropertyValue("tp_intArray", new Long[] { 1L, 2L, 3L });
-        // misc maps
-        Map<String, Object> mapItem = Map.of("stringItem", "test1", "dateItem", cal, "intItem", 3L);
-        doc.setPropertyValue("tp_complex", mapItem);
-        Map<String, Object> complexChain = Map.of("chainStringItem", "test chain", "complexItem", mapItem);
-        doc.setPropertyValue("tp_complexChain", complexChain);
-        Map<String, Object> lmapItem = Map.of("stringItem", "test2", "dateItem", cal, "intItem", 5L);
-        doc.setPropertyValue("tp_complexList", List.of(mapItem, lmapItem));
-        // lists of lists
-        doc.setPropertyValue("tp_listOfLists",
-                List.of(Map.of("stringItem", "foo", "stringListItem", List.of("a", "b"))));
-        // blobs
-        doc.setPropertyValue(SYSFILE_BLOB, getBlob("hello", "hello world!"));
-        doc.setPropertyValue("tp_fileList", List.of(getBlob("foo", "hello multiple world1!"),
-                getBlob("bar", "hello multiple world2!")));
-        doc.setPropertyValue("tp_fileComplexList", List.of(
-                Map.of("filenameItem", "bar", "blobItem", getBlob("complex", "hello complex world!"))));
-
-        doc.create();
-        session.save();
-        return doc;
+        return RestTestDocuments.singleDocument(session);
     }
 
     protected void cleanupDocument(CoreSession session, String docId) {

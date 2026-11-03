@@ -27,18 +27,23 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.rest.query.QueryAPI;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 
-@Import({ QueryAPITestConfiguration.class })
-@SpringBootTest(classes = { QueryAPI.class })
-@Features(WildcardQueryFeature.class)
+@Import(NativeQueryDocumentModelConfiguration.class)
 @Tag("useOpenSearch")
-public class WildcardFullTextQueryAPITest extends AbstractQueryAPITest {
+public class WildcardFullTextQueryAPITest extends NativeQueryAPITest {
+
+    @BeforeEach
+    void createDocument() throws Exception {
+        var document = session.createDocumentModel("/", "doc", "TestDocument");
+        document.setPropertyValue("sys_title", "assignments-js-doc.pdf");
+        document.create();
+        session.save();
+        commitAndWaitForIndexing();
+    }
 
     // check query api rest endpoint
     @Test
