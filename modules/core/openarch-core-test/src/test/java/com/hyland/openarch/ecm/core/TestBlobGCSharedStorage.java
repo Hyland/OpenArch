@@ -21,40 +21,66 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.io.IOException;
+import java.util.Map;
+import java.nio.file.Path;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/disable-schedulers.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-blob-gc-same-storage.xml")
-public class TestBlobGCSharedStorage {
+@ContextConfiguration(classes = TestBlobGCSharedStorage.SharedStorageConfiguration.class)
+public class TestBlobGCSharedStorage extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @Import(NativeRepositoryValueModelTestConfiguration.class)
+    static class SharedStorageConfiguration {
+        @Bean
+        BlobProviderConfiguration firstProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+            return new BlobProviderConfiguration("first", () -> new LocalBlobProvider(stores, directory),
+                    Map.of("path", "shared"));
+        }
+
+        @Bean
+        BlobProviderConfiguration secondProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+            return new BlobProviderConfiguration("second", () -> new LocalBlobProvider(stores, directory),
+                    Map.of("path", "shared"));
+        }
+
+        @Bean
+        BlobDispatcherRule firstRule() {
+            return new BlobDispatcherRule("mydc_source=first", "first");
+        }
+
+        @Bean
+        BlobDispatcherRule secondRule() {
+            return new BlobDispatcherRule("mydc_source=second", "second");
+        }
+
+        @Bean
+        BlobDispatcherRule defaultRule() {
+            return new BlobDispatcherRule("default", "test");
+        }
+    }
 
     protected static final String CONTENT1 = "hello world";
 
     protected static final String CONTENT2 = "bonjour le monde";
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
 
     @Inject
     protected DocumentBlobService documentBlobService;

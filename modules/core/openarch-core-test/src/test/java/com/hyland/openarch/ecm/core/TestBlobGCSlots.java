@@ -25,51 +25,66 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.nio.file.Path;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ContextConfiguration;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.blob.AbstractBlobGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
 /**
  * Tests the blob garbage collection partitioned by key space slots.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repository-value-types.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-repo-core-types-contrib.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/disable-schedulers.xml")
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/test-blob-gc-slots.xml")
-public class TestBlobGCSlots {
+@ContextConfiguration(classes = TestBlobGCSlots.SlotConfiguration.class)
+public class TestBlobGCSlots extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @Import(NativeRepositoryValueModelTestConfiguration.class)
+    static class SlotConfiguration {
+        @Bean
+        BlobProviderConfiguration otherProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+            return new BlobProviderConfiguration("other", () -> new LocalBlobProvider(stores, directory),
+                    Map.of("path", "other"));
+        }
+
+        @Bean
+        BlobDispatcherRule otherRule() {
+            return new BlobDispatcherRule("mydc_source=other", "other");
+        }
+
+        @Bean
+        BlobDispatcherRule defaultRule() {
+            return new BlobDispatcherRule("default", "test");
+        }
+    }
 
     private static final int NUM_DOCS = 20;
 
     private int previousPrefixLength;
 
     private long previousWriteTTL;
-
-    @Inject
-    private CoreFeature coreFeature;
-
-    @Inject
-    private CoreSession session;
 
     @Inject
     private DocumentBlobService documentBlobService;
@@ -145,7 +160,7 @@ public class TestBlobGCSlots {
             }
         }
         session.save();
-        coreFeature.waitForAsyncCompletion();
+        nextTransaction();
 
         // dry run
         BinaryManagerStatus status = documentBlobService.garbageCollectBinaries(false);
