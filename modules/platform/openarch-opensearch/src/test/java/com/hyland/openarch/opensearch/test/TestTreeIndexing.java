@@ -20,39 +20,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PATH;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
+
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.SearchType;
 import org.opensearch.client.opensearch._types.query_dsl.Query;
@@ -60,22 +65,42 @@ import org.opensearch.client.opensearch._types.query_dsl.QueryBuilders;
 import org.opensearch.client.opensearch.core.SearchRequest;
 import org.opensearch.client.opensearch.core.SearchResponse;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class TestTreeIndexing {
+import org.junit.jupiter.api.AfterEach;
 
-    private static final String IDX_NAME = "nxutest";
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestTreeIndexing.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestTreeIndexing extends NativeRepositoryTest {
 
-    @Inject
+    private static final String IDX_NAME = "native-tree-index";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        @Bean
+        OpenSearchIndexConfig testIndex() throws IOException {
+            return new OpenSearchIndexConfig(IDX_NAME, "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
+
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
+
+    @Autowired
     protected TaskService asyncTasksService;
 
-    @Inject
-    CoreSession session;
-
-    @Inject
+    @Autowired
     OpenSearchService oss;
 
-    private boolean syncMode = false;
+    @Autowired
+    SecurityService security;
+
+    @Autowired
+    TrashService trashService;
+
+    private boolean syncMode;
 
     private int commandProcessed;
 
@@ -116,14 +141,14 @@ public class TestTreeIndexing {
         commandProcessed = oss.getTotalCommandProcessed();
     }
 
-    public void activateSynchronousMode() throws Exception {
+    public void activateSynchronousMode() {
         OpenSearchInlineListener.useSyncIndexing.set(true);
         syncMode = true;
     }
 
     @AfterEach
     public void disableSynchronousMode() {
-        OpenSearchInlineListener.useSyncIndexing.set(false);
+        OpenSearchInlineListener.useSyncIndexing.remove();
         syncMode = false;
     }
 
@@ -173,7 +198,7 @@ public class TestTreeIndexing {
     }
 
     protected CoreSession getRestrictedSession() {
-        return CoreInstance.getCoreSession(null, DummyLoginFeature.getTestPrincipal("toto", false));
+        return getCoreSession("toto");
     }
 
     @Test
@@ -190,11 +215,11 @@ public class TestTreeIndexing {
     public void shouldQueryParentPath() throws Exception {
         buildAndIndexTree();
 
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_parentPath LIKE '/folder0/folder1%'"));
         assertEquals(8, docs.totalSize());
 
-        docs = oss.query(new OpenSearchQueryBuilder(session).hxql(
+        docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql(
                 "SELECT * FROM SysContent WHERE sys_path LIKE '/folder0/folder1%'"));
         assertEquals(9, docs.totalSize());
     }
@@ -253,13 +278,13 @@ public class TestTreeIndexing {
 
         buildAndIndexTree();
 
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent"));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent"));
         assertEquals(10, docs.totalSize());
 
         // check for user with no rights
         startTransaction();
         CoreSession restrictedSession = getRestrictedSession();
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent"));
         assertEquals(0, docs.totalSize());
 
         // add READ rights and check that user now has access
@@ -273,7 +298,7 @@ public class TestTreeIndexing {
         // 1 sync non recurse + 1 async recursive
         nextTransactionWithWaitAssertNumberOfCommandProcessed(syncMode ? 17 : 16);
 
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent"));
         assertEquals(8, docs.totalSize());
 
         // block rights and check that blocking is taken into account
@@ -286,13 +311,13 @@ public class TestTreeIndexing {
                    .permission(SecurityConstants.EVERYTHING)
                    .isGranted(false)
                    .build());
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(SecurityConstants.EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(SecurityConstants.EVERYTHING).build());
 
         session.getDocument(ref).setACL(acl, true);
 
         nextTransactionWithWaitAssertNumberOfCommandProcessed(syncMode ? 11 : 10);
 
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent"));
         assertEquals(3, docs.totalSize());
     }
 
@@ -300,11 +325,11 @@ public class TestTreeIndexing {
     public void shouldStoreOnlyEffectiveACEs() throws Exception {
         buildAndIndexTree();
 
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent"));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent"));
         assertEquals(10, docs.totalSize());
 
         CoreSession restrictedSession = getRestrictedSession();
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent"));
         assertEquals(0, docs.totalSize());
 
         DocumentRef ref = new PathRef("/folder0");
@@ -314,7 +339,7 @@ public class TestTreeIndexing {
 
         nextTransactionWithWait();
 
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent order by sys_title"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent order by sys_title"));
         assertEquals(10, docs.totalSize());
 
         acl = new ACLImpl();
@@ -326,7 +351,7 @@ public class TestTreeIndexing {
 
         nextTransactionWithWait();
 
-        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession).hxql("select * FROM SysContent order by sys_title"));
+        docs = oss.query(new OpenSearchQueryBuilder(restrictedSession, security).hxql("select * FROM SysContent order by sys_title"));
         assertEquals(0, docs.totalSize());
     }
 
@@ -337,7 +362,7 @@ public class TestTreeIndexing {
         startTransaction();
         DocumentRef ref = new PathRef("/folder0/folder1/folder2");
         assertTrue(session.exists(ref));
-        Framework.getService(TrashService.class).trashDocument(session.getDocument(ref));
+        trashService.trashDocument(session.getDocument(ref));
 
         // 1 moved event which triggers 1 recurse command -> 8 commands
         // 8 trashed events -> 7 commands (one of trashed events is merged into the resulted command from moved event)
@@ -346,7 +371,7 @@ public class TestTreeIndexing {
         nextTransactionWithWaitAssertNumberOfCommandProcessed(syncMode ? 16 : 15);
 
         DocumentModelList docs = oss.query(
-                new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent where sys_isTrashed = FALSE"));
+                new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent where sys_isTrashed = FALSE"));
         assertEquals(2, docs.totalSize());
     }
 
@@ -360,7 +385,7 @@ public class TestTreeIndexing {
 
         nextTransactionWithWait();
 
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql("select * FROM SysContent"));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("select * FROM SysContent"));
         assertEquals(18, docs.totalSize());
     }
 
