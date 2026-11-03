@@ -17,50 +17,72 @@ package com.hyland.openarch.opensearch.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.inject.Inject;
-
-import com.hyland.openarch.async.tasks.TaskService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.context.TestPropertySource;
+
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchScrollResult;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-/**
- * Tests the scroll search API exposed by {@link OpenSearchService}.
- *
- * @since 8.3
- */
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-public class TestScrollSearch {
+@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+        TestScrollSearch.SearchConfiguration.class })
+@TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
+public class TestScrollSearch extends NativeRepositoryTest {
 
-    @Inject
-    protected CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SearchConfiguration {
+        private static final String INDEX_NAME = "native-scroll-" + UUID.randomUUID();
 
-    @Inject
-    protected OpenSearchService oss;
+        @Bean
+        OpenSearchIndexConfig testIndex() throws IOException {
+            return new OpenSearchIndexConfig(INDEX_NAME, "test", "doc", false, 1,
+                    resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
+                    resource("default-doc-mapping.json"), new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
+        }
 
-    @Inject
-    protected TaskService asyncTasksService;
+        private static String resource(String name) throws IOException {
+            return new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
+        }
+    }
+
+    @Autowired
+    OpenSearchService oss;
+
+    @Autowired
+    TaskService asyncTasksService;
+
+    @Autowired
+    SecurityService security;
 
     @BeforeEach
-    public void setupIndex() throws Exception {
+    public void setupIndex() {
         oss.initIndexes(true);
     }
 
@@ -71,15 +93,13 @@ public class TestScrollSearch {
 
         buildAndIndexTree(nbDocs);
 
-        // Initial search request, includes the first batch of results
         String query = "select * FROM SysContent order by sys_path";
-        OpenSearchScrollResult res = oss.scroll(new OpenSearchQueryBuilder(session).hxql(query).limit(pageSize), 10000);
+        OpenSearchScrollResult res = oss.scroll(new OpenSearchQueryBuilder(session, security).hxql(query).limit(pageSize), 10000);
         assertNotNull(res);
         assertNotNull(res.getQueryBuilder());
         assertEquals(10000, res.getKeepAlive());
         assertNotNull(res.getScrollId());
 
-        // Next result batches
         int totalDocCount = 0;
         List<String> docPaths = new ArrayList<>();
         DocumentModelList docs = res.getDocuments();
@@ -92,17 +112,15 @@ public class TestScrollSearch {
             docs = res.getDocuments();
         }
         assertEquals(nbDocs, totalDocCount);
-
-        // Check order
         assertEquals(session.query(query).stream().map(DocumentModel::getPathAsString).toList(), docPaths);
     }
 
     protected void buildAndIndexTree(int docCount) throws Exception {
-        startTransaction();
+        assertTrue(TransactionHelper.isTransactionActive());
         buildTree(docCount);
         TransactionHelper.commitOrRollbackTransaction();
         waitForCompletion();
-        startTransaction();
+        assertTrue(TransactionHelper.startTransaction());
     }
 
     protected void buildTree(int docCount) {
@@ -116,19 +134,9 @@ public class TestScrollSearch {
         session.save();
     }
 
-    protected void startTransaction() {
-        if (!TransactionHelper.isTransactionActive()) {
-            TransactionHelper.startTransaction();
-        }
-    }
-
-    /**
-     * Wait for async worker completion then wait for indexing completion
-     */
     public void waitForCompletion() throws Exception {
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(20L));
-        oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
+        assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(20)));
+        assertTrue(oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS));
         oss.refresh();
     }
-
 }
