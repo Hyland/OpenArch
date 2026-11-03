@@ -16,90 +16,77 @@
 package com.hyland.openarch.opensearch.test;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
-import static com.hyland.openarch.opensearch.test.DisableAutoIndexingTestListener.SKIP_INDEXING_TITLE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static com.hyland.openarch.opensearch.OpenSearchConstants.DISABLE_AUTO_INDEXING;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
-import java.time.Duration;
-import java.util.concurrent.TimeUnit;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
-import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-/**
- * A listener that runs ahead of the OpenSearch listener can disable automatic indexing by setting
- * {@code OpenSearchConstants.DISABLE_AUTO_INDEXING} on the event context: the property it sets is the one the
- * OpenSearch listener reads, on the same context, through the real event service and a real save.
- */
-@ExtendWith(FeaturesExtension.class)
-@Features(RepositoryOpenSearchFeature.class)
-@Deploy("com.hyland.openarch.opensearch.core:disable-auto-indexing-listener-contrib.xml")
-public class TestDisableAutoIndexingEventPropagation {
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.commands.IndexingCommand;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-    private static final String DOC_PATH = "/testDoc";
-
-    @Inject
-    protected CoreSession session;
-
-    @Inject
-    protected OpenSearchService oss;
-
-    @Inject
-    protected TaskService asyncTasksService;
-
-    private int commandsProcessedAtStart;
-
-    @BeforeEach
-    public void setupIndex() throws Exception {
-        oss.initIndexes(true);
-        startTransaction();
-        DocumentModel doc = session.createDocumentModel("/", "testDoc", SYS_FILE);
-        doc.setPropertyValue(SYS_TITLE, "TestMe");
-        doc.create();
-        saveCommitAndAssertCommandsProcessed(1);
-    }
+class TestDisableAutoIndexingEventPropagation {
 
     @Test
-    public void indexingIsSkippedWhenAnEarlierListenerDisablesItOnTheEventContext() throws Exception {
-        DocumentModel doc = session.getDocument(new PathRef(DOC_PATH));
-        doc.setPropertyValue(SYS_TITLE, SKIP_INDEXING_TITLE);
+    void earlierListenerCanDisableAutomaticIndexingThroughSharedEventContext() {
+        var search = mock(OpenSearchService.class);
+        var disableIndexer = new EventListenerDescriptor("disableAutoIndexing", 100, Set.of("documentCreated"),
+                event -> {
+                    if (event.getContext() instanceof DocumentEventContext docContext
+                            && "skip-indexing".equals(docContext.getSourceDocument().getPropertyValue(SYS_TITLE))) {
+                        event.getContext().setProperty(DISABLE_AUTO_INDEXING, true);
+                    }
+                });
+        try (var legacy = mockStatic(Framework.class)) {
+            new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                    NativeRepositoryTestConfiguration.class)
+                    .withPropertyValues("nuxeo.test.core=mem")
+                    .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
+                    .withBean(OpenSearchService.class, () -> search)
+                    .withBean("disableAutoIndexingListener", EventListenerDescriptor.class, () -> disableIndexer)
+                    .run(context -> {
+                        TransactionHelper.runInTransaction(() -> {
+                            var session = context.getBean(CoreSessionAccess.class).getSystemSession("test");
+                            var skipped = session.createDocumentModel("/", "skipped", "SysFile");
+                            skipped.setPropertyValue(SYS_TITLE, "skip-indexing");
+                            skipped.create();
+                            session.save();
+                        });
+                        verify(search, never()).runIndexingWorker(anyList());
 
-        saveCommitAndAssertCommandsProcessed(0);
-    }
-
-    @Test
-    public void indexingRunsWhenNoListenerDisablesIt() throws Exception {
-        DocumentModel doc = session.getDocument(new PathRef(DOC_PATH));
-        doc.setPropertyValue(SYS_TITLE, "indexed-title");
-
-        saveCommitAndAssertCommandsProcessed(1);
-    }
-
-    private void saveCommitAndAssertCommandsProcessed(int expected) throws Exception {
-        session.save();
-        TransactionHelper.commitOrRollbackTransaction();
-        asyncTasksService.awaitCompletion(Duration.ofSeconds(20));
-        oss.prepareWaitForIndexing().get(20, TimeUnit.SECONDS);
-        oss.refresh();
-        assertEquals(expected, oss.getTotalCommandProcessed() - commandsProcessedAtStart);
-        startTransaction();
-    }
-
-    private void startTransaction() {
-        if (!TransactionHelper.isTransactionActive()) {
-            TransactionHelper.startTransaction();
+                        var indexedId = new AtomicReference<String>();
+                        TransactionHelper.runInTransaction(() -> {
+                            var session = context.getBean(CoreSessionAccess.class).getSystemSession("test");
+                            var indexed = session.createDocumentModel("/", "indexed", "SysFile");
+                            indexed.setPropertyValue(SYS_TITLE, "indexed-title");
+                            indexed.create();
+                            indexedId.set(indexed.getId());
+                            session.save();
+                        });
+                        ArgumentCaptor<java.util.List<IndexingCommand>> commands = ArgumentCaptor.captor();
+                        verify(search).runIndexingWorker(commands.capture());
+                        org.assertj.core.api.Assertions.assertThat(commands.getValue()).hasSize(1);
+                        org.assertj.core.api.Assertions.assertThat(commands.getValue().getFirst().getTargetDocumentId())
+                                .isEqualTo(indexedId.get());
+                        legacy.verifyNoInteractions();
+                    });
         }
-        commandsProcessedAtStart = oss.getTotalCommandProcessed();
     }
 }
