@@ -19,34 +19,54 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.model.exception.ModelValidationException;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ObjectMapper;
 
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-repo-core-types-contrib.xml")
-@SpringBootTest(classes = { ModelValidator.class, ObjectMapperConfiguration.class })
-public class ModelValidatorTest extends RuntimeSpringBootTest {
+@SpringJUnitConfig(ModelValidatorTest.Configuration.class)
+public class ModelValidatorTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @Import({ ModelValidator.class, ObjectMapperConfiguration.class, NativeQueryDocumentModelConfiguration.class })
+    @ImportAutoConfiguration({ SchemaAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
+            ConfigurationPersistenceAutoConfiguration.class, JacksonAutoConfiguration.class })
+    static class Configuration {
+    }
+
+    @Autowired
+    ObjectMapper mapper;
+
+    @BeforeEach
+    void noRuntimeBootstrap() {
+        assertFalse(Framework.isInitialized());
+    }
 
     private static final String REPO_ID = "test";
 
     @Autowired
     ModelValidator modelValidator;
 
-    @RuntimeInject
+    @Autowired
     TypeService typeService;
 
     @Test

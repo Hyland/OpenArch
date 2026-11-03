@@ -28,30 +28,22 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryGroupImpl;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.rest.acl.PermissionsManager;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
-@Features(CoreFeature.class)
-@SpringBootTest(classes = { PermissionsManager.class })
-public class PermissionsManagerTest extends RuntimeSpringBootTest {
+@Import(PermissionsManager.class)
+public class PermissionsManagerTest extends NativeRepositoryTest {
 
     @Autowired
     PermissionsManager permissionsManager;
-
-    @RuntimeInject
-    CoreSession session;
 
     private static final RepositoryGroup ADMIN_GROUP = new RepositoryGroupImpl("administrators", "administrators");
     private static final RepositoryGroup SALES_GROUP = new RepositoryGroupImpl("sales", "sales");

@@ -25,17 +25,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.rest.acl.ACEDTO;
 import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.user.UserDTO;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({ MockitoFeature.class })
+@ExtendWith(MockitoExtension.class)
 public class ACLChangesHandlerTest {
 
     @Mock
@@ -72,7 +69,6 @@ public class ACLChangesHandlerTest {
     @Test
     public void should_return_false_when_both_acls_null() {
         when(incomingDoc.getAcl()).thenReturn(null);
-        when(currentDoc.getAcl()).thenReturn(null);
 
         assertFalse(new ACLChangesHandler(mapper).isChangeInACL(currentDoc, incomingDoc));
     }
@@ -112,10 +108,11 @@ public class ACLChangesHandlerTest {
     @Test
     public void should_return_false_when_current_acls_not_empty_and_incoming_null() {
         when(incomingDoc.getAcl()).thenReturn(null);
-        when(currentDoc.getAcl()).thenReturn(acls2);
+        DocumentDTO populated = new DocumentDTO();
+        populated.setAcl(acls2);
 
         // incoming null means that no update should be done
-        assertFalse(new ACLChangesHandler(mapper).isChangeInACL(currentDoc, incomingDoc));
+        assertFalse(new ACLChangesHandler(mapper).isChangeInACL(populated, incomingDoc));
     }
 
 }
