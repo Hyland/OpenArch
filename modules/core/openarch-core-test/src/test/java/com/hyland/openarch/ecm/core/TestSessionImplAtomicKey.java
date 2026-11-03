@@ -18,25 +18,11 @@ package com.hyland.openarch.ecm.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestSessionImplAtomicKey {
-
-    @Inject
-    protected CoreSession session;
+public class TestSessionImplAtomicKey extends NativeRepositoryTest {
 
     @Test
     public void computeKeyForAtomicCreationCombinesRepositoryParentAndName() {

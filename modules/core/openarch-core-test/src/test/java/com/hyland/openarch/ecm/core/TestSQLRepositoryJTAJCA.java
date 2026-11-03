@@ -20,51 +20,32 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import jakarta.inject.Inject;
 import jakarta.transaction.RollbackException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.ecm.core.test.tests:OSGI-INF/disable-schedulers.xml")
-public class TestSQLRepositoryJTAJCA {
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public class TestSQLRepositoryJTAJCA extends NativeRepositoryTest {
 
     private static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
-
-    @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected RepositoryService repositoryService;
-
-    @Inject
-    protected CoreSession session;
 
     protected void waitForAsyncCompletion() {
         nextTransaction();
@@ -78,7 +59,7 @@ public class TestSQLRepositoryJTAJCA {
     }
 
     protected CoreSession getCoreSession() {
-        return CoreInstance.getCoreSession(null, DummyLoginFeature.getTestPrincipal("toto", false));
+        return getCoreSession("toto");
     }
 
     /**
@@ -90,7 +71,7 @@ public class TestSQLRepositoryJTAJCA {
         session.getRootDocument(); // use the session at least once
         assertEquals(1, repositoryService.getActiveSessionsCount(repositoryName));
 
-        CoreSession session2 = CoreInstance.getCoreSession(repositoryName);
+        CoreSession session2 = sessions.getSession(repositoryName);
         assertEquals(1, repositoryService.getActiveSessionsCount(repositoryName));
         DocumentModel doc = session.createDocumentModel("/", "doc", SYS_FILE);
         doc.create();
@@ -195,7 +176,7 @@ public class TestSQLRepositoryJTAJCA {
         // let commit do an implicit save
         nextTransaction();
         // release cx
-        coreFeature.releaseCoreSession();
+        releaseCoreSession();
 
         final DocumentRef ref = new PathRef("/doc");
         TransactionHelper.startTransaction();
@@ -245,13 +226,13 @@ public class TestSQLRepositoryJTAJCA {
         CoreSession closedSession = session;
 
         waitForAsyncCompletion();
-        coreFeature.releaseCoreSession();
+        releaseCoreSession();
 
         // use a closed session. because of tx, we can reconnect it
         assertNotNull(closedSession.getRootDocument());
 
         // reopen session for rest of the code
-        session = coreFeature.createCoreSession();
+        session = createCoreSession();
     }
 
     @Test
@@ -276,7 +257,7 @@ public class TestSQLRepositoryJTAJCA {
         CoreSession closedSession = session;
 
         waitForAsyncCompletion();
-        coreFeature.releaseCoreSession();
+        releaseCoreSession();
         TransactionHelper.commitOrRollbackTransaction();
 
         // no startTransaction
@@ -298,7 +279,7 @@ public class TestSQLRepositoryJTAJCA {
         file.create();
         session.save();
 
-        session = coreFeature.reopenCoreSession();
+        session = reopenCoreSession();
 
         assertNotNull(file.getCoreSession()); // document is still attached
     }
@@ -308,20 +289,10 @@ public class TestSQLRepositoryJTAJCA {
         assertNotNull(session.getRootDocument());
 
         final CoreSession finalSession = session;
-        Thread t = new Thread(() -> {
-            try {
-                TransactionHelper.startTransaction();
-                try {
-                    assertNotNull(finalSession.getRootDocument());
-                } finally {
-                    TransactionHelper.commitOrRollbackTransaction();
-                }
-            } catch (Exception e) {
-                fail(e.toString());
-            }
-        });
-        t.start();
-        t.join();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(() -> TransactionHelper.runInTransaction(
+                    () -> assertNotNull(finalSession.getRootDocument()))).get(10, TimeUnit.SECONDS);
+        }
 
         assertNotNull(session.getRootDocument());
     }
@@ -331,36 +302,20 @@ public class TestSQLRepositoryJTAJCA {
         assertNotNull(session.getRootDocument());
 
         final CoreSession finalSession = session;
-        final Exception[] threadException = new Exception[1];
-        Thread t = new Thread(() -> {
-            try {
-                // no tx
-                finalSession.getRootDocument();
-            } catch (Exception e) {
-                threadException[0] = e;
-            }
-        });
-        t.start();
-        t.join();
-        Exception e = threadException[0];
-        assertNotNull(e);
-        assertTrue(e instanceof RepositoryException, e.getMessage());
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(() -> assertThrows(RepositoryException.class, finalSession::getRootDocument))
+                    .get(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test
     public void testCloseFromOtherTx() throws Exception {
         assertNotNull(session.getRootDocument());
 
-        Thread t = new Thread(() -> {
-            try {
-                coreFeature.releaseCoreSession();
-            } catch (Exception e) {
-                fail(e.toString());
-            }
-        });
-        t.start();
-        t.join();
-        session = coreFeature.createCoreSession();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(this::releaseCoreSession).get(10, TimeUnit.SECONDS);
+        }
+        session = createCoreSession();
     }
 
     @Test

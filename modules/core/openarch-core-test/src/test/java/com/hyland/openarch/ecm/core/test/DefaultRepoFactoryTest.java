@@ -17,23 +17,18 @@ package com.hyland.openarch.ecm.core.test;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import jakarta.inject.Inject;
-
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(init = DefaultRepositoryInit.class)
-public class DefaultRepoFactoryTest {
+public class DefaultRepoFactoryTest extends NativeRepositoryTest {
 
-    @Inject
-    CoreSession session;
+    @BeforeEach
+    void initializeDocuments() {
+        new DefaultRepositoryInit().populate(session);
+        session.save();
+        nextTransaction();
+    }
 
     @Test
     public void testname() throws Exception {

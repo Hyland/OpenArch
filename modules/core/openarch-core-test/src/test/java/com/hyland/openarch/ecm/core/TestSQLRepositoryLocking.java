@@ -25,35 +25,21 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.util.concurrent.CountDownLatch;
 
-import jakarta.inject.Inject;
-
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * Tests locking behavior under transaction. Subclass tests with no transaction.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestSQLRepositoryLocking {
+public class TestSQLRepositoryLocking extends NativeRepositoryTest {
 
     protected static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
-
-    @Inject
-    protected CoreSession session;
 
     protected void nextTransaction() {
         if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
@@ -166,7 +152,7 @@ public class TestSQLRepositoryLocking {
             public void run() {
                 TransactionHelper.startTransaction();
                 try {
-                    CoreSession session2 = CoreInstance.getCoreSession(repositoryName);
+                    CoreSession session2 = sessionService.createCoreSession(repositoryName, session.getPrincipal());
                     DocumentModel root2 = session2.getRootDocument();
                     DocumentModel doc2 = session2.getChild(root2.getRef(), "doc");
                     // let main thread continue

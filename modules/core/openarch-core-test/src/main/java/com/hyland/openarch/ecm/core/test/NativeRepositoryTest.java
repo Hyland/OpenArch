@@ -206,7 +206,18 @@ public abstract class NativeRepositoryTest {
         session.save();
         nextTransaction();
         repositoryService.resetPool();
+        return createCoreSession();
+    }
+
+    protected CoreSession createCoreSession() {
         session = sessions.getSession("test");
         return session;
+    }
+
+    protected void releaseCoreSession() {
+        if (session != null && TransactionHelper.isTransactionActive()) {
+            session.save();
+        }
+        session = null;
     }
 }

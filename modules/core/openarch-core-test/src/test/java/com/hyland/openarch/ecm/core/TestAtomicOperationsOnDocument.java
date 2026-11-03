@@ -16,23 +16,16 @@
 
 package com.hyland.openarch.ecm.core;
 
-import org.apache.commons.lang3.mutable.MutableObject;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.LockHelper;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import jakarta.inject.Inject;
@@ -40,27 +33,25 @@ import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 /**
  * @since 9.3
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-@Deploy("com.hyland.openarch.runtime.kv")
-public class TestAtomicOperationsOnDocument {
+public class TestAtomicOperationsOnDocument extends NativeRepositoryTest {
 
     protected static final int NB_THREADS = 5;
 
     @Inject
-    protected CoreFeature coreFeature;
-
-    @Inject
-    protected CoreSession session;
+    protected KeyValueService keyValues;
 
     protected class GetOrCreateDocumentThread implements Runnable {
 
@@ -87,8 +78,8 @@ public class TestAtomicOperationsOnDocument {
 
             TransactionHelper.runInTransaction(() -> {
                 try {
-                    CoreSession s = CoreInstance.getCoreSession(coreFeature.getRepositoryName());
-                    LockHelper.doAtomically(computeKey(docName), () -> {
+                    CoreSession s = getCoreSession(session.getPrincipal());
+                    LockHelper.doAtomically(keyValues.getKeyValueStore(LockHelper.DOCUMENT_LOCK), computeKey(docName), () -> {
                         DocumentModel doc;
                         if (s.exists(docRef)) {
                             doc = s.getDocument(docRef);
@@ -96,7 +87,7 @@ public class TestAtomicOperationsOnDocument {
                             if (latch != null) {
                                 // Simulate a thread that keeps a document locked
                                 try {
-                                    latch.await();
+                                    assertTrue(latch.await(20, TimeUnit.SECONDS), "Other lock contenders did not finish");
                                 } catch (InterruptedException e) {
                                     Thread.currentThread().interrupt(); // restore interrupt
                                     throw new RepositoryException(e);
@@ -107,6 +98,7 @@ public class TestAtomicOperationsOnDocument {
                             s.save();
                         }
                         docId = doc.getId();
+                        return null;
                     });
                 } catch (ConcurrentUpdateException e) {
                     if (latch != null) {
@@ -130,9 +122,9 @@ public class TestAtomicOperationsOnDocument {
         DocumentRef docRef = new PathRef("/" + docName);
 
         GetOrCreateDocumentThread t = new GetOrCreateDocumentThread(docRef, docName);
-        Thread thread = new Thread(t);
-        thread.start();
-        thread.join();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(t).get(30, TimeUnit.SECONDS);
+        }
 
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();
@@ -156,9 +148,9 @@ public class TestAtomicOperationsOnDocument {
         assertTrue(session.exists(doc.getRef()));
 
         GetOrCreateDocumentThread t = new GetOrCreateDocumentThread(docRef, docName);
-        Thread thread = new Thread(t);
-        thread.start();
-        thread.join();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            executor.submit(t).get(30, TimeUnit.SECONDS);
+        }
 
         assertEquals(doc.getId(), t.docId);
         assertTrue(session.exists(docRef));
@@ -172,25 +164,25 @@ public class TestAtomicOperationsOnDocument {
         DocumentRef docRef = new PathRef("/" + docName);
 
         CountDownLatch latch = new CountDownLatch(NB_THREADS - 1);
-        MutableObject<String> me = new MutableObject<>();
-
-        List<Thread> threads = new ArrayList<>();
-        for (int i = 0; i < NB_THREADS; i++) {
-            threads.add(new Thread(new GetOrCreateDocumentThread(docRef, docName, latch)));
+        int failures = 0;
+        try (var executor = Executors.newFixedThreadPool(NB_THREADS)) {
+            List<Future<?>> operations = new ArrayList<>();
+            for (int i = 0; i < NB_THREADS; i++) {
+                operations.add(executor.submit(new GetOrCreateDocumentThread(docRef, docName, latch)));
+            }
+            for (var operation : operations) {
+                try {
+                    operation.get(30, TimeUnit.SECONDS);
+                } catch (ExecutionException e) {
+                    var failure = assertInstanceOf(ConcurrentUpdateException.class, e.getCause());
+                    assertEquals("Failed to acquire the lock on key " + computeKey(docName), failure.getMessage());
+                    failures++;
+                }
+            }
         }
-
-        // One of the threads will fail with a concurrent update exception thanks to the latch,
-        // so check every one of them to keep error message if this exception occurs.
-        threads.forEach(t -> {
-            t.setUncaughtExceptionHandler((thread, throwable) -> me.setValue(throwable.getMessage()));
-            t.start();
-        });
-
-        for (Thread t : threads) {
-            t.join();
-        }
-
-        assertEquals("Failed to acquire the lock on key " + computeKey(docName), me.getValue());
+        assertEquals(NB_THREADS - 1, failures);
+        nextTransaction();
+        assertTrue(session.exists(docRef));
 
     }
 

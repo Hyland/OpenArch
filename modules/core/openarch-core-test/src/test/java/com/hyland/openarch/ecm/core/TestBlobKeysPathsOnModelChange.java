@@ -23,22 +23,17 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.model.Repository;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import tools.jackson.databind.JsonNode;
@@ -52,23 +47,17 @@ import jakarta.inject.Inject;
  * repository is running, otherwise the blobs of a newly-declared blob field would not be marked as referenced and would
  * be deleted by the blob garbage collector.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-class TestBlobKeysPathsOnModelChange {
+class TestBlobKeysPathsOnModelChange extends NativeRepositoryTest {
 
     private static final String MY_TYPE = "MyBlobType";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Inject
-    protected CoreSession session;
-
-    @Inject
     protected TypeService typeService;
 
     @Inject
-    protected RepositoryService repositoryService;
+    protected ObjectResolverService resolvers;
 
     private String repositoryName;
 
@@ -83,7 +72,8 @@ class TestBlobKeysPathsOnModelChange {
         Map<String, Object> map = schemaManager.toMap();
         JsonNode patched = Jackson3JsonPatch.apply(MAPPER.readTree(patch), MAPPER.valueToTree(map));
         map = MAPPER.convertValue(patched, Map.class);
-        typeService.setSchemaManager(repositoryName, new SchemaManagerDTO(map));
+        typeService.setSchemaManager(repositoryName,
+                new SchemaManagerDTO(ModelMapCodec.read(map), null, false, resolvers));
         // commit tx so that the existing session acquires the new schema manager
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();

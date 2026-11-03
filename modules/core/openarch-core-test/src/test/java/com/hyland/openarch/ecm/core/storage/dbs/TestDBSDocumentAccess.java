@@ -27,32 +27,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.core.test.annotations.Granularity;
-import com.hyland.openarch.ecm.core.test.annotations.RepositoryConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@RepositoryConfig(cleanup = Granularity.METHOD)
-public class TestDBSDocumentAccess {
-
-    @Inject
-    protected CoreSession coreSession;
+public class TestDBSDocumentAccess extends NativeRepositoryTest {
 
     private InternalSession session() {
-        return ((SessionImpl) coreSession).getSession();
+        return ((SessionImpl) session).getSession();
     }
 
     private DBSDocument createChild(InternalDocument parent, String name, String type) {
@@ -93,7 +80,7 @@ public class TestDBSDocumentAccess {
 
     @Test
     public void documentModelExposesTypeSchemas() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", SYS_FILE);
+        DocumentModel doc = session.createDocumentModel("/", "doc", SYS_FILE);
         doc.create();
 
         Set<String> schemas = doc.getSchemas();
