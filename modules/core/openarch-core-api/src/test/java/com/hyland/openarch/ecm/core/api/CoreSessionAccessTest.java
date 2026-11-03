@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,74 @@ class CoreSessionAccessTest {
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
             access.getSession("repo");
             verify(sessions).createCoreSession("repo", caller);
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void borrowedAdministratorSessionsRetainTheirIdentityAndRestoreAnUnprivilegedCaller() {
+        var sessions = mock(CoreSessionService.class);
+        var borrowed = mock(CoreSession.class);
+        var administrator = mock(RepositoryPrincipal.class);
+        when(administrator.isAdministrator()).thenReturn(true);
+        when(borrowed.getPrincipal()).thenReturn(administrator);
+        var caller = mock(RepositoryPrincipal.class);
+        var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> caller));
+        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(caller)) {
+            assertThatThrownBy(() -> access.doPrivileged(borrowed, session -> {
+                assertThat(session).isSameAs(borrowed);
+                assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
+                throw new IllegalStateException("borrowed operation failed");
+            })).hasMessage("borrowed operation failed");
+            assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
+            verifyNoInteractions(sessions);
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void borrowedUserSessionsUseTheirOwnerRatherThanTheWorkerIdentityAsTheOrigin() {
+        var sessions = mock(CoreSessionService.class);
+        var borrowed = mock(CoreSession.class);
+        var owner = mock(RepositoryPrincipal.class);
+        when(owner.getId()).thenReturn("owner");
+        when(borrowed.getPrincipal()).thenReturn(owner);
+        when(borrowed.getRepositoryName()).thenReturn("repo");
+        var privileged = mock(CoreSession.class);
+        when(sessions.createCoreSession("repo", new SystemPrincipal("owner"))).thenReturn(privileged);
+        var worker = mock(RepositoryPrincipal.class);
+        when(worker.getId()).thenReturn("worker");
+        var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> worker));
+        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(worker)) {
+            String result = access.doPrivilegedResult(borrowed, session -> {
+                assertThat(session).isSameAs(privileged);
+                assertThat(RepositoryPrincipal.getCurrent().getActingId()).isEqualTo("owner");
+                return "result";
+            });
+            assertThat(result).isEqualTo("result");
+            assertThat(LoginContext.getCurrentPrincipal()).isSameAs(worker);
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void borrowedAdministratorSessionsDoNotReplaceAnAlreadyPrivilegedCaller() {
+        var sessions = mock(CoreSessionService.class);
+        var borrowed = mock(CoreSession.class);
+        var owner = mock(RepositoryPrincipal.class);
+        when(owner.isAdministrator()).thenReturn(true);
+        when(borrowed.getPrincipal()).thenReturn(owner);
+        var caller = mock(RepositoryPrincipal.class);
+        when(caller.isAdministrator()).thenReturn(true);
+        var access = new CoreSessionAccess(() -> sessions, () -> {
+            throw new AssertionError("A privileged caller does not need another login");
+        });
+        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(caller)) {
+            access.doPrivileged(borrowed, session -> {
+                assertThat(session).isSameAs(borrowed);
+                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
+            });
+            verifyNoInteractions(sessions);
             legacy.verifyNoInteractions();
         }
     }

@@ -70,6 +70,30 @@ public final class CoreSessionAccess {
     public <T> T doPrivilegedResult(String repositoryName, Function<CoreSession, T> operation) {
         RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
         String origin = principal == null ? null : principal.getId();
+        return doPrivilegedResult(repositoryName, origin, operation);
+    }
+
+    public void doPrivileged(CoreSession session, Consumer<CoreSession> operation) {
+        doPrivilegedResult(session, privileged -> {
+            operation.accept(privileged);
+            return null;
+        });
+    }
+
+    public <T> T doPrivilegedResult(CoreSession session, Function<CoreSession, T> operation) {
+        RepositoryPrincipal principal = Objects.requireNonNull(session.getPrincipal());
+        if (principal.isAdministrator()) {
+            if (RepositoryPrincipal.isCurrentAdministrator()) {
+                return operation.apply(session);
+            }
+            try (var login = Objects.requireNonNull(logins.get().loginSystem(), "System login context must not be null")) {
+                return operation.apply(session);
+            }
+        }
+        return doPrivilegedResult(session.getRepositoryName(), principal.getId(), operation);
+    }
+
+    private <T> T doPrivilegedResult(String repositoryName, String origin, Function<CoreSession, T> operation) {
         try (var login = Objects.requireNonNull(logins.get().loginSystem(origin), "System login context must not be null")) {
             return operation.apply(sessions.get().createCoreSession(repositoryName, new SystemPrincipal(origin)));
         }
