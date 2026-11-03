@@ -17,6 +17,7 @@ package com.hyland.openarch.rest.opensearch.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PRIMARY_TYPE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
@@ -24,6 +25,7 @@ import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +53,10 @@ import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch.core.GetRequest;
+import org.opensearch.client.opensearch.core.SearchRequest;
+import org.opensearch.client.opensearch.core.SearchResponse;
 
 /*
  * This test checks the default OpenSearch date_detection behavior. A date-formatted value and a blank value in the
@@ -136,6 +141,7 @@ public class BlankDateOpenSearchIndexErrorTest extends NativeRepositoryTest {
         DocumentDTO indexedFirstDocument = getIndexedDocument(firstDocumentId);
         assertThat(indexedFirstDocument.getProperties())
                 .containsEntry(OPEN_SEARCH_BLANK_DATE_SCHEMA_PREFIX + NEW_DATE_FIELD, NEW_DATE_FIELD_VALUE);
+        assertThat(searchTypeDocuments()).containsExactly(firstDocumentId);
 
         Blob secondBlob = Blobs.createBlob(BLOB_UPLOAD_DATA, TEXT_PLAIN, UTF_8, "test.txt");
         DocumentModel secondDocument = session.createDocumentModel("/", "SecondDocument", TYPE_NAME);
@@ -149,6 +155,7 @@ public class BlankDateOpenSearchIndexErrorTest extends NativeRepositoryTest {
         DocumentDTO indexedSecondDocument = getIndexedDocument(secondDocumentId);
         assertThat(indexedSecondDocument.getProperties())
                 .containsEntry(OPEN_SEARCH_BLANK_DATE_SCHEMA_PREFIX + NEW_DATE_FIELD, "");
+        assertThat(searchTypeDocuments()).containsExactlyInAnyOrder(firstDocumentId, secondDocumentId);
     }
 
     private DocumentDTO getIndexedDocument(String documentId) throws Exception {
@@ -156,6 +163,15 @@ public class BlankDateOpenSearchIndexErrorTest extends NativeRepositoryTest {
         var response = oss.getClient().get(GetRequest.of(builder -> builder.index(index).id(documentId)));
         assertTrue(response.found(), "Expected document " + documentId + " to be indexed");
         return response.source();
+    }
+
+    private List<String> searchTypeDocuments() throws IOException {
+        String index = oss.getIndexNameForRepository(REPO_ID);
+        SearchRequest request = SearchRequest.of(builder -> builder.index(index)
+                .query(query -> query.term(term -> term.field(SYS_PRIMARY_TYPE).value(FieldValue.of(TYPE_NAME))))
+                .size(100));
+        SearchResponse<DocumentDTO> response = oss.getClient().search(request);
+        return response.hits().hits().stream().map(hit -> hit.id()).toList();
     }
 
     private void commitAndWaitForIndexing() throws Exception {
