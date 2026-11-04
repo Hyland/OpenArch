@@ -37,6 +37,7 @@ import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -59,9 +60,19 @@ public class ModelManager {
     }
 
     @Autowired
-    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers) {
-        this.types = () -> types.getIfAvailable(() -> Framework.getService(TypeService.class));
-        this.objectResolvers = () -> objectResolvers.getIfAvailable(() -> Framework.getService(ObjectResolverService.class));
+    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers,
+            Environment environment) {
+        this.types = () -> getService(types, TypeService.class, environment);
+        this.objectResolvers = () -> getService(objectResolvers, ObjectResolverService.class, environment);
+    }
+
+    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
+        return services.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(serviceType);
+            }
+            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
+        });
     }
 
     /** Maximum attempts for the atomic patch read-modify-write before surfacing the conflict. */

@@ -53,7 +53,8 @@ class NativeModelResolverTest {
                 when(resolvers.getResolver("owned", Map.of("validation", "false"))).thenReturn(resolver);
                 new ApplicationContextRunner().withUserConfiguration(ModelManager.class)
                         .withBean(TypeService.class, () -> mock(TypeService.class))
-                        .withBean(ObjectResolverService.class, () -> resolvers).run(context -> {
+                        .withBean(ObjectResolverService.class, () -> resolvers)
+                        .withPropertyValues("openarch.runtime.mode=native").run(context -> {
                             assertThat(context).hasNotFailed();
                             var manager = context.getBean(ModelManager.class);
                             assertResolver(manager.asSchemaManager(model), resolver);

@@ -58,6 +58,7 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.schema.TypeService.ModelWithVersion;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.rest.auth.AdministratorAccess;
@@ -136,11 +137,16 @@ public class ModelAPI {
 
     @Autowired
     public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper,
-            ObjectProvider<RepositoryManager> repositories) {
+            ObjectProvider<RepositoryManager> repositories, Environment environment) {
         this.modelManager = modelManager;
         this.modelValidator = modelValidator;
         this.mapper = mapper;
-        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
+        this.repositories = () -> repositories.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(RepositoryManager.class);
+            }
+            throw new IllegalStateException("RepositoryManager bean is required in native mode");
+        });
     }
 
     @Target(ElementType.METHOD)
