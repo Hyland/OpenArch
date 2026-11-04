@@ -85,6 +85,8 @@ public class DBSCachingRepository implements DBSRepository {
 
     private final Supplier<ClusterService> legacyClusterService;
 
+    private ClusterService clusterService;
+
     private boolean closed;
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
@@ -105,6 +107,7 @@ public class DBSCachingRepository implements DBSRepository {
         var services = repository.getServices();
         registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName()) : services.metrics();
         try {
+            clusterService = services == null ? getLegacyClusterService() : services.cluster();
             if (supportsTransactions()) {
                 // Each connection will have its own cache.
                 cache = null;
@@ -137,6 +140,10 @@ public class DBSCachingRepository implements DBSRepository {
     @Override
     public DBSRepositoryServices getServices() {
         return repository.getServices();
+    }
+
+    ClusterService getClusterService() {
+        return clusterService;
     }
 
     protected Cache<String, State> getCache() {
@@ -222,8 +229,6 @@ public class DBSCachingRepository implements DBSRepository {
     }
 
     protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryDescriptor descriptor) {
-        var services = getServices();
-        ClusterService clusterService = services == null ? getLegacyClusterService() : services.cluster();
         if (clusterService.isEnabled()) {
             DBSClusterInvalidator ci = createClusterInvalidator(descriptor);
             try {

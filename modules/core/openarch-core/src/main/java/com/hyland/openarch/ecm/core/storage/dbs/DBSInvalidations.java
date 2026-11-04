@@ -32,7 +32,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import com.hyland.openarch.runtime.pubsub.SerializableAccumulableInvalidations;
 import org.apache.commons.io.IOUtils;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -80,7 +79,7 @@ public class DBSInvalidations implements SerializableAccumulableInvalidations {
     }
 
     public void setClusterProperties() {
-        setClusterProperties(Framework.getService(ClusterService.class));
+        LegacyDBSInvalidations.setClusterProperties(this);
     }
 
     public void setClusterProperties(ClusterService clusterService) {

@@ -40,7 +40,6 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSTransactionState.ConditionalU
 
 import com.google.common.cache.Cache;
 import com.google.common.collect.ImmutableMap;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /**
@@ -99,8 +98,7 @@ public class DBSCachingConnection implements DBSConnection {
 
     public DBSCachingConnection(DBSConnection connection, DBSCachingRepository repository) {
         this.connection = connection;
-        var services = repository.getServices();
-        clusterService = services == null ? null : services.cluster();
+        clusterService = repository.getClusterService();
         // Init caches
         if (repository.supportsTransactions()) {
             // connection-local cache
@@ -416,10 +414,10 @@ public class DBSCachingConnection implements DBSConnection {
     }
 
     private void setClusterProperties(DBSInvalidations invalidations) {
-        if (clusterService == null) {
-            invalidations.setClusterProperties();
-        } else {
+        if (clusterService != null) {
             invalidations.setClusterProperties(clusterService);
+        } else {
+            invalidations.setClusterProperties();
         }
     }
 
@@ -429,7 +427,7 @@ public class DBSCachingConnection implements DBSConnection {
         if (nodeId == null) {
             return;
         }
-        ClusterService cluster = clusterService == null ? Framework.getService(ClusterService.class) : clusterService;
+        ClusterService cluster = clusterService;
         if (cluster == null) {
             // the runtime is shutting down, there is nobody left to read the status
             log.debug("No cluster service available, skipping the caches status for node {}", nodeId);
