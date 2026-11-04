@@ -16,8 +16,12 @@
 package com.hyland.openarch.ecm.core.event;
 
 import com.hyland.openarch.common.xmap.registry.Registry;
+import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
+import com.hyland.openarch.runtime.RuntimeMessage;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 
 /** Provides runtime services for legacy event-service and document-event contributions. */
 public final class LegacyEventRuntimeServices {
@@ -27,6 +31,26 @@ public final class LegacyEventRuntimeServices {
 
     public static DocumentEventSenderService sender() {
         return Framework.getService(DocumentEventSenderService.class);
+    }
+
+    public static EventService events() {
+        return Framework.getService(EventService.class);
+    }
+
+    public static CoreSession systemSession(String repositoryName) {
+        return CoreInstance.getCoreSessionSystem(repositoryName);
+    }
+
+    public static CoreSession systemSession(String repositoryName, String userId) {
+        return CoreInstance.getCoreSessionSystem(repositoryName, userId);
+    }
+
+    public static LoginContext systemLogin() {
+        return Framework.loginSystem();
+    }
+
+    public static void addMessage(RuntimeMessage message) {
+        Framework.getRuntime().getMessageHandler().addMessage(message);
     }
 
     public static String property(String name) {

@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.event.raiser;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
@@ -23,9 +22,9 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
-import com.hyland.openarch.runtime.api.Framework;
 
 import java.io.Serializable;
 import java.util.Map;
@@ -49,7 +48,7 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
 
     public DocumentEventSenderComponent() {
         eventService = null;
-        systemSessions = CoreInstance::getCoreSessionSystem;
+        systemSessions = LegacyEventRuntimeServices::systemSession;
     }
 
     /** The resolver returns an existing scoped system session; this service does not close it. */
@@ -66,7 +65,7 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
         }
         // send a core event for each document in the list
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService service = eventService == null ? Framework.getService(EventService.class) : eventService;
+        EventService service = eventService == null ? LegacyEventRuntimeServices.events() : eventService;
         CoreSession coreSession = systemSessions.apply(repositoryName);
         for (String id : ids) {
             DocumentModel doc;

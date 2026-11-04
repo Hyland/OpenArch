@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.event.raiser;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 
 /**
  * Dispatches document modifications to injected or legacy-contributed raisers.
@@ -57,10 +57,13 @@ public class DocumentEventRaiserComponent implements DocumentEventRaiserService 
         if (configuredRaisers != null) {
             raisers = configuredRaisers;
         } else {
-            DocumentEventRaiserRegistry registry = Framework.getRuntime().getComponentManager()
-                    .<DocumentEventRaiserRegistry> getExtensionPointRegistry(
-                            "com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService", XP_RAISERS)
-                    .orElseThrow(() -> new IllegalStateException("No document event raiser registry"));
+            DocumentEventRaiserRegistry registry;
+            try {
+                registry = LegacyEventRuntimeServices.extensionRegistry(
+                        "com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService", XP_RAISERS);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException("No document event raiser registry", e);
+            }
             raisers = registry.<DocumentEventRaiserDescriptor> getContributionValues()
                       .stream()
                       .map(DocumentEventRaiserDescriptor::getRaiser)

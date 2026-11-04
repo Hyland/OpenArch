@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.event;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -63,7 +62,7 @@ public abstract class GenericEvent {
     }
 
     public void fire() {
-        fire(Framework.getService(EventService.class));
+        fire(LegacyEventRuntimeServices.events());
     }
 
     public void fire(EventService events) {

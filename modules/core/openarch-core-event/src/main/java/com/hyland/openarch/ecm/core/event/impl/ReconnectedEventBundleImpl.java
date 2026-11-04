@@ -28,7 +28,6 @@ import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -39,8 +38,8 @@ import com.hyland.openarch.ecm.core.event.DeletedDocumentModel;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.event.EventContext;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.ReconnectedEventBundle;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
 /**
@@ -93,9 +92,10 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
             if (nativeSessionAccess && sessions == null) {
                 throw new IllegalStateException("Native event bundles must be reconnected with their receiving context");
             }
-            loginCtx = sessions == null ? Framework.loginSystem() : sessions.loginSystem();
+            loginCtx = sessions == null ? LegacyEventRuntimeServices.systemLogin() : sessions.loginSystem();
             try {
-                reconnectedCoreSession = sessions == null ? CoreInstance.getCoreSessionSystem(repoName, originatingUserId)
+                reconnectedCoreSession = sessions == null
+                        ? LegacyEventRuntimeServices.systemSession(repoName, originatingUserId)
                         : sessions.getSystemSession(repoName, originatingUserId);
             } catch (RuntimeException | Error e) {
                 loginCtx.close();

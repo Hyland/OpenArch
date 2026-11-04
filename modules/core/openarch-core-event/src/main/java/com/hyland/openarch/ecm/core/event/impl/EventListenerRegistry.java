@@ -23,7 +23,7 @@ import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.runtime.RuntimeMessage;
 import com.hyland.openarch.runtime.RuntimeMessage.Level;
 import com.hyland.openarch.runtime.RuntimeMessage.Source;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 
 /** Legacy XML composition/instantiation adapter for the ordinary listener catalog. */
 public class EventListenerRegistry extends MapRegistry {
@@ -59,8 +59,8 @@ public class EventListenerRegistry extends MapRegistry {
                 String message = String.format(
                         "Failed to register event listener in component '%s': error initializing event listener '%s' (%s)",
                         extensionId, descriptor.getName(), e.toString());
-                Framework.getRuntime().getMessageHandler()
-                         .addMessage(new RuntimeMessage(Level.ERROR, message, Source.EXTENSION, extensionId));
+                LegacyEventRuntimeServices.addMessage(
+                        new RuntimeMessage(Level.ERROR, message, Source.EXTENSION, extensionId));
             }
         }
         return (T) descriptor;
