@@ -50,7 +50,7 @@ public abstract class NativeIdentityAPITest {
     }
 
     @Autowired
-    WebApplicationContext context;
+    protected WebApplicationContext context;
 
     protected MockMvc mvc;
 
