@@ -66,10 +66,7 @@
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-metrics</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
@@ -78,6 +75,7 @@
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-jtajca</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>

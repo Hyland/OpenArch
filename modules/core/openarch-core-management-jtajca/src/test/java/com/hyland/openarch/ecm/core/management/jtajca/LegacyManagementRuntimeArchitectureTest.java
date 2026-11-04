@@ -26,18 +26,20 @@ import org.junit.jupiter.api.Test;
 class LegacyManagementRuntimeArchitectureTest {
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.(?:api\\.Framework|jtajca\\.RepositoryContainer);|"
+                    + "Framework\\.|RepositoryContainer\\.|DefaultComponent|CoreInstance\\.)");
 
     @Test
-    void runtimeAccessIsConfinedToLegacyComponent() throws Exception {
+    void runtimeComponentAndDirectAccessAreRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core/management/jtajca");
         try (var files = Files.walk(sourceRoot)) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Runtime access in %s", file)
-                            .isEqualTo("DefaultMonitorComponent.java");
-                }
+                assertThat(RUNTIME_ACCESS.matcher(Files.readString(file)).find())
+                        .as("Runtime access in %s", file).isFalse();
             }
         }
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("Repository-Component:");
+        assertThat(Path.of("src/main/resources/OSGI-INF/default-monitor-component.xml")).doesNotExist();
     }
 }

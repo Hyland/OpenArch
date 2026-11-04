@@ -23,24 +23,16 @@ import org.apache.commons.pool2.impl.GenericKeyedObjectPool;
 import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.management.jtajca.ConnectionPoolMonitor;
-import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import io.dropwizard.metrics5.Gauge;
 import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
-import io.dropwizard.metrics5.jvm.JmxAttributeGauge;
 
 /**
  * Connection pool monitor for an Apache Commons Pool.
  */
 public class ObjectPoolMonitor implements ConnectionPoolMonitor {
-
-    private static class LegacyMetrics {
-        static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
-    }
 
     private final MetricRegistry metrics;
 
@@ -62,14 +54,6 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
 
     protected MetricName killedGauge;
 
-    protected ObjectPoolMonitor(String name, GenericKeyedObjectPool<String, ?> pool, String key) {
-        this.monitorName = name;
-        this.pool = pool;
-        this.key = key;
-        metrics = LegacyMetrics.REGISTRY;
-        exporter = null;
-    }
-
     public ObjectPoolMonitor(String name, GenericKeyedObjectPool<String, ?> pool, String key,
             MetricRegistry metrics, MBeanExporter exporter) {
         monitorName = Objects.requireNonNull(name);
@@ -79,40 +63,28 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
         this.exporter = Objects.requireNonNull(exporter);
     }
 
-    protected ServerInstance self;
-
     @Override
     public void install() {
-        if (exporter == null) {
-            self = DefaultMonitorComponent.bind(this, monitorName);
-        } else {
-            registration = new SpringJmxRegistration(exporter, ConnectionPoolMonitor.class, this, monitorName);
-        }
+        registration = new SpringJmxRegistration(exporter, ConnectionPoolMonitor.class, this, monitorName);
         countGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "count")
                                .tagged("repository", monitorName);
         idleGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "idle")
                               .tagged("repository", monitorName);
         killedGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "killed")
                                 .tagged("repository", monitorName);
-        if (exporter == null) {
-            metrics.register(countGauge, new JmxAttributeGauge(self.name, "ConnectionCount"));
-            metrics.register(idleGauge, new JmxAttributeGauge(self.name, "IdleConnectionCount"));
-            metrics.register(killedGauge, new JmxAttributeGauge(self.name, "KilledActiveConnectionCount"));
-        } else {
+        try {
+            registerGauge(countGauge, (Gauge<Integer>) this::getConnectionCount);
+            registerGauge(idleGauge, (Gauge<Integer>) this::getIdleConnectionCount);
+            registerGauge(killedGauge, (Gauge<Long>) this::getKilledActiveConnectionCount);
+        } catch (RuntimeException | Error failure) {
             try {
-                registerGauge(countGauge, (Gauge<Integer>) this::getConnectionCount);
-                registerGauge(idleGauge, (Gauge<Integer>) this::getIdleConnectionCount);
-                registerGauge(killedGauge, (Gauge<Long>) this::getKilledActiveConnectionCount);
-            } catch (RuntimeException | Error failure) {
-                try {
-                    uninstall();
-                } catch (RuntimeException | Error cleanupFailure) {
-                    if (failure != cleanupFailure) {
-                        failure.addSuppressed(cleanupFailure);
-                    }
+                uninstall();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure != cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
                 }
-                throw failure;
             }
+            throw failure;
         }
     }
 
@@ -123,22 +95,15 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
 
     @Override
     public void uninstall() {
-        if (exporter != null) {
-            try {
-                if (registration != null) {
-                    registration.close();
-                }
-            } finally {
-                metrics.removeMatching((name, metric) -> ownedGauges.get(name) == metric);
-                ownedGauges.clear();
+        try {
+            if (registration != null) {
+                registration.close();
+                registration = null;
             }
-            return;
+        } finally {
+            metrics.removeMatching((name, metric) -> ownedGauges.get(name) == metric);
+            ownedGauges.clear();
         }
-        DefaultMonitorComponent.unbind(self);
-        metrics.remove(countGauge);
-        metrics.remove(idleGauge);
-        metrics.remove(killedGauge);
-        self = null;
     }
 
     public String getName() {

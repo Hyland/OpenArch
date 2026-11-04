@@ -37,8 +37,6 @@ import org.apache.logging.log4j.ThreadContext;
 import org.springframework.jmx.export.MBeanExporter;
 import com.hyland.openarch.ecm.core.management.jtajca.TransactionMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.TransactionStatistics;
-import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 
 /**
  * @author matic
@@ -56,11 +54,6 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
     private final MBeanExporter exporter;
 
     private SpringJmxRegistration registration;
-
-    public DefaultTransactionMonitor() {
-        suppliedManager = null;
-        exporter = null;
-    }
 
     public DefaultTransactionMonitor(TransactionManager manager, MBeanExporter exporter) {
         suppliedManager = Objects.requireNonNull(manager);
@@ -105,28 +98,19 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
         }
     }
 
-    protected ServerInstance self;
-
     protected void bindManagementInterface() {
-        if (exporter == null) {
-            self = DefaultMonitorComponent.bind(TransactionMonitor.class, this);
-        } else {
-            registration = new SpringJmxRegistration(exporter, TransactionMonitor.class, this, "default");
-        }
+        registration = new SpringJmxRegistration(exporter, TransactionMonitor.class, this, "default");
     }
 
     protected void unbindManagementInterface() {
-        if (exporter == null) {
-            DefaultMonitorComponent.unbind(self);
-            self = null;
-        } else if (registration != null) {
+        if (registration != null) {
             registration.close();
+            registration = null;
         }
     }
 
     protected TransactionManagerImpl lookup() {
-        TransactionManager localtm = suppliedManager == null ? RepositoryContainer.getTransactionManager() : suppliedManager;
-        if (!(localtm instanceof TransactionManagerImpl tmi)) {
+        if (!(suppliedManager instanceof TransactionManagerImpl tmi)) {
             return null;
         }
         return tmi;

@@ -20,22 +20,17 @@ import java.util.Objects;
 import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.management.jtajca.CoreSessionMonitor;
-import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import io.dropwizard.metrics5.Gauge;
 import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
-import io.dropwizard.metrics5.jvm.JmxAttributeGauge;
 
 public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     // @since 5.7.2
-    protected final MetricRegistry registry;
+    private final MetricRegistry registry;
 
     protected MetricName sessionGauge;
 
@@ -47,12 +42,6 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     private Metric ownedGauge;
 
-    public DefaultCoreSessionMonitor() {
-        registry = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
-        sessions = null;
-        exporter = null;
-    }
-
     public DefaultCoreSessionMonitor(CoreSessionService sessions, MetricRegistry registry, MBeanExporter exporter) {
         this.sessions = Objects.requireNonNull(sessions);
         this.registry = Objects.requireNonNull(registry);
@@ -61,8 +50,7 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     @Override
     public int getCount() {
-        CoreSessionService service = sessions == null ? LegacyCoreApiRuntimeServices.coreSessions() : sessions;
-        return service.getNumberOfOpenCoreSessions();
+        return sessions.getNumberOfOpenCoreSessions();
     }
 
     @Override
@@ -70,49 +58,37 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
         return new String[0];
     }
 
-    protected ServerInstance self;
-
     @Override
     public void install() {
-        if (exporter != null) {
-            registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
-            sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
-            try {
-                ownedGauge = (Gauge<Integer>) this::getCount;
-                registry.register(sessionGauge, ownedGauge);
-            } catch (RuntimeException | Error failure) {
-                try {
-                    registration.close();
-                } catch (RuntimeException | Error cleanupFailure) {
-                    if (failure != cleanupFailure) {
-                        failure.addSuppressed(cleanupFailure);
-                    }
-                }
-                throw failure;
-            }
-            return;
-        }
-        self = DefaultMonitorComponent.bind(CoreSessionMonitor.class, this);
+        registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
         sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
-        registry.register(sessionGauge, new JmxAttributeGauge(self.name, "Count"));
+        try {
+            ownedGauge = (Gauge<Integer>) this::getCount;
+            registry.register(sessionGauge, ownedGauge);
+        } catch (RuntimeException | Error failure) {
+            try {
+                registration.close();
+                registration = null;
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure != cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+            throw failure;
+        }
     }
 
     @Override
     public void uninstall() {
-        if (exporter != null) {
-            try {
-                if (registration != null) {
-                    registration.close();
-                }
-            } finally {
-                registry.removeMatching((name, metric) -> name.equals(sessionGauge) && metric == ownedGauge);
-                ownedGauge = null;
+        try {
+            if (registration != null) {
+                registration.close();
+                registration = null;
             }
-            return;
+        } finally {
+            registry.removeMatching((name, metric) -> name.equals(sessionGauge) && metric == ownedGauge);
+            ownedGauge = null;
         }
-        DefaultMonitorComponent.unbind(self);
-        registry.remove(sessionGauge);
-        self = null;
     }
 
 }
