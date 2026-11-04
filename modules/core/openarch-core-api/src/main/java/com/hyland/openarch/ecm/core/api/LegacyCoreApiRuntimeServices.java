@@ -15,6 +15,9 @@
  */
 package com.hyland.openarch.ecm.core.api;
 
+import java.io.File;
+import java.io.IOException;
+
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -35,5 +38,13 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static String property(String name) {
         return Framework.getProperty(name);
+    }
+
+    public static File createTempFile(String prefix, String suffix) throws IOException {
+        return Framework.createTempFile(prefix, suffix);
+    }
+
+    public static void trackFile(File file, Object marker) {
+        Framework.trackFile(file, marker);
     }
 }

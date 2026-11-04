@@ -36,7 +36,6 @@ import com.hyland.openarch.common.utils.ZipUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Blob utility methods.
@@ -79,9 +78,9 @@ public class BlobUtils {
                                                                               // if statement)
             filename = blob.getFilename();
         }
-        File file = Framework.createTempFile("nxops-createzip-", ".tmp");
+        File file = LegacyCoreApiRuntimeServices.createTempFile("nxops-createzip-", ".tmp");
         ZipOutputStream out = new ZipOutputStream(new FileOutputStream(file));
-        Framework.trackFile(file, file);
+        LegacyCoreApiRuntimeServices.trackFile(file, file);
         try {
             zip(blob, out);
         } finally {
