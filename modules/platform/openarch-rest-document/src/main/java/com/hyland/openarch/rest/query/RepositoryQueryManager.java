@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -66,8 +67,8 @@ public class RepositoryQueryManager extends AbstractQueryManager {
     public RepositoryQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
-            ObjectProvider<EventService> events) {
-        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
+            ObjectProvider<EventService> events, Environment environment) {
+        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events, environment);
     }
 
     @Override

@@ -87,6 +87,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -133,11 +134,12 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
             ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
             ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
-            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security) {
-        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
+            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security,
+            Environment environment) {
+        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events, environment);
         this.chunkTextFetcher = chunkTextFetcher;
-        this.search = () -> search.getIfAvailable(() -> Framework.getService(OpenSearchService.class));
-        this.tasks = () -> tasks.getIfAvailable(() -> Framework.getService(TaskService.class));
+        this.search = () -> getService(search, OpenSearchService.class, environment);
+        this.tasks = () -> getService(tasks, TaskService.class, environment);
         this.security = security;
         omittedOnPremChunksCounter = metrics.getIfAvailable(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));

@@ -89,7 +89,8 @@ class NativeQueryManagersTest {
                     .withBean(OpenSearchService.class, () -> search)
                     .withBean(TaskService.class, () -> tasks)
                     .withBean(EventListenerDescriptor.class, () -> capture)
-                    .withPropertyValues("nuxeo.query.limit=2", "nuxeo.query.max-result-window=3").run(context -> {
+                    .withPropertyValues("openarch.runtime.mode=native", "nuxeo.query.limit=2",
+                            "nuxeo.query.max-result-window=3").run(context -> {
                         assertThat(context).hasNotFailed();
                         var sessions = context.getBean(CoreSessionAccess.class);
                         try (var globals = mockStatic(SharedMetricRegistries.class);
