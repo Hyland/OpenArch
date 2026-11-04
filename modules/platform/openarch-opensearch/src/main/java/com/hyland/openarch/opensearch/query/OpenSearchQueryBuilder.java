@@ -38,7 +38,7 @@ import java.util.function.BiConsumer;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.query.nxql.SortInfo;
@@ -567,7 +567,7 @@ public class OpenSearchQueryBuilder {
      */
     public Fetcher getFetcher(SearchResponse<DocumentDTO> response, Map<String, String> repoNames) {
         if (useUnrestrictedSession) {
-            return CoreInstance.doPrivileged(session, s -> {
+            return LegacyOpenSearchRuntimeServices.doPrivileged(session, s -> {
                 return getFetcher(s, response, repoNames);
             });
         }

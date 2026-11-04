@@ -38,7 +38,7 @@ import com.hyland.openarch.common.xmap.registry.XEnable;
 import com.hyland.openarch.common.xmap.registry.XRegistry;
 import com.hyland.openarch.common.xmap.registry.XRegistryId;
 import com.hyland.openarch.opensearch.core.IncrementalIndexNameGenerator;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -237,7 +237,7 @@ public class OpenSearchIndexConfig {
     protected String contentOfFile(String filename) {
         try (InputStream stream = getResourceStream(filename)) {
             String content = IOUtils.toString(stream, UTF_8);
-            return Framework.expandVars(content);
+            return LegacyOpenSearchRuntimeServices.expandVariables(content);
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot load resource file: " + filename, e);
         }

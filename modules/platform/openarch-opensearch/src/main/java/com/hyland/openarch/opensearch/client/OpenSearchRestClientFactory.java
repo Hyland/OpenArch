@@ -50,7 +50,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonProvider;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
@@ -356,7 +356,7 @@ public class OpenSearchRestClientFactory {
     }
 
     private String prop(String prop, String defaultValue) {
-        String value = properties == null ? Framework.getProperty(prop) : properties.apply(prop);
+        String value = properties == null ? LegacyOpenSearchRuntimeServices.getProperty(prop) : properties.apply(prop);
         if (isBlank(value)) {
             value = defaultValue;
         }

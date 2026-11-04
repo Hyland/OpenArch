@@ -79,7 +79,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.BatchUtils;
 import com.hyland.openarch.ecm.core.api.BulkIndexingException;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
@@ -109,7 +109,6 @@ import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.opensearch.query.WildcardUtils;
 import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
@@ -356,20 +355,21 @@ public class OpenSearchServiceImpl implements OpenSearchService {
     }
 
     String property(String name, String defaultValue) {
-        String value = properties == null ? Framework.getProperty(name) : properties.apply(name);
+        String value = properties == null ? LegacyOpenSearchRuntimeServices.getProperty(name) : properties.apply(name);
         return value == null ? defaultValue : value;
     }
 
     private boolean isTestMode() {
-        return properties == null && Framework.isTestModeSet();
+        return properties == null && LegacyOpenSearchRuntimeServices.isTestModeSet();
     }
 
     private TaskService getTasks() {
-        return tasks == null ? Framework.getService(TaskService.class) : tasks.get();
+        return tasks == null ? LegacyOpenSearchRuntimeServices.getService(TaskService.class) : tasks.get();
     }
 
     private CoreSession getSystemSession(String repository) {
-        return sessions == null ? CoreInstance.getCoreSessionSystem(repository) : sessions.getSystemSession(repository);
+        return sessions == null ? LegacyOpenSearchRuntimeServices.getSystemCoreSession(repository)
+                : sessions.getSystemSession(repository);
     }
 
     void processStackedCommands() {
@@ -1106,7 +1106,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     private void processDeleteCommand(IndexingCommand cmd) {
         if (cmd.isGhost()) {
-            CoreSession session = CoreInstance.getCoreSessionSystem(cmd.getRepositoryName());
+            CoreSession session = getSystemSession(cmd.getRepositoryName());
             if (session.exists(new IdRef(cmd.getTargetDocumentId()))) {
                 log.info(GHOST_DELETE_TAG + " skipped, doc exists in the database: {}", cmd);
                 return;

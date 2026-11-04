@@ -44,7 +44,7 @@ import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommands;
 import com.hyland.openarch.opensearch.commands.IndexingCommandsStacker;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -169,7 +169,8 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
                     commandList.add(cmd);
                 }
             }
-            OpenSearchService oss = search == null ? Framework.getService(OpenSearchService.class) : search.get();
+            OpenSearchService oss = search == null
+                    ? LegacyOpenSearchRuntimeServices.getService(OpenSearchService.class) : search.get();
             oss.runIndexingWorker(commandList);
         } finally {
             if (search == null) {
@@ -198,7 +199,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
                     tm.getTransaction().registerSynchronization(sync);
                     return true;
                 }
-                if (search != null || !Framework.isTestModeSet()) {
+                if (search != null || !LegacyOpenSearchRuntimeServices.isTestModeSet()) {
                     log.error("Unable to register synchronization : no active transaction");
                 }
                 return false;

@@ -53,7 +53,6 @@ import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.io.EmbeddingOSDTO;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.Refresh;
@@ -81,7 +80,7 @@ import io.dropwizard.metrics5.Timer;
 public class EmbeddingsIndexer {
     private static final Logger log = LogManager.getLogger(EmbeddingsIndexer.class);
 
-    // resolved on use: a static Framework.getProperty() would be evaluated once at class loading, whenever that happens
+    // Resolved on use to avoid reading the legacy property source during class initialization.
     private static final String EMBEDDINGS_INDEXING_SCROLL_KEEP_ALIVE_PROPERTY = "hxpr.opensearch.embeddingsIndexingScrollKeepAlive";
 
     private final OpenSearchServiceImpl service;
@@ -101,8 +100,8 @@ public class EmbeddingsIndexer {
     EmbeddingsIndexer(OpenSearchServiceImpl service) {
         this(service, SharedMetricRegistries.getOrCreate(MetricsService.class.getName()),
                 EmbeddingsParserLoader.load(service.getEmbeddingsParserDescriptors()),
-                () -> Framework.getService(OnPremChunkTextWriter.class),
-                Framework::getProperty);
+                () -> LegacyOpenSearchRuntimeServices.getService(OnPremChunkTextWriter.class),
+                LegacyOpenSearchRuntimeServices::getProperty);
     }
 
     EmbeddingsIndexer(OpenSearchServiceImpl service, MetricRegistry metrics, EmbeddingsParser parser,
@@ -162,7 +161,7 @@ public class EmbeddingsIndexer {
     static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,
             boolean isReindexing) {
         writeOnPremChunkText(embeddingsParser, repository, ctx, isReindexing,
-                () -> Framework.getService(OnPremChunkTextWriter.class));
+                () -> LegacyOpenSearchRuntimeServices.getService(OnPremChunkTextWriter.class));
     }
 
     static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,

@@ -16,8 +16,6 @@
 package com.hyland.openarch.opensearch;
 
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
@@ -30,8 +28,7 @@ public class OpenSearchServiceComponent extends DefaultComponent implements Comp
 
     @Override
     public int getApplicationStartedOrder() {
-        return Framework.getRuntime().getComponent(RepositoryManager.REPOSITORY_COMPONENT_NAME)
-                .getApplicationStartedOrder() / 2;
+        return LegacyOpenSearchRuntimeServices.getRepositoryComponentStartedOrder() / 2;
     }
 
     @Override

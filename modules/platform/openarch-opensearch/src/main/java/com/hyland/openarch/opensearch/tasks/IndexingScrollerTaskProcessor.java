@@ -19,7 +19,6 @@ import static com.hyland.openarch.opensearch.OpenSearchServiceImpl.PROPERTY_REIN
 
 import java.util.List;
 
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

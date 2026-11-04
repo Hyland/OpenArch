@@ -70,7 +70,7 @@ import com.hyland.openarch.ecm.core.schema.types.Type;
 import com.hyland.openarch.ecm.core.schema.types.primitives.BooleanType;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.query_dsl.BoolQuery;
@@ -108,7 +108,8 @@ public final class HXQLQueryConverter {
     private final Clock queryClock;
 
     public HXQLQueryConverter(SchemaManager schemaManager) {
-        this(schemaManager, repository -> Framework.getService(SecurityService.class).getSecurityPolicyService(repository),
+        this(schemaManager, repository -> LegacyOpenSearchRuntimeServices.getService(SecurityService.class)
+                .getSecurityPolicyService(repository),
                 null);
     }
 

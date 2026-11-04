@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
@@ -76,7 +76,7 @@ public class VcsFetcher extends Fetcher {
             if (openSessionRepository.equals(repo)) {
                 session = getSession();
             } else {
-                session = CoreInstance.getCoreSession(repo);
+                session = LegacyOpenSearchRuntimeServices.getCoreSession(repo);
             }
             docs.addAll(fetchFromVcs(hits, session));
         });
