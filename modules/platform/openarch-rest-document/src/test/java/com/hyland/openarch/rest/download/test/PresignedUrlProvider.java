@@ -33,9 +33,6 @@ import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
  */
 public class PresignedUrlProvider extends LocalBlobProvider {
 
-    public PresignedUrlProvider() {
-    }
-
     public PresignedUrlProvider(BlobStoreServices services, Path directory) {
         super(services, directory);
     }

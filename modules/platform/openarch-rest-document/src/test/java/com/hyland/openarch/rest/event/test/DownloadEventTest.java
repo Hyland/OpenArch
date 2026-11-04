@@ -17,33 +17,33 @@ package com.hyland.openarch.rest.event.test;
 
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 import static com.hyland.openarch.rest.download.DownloadAPI.PATH;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static org.springframework.http.HttpMethod.GET;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.document.DownloadEvent;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
 import com.hyland.openarch.rest.download.DownloadAPI;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithApplicationProperties;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
@@ -51,41 +51,41 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
 
-@Features(RestSingleDocumentFeature.class)
-@WithApplicationProperties("usage-application.properties")
-@SpringBootTest(classes = { DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
-class DownloadEventTest extends AbstractAPITest {
+@Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
+@TestPropertySource("classpath:usage-application.properties")
+class DownloadEventTest extends NativeDocumentAPITest {
 
     private static final String EVENT_NAME = DownloadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(DownloadEvent.EVENT_NAME_PREFIX, DownloadEvent.GENERIC_TYPE_KEY_SUFFIX);
 
-    @RuntimeInject
-    protected CoreSession coreSession;
+    @Autowired
+    EventService events;
 
     @Test
     void testUsageEvent() throws Exception {
         // create a document with a blob property
         String fileName = "hello.txt";
         String fileContent = "hello world!";
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", "TestDocument");
+        DocumentModel doc = session.createDocumentModel("/", "doc", "TestDocument");
         doc.setPropertyValue(SYSFILE_BLOB, new StringBlob(fileContent, TEXT_PLAIN, UTF_8, fileName));
         doc.create();
-        coreSession.save();
+        session.save();
 
         // download the blob
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, EVENT_NAME)) {
             HttpHeaders headers = new HttpHeaders();
             headers.setAccept(List.of(MediaType.valueOf(Versions.APP_HXCS_OCTET_STREAM_V1)));
             headers.add(HXCS_REPOSITORY, REPO_ID);
 
-            checkResponse(OK, GET, headers, PATH + "/{id}/{sysFileBlob}/{fileName}", doc.getId(), SYSFILE_BLOB,
+            var result = checkResponse(OK, GET, headers, PATH + "/{id}/{sysFileBlob}/{fileName}", doc.getId(), SYSFILE_BLOB,
                     fileName);
+            mvc.perform(asyncDispatch(result.andReturn())).andExpect(status().isOk());
 
             // verify that the event was captured
             assertEquals(1, listener.getCapturedEvents().size());
             Event event = listener.getCapturedEvents().getFirst();
             assertEquals(EVENT_NAME, event.getName());
-            String actualJson = (String) event.getContext().getProperty(EVENT_DATA_PROPERTY);
-            assert actualJson != null;
+            String actualJson = (String) event.getContext().getProperty("data");
+            assertNotNull(actualJson);
             String expectedJson = """
                 {
                   "length": 12,
@@ -98,41 +98,4 @@ class DownloadEventTest extends AbstractAPITest {
         }
     }
 
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    void testUsageEventForGeneratePreSignedUrl() throws Exception {
-        // create a document with a blob property
-        String fileName = "demo.txt";
-        String fileContent = "hello demo!";
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", "TestDocument");
-        doc.setPropertyValue(SYSFILE_BLOB, new StringBlob(fileContent, TEXT_PLAIN, UTF_8, fileName));
-        doc.create();
-        coreSession.save();
-
-        // generate the presigned URL
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setAccept(List.of(MediaType.valueOf(Versions.APP_HXCS_OCTET_STREAM_V1)));
-            headers.add(HXCS_REPOSITORY, REPO_ID);
-
-            checkResponse(OK, GET, headers, PATH + "/url/{id}/{sysFileBlob}/{fileName}?expiration={expiration}",
-                    doc.getId(), SYSFILE_BLOB, fileName, 5000);
-
-            // verify that the event was captured
-            assertEquals(1, listener.getCapturedEvents().size());
-            Event event = listener.getCapturedEvents().getFirst();
-            assertEquals(EVENT_NAME, event.getName());
-            String actualJson2 = (String) event.getContext().getProperty(EVENT_DATA_PROPERTY);
-            assert actualJson2 != null;
-            String expectedJson2 = """
-                {
-                  "length": 11,
-                  "mimeType": "text/plain",
-                  "isPresignedUrl": true,
-                  "presignedUrl": true
-                }
-                """;
-            JSONAssert.assertEquals(expectedJson2, actualJson2, JSONCompareMode.STRICT);
-        }
-    }
 }

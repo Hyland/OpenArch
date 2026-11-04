@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.audit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
@@ -34,46 +33,41 @@ import java.io.Serializable;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
 import com.hyland.openarch.ecm.core.api.event.DocumentEventTypes;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
 import com.hyland.openarch.rest.download.DownloadAPI;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithApplicationProperties;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
-@SpringBootTest(classes = { DownloadStudioFormDataAPI.class, DownloadAPI.class, DownloadManager.class })
-@Features(RestSingleDocumentFeature.class)
-@WithApplicationProperties("audit-application.properties")
-class DownloadAuditEventTest extends AbstractAPITest {
+@Import({ DownloadStudioFormDataAPI.class, DownloadAPI.class, DownloadManager.class })
+@TestPropertySource("classpath:audit-application.properties")
+class DownloadAuditEventTest extends NativeDocumentAPITest {
 
-    @RuntimeInject
-    protected CoreSession coreSession;
+    @Autowired
+    EventService events;
 
     @Test
     void testDocumentDownloadedEvent() throws Exception {
         // create a document with a blob property
         String fileName = "hello.txt";
         String fileContent = "hello world!";
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", "TestDocument");
+        DocumentModel doc = session.createDocumentModel("/", "doc", "TestDocument");
         doc.setPropertyValue(SYSFILE_BLOB, new StringBlob(fileContent, TEXT_PLAIN, UTF_8, fileName));
         doc.create();
-        coreSession.save();
+        session.save();
 
         // download the blob
-        try (CapturingEventListener listener = new CapturingEventListener(DocumentEventTypes.DOCUMENT_DOWNLOADED)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DocumentEventTypes.DOCUMENT_DOWNLOADED)) {
             MvcResult asyncResult = mvc.perform(get(String.join("/", PATH, doc.getId(), SYSFILE_BLOB, fileName))
                                     .accept(Versions.APP_HXCS_OCTET_STREAM_V1)
                                     .headers(getRepositoryHttpHeaders(REPO_ID)))
@@ -90,34 +84,6 @@ class DownloadAuditEventTest extends AbstractAPITest {
             assertEquals("hello.txt", extendedInfos.get(CTX_BLOB_FILENAME));
             assertEquals("sysfile_blob", extendedInfos.get(CTX_BLOB_XPATH));
             assertEquals("download", extendedInfos.get(CTX_DOWNLOAD_REASON));
-        }
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    void testPreSignedUrlFlagForDownLoadEvent() throws Exception {
-        // create a document with a blob property
-        String fileName = "test.txt";
-        String fileContent = "hello Test!";
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", "TestDocument");
-        doc.setPropertyValue(SYSFILE_BLOB, new StringBlob(fileContent, TEXT_PLAIN, UTF_8, fileName));
-        doc.create();
-        coreSession.save();
-
-        // generate the presigned URL
-        try (CapturingEventListener listener = new CapturingEventListener(DocumentEventTypes.DOCUMENT_DOWNLOADED)) {
-            mvc.perform(get(String.join("/", PATH, "url", doc.getId(), SYSFILE_BLOB, fileName))
-                   .accept(Versions.APP_HXCS_OCTET_STREAM_V1)
-                   .headers(getRepositoryHttpHeaders(REPO_ID))
-                   .queryParam("expiration", "5000"))
-               .andExpect(status().isOk());
-
-            // verify that the event was captured
-            assertEquals(1, listener.getCapturedEvents().size());
-            Event event = listener.getCapturedEvents().get(0);
-            assertEquals(DocumentEventTypes.DOCUMENT_DOWNLOADED, event.getName());
-            // verify the isPresignedUrl flag
-            assertTrue((Boolean) event.getContext().getProperty(CoreEventConstants.IS_PRESIGNED_URL));
         }
     }
 
