@@ -23,7 +23,6 @@ import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Provides sharing behavior for repository sessions and other basic functions.
@@ -76,7 +75,7 @@ public abstract class DBSRepositoryBase implements DBSRepository {
 
     @Override
     public SchemaManager getSchemaManager() {
-        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        TypeService types = services == null ? LegacyDBSRuntimeServices.types() : services.types();
         return types.getSchemaManager(repositoryName);
     }
 

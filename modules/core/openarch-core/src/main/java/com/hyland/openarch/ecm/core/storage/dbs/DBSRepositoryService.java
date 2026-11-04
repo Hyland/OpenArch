@@ -17,9 +17,7 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.model.ComponentStartOrders;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
@@ -67,7 +65,7 @@ public class DBSRepositoryService extends DefaultComponent {
         // extract label, isDefault, and pass it to high-level registry
         Repository repository = new Repository(repositoryName, descriptor.label, descriptor.isDefault(),
                 descriptor.isHeadless(), repositoryFactory, descriptor.pool);
-        Framework.getService(RepositoryManager.class).addRepository(repository);
+        LegacyDBSRuntimeServices.registerRepository(repository);
     }
 
     // called by factory

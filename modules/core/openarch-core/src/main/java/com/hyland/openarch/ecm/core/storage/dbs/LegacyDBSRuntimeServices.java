@@ -20,11 +20,13 @@ import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserService;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.runtime.api.Framework;
 
@@ -36,6 +38,18 @@ public final class LegacyDBSRuntimeServices {
 
     public static SecurityService security() {
         return Framework.getService(SecurityService.class);
+    }
+
+    public static TypeService types() {
+        return Framework.getService(TypeService.class);
+    }
+
+    public static DBSRepositoryService repositoryService() {
+        return Framework.getService(DBSRepositoryService.class);
+    }
+
+    public static void registerRepository(Repository repository) {
+        Framework.getService(RepositoryManager.class).addRepository(repository);
     }
 
     public static DocumentBlobService blobs() {

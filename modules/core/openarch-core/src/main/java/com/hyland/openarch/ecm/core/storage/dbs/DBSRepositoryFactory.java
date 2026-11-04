@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.storage.dbs;
 
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Base DBS implementation of a {@link RepositoryFactory}, creating a subclass of {@link DBSRepository}.
@@ -32,7 +31,7 @@ public abstract class DBSRepositoryFactory implements RepositoryFactory {
     }
 
     public DBSRepositoryDescriptor getRepositoryDescriptor() {
-        DBSRepositoryService repositoryService = Framework.getService(DBSRepositoryService.class);
+        DBSRepositoryService repositoryService = LegacyDBSRuntimeServices.repositoryService();
         DBSRepositoryDescriptor descriptor = repositoryService.getRepositoryDescriptor(repositoryName);
         if (descriptor == null) {
             throw new IllegalStateException("No descriptor registered for: " + repositoryName);
