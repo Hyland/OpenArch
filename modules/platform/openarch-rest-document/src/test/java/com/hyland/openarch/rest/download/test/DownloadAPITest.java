@@ -23,9 +23,7 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.download.DownloadAPI.PATH;
 import static org.springframework.http.HttpHeaders.ACCEPT_RANGES;
 import static org.springframework.http.HttpHeaders.CONTENT_DISPOSITION;
@@ -36,45 +34,24 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
-import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.download.DownloadAPI;
-import com.hyland.openarch.rest.download.DownloadManager;
-import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
 import com.hyland.openarch.rest.utils.Headers;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -82,51 +59,7 @@ import jakarta.ws.rs.core.Response;
 /**
  * Download Rest API tests.
  */
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-repo-core-types-contrib.xml")
-@Features(CoreFeature.class)
-@SpringBootTest(classes = { DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
-@Import(DocumentAPITestConfiguration.class)
-@ExtendWith(MockitoExtension.class)
-public class DownloadAPITest extends AbstractAPITest {
-
-    protected static final Map<String, String> GENERATE_URL_QUERY_PARAMS = Map.of("expiration", "2000");
-
-    @RuntimeInject
-    protected CoreSession coreSession;
-
-    protected String docId;
-
-    protected StringBlob getBlob(String name, String content) {
-        StringBlob b = new StringBlob(content);
-        b.setFilename(name);
-        return b;
-    }
-
-    @BeforeEach
-    protected void createDocument() {
-        DocumentModel doc = coreSession.createDocumentModel("/", "doc", "TestDocument");
-        // blobs
-        doc.setPropertyValue(SYSFILE_BLOB, getBlob("hello", "hello world!"));
-        doc.setPropertyValue("tp_fileList", List.of( //
-                getBlob("foo", "hello multiple world1!"), //
-                getBlob("bar", "hello multiple world2!"),
-                Blobs.createBlob("hello multiple world3!".getBytes()) //
-        ));
-        doc.setPropertyValue("tp_fileComplexList", List.of( //
-                Map.of("filenameItem", "bar", "blobItem", getBlob("complex", "hello complex world!"))));
-
-        doc.create();
-        coreSession.save();
-        docId = doc.getId();
-    }
-
-    @AfterEach
-    protected void cleanupDocument() {
-        if (docId != null) {
-            coreSession.removeDocument(new IdRef(docId));
-        }
-        docId = null;
-    }
+public class DownloadAPITest extends NativeDownloadAPITest {
 
     protected ResultActions checkResponseStatus(HttpMethod method, Response.Status expectedStatus, HttpHeaders headers,
             String docId, String xpath) throws Exception {
@@ -139,24 +72,6 @@ public class DownloadAPITest extends AbstractAPITest {
     private static MockHttpServletRequestBuilder getMockHttpServletRequestBuilder(HttpMethod method,
             HttpHeaders headers, String docId, String path, String xpath) {
         return MockMvcRequestBuilders.request(method, path, docId, xpath + "/test.txt").headers(headers).with(csrf());
-    }
-
-    protected ResultActions checkResponseStatus(HttpMethod method, Response.Status expectedStatus, String docId,
-            String xpath, Map<String, String> queryParam) throws Exception {
-        String path = PATH + "/url/{docId}/{propertyXPathAndFilename}";
-        var requestBuilder = getMockHttpServletRequestBuilder(method, getRepositoryHttpHeaders(REPO_ID), docId, path,
-                xpath);
-
-        for (Map.Entry<String, String> entry : queryParam.entrySet()) {
-            requestBuilder.queryParam(entry.getKey(), entry.getValue());
-        }
-
-        ResultActions r = mvc.perform(requestBuilder);
-        r.andExpect(status().is(expectedStatus.getStatusCode()));
-        if (expectedStatus == OK) {
-            r.andExpect(jsonPath("$").exists());
-        }
-        return r;
     }
 
     protected ResultActions checkResponseStatus(HttpMethod method, Response.Status expectedStatus, String docId,
@@ -228,7 +143,7 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testHeadUnauthorized() throws Exception {
         checkResponseStatus(HEAD, UNAUTHORIZED, "foo", SYSFILE_BLOB);
         checkResponseStatus(HEAD, UNAUTHORIZED, docId, "foo");
@@ -236,7 +151,7 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testHeadPermission() throws Exception {
         checkResponseStatus(HEAD, NOT_FOUND, docId, SYSFILE_BLOB);
     }
@@ -267,7 +182,7 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testGetUnauthorized() throws Exception {
         checkResponseStatus(GET, UNAUTHORIZED, "foo", SYSFILE_BLOB);
         checkResponseStatus(GET, UNAUTHORIZED, docId, "foo");
@@ -275,50 +190,9 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testGetPermission() throws Exception {
         checkResponseStatus(GET, NOT_FOUND, docId, SYSFILE_BLOB);
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGetDownloadUrl() throws Exception {
-        ResultActions r = checkResponseStatus(GET, OK, docId, SYSFILE_BLOB, GENERATE_URL_QUERY_PARAMS);
-        assertTrue(containsPreSignedURLWithExpiration(r.andReturn().getResponse().getContentAsString(), 3600));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGetDownloadUrlInline() throws Exception {
-        // a pre-signed URL cannot carry nosniff, so inline is granted only to content a browser identifies from
-        // the body itself (an image here, where the document's default text/plain blob no longer qualifies)
-        setSysFileBlob("image/png", "picture.png", "not really a png");
-
-        ResultActions r = checkResponseStatus(GET, OK, docId, SYSFILE_BLOB, Map.of("inline", "true"));
-        assertTrue(r.andReturn().getResponse().getContentAsString().contains("inline=true"));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGetDownloadUrlIsNotInlineForTextWithoutNoSniff() throws Exception {
-        // text/plain renders inline on the direct download, which sends nosniff. Without that header a browser may
-        // read the body as markup instead, so the pre-signed URL refuses it
-        ResultActions r = checkResponseStatus(GET, OK, docId, SYSFILE_BLOB, Map.of("inline", "true"));
-        assertTrue(r.andReturn().getResponse().getContentAsString().contains("inline=false"));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGetDownloadUrlDefaultsToNotInline() throws Exception {
-        ResultActions r = checkResponseStatus(GET, OK, docId, SYSFILE_BLOB, GENERATE_URL_QUERY_PARAMS);
-        assertTrue(r.andReturn().getResponse().getContentAsString().contains("inline=false"));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGetDownloadUrlComplexBlob() throws Exception {
-        ResultActions r = checkResponseStatus(GET, OK, docId, "tp_fileComplexList/0/blobItem", GENERATE_URL_QUERY_PARAMS);
-        assertTrue(containsPreSignedURLWithExpiration(r.andReturn().getResponse().getContentAsString(), 3600));
     }
 
     @Test
@@ -327,7 +201,7 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testGetUnauthorizedForDownloadUrl() throws Exception {
         checkResponseStatus(GET, UNAUTHORIZED, "foo", SYSFILE_BLOB, GENERATE_URL_QUERY_PARAMS);
         checkResponseStatus(GET, UNAUTHORIZED, docId, "foo", GENERATE_URL_QUERY_PARAMS);
@@ -335,7 +209,7 @@ public class DownloadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testGetPermissionForDownloadUrl() throws Exception {
         checkResponseStatus(GET, NOT_FOUND, docId, SYSFILE_BLOB, GENERATE_URL_QUERY_PARAMS);
     }
@@ -355,13 +229,6 @@ public class DownloadAPITest extends AbstractAPITest {
             return true;
         }
         return false;
-    }
-
-    // Replaces the document's main blob with one of the given content type.
-    protected void setSysFileBlob(String mimeType, String filename, String content) {
-        DocumentModel doc = coreSession.getDocument(new IdRef(docId));
-        doc.setPropertyValue(SYSFILE_BLOB, new StringBlob(content, mimeType, "UTF-8", filename));
-        coreSession.save();
     }
 
     // Performs a download, following the async dispatch the streaming response starts.
@@ -441,16 +308,6 @@ public class DownloadAPITest extends AbstractAPITest {
         download(Map.of("inline", "true")).andExpect(status().isOk())
                                           .andExpect(header().string(CONTENT_DISPOSITION,
                                                   "inline; filename=test.txt"));
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testPresignedUrlIsNotInlineForExecutableContentType() throws Exception {
-        setSysFileBlob("text/html", "evil.html", "<script>alert(1)</script>");
-
-        // a pre-signed URL is reachable without credentials, so it carries the same refusal
-        ResultActions r = checkResponseStatus(GET, OK, docId, SYSFILE_BLOB, Map.of("inline", "true"));
-        assertTrue(r.andReturn().getResponse().getContentAsString().contains("inline=false"));
     }
 
 }

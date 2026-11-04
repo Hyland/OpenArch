@@ -18,18 +18,27 @@ package com.hyland.openarch.rest.download.test;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 
 /**
  * Simple Url provider based on the LocalBlobProvider used in the DownloadApi tests. It returns a dummy S3 URI for the
  * requested Blob in order to not break the request to the Download pre-signed url service.
  */
 public class PresignedUrlProvider extends LocalBlobProvider {
+
+    public PresignedUrlProvider() {
+    }
+
+    public PresignedUrlProvider(BlobStoreServices services, Path directory) {
+        super(services, directory);
+    }
 
     @Override
     public URI getURI(

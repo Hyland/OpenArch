@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
-import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.ws.rs.core.Response.Status;
@@ -41,63 +40,21 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.io.IOUtils;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadManager.BlobStreamingOutput;
-import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.core.cache")
-public class DownloadManagerTest {
-
-    private static final String CONTENT = "Hello World";
-
-    private static final String FILENAME = "myFile.txt";
-
-    @RuntimeInject
-    protected CoreSession session;
-
-    @RuntimeInject
-    protected LoginService loginService;
-
-    protected String repoId;
-
-    DownloadManager downloadManager;
-
-    MockHttpServletRequest request;
-
-    @BeforeEach
-    public void before() {
-        repoId = session.getRepositoryName();
-        request = new MockHttpServletRequest();
-        this.downloadManager = new DownloadManager(request);
-    }
-
-    @AfterEach
-    public void after() {
-        repoId = null;
-    }
+public class DownloadManagerTest extends NativeDownloadManagerTest {
 
     @Test
     public void testBasicDownloadGet() throws IOException {
@@ -153,7 +110,7 @@ public class DownloadManagerTest {
                     request.addHeader(key, value.get(0));
             });
         }
-        downloadManager = new DownloadManager(request);
+        downloadManager = newDownloadManager();
     }
 
     @Test
@@ -263,28 +220,6 @@ public class DownloadManagerTest {
     }
 
     @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGeneratePresignedUrlWithoutFilename() throws IOException {
-        // blob to download
-        DocumentModel doc = createDocument();
-        session.save();
-        long expiration = 5000; // global expiry set to 3600s
-        var resp = downloadUrl(doc.getId(), expiration, null);
-        assertEquals(HttpStatus.OK, resp.getStatusCode());
-    }
-
-    @Test
-    @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-presignedurl-provider-contrib.xml")
-    public void testGeneratePresignedUrlOnGlobalExpiryPost() throws IOException {
-
-        DocumentModel doc = createDocument();
-        session.save();
-        long expiration = 5000; // global expiry set to 3600s
-        ResponseEntity<String> resp = downloadUrl(doc.getId(), expiration);
-        checkResponseUrl(resp, 3600);
-    }
-
-    @Test
     public void testDownloadNonExistingBlob() {
 
         // blob to download
@@ -353,7 +288,7 @@ public class DownloadManagerTest {
         HttpHeaders headers = mockHeaders("Range", range == null ? null : "bytes=" + range);
         createDownloadManager(head, headers);
 
-        try (CapturingEventListener listener = new CapturingEventListener(DownloadManager.EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events.getObject(), DownloadManager.EVENT_NAME)) {
             ResponseEntity<StreamingResponseBody> resp = download(doc.getId());
             checkResponseBlob(expectedResult, resp);
             assertEquals(expectedSize, listener.getCapturedEventCount(DownloadManager.EVENT_NAME));
@@ -382,35 +317,6 @@ public class DownloadManagerTest {
 
     protected ResponseEntity<String> downloadUrl(String docId, long expirationSeconds) throws IOException {
         return downloadManager.generatePresignedUrl(repoId, docId, SYSFILE_BLOB, FILENAME, expirationSeconds);
-    }
-
-    protected DocumentModel createDocument() {
-        Blob blob = createBlob(CONTENT, null, null, FILENAME, null);
-        return createDocument(blob);
-    }
-
-    protected Blob createBlob(String content, String mimeType, String encoding, String filename, String digest) {
-        Blob blob = Blobs.createBlob(content);
-        if (mimeType != null) {
-            blob.setMimeType(mimeType);
-        }
-        if (encoding != null) {
-            blob.setEncoding(encoding);
-        }
-        blob.setFilename(filename);
-        if (digest != null) {
-            blob.setDigest(digest);
-        }
-        return blob;
-    }
-
-    protected DocumentModel createDocument(Blob blob) {
-        DocumentModel doc = session.createDocumentModel("/", "test", SYS_FILE);
-        doc.setPropertyValue(SYSFILE_BLOB, blob);
-        doc.create();
-        session.save();
-        doc.refresh();
-        return doc;
     }
 
     protected void checkResponseBlob(String content, ResponseEntity<StreamingResponseBody> resp) throws IOException {
