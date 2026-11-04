@@ -1,3 +1,2 @@
 Bundle-SymbolicName: com.hyland.openarch.runtime.springboot.tests;
-Repository-Component: OSGI-INF/test-component.xml,
-  OSGI-INF/login-as-contrib.xml
+Repository-Component: OSGI-INF/test-component.xml

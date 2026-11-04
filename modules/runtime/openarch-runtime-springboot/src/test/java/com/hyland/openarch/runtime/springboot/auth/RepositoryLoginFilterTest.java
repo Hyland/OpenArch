@@ -30,7 +30,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,8 +65,13 @@ public class RepositoryLoginFilterTest {
     @Test
     @WithMockUser(username = USER)
     void testAuthenticated() throws Exception {
-        mvc.perform(get("/test/hello")).andExpect(status().isOk()).andExpect(content().string("Hello user"));
-        verify(repositoryLoginFilter).doFilterWithLogin(any(), any(), any());
+        try (MockedStatic<Framework> frameworkMock = mockStatic(Framework.class)) {
+            frameworkMock.when(Framework::isInitialized).thenReturn(true);
+            frameworkMock.when(() -> Framework.loginUser(USER))
+                         .thenAnswer(invocation -> new LoginContext(new UserPrincipal(USER, null, false)));
+            mvc.perform(get("/test/hello")).andExpect(status().isOk()).andExpect(content().string("Hello user"));
+            verify(repositoryLoginFilter).doFilterWithLogin(any(), any(), any());
+        }
     }
 
     @Test
