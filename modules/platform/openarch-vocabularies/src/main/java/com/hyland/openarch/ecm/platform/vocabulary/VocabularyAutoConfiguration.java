@@ -19,6 +19,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
@@ -36,8 +37,9 @@ public class VocabularyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    VocabularyService vocabularyService(InternalVocabularyMapper mapper, ObjectProvider<CoreSessionAccess> sessions) {
-        return new VocabularyService(mapper, sessions);
+    VocabularyService vocabularyService(InternalVocabularyMapper mapper, ObjectProvider<CoreSessionAccess> sessions,
+            Environment environment) {
+        return new VocabularyService(mapper, sessions, environment);
     }
 
     @Bean

@@ -24,6 +24,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.PathRefUtils;
@@ -48,12 +49,29 @@ public class VocabularyService {
         sessions = CoreInstance::getCoreSession;
     }
 
-    @Autowired
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions) {
+        this(internalVocabularyMapper, sessions, true);
+    }
+
+    @Autowired
+    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
+            Environment environment) {
+        this(internalVocabularyMapper, sessions,
+                !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy")));
+    }
+
+    private VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
+            boolean legacyMode) {
         this.internalVocabularyMapper = internalVocabularyMapper;
         this.sessions = repository -> {
             var access = sessions.getIfAvailable();
-            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+            if (access != null) {
+                return access.getSession(repository);
+            }
+            if (legacyMode) {
+                return CoreInstance.getCoreSession(repository);
+            }
+            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };
     }
 
