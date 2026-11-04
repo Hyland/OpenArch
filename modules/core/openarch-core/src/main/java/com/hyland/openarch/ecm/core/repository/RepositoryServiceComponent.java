@@ -22,7 +22,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle adapter, preserving creation before post-start content initialization. */
 public class RepositoryServiceComponent extends DefaultComponent implements ComponentManager.Listener {
 
-    private final RepositoryService service = new RepositoryService();
+    private final RepositoryService service = new LegacyRepositoryService();
 
     @Override
     public int getApplicationStartedOrder() {

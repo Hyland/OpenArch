@@ -40,13 +40,11 @@ import org.apache.commons.pool2.PooledObject;
 import org.apache.commons.pool2.impl.DefaultPooledObject;
 import org.apache.commons.pool2.impl.GenericKeyedObjectPool;
 import org.apache.commons.pool2.impl.GenericKeyedObjectPoolConfig;
-import com.hyland.openarch.common.utils.DurationUtils;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -87,7 +85,7 @@ public class RepositoryService implements AutoCloseable {
 
     private boolean started;
 
-    public RepositoryService() {
+    protected RepositoryService() {
         repositoryManager = null;
         clusterService = null;
         clusterStartDuration = null;
@@ -175,7 +173,11 @@ public class RepositoryService implements AutoCloseable {
     }
 
     private RepositoryManager getRepositoryManager() {
-        return repositoryManager == null ? Framework.getService(RepositoryManager.class) : repositoryManager;
+        return repositoryManager == null ? getLegacyRepositoryManager() : repositoryManager;
+    }
+
+    protected RepositoryManager getLegacyRepositoryManager() {
+        return Objects.requireNonNull(repositoryManager, "Repository manager is not configured");
     }
 
     protected void initPoolConfig() {
@@ -250,19 +252,21 @@ public class RepositoryService implements AutoCloseable {
     }
 
     protected void createRepository(String repositoryName, RepositoryFactory factory) {
-        ClusterService service = clusterService == null ? Framework.getService(ClusterService.class) : clusterService;
-        Duration duration;
-        if (clusterStartDuration == null) {
-            String prop = Framework.getProperty(CLUSTER_START_DURATION_PROP);
-            duration = DurationUtils.parsePositive(prop, CLUSTER_START_DURATION_DEFAULT);
-        } else {
-            duration = clusterStartDuration;
-        }
+        ClusterService service = clusterService == null ? getLegacyClusterService() : clusterService;
+        Duration duration = clusterStartDuration == null ? getLegacyClusterStartDuration() : clusterStartDuration;
         Duration pollDelay = Duration.ofSeconds(1);
         service.runAtomically("start-repository-" + repositoryName, duration, pollDelay, () -> {
             com.hyland.openarch.ecm.core.model.Repository repository = (com.hyland.openarch.ecm.core.model.Repository) factory.call();
             repositories.put(repositoryName, repository);
         });
+    }
+
+    protected ClusterService getLegacyClusterService() {
+        return Objects.requireNonNull(clusterService, "Cluster service is not configured");
+    }
+
+    protected Duration getLegacyClusterStartDuration() {
+        return Objects.requireNonNull(clusterStartDuration, "Cluster start duration is not configured");
     }
 
     /**
