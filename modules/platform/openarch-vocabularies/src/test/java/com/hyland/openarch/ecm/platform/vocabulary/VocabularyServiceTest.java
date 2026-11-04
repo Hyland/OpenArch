@@ -22,40 +22,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.hyland.openarch.ecm.core.api.VocabularyConstants.VOCABULARY_REPOSITORY_SUFFIX;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyEntryNotFoundException;
 import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyNotFoundException;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Import;
 
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.platform.vocabularies")
-@SpringBootTest(classes = { VocabularyService.class, InternalVocabularyMapper.class })
-public class VocabularyServiceTest extends RuntimeSpringBootTest {
+@Import(NativeVocabularyRepositoryTestConfiguration.class)
+@ImportAutoConfiguration(VocabularyAutoConfiguration.class)
+public class VocabularyServiceTest extends NativeRepositoryTest {
 
     private static final String VOCABULARY_ID = "new-voc";
 
-    @Inject
+    @Autowired
     VocabularyService service;
-
-    @RuntimeInject
-    CoreSession session;
 
     @AfterEach
     public void tearDown() {
@@ -67,7 +59,7 @@ public class VocabularyServiceTest extends RuntimeSpringBootTest {
     }
 
     private CoreSession getVocabulariesSession() {
-        return CoreInstance.getCoreSession(session.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
+        return sessionService.createCoreSession(session.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
                 session.getPrincipal());
     }
 

@@ -37,34 +37,52 @@ import javax.security.auth.login.LoginException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyEntryResolver;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
+import com.hyland.openarch.ecm.platform.vocabulary.VocabularyAutoConfiguration;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
-@Features(CoreFeature.class)
-@Deploy("com.hyland.openarch.ecm.platform.vocabularies")
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-vocabulary-resolver-contrib.xml")
-@Import({ VocabularyAPITestConfiguration.class })
-@SpringBootTest(classes = { VocabularyAPI.class })
-public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
+@Import({ NativeVocabularyRepositoryTestConfiguration.class, VocabularyEntryResolverTest.ResolverModel.class })
+@ImportAutoConfiguration(VocabularyAutoConfiguration.class)
+public class VocabularyEntryResolverTest extends NativeRepositoryTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ResolverModel {
+        @Bean
+        ContentModelResource vocabularyResolverSchemas() {
+            return new ContentModelResource("rest-vocabulary-resolver-schemas",
+                    getClass().getResource("/model/test-vocabulary-resolver-contrib-schemas.json"), false, 100);
+        }
+
+        @Bean
+        ContentModelResource vocabularyResolverTypes() {
+            return new ContentModelResource("rest-vocabulary-resolver-types",
+                    getClass().getResource("/model/test-vocabulary-resolver-contrib-types.json"), false, 200);
+        }
+    }
+
+    @Autowired
+    LoginService logins;
+
+    @Autowired
+    DocumentValidationService validation;
 
     private static final String REFERENCED_DIRECTORY2 = "referencedDirectory2";
 
@@ -80,7 +98,6 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     private static final String REPO_TEST = "test";
 
-    @RuntimeInject
     protected CoreSession coreSession;
 
     @Autowired
@@ -92,6 +109,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @BeforeEach
     public void setup() throws Exception {
+        coreSession = session;
         // Create first the vocabularies
         vocabularyService.createVocabulary(coreSession.getRepositoryName(),
                 new CreateVocabulary(REFERENCED_DIRECTORY1));
@@ -124,51 +142,51 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
     }
 
     private CoreSession getVocabulariesSession() {
-        return CoreInstance.getCoreSession(coreSession.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
+        return sessionService.createCoreSession(coreSession.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
                 coreSession.getPrincipal());
     }
 
     @Test
     public void supportedClasses() {
-        List<Class<?>> classes = new VocabularyEntryResolver().getManagedClasses();
+        List<Class<?>> classes = resolver().getManagedClasses();
         assertEquals(1, classes.size());
         assertTrue(classes.contains(VocabularyEntryWrapper.class));
     }
 
     @Test
     public void testLifecycleNoConfigurationFetch() {
-        VocabularyEntryResolver resolver = new VocabularyEntryResolver();
+        VocabularyEntryResolver resolver = resolver();
         assertThrows(IllegalStateException.class, () -> resolver.fetch(ENTRY_ID));
 
     }
 
     @Test
     public void testLifecycleNoConfigurationFetchCast() {
-        VocabularyEntryResolver resolver = new VocabularyEntryResolver();
+        VocabularyEntryResolver resolver = resolver();
         assertThrows(IllegalStateException.class, () -> resolver.fetch(DocumentModel.class, ENTRY_ID));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetReference() {
-        VocabularyEntryResolver resolver = new VocabularyEntryResolver();
+        VocabularyEntryResolver resolver = resolver();
         assertThrows(IllegalStateException.class, () -> resolver.getReference(entry1));
     }
 
     @Test
     public void testLifecycleNoConfigurationGetParameters() {
-        VocabularyEntryResolver resolver = new VocabularyEntryResolver();
+        VocabularyEntryResolver resolver = resolver();
         assertThrows(IllegalStateException.class, () -> resolver.getParameters());
     }
 
     @Test
     public void testLifecycleNoConfigurationGetConstraintErrorMessage() {
-        VocabularyEntryResolver resolver = new VocabularyEntryResolver();
+        VocabularyEntryResolver resolver = resolver();
         assertThrows(IllegalStateException.class, () -> resolver.getConstraintErrorMessage(null, Locale.ENGLISH));
     }
 
     @Test
     public void testLifecycleConfigurationTwice() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         derr.configure(parameters);
@@ -179,7 +197,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testConfigurationDir1() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -191,7 +209,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testConfigurationMissingDirectory() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map prop = new HashMap<>();
         assertThrows(IllegalArgumentException.class, () -> {
             derr.configure(prop);
@@ -200,7 +218,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testConfigurationNonExistingDirectory() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, "aBadDirectoryName");
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -212,7 +230,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testValidateGoodDir1Ref() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -222,7 +240,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testValidateDir1RefFailedWithBadValue() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -232,7 +250,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testFetchGoodDir1Ref() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         HashMap<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -244,7 +262,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testFetchDir1RefFailedWithBadValue() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -254,7 +272,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testFetchCastVocabularyEntryWrapper() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -267,7 +285,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testFetchCastDoesntSupportStupidTypes() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -277,7 +295,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testGetReferenceDir1Ref() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -287,7 +305,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testGetReferenceInvalid() {
-        VocabularyEntryResolver derr = new VocabularyEntryResolver();
+        VocabularyEntryResolver derr = resolver();
         Map<String, String> parameters = new HashMap<>();
         parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
         parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -329,7 +347,7 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
         doc.setPropertyValue(REF2_XPATH, "BAD path !");
         assertNull(doc.getObjectResolver(REF2_XPATH).fetch());
         assertFalse(doc.getObjectResolver(REF2_XPATH).validate());
-        assertEquals(2, Framework.getService(DocumentValidationService.class).validate(doc).numberOfViolations());
+        assertEquals(2, validation.validate(doc).numberOfViolations());
     }
 
     @Test
@@ -345,17 +363,17 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
 
     @Test
     public void testTranslation() {
-        VocabularyEntryResolver idderr = new VocabularyEntryResolver();
+        VocabularyEntryResolver idderr = resolver();
         idderr.configure(Map.of(NAME_KEY, "vocabularyResolver", PARAM_VOCABULARY, REFERENCED_DIRECTORY1,
                 PARAM_REPOSITORY, REPO_TEST));
         checkMessage("\"abc123\" is not a valid referencedDirectory1 id.", idderr);
 
-        VocabularyEntryResolver pathderr = new VocabularyEntryResolver();
+        VocabularyEntryResolver pathderr = resolver();
         pathderr.configure(Map.of(NAME_KEY, "vocabularyResolver", PARAM_VOCABULARY, REFERENCED_DIRECTORY2,
                 PARAM_REPOSITORY, REPO_TEST));
         checkMessage("\"abc123\" is not a valid referencedDirectory2 id.", pathderr);
 
-        VocabularyEntryResolver pathderr2 = new VocabularyEntryResolver();
+        VocabularyEntryResolver pathderr2 = resolver();
         pathderr2.configure(
                 Map.of(NAME_KEY, "myResolver", PARAM_VOCABULARY, REFERENCED_DIRECTORY2, PARAM_REPOSITORY, REPO_TEST));
         checkMessage("myResolver cannot resolve reference abc123", pathderr2);
@@ -364,9 +382,10 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
     @Test
     public void testFetchDirWhenUnauthenticated() throws LoginException {
 
+        RepositoryPrincipal original = RepositoryPrincipal.getCurrent();
         LoginContext.popPrincipal();
         try {
-            VocabularyEntryResolver derr = new VocabularyEntryResolver();
+            VocabularyEntryResolver derr = resolver();
             HashMap<String, String> parameters = new HashMap<>();
             parameters.put(PARAM_VOCABULARY, REFERENCED_DIRECTORY1);
             parameters.put(PARAM_REPOSITORY, REPO_TEST);
@@ -376,12 +395,16 @@ public class VocabularyEntryResolverTest extends RuntimeSpringBootTest {
             assertTrue(entity instanceof VocabularyEntryWrapper);
             assertEquals(ENTRY_LABEL, ((VocabularyEntryWrapper) entity).getLabel());
         } finally {
-            LoginContext.pushPrincipal(new SystemPrincipal());
+            LoginContext.pushPrincipal(original);
         }
     }
 
     private void checkMessage(String expected, VocabularyEntryResolver derr) {
         assertEquals(expected, derr.getConstraintErrorMessage("abc123", Locale.ENGLISH));
+    }
+
+    private VocabularyEntryResolver resolver() {
+        return new VocabularyEntryResolver(() -> vocabularyService, () -> logins);
     }
 
 }
