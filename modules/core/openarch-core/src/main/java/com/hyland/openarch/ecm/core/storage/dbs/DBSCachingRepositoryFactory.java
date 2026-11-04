@@ -33,7 +33,7 @@ public class DBSCachingRepositoryFactory extends DBSRepositoryFactory {
 
     @Override
     public Object call() {
-        return new DBSCachingRepository((DBSRepository) factory.call(), getRepositoryDescriptor());
+        return new LegacyDBSCachingRepository((DBSRepository) factory.call(), getRepositoryDescriptor());
     }
 
 }

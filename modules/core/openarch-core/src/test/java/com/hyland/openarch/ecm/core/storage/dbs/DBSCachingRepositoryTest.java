@@ -66,7 +66,7 @@ class DBSCachingRepositoryTest {
         when(clusterService.getNodeId()).thenReturn("node1");
         try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
             fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            return new DBSCachingRepository(backend, descriptor);
+            return new LegacyDBSCachingRepository(backend, descriptor);
         }
     }
 

@@ -32,7 +32,6 @@ import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.State;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
@@ -84,17 +83,25 @@ public class DBSCachingRepository implements DBSRepository {
 
     private final Supplier<DBSClusterInvalidator> invalidatorFactory;
 
+    private final Supplier<ClusterService> legacyClusterService;
+
     private boolean closed;
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
-        this(repository, descriptor, null);
+        this(repository, descriptor, null, null);
     }
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
             Supplier<DBSClusterInvalidator> invalidatorFactory) {
+        this(repository, descriptor, invalidatorFactory, null);
+    }
+
+    protected DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
+            Supplier<DBSClusterInvalidator> invalidatorFactory, Supplier<ClusterService> legacyClusterService) {
         this.repository = repository;
         this.descriptor = descriptor;
         this.invalidatorFactory = invalidatorFactory;
+        this.legacyClusterService = legacyClusterService;
         var services = repository.getServices();
         registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName()) : services.metrics();
         try {
@@ -216,7 +223,7 @@ public class DBSCachingRepository implements DBSRepository {
 
     protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryDescriptor descriptor) {
         var services = getServices();
-        ClusterService clusterService = services == null ? Framework.getService(ClusterService.class) : services.cluster();
+        ClusterService clusterService = services == null ? getLegacyClusterService() : services.cluster();
         if (clusterService.isEnabled()) {
             DBSClusterInvalidator ci = createClusterInvalidator(descriptor);
             try {
@@ -235,6 +242,13 @@ public class DBSCachingRepository implements DBSRepository {
         } else {
             return null;
         }
+    }
+
+    private ClusterService getLegacyClusterService() {
+        if (legacyClusterService == null) {
+            throw new RepositoryException("Legacy cluster service lookup requires the legacy repository adapter");
+        }
+        return Objects.requireNonNull(legacyClusterService.get(), "Cluster service must not be null");
     }
 
     protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryDescriptor descriptor) {
