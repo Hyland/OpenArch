@@ -19,14 +19,59 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
+import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.runtime.api.login.LoginService;
 
-@SpringBootTest(classes = { DefaultUploadHandler.class })
-public class DefaultUploadHandlerTest extends AbstractUploadHandlerTest {
+@Import(NativeUploadTestConfiguration.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
+public class DefaultUploadHandlerTest extends NativeRepositoryTest implements UploadHandlerContract {
+
+    @Autowired
+    UploadHandler handler;
+
+    @Autowired
+    LoginService logins;
+
+    @Autowired
+    TransientStorageComponent stores;
+
+    @Override
+    public UploadHandler uploadHandler() {
+        return handler;
+    }
+
+    @Override
+    public LoginService uploadLogins() {
+        return logins;
+    }
+
+    @Override
+    public TransientStorageComponent uploadStores() {
+        return stores;
+    }
+
+    @Override
+    @BeforeEach
+    public void checkCurrentUser() {
+        UploadHandlerContract.super.checkCurrentUser();
+    }
+
+    @Override
+    @AfterEach
+    public void cleanupTransientStore() {
+        UploadHandlerContract.super.cleanupTransientStore();
+    }
 
     @Test
     public void testHandler() {
