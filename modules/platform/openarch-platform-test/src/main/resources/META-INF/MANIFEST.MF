@@ -16,7 +16,5 @@ Import-Package: com.google.inject,
  com.hyland.openarch.ecm.core.schema,
  com.hyland.openarch.ecm.core.schema.types,
  com.hyland.openarch.ecm.core.test,
- com.hyland.openarch.ecm.platform.usermanager,
- com.hyland.openarch.runtime.test.runner
+ com.hyland.openarch.ecm.platform.usermanager
 Bundle-SymbolicName: com.hyland.openarch.ecm.platform.test;singleton:=true
-Repository-Component: OSGI-INF/usermanager-mock-config.xml

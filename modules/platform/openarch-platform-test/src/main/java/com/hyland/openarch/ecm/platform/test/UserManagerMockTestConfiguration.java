@@ -28,19 +28,17 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 /**
  * Spring {@link TestConfiguration} that registers {@link UserManagerMock} as the {@code UserManager} bean.
  * <p>
- * Use together with {@link UserManagerMockFeature} in tests that need a {@code UserManager}.
+ * Import into a Spring test context that needs a {@code UserManager}.
  *
  * <pre>{@code
- * @Features({UserManagerMockFeature.class, DummyLoginFeature.class})
- * @Import(UserManagerMockTestConfiguration.class)
- * @SpringBootTest(classes = { MyController.class })
- * class MyControllerTest extends RuntimeSpringBootTest { ... }
+ * @SpringBootTest(classes = { MyController.class, UserManagerMockTestConfiguration.class })
+ * class MyControllerTest { ... }
  * }</pre>
  *
  * <p>
  * This configuration also provides a {@link SecurityFilterChain} that requires authentication for every request.
- * Unauthenticated requests receive a {@code 401 Unauthorized} response. Authentication is set up per-test by
- * {@link UserManagerMockFeature} via {@link MockAuthenticationSupport}.
+ * Unauthenticated requests receive a {@code 401 Unauthorized} response. Use Spring Security's
+ * {@code @WithMockUser} for authenticated requests.
  */
 @TestConfiguration
 @EnableWebSecurity

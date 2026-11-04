@@ -33,7 +33,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManagerDescriptor;
 /**
  * In-memory {@link UserManager} implementation for use in tests.
  * <p>
- * Pre-populated with a fixed set of test users and groups. See {@link UserManagerMockFeature}.
+ * Pre-populated with a fixed set of test users and groups.
  */
 public class UserManagerMock implements UserManager {
 
