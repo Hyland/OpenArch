@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.rest.upload.config.UploadCleanupAutoConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
@@ -51,9 +52,16 @@ public class UploadHandlerConfig {
     @Bean
     @ConditionalOnMissingBean(UploadHandler.class)
     public UploadHandler handler(ObjectProvider<TransientStoreService> stores,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) throws IOException {
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory,
+            Environment environment) throws IOException {
         var service = stores.getIfAvailable();
-        return service == null ? new DefaultUploadHandler() : new DefaultUploadHandler(service, temporaryDirectory);
+        if (service != null) {
+            return new DefaultUploadHandler(service, temporaryDirectory);
+        }
+        if ("native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            throw new IllegalStateException("TransientStoreService bean is required in native mode");
+        }
+        return new DefaultUploadHandler();
     }
 
 }

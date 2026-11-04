@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
@@ -29,6 +30,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
@@ -44,11 +47,24 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
+import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 class NativeUploadStoreConfigurationTest {
+
+    @Test
+    void nativeUploadHandlerRequiresTransientStoreService(@TempDir Path directory) {
+        var stores = new StaticListableBeanFactory().getBeanProvider(TransientStoreService.class);
+        try (var legacy = mockStatic(Framework.class)) {
+            assertThatThrownBy(() -> new UploadHandlerConfig().handler(stores, directory,
+                    new MockEnvironment().withProperty("openarch.runtime.mode", "native")))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("TransientStoreService bean is required in native mode");
+            legacy.verifyNoInteractions();
+        }
+    }
 
     @Test
     void preservesUploadStoreNamespacesTtlsAndManagedTransientBytes(@TempDir Path directory) {
