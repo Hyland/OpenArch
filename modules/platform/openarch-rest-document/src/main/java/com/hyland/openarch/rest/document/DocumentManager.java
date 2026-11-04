@@ -69,6 +69,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -113,11 +114,26 @@ public class DocumentManager {
     @Autowired
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
-            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events) {
+            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events, Environment environment) {
         this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService, repository -> {
             var access = sessions.getIfAvailable();
-            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
-        }, () -> events.getIfAvailable(() -> Framework.getService(EventService.class)));
+            if (access != null) {
+                return access.getSession(repository);
+            }
+            if (isLegacyMode(environment)) {
+                return CoreInstance.getCoreSession(repository);
+            }
+            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
+        }, () -> events.getIfAvailable(() -> {
+            if (isLegacyMode(environment)) {
+                return Framework.getService(EventService.class);
+            }
+            throw new IllegalStateException("EventService bean is required in native mode");
+        }));
+    }
+
+    private static boolean isLegacyMode(Environment environment) {
+        return !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
     }
 
     private DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
