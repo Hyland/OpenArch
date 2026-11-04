@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mockStatic;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.springframework.boot.availability.ApplicationAvailability;
@@ -50,6 +51,7 @@ class NativeRuntimeModeTest {
                 .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi"))
                 .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .withPropertyValues("openarch.runtime.mode=native")
                 .run(context -> assertThat(context).hasNotFailed());
     }

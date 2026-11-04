@@ -45,6 +45,7 @@ import org.springframework.boot.health.contributor.Health;
 @EnableConfigurationProperties(RuntimeModeProperties.class)
 @Import({
         OpenArchApplicationConfiguration.class,
+        NativeLoginAutoConfiguration.class,
         Resilience4jDropwizardMetricsConfiguration.class,
         TransactionFilter.class,
         RepositoryLoginFilter.class,

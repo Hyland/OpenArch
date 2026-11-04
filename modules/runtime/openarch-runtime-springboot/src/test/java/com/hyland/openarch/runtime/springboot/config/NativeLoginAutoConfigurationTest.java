@@ -1,0 +1,71 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.runtime.springboot.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+
+class NativeLoginAutoConfigurationTest {
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
+            .withPropertyValues("openarch.runtime.mode=native")
+            .withBean(PrincipalFactory.class, () -> name -> () -> name);
+
+    @Test
+    void createsScopedLoginServiceWithoutRuntimeImplementation() {
+        try (var legacy = mockStatic(Framework.class)) {
+            runner.run(context -> {
+                assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
+                var login = context.getBean(LoginService.class);
+                try (var system = login.loginSystem();
+                        var user = login.loginUser("native-user")) {
+                    assertThat(system.getPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
+                    assertThat(user.getPrincipal().getName()).isEqualTo("native-user");
+                    assertThat(LoginContext.getCurrentPrincipal()).isSameAs(user.getPrincipal());
+                }
+                assertThat(LoginContext.getCurrentPrincipal()).isNull();
+            });
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void backsOffForAnApplicationLoginService() {
+        var supplied = org.mockito.Mockito.mock(LoginService.class);
+        runner.withBean(LoginService.class, () -> supplied).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
+            assertThat(context.getBean(LoginService.class)).isSameAs(supplied);
+        });
+    }
+
+    @Test
+    void doesNotConfigureNativeLoginServiceInLegacyMode() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(LoginService.class));
+    }
+}

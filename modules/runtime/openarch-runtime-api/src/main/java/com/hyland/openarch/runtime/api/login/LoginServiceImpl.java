@@ -32,10 +32,6 @@ public class LoginServiceImpl implements LoginService {
         this.principalFactory = Objects.requireNonNull(principalFactory);
     }
 
-    void setPrincipalFactory(PrincipalFactory principalFactory) {
-        this.principalFactory = principalFactory;
-    }
-
     @Override
     public LoginContext loginUser(String userId) throws LoginException {
         return loginPrincipal(principalFactory.createPrincipal(userId));

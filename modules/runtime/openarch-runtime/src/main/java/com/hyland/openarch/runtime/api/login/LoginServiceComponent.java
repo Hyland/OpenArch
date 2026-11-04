@@ -25,13 +25,13 @@ public class LoginServiceComponent extends DefaultComponent {
 
     private static final Logger log = LogManager.getLogger(LoginServiceComponent.class);
 
-    private final LoginServiceImpl service = new LoginServiceImpl();
+    private LoginServiceImpl service = new LoginServiceImpl();
 
     @Override
     public void start() {
         this.<PrincipalFactoryDescriptor> getRegistryContribution("principalFactory").ifPresent(descriptor -> {
             try {
-                service.setPrincipalFactory(descriptor.klass.getDeclaredConstructor().newInstance());
+                service = new LoginServiceImpl(descriptor.klass.getDeclaredConstructor().newInstance());
             } catch (ReflectiveOperationException e) {
                 log.error("Unable to instantiate LoginAs implementation", e);
             }

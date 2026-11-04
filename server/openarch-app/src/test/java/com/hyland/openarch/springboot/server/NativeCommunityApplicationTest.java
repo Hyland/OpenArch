@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mockStatic;
 
 import java.net.URI;
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -31,10 +33,12 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import org.bson.Document;
@@ -65,9 +69,124 @@ class NativeCommunityApplicationTest {
 
     @Test
     @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
+    void runtimeFreeCommunityArchiveStartsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
+            throws Exception {
+        Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
+        assertThat(archive).isAbsolute();
+        assertRuntimeImplementationsExcluded(archive);
+        String mongo = System.getProperty("native.community.mongodb.server");
+        Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
+                "Set native.community.mongodb.server to run the packaged application test");
+        String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
+        String database = "native_community_packaged_" + UUID.randomUUID().toString().replace("-", "");
+        String prefix = "native-community-packaged-" + UUID.randomUUID();
+        List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
+        Path users = directory.resolve("users.yml");
+        Path log = directory.resolve("packaged-community-app.log");
+        Files.writeString(users, """
+                administratorsGroups: [administrators]
+                groups:
+                  - id: native-administrators
+                    name: administrators
+                users:
+                  - id: native-admin
+                    username: native-admin
+                    password: "{noop}native-test-password"
+                    groups: [administrators]
+                """);
+        Process process = null;
+        try {
+            int port;
+            try (var socket = new ServerSocket(0)) {
+                port = socket.getLocalPort();
+            }
+            List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                    "-jar", archive.toString(), "--openarch.runtime.mode=native", "--server.port=" + port,
+                    "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
+                    "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
+                    "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),
+                    "--nuxeo.binarystores.root=" + directory.resolve("blobs"), "--openarch.users.file=file:" + users,
+                    "--nuxeo.dbs.fulltext.disabled=true", "--opensearch.addressList=" + search,
+                    "--opensearch.indexName=" + indexes.get(0), "--opensearch.vocabularies.indexName=" + indexes.get(1),
+                    "--opensearch.configuration.indexName=" + indexes.get(2),
+                    "--opensearch.embeddings.indexName=" + indexes.get(3), "--info.pages.debug.enabled=false",
+                    "--springdoc.api-docs.enabled=false", "--springdoc.swagger-ui.enabled=false",
+                    "--spring.jmx.enabled=false", "--metrics.enabled=false",
+                    "--nuxeo.core.binarymanager=com.hyland.openarch.ecm.core.blob.LocalBlobProvider",
+                    "--hxpr.ace.scheduler.enabled=false", "--hxpr.blob.gc.scheduler.enabled=false",
+                    "--hxpr.blob.delete.scheduler.enabled=false", "--nuxeo.transientstore.gc.enabled=false");
+            process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+            int appPort = port;
+            boolean serving = false;
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
+            try (var client = HttpClient.newHttpClient()) {
+                while (process.isAlive() && System.nanoTime() < deadline) {
+                    try {
+                        var response = client.send(
+                                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + appPort + "/hello")).GET()
+                                        .build(),
+                                HttpResponse.BodyHandlers.ofString());
+                        if (response.statusCode() == 200) {
+                            assertThat(response.body()).contains("Application status is: started");
+                            serving = true;
+                            break;
+                        }
+                    } catch (IOException e) {
+                        Thread.sleep(250);
+                    }
+                }
+                assertThat(serving).withFailMessage("Packaged community application did not serve HTTP:\n"
+                        + Files.readString(log)).isTrue();
+                String root = "http://127.0.0.1:" + appPort;
+                String auth = "Basic " + Base64.getEncoder().encodeToString(
+                        "native-admin:native-test-password".getBytes(StandardCharsets.UTF_8));
+                var create = client.send(HttpRequest.newBuilder(
+                        URI.create(root + "/api/documents/00000000-0000-0000-0000-000000000000"))
+                        .header("Authorization", auth).header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"sys_name\":\"packaged-native-http\",\"sys_primaryType\":\"SysFolder\","
+                                        + "\"sys_title\":\"Packaged Native HTTP\"}"))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(create.statusCode()).withFailMessage("Document creation failed:\n" + create.body() + "\n"
+                        + Files.readString(log)).isEqualTo(200);
+                String id = new ObjectMapper().readTree(create.body()).get("sys_id").asString();
+                var read = client.send(HttpRequest.newBuilder(URI.create(root + "/api/documents/" + id))
+                        .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(read.statusCode()).withFailMessage(read.body()).isEqualTo(200);
+                assertThat(read.body()).contains("Packaged Native HTTP");
+            }
+            process.destroy();
+            assertThat(process.waitFor(30, TimeUnit.SECONDS))
+                    .withFailMessage("Packaged community application did not shut down gracefully:\n"
+                            + Files.readString(log))
+                    .isTrue();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+                process.waitFor();
+            }
+            try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
+                for (String index : indexes) {
+                    if (admin.indexExists(index)) {
+                        admin.deleteIndex(index, 30);
+                    }
+                }
+            }
+            try (var client = MongoClients.create(mongo)) {
+                client.getDatabase(database).drop();
+            }
+        }
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
     void nativeCommunityArchiveExcludesRuntimeImplementations() throws Exception {
         Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
         assertThat(archive).isAbsolute();
+        assertRuntimeImplementationsExcluded(archive);
+    }
+
+    private static void assertRuntimeImplementationsExcluded(Path archive) throws IOException {
         try (var jar = new JarFile(archive.toFile())) {
             assertThat(jar.stream().map(JarEntry::getName).filter(name -> name.startsWith("BOOT-INF/lib/"))
                     .filter(name -> name.matches("BOOT-INF/lib/openarch-runtime-[0-9].*\\.jar")
