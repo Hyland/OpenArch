@@ -1,4 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 2
-Bundle-Name: OpenArch Async Tasks Testing
-Bundle-SymbolicName: com.hyland.openarch.async.tasks.tests;singleton:=true
