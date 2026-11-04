@@ -167,7 +167,6 @@ import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.StateHelper;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Implementation of a {@link InternalDocument} for Document-Based Storage. The document is stored as a JSON-like Map. The keys
@@ -231,7 +230,7 @@ public class DBSDocument implements InternalDocument {
         schemaManager = session.getSchemaManager();
         this.readonly = readonly;
         services = session.getServices();
-        SecurityService security = services == null ? Framework.getService(SecurityService.class) : services.security();
+        SecurityService security = services == null ? LegacyDBSRuntimeServices.security() : services.security();
         securityPolicyService = security.getSecurityPolicyService(session.getRepositoryName());
     }
 
@@ -887,7 +886,7 @@ public class DBSDocument implements InternalDocument {
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return services == null ? Framework.getService(DocumentBlobService.class) : services.blobs();
+        return services == null ? LegacyDBSRuntimeServices.blobs() : services.blobs();
     }
 
     @Override

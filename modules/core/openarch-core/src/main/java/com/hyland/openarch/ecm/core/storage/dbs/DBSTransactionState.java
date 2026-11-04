@@ -69,7 +69,6 @@ import java.util.stream.Stream;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
@@ -103,7 +102,6 @@ import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.StateHelper;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession.ChildrenSelector;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession.ChildrenSelectorTestContext;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -177,7 +175,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
         this.connection = repository.getConnection();
         this.session = session;
         try {
-            SecurityService security = services == null ? Framework.getService(SecurityService.class) : services.security();
+            SecurityService security = services == null ? LegacyDBSRuntimeServices.security() : services.security();
             securityPolicyService = security.getSecurityPolicyService(repository.getName());
         } catch (RuntimeException | Error e) {
             try {
@@ -999,7 +997,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     }
 
     private void enrichOnUpdate(DBSDocumentState docState, RepositoryPrincipal principal, Instant now) {
-        DocumentEnrichmentService service = services == null ? Framework.getService(DocumentEnrichmentService.class)
+        DocumentEnrichmentService service = services == null ? LegacyDBSRuntimeServices.enrichment()
                 : services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(principal, now, session.getDocument(docState, false, true),
@@ -1091,7 +1089,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     private static final Set<String> SET_SYS_READ_ACL_SYS_MODIFIED = Set.of(SYS_READ_ACL, SYS_MODIFIED);
 
     private void validation() {
-        DocumentValidationService validationService = services == null ? Framework.getService(DocumentValidationService.class)
+        DocumentValidationService validationService = services == null ? LegacyDBSRuntimeServices.validation()
                 : services.validation();
         if (validationService == null) {
             return;
@@ -1425,10 +1423,10 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     protected void scheduleTasks(List<DocumentTask> tasks) {
         // do async fulltext indexing only if high-level sessions are available
-        RepositoryManager repositoryManager = services == null ? Framework.getService(RepositoryManager.class)
+        RepositoryManager repositoryManager = services == null ? LegacyDBSRuntimeServices.repositories()
                 : services.repositories();
         if (repositoryManager != null && !tasks.isEmpty()) {
-            TaskService asyncTasksService = services == null ? Framework.getService(TaskService.class)
+            TaskService asyncTasksService = services == null ? LegacyDBSRuntimeServices.tasks()
                     : services.taskService().get();
             tasks.forEach(task -> asyncTasksService.submitTask(task));
         }
@@ -1458,9 +1456,9 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyProps,
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyBlobs, RepositoryPrincipal principal,
                                             Map<String, Object> diff, Map<String, Object> originalDocument, Map<String, Object> currentDocument) {
-        DocumentEventRaiserService raiserService = services == null ? Framework.getService(DocumentEventRaiserService.class)
+        DocumentEventRaiserService raiserService = services == null ? LegacyDBSRuntimeServices.eventRaisers()
                 : services.eventRaisers().get();
-        CoreSession coreSession = services == null ? CoreInstance.getCoreSessionSystem(repository.getName())
+        CoreSession coreSession = services == null ? LegacyDBSRuntimeServices.systemSession(repository.getName())
                 : session.getSystemSession();
         if (raiserService != null) {
             DocumentEventRaiserContext context = new DocumentEventRaiserContext(coreSession, principal,
@@ -1479,7 +1477,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     private void sendDocumentEvents(String eventName, Set<String> ids, RepositoryPrincipal principal,
                                     Map<String, Map<String, Serializable>> contextPropertiesById) {
         DocumentEventSenderService documentEventSender = services == null
-                ? Framework.getService(DocumentEventSenderService.class) : services.documentEvents().get();
+                ? LegacyDBSRuntimeServices.documentEvents() : services.documentEvents().get();
         documentEventSender.sendDocumentEvents(repository.getName(), eventName, ids, principal, contextPropertiesById);
     }
 }

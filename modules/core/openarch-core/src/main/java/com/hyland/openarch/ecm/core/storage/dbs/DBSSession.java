@@ -91,7 +91,6 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.IdUtils;
 import com.hyland.openarch.ecm.core.DocumentImpl;
 import com.hyland.openarch.ecm.core.api.ConditionFailedException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DeletedChildDocumentRecord;
 import com.hyland.openarch.ecm.core.api.DocumentExistsException;
@@ -140,7 +139,6 @@ import com.hyland.openarch.expr.ExprPredicates;
 import com.hyland.openarch.ecm.core.storage.QueryOptimizer;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.StateHelper;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -207,7 +205,7 @@ public class DBSSession implements InternalSession {
             queryTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "query")
                                                   .tagged("repository", repository.getName()));
             logMinDurationNs = services == null
-                    ? Long.parseLong(Framework.getProperty(LOG_MIN_DURATION_KEY, "-1")) * 1000000
+                    ? Long.parseLong(LegacyDBSRuntimeServices.property(LOG_MIN_DURATION_KEY, "-1")) * 1000000
                     : services.queryLogMinDurationNanos();
             securityPolicyService = getSecurityService().getSecurityPolicyService(repository.getName());
         } catch (RuntimeException | Error e) {
@@ -227,7 +225,7 @@ public class DBSSession implements InternalSession {
     }
 
     private SecurityService getSecurityService() {
-        return services == null ? Framework.getService(SecurityService.class) : services.security();
+        return services == null ? LegacyDBSRuntimeServices.security() : services.security();
     }
 
     private boolean canDeleteUndeletable(RepositoryPrincipal principal) {
@@ -236,12 +234,12 @@ public class DBSSession implements InternalSession {
     }
 
     CoreSession getSystemSession() {
-        return services == null ? CoreInstance.getCoreSessionSystem(repository.getName())
+        return services == null ? LegacyDBSRuntimeServices.systemSession(repository.getName())
                 : services.coreSessions().get().createCoreSession(repository.getName(), new SystemPrincipal());
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return services == null ? Framework.getService(DocumentBlobService.class) : services.blobs();
+        return services == null ? LegacyDBSRuntimeServices.blobs() : services.blobs();
     }
 
     protected void notifyAfterCopy(InternalDocument doc) {
@@ -988,7 +986,7 @@ public class DBSSession implements InternalSession {
             } else {
                 String nxql = String.format("SELECT * FROM SysContent, SysRelation WHERE sys_ancestorIds = '%s'", rootId);
                 ScrollerTask command = new ScrollerTask.Builder(BATCH_DELETE_TASK_NAME, nxql, getRepositoryName(), SYSTEM_USERNAME).build();
-                TaskService tasks = services == null ? Framework.getService(TaskService.class) : services.taskService().get();
+                TaskService tasks = services == null ? LegacyDBSRuntimeServices.tasks() : services.taskService().get();
                 tasks.submitTask(command);
             }
         }
@@ -1567,7 +1565,7 @@ public class DBSSession implements InternalSession {
 
         // send a core event for all sub/child documents
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService eventService = services == null ? Framework.getService(EventService.class) : services.events();
+        EventService eventService = services == null ? LegacyDBSRuntimeServices.events() : services.events();
         CoreSession coreSession = getSystemSession();
         List<String> docIdsList = new ArrayList<>(docIds);
         for (List<String> batch : ListUtils.partition(docIdsList, BATCH_SIZE)){
