@@ -40,17 +40,11 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
-import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
-import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import com.hyland.openarch.rest.move.MoveAPI;
 import com.hyland.openarch.rest.utils.QueryParameters;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -58,25 +52,23 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * Move Rest API tests.
  */
-@Features(RestSingleDocumentFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-write-types-contrib.xml")
-@Import({ DocumentAPITestConfiguration.class })
-@SpringBootTest(classes = { MoveAPI.class, DocumentAPI.class })
-public class MoveAPITest extends AbstractAPITest {
+@Import(MoveAPI.class)
+public class MoveAPITest extends NativeDocumentAPITest {
 
-    @RuntimeInject
     DocumentModel doc;
 
     protected DocumentModel folder;
 
-    @RuntimeInject
     protected CoreSession coreSession;
 
     @BeforeEach
     public void setUp() {
+        coreSession = session;
+        doc = RestTestDocuments.singleDocument(session);
         folder = coreSession.createDocumentModel("/", "My Folder", SYS_FOLDER);
         folder.create();
         coreSession.save();
+        nextTransaction();
     }
 
     private String getMoveBody() throws JSONException {

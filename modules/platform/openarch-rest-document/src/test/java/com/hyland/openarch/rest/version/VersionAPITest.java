@@ -35,31 +35,13 @@ import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.rest.acl.ACEMapper;
-import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.checkin.CheckInAPI;
-import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.DocumentManager;
-import com.hyland.openarch.rest.document.DocumentMapper;
-import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
-import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
 import org.springframework.context.annotation.Import;
 
-@Features(RestSingleDocumentFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-write-types-contrib.xml")
-@SpringBootTest(classes = { DocumentAPI.class, CheckInAPI.class, DocumentManager.class, DocumentMapper.class,
-        ObjectMapperConfiguration.class, ACLMapper.class, ACEMapper.class, ACLChangesHandler.class, VersionAPI.class })
-@Import(DocumentAPITestConfiguration.class)
-class VersionAPITest extends AbstractAPITest {
+@Import({ CheckInAPI.class, VersionAPI.class })
+class VersionAPITest extends NativeDocumentAPITest {
 
-    @RuntimeInject
     protected CoreSession coreSession;
 
     protected DocumentModel doc;
@@ -68,6 +50,7 @@ class VersionAPITest extends AbstractAPITest {
 
     @BeforeEach
     public void setUp() {
+        coreSession = session;
         doc = coreSession.createDocumentModel("/", "foo", "MyFile");
         doc.create();
         coreSession.save();

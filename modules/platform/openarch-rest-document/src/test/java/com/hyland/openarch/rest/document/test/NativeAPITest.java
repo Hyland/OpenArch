@@ -172,8 +172,12 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
     }
 
     protected HttpHeaders getBaseHeaders() {
+        return getRepositoryHttpHeaders(REPO_ID);
+    }
+
+    protected HttpHeaders getRepositoryHttpHeaders(String repository) {
         var headers = new HttpHeaders();
-        headers.set(HXCS_REPOSITORY, REPO_ID);
+        headers.set(HXCS_REPOSITORY, repository);
         return headers;
     }
 

@@ -35,15 +35,12 @@ import java.util.UUID;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.rest.copy.CopyAPI;
 import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
@@ -51,13 +48,16 @@ import org.springframework.test.web.servlet.ResultActions;
 /**
  * Copy Rest API tests.
  */
-@Features(RestSingleDocumentFeature.class)
-@Import({ DocumentAPITestConfiguration.class })
-@SpringBootTest(classes = { CopyAPI.class, DocumentAPI.class })
-public class CopyAPITest extends AbstractAPITest {
+@Import(CopyAPI.class)
+public class CopyAPITest extends NativeDocumentAPITest {
 
-    @RuntimeInject
     DocumentModel doc;
+
+    @BeforeEach
+    void createDocument() {
+        doc = RestTestDocuments.singleDocument(session);
+        nextTransaction();
+    }
 
     private String getCopyPath() {
         return PATH + "/" + doc.getId() + "/copy";

@@ -33,36 +33,20 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
-import com.hyland.openarch.rest.acl.ACEMapper;
-import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.acl.DocumentPermissionsAPI;
 import com.hyland.openarch.rest.acl.PermissionsManager;
 import com.hyland.openarch.rest.acl.PermissionsMapper;
-import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.DocumentManager;
-import com.hyland.openarch.rest.document.DocumentMapper;
-import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
-import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
-import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
-import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
-import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.rest.vocabulary.config.VocabularyAPIConfig;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.ResultActions;
 
 import jakarta.ws.rs.core.Response.Status;
@@ -71,28 +55,16 @@ import net.minidev.json.JSONArray;
 /**
  * Permissions REST API tests.
  */
-@Features(RestSingleDocumentFeature.class)
-@SpringBootTest(classes = { DocumentPermissionsAPI.class,
-        PermissionsMapper.class, DocumentAPI.class })
-@MockitoBean(types = { UploadHandler.class })
-@Import({ ACLChangesHandler.class, //
-    ACEMapper.class, //
-    ACLMapper.class, //
-    DocumentMapper.class, //
-    DocumentManager.class, //
-    ObjectMapperConfiguration.class, //
-    PermissionsManager.class, //
-    UploadHandlerConfig.class, //
-    UploadHandlerCleaner.class, //
-    UploadServiceConfiguration.class, //
-    VocabularyAPIConfig.class  }) //
-public class DocumentPermissionsAPITest extends AbstractAPITest {
+@Import({ DocumentPermissionsAPI.class, PermissionsMapper.class, PermissionsManager.class })
+public class DocumentPermissionsAPITest extends NativeDocumentAPITest {
 
-    @RuntimeInject
     DocumentModel doc;
 
-    @RuntimeInject
-    CoreSession session;
+    @BeforeEach
+    void createDocument() {
+        doc = RestTestDocuments.singleDocument(session);
+        nextTransaction();
+    }
 
     private String getDocumentACLPath(String docId, List<String> usernames) {
         var usernamesPath = usernames.stream().map(user -> "usernames=" + user).collect(Collectors.toList());
@@ -105,7 +77,7 @@ public class DocumentPermissionsAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(value = ALT_USER, id = "123")
+    @WithMockUser(username = "123")
     void getListACLOnDocumentReturnUnauthorizedIfUserNotAdmin() throws Exception {
         checkResponse(Status.UNAUTHORIZED, getDocumentACLPath(doc.getId(), List.of("user1")));
     }
@@ -116,7 +88,7 @@ public class DocumentPermissionsAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(value = ALT_USER, id = "123")
+    @WithMockUser(username = "123")
     void getListPermissionsOnDocumentReturnUnauthorizedIfUserNotAdmin() throws Exception {
         checkResponse(Status.UNAUTHORIZED, getDocumentPermissionsPath(doc.getId(), List.of("user1")));
     }
