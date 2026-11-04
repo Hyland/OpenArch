@@ -33,7 +33,6 @@ import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitFilteringEventListener;
-import com.hyland.openarch.runtime.model.RuntimeContext;
 
 /**
  * XObject descriptor to declare event listeners
@@ -74,8 +73,6 @@ public class EventListenerDescriptor {
 
     @XNodeList(value = "event", componentType = String.class, type = HashSet.class, nullByDefault = true)
     protected Set<String> events;
-
-    protected RuntimeContext context;
 
     protected EventListener inLineListener;
 

@@ -16,7 +16,7 @@
 package com.hyland.openarch.runtime;
 
 /**
- * A generic exception thrown by the OpenArch Runtime.
+ * A generic exception thrown by OpenArch runtime APIs.
  */
 public class RuntimeServiceException extends RuntimeException {
 
