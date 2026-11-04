@@ -16,14 +16,25 @@
 package com.hyland.openarch.ecm.core.cache;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.model.Component;
 import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.runtime.cluster.ClusterService;
+import com.hyland.openarch.runtime.pubsub.PubSubService;
 
 /** Legacy lifecycle, registry, and repository-relative startup ordering adapter. */
 public class CacheServiceComponent extends DefaultComponent {
 
-    private final CacheServiceImpl service = new CacheServiceImpl();
+    private final CacheServiceImpl service = new CacheServiceImpl(this::legacyRegistry,
+            () -> Framework.getService(ClusterService.class), () -> Framework.getService(PubSubService.class), null);
+
+    private MapRegistry legacyRegistry() {
+        return Framework.getRuntime().getComponentManager()
+                        .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.cache.CacheService",
+                                CacheServiceImpl.XP_CACHES)
+                        .orElseThrow(() -> new IllegalStateException("No cache registry"));
+    }
 
     @Override
     public int getApplicationStartedOrder() {

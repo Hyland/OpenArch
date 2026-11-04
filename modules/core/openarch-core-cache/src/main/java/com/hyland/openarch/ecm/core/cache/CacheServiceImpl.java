@@ -27,13 +27,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.runtime.pubsub.AbstractPubSubBroker;
 import com.hyland.openarch.runtime.pubsub.SerializableMessage;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
@@ -75,20 +75,24 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
 
     private final Map<String, CacheConfiguration> configurations;
 
-    private final ClusterService clusterService;
+    private final Supplier<MapRegistry> legacyRegistry;
 
-    private final PubSubService pubSubService;
+    private final Supplier<ClusterService> clusterService;
+
+    private final Supplier<PubSubService> pubSubService;
 
     private final MetricRegistry metricRegistry;
 
     private boolean closed;
 
-    /** Legacy construction path. Native contexts provide definitions and collaborating services explicitly. */
-    public CacheServiceImpl() {
+    /** Legacy definitions and services are supplied lazily by the component adapter. */
+    protected CacheServiceImpl(Supplier<MapRegistry> legacyRegistry, Supplier<ClusterService> clusterService,
+            Supplier<PubSubService> pubSubService, MetricRegistry metricRegistry) {
         configurations = null;
-        clusterService = null;
-        pubSubService = null;
-        metricRegistry = null;
+        this.legacyRegistry = Objects.requireNonNull(legacyRegistry);
+        this.clusterService = Objects.requireNonNull(clusterService);
+        this.pubSubService = Objects.requireNonNull(pubSubService);
+        this.metricRegistry = metricRegistry;
     }
 
     public CacheServiceImpl(Collection<CacheConfiguration> configurations, ClusterService clusterService,
@@ -100,16 +104,16 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
             }
         }
         this.configurations = Map.copyOf(byName);
-        this.clusterService = Objects.requireNonNull(clusterService);
-        this.pubSubService = Objects.requireNonNull(pubSubService);
+        this.legacyRegistry = null;
+        ClusterService requiredClusterService = Objects.requireNonNull(clusterService);
+        PubSubService requiredPubSubService = Objects.requireNonNull(pubSubService);
+        this.clusterService = () -> requiredClusterService;
+        this.pubSubService = () -> requiredPubSubService;
         this.metricRegistry = Objects.requireNonNull(metricRegistry);
     }
 
     private MapRegistry legacyRegistry() {
-        return Framework.getRuntime().getComponentManager()
-                        .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.cache.CacheService",
-                                XP_CACHES)
-                        .orElseThrow(() -> new IllegalStateException("No cache registry"));
+        return Objects.requireNonNull(legacyRegistry.get(), "No cache registry");
     }
 
     private CacheDescriptor configuredDescriptor(String name) {
@@ -168,9 +172,6 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
 
         public static final String ALL_KEYS = "__ALL__";
 
-        protected AbstractCachePubSubInvalidator() {
-        }
-
         protected AbstractCachePubSubInvalidator(PubSubService pubSubService) {
             super(pubSubService);
         }
@@ -209,9 +210,6 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
 
     protected class CachePubSubInvalidator extends AbstractCachePubSubInvalidator {
 
-        protected CachePubSubInvalidator() {
-        }
-
         protected CachePubSubInvalidator(PubSubService pubSubService) {
             super(pubSubService);
         }
@@ -247,12 +245,10 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
             throw new IllegalStateException("Cache service is already started");
         }
         try {
-            ClusterService clusterService = this.clusterService == null ? Framework.getService(ClusterService.class)
-                    : this.clusterService;
-            if (clusterService.isEnabled()) {
-                String nodeId = clusterService.getNodeId();
-                invalidator = pubSubService == null ? new CachePubSubInvalidator()
-                        : new CachePubSubInvalidator(pubSubService);
+            ClusterService service = clusterService.get();
+            if (service.isEnabled()) {
+                String nodeId = service.getNodeId();
+                invalidator = new CachePubSubInvalidator(pubSubService.get());
                 invalidator.initialize(CACHE_INVAL_PUBSUB_TOPIC, nodeId);
                 log.info("Registered cache invalidator for node: {}", nodeId);
             } else {
