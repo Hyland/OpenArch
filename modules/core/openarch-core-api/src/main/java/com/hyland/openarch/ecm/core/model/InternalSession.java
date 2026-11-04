@@ -22,6 +22,7 @@ import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.PartialList;
 import com.hyland.openarch.ecm.core.api.ScrollResult;
@@ -30,7 +31,6 @@ import com.hyland.openarch.ecm.core.api.lock.LockManager;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 
@@ -238,11 +238,11 @@ public interface InternalSession {
      * @since 11.5
      */
     public static boolean canDeleteUndeletable(RepositoryPrincipal principal) {
-        if (Framework.isBooleanPropertyTrue(PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS)) {
+        if (LegacyCoreApiRuntimeServices.isBooleanPropertyTrue(PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS)) {
             return true;
         }
         Objects.requireNonNull(principal);
-        boolean compliance = Framework.isBooleanPropertyTrue(PROP_RETENTION_COMPLIANCE_MODE_ENABLED);
+        boolean compliance = LegacyCoreApiRuntimeServices.isBooleanPropertyTrue(PROP_RETENTION_COMPLIANCE_MODE_ENABLED);
         return new RetentionAccessPolicy(false, compliance).canDeleteUndeletable(principal);
     }
 

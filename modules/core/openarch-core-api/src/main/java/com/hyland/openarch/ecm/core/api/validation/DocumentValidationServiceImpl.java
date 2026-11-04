@@ -28,12 +28,12 @@ import java.util.stream.Collectors;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.BaseValuesVisitor;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.ValuesVisitor;
 import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation.PathNode;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class DocumentValidationServiceImpl implements DocumentValidationService {
 
@@ -62,8 +62,7 @@ public class DocumentValidationServiceImpl implements DocumentValidationService 
             validationActivations = configuredActivations;
             return;
         }
-        MapRegistry registry = Framework.getRuntime().getComponentManager()
-                                       .<MapRegistry> getExtensionPointRegistry(
+        MapRegistry registry = LegacyCoreApiRuntimeServices.extensionPointRegistry(
                                                "com.hyland.openarch.ecm.core.api.DocumentValidationService", XP)
                                        .orElseThrow(() -> new IllegalStateException("No validation activation registry"));
         validationActivations = registry.<DocumentValidationDescriptor> getContributionValues()

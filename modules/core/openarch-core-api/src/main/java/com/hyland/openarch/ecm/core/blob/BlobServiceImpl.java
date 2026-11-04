@@ -29,13 +29,13 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
@@ -155,8 +155,8 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     }
 
     private MapRegistry legacyRegistry() {
-        return Framework.getRuntime().getComponentManager()
-                        .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.blob.BlobService", XP)
+        return LegacyCoreApiRuntimeServices
+                .extensionPointRegistry("com.hyland.openarch.ecm.core.blob.BlobService", XP)
                         .orElseThrow(() -> new IllegalStateException("No blob provider registry"));
     }
 
@@ -409,7 +409,8 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
             return;
         }
         Duration delay = configurations == null
-                ? Framework.getDurationProperty(BLOB_DELETION_DELAY_PROP, BLOB_DELETION_DELAY_DEFAULT) : deletionDelay;
+                ? LegacyCoreApiRuntimeServices.durationProperty(BLOB_DELETION_DELAY_PROP,
+                        BLOB_DELETION_DELAY_DEFAULT) : deletionDelay;
         long maxTime = Instant.now(clock).minus(delay).toEpochMilli();
         kvStore.keyStream().forEach(k -> {
             Long v = kvStore.getLong(k);

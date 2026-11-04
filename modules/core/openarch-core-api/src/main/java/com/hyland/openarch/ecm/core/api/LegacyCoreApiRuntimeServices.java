@@ -18,7 +18,10 @@ package com.hyland.openarch.ecm.core.api;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Optional;
 
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -39,6 +42,23 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static String property(String name) {
         return Framework.getProperty(name);
+    }
+
+    public static boolean isBooleanPropertyTrue(String name) {
+        return Framework.isBooleanPropertyTrue(name);
+    }
+
+    public static String expandVars(String value) {
+        return Framework.expandVars(value);
+    }
+
+    public static Duration durationProperty(String name, Duration defaultValue) {
+        return Framework.getDurationProperty(name, defaultValue);
+    }
+
+    public static Optional<MapRegistry> extensionPointRegistry(String componentName, String extensionPoint) {
+        return Framework.getRuntime().getComponentManager()
+                        .<MapRegistry> getExtensionPointRegistry(componentName, extensionPoint);
     }
 
     public static File createTempFile(String prefix, String suffix) throws IOException {

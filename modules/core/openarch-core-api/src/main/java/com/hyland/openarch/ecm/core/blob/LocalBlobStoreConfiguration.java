@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.Environment;
 import com.hyland.openarch.common.xmap.XMap;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Configuration for the local storage of files.
@@ -83,7 +83,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
     public Path getStorageBase() {
         String path = getProperty(PROP_PATH, DEFAULT_PATH);
         if (dataDirectory == null) {
-            path = Framework.expandVars(path);
+            path = LegacyCoreApiRuntimeServices.expandVars(path);
         }
         path = path.trim();
         Path base;
