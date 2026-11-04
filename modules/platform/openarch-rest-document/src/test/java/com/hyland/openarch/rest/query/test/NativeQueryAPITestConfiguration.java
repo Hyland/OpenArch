@@ -20,36 +20,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
 import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
-import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
-import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
-import com.hyland.openarch.rest.exception.RepositoryExceptionController;
+import com.hyland.openarch.rest.document.test.NativeAPITestConfiguration;
 import com.hyland.openarch.rest.query.QueryAPI;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 
 @TestConfiguration(proxyBeanMethods = false)
-@EnableAspectJAutoProxy(proxyTargetClass = true)
-@Import({ QueryAPI.class, QueryAPITestConfiguration.class, UserManagerMockTestConfiguration.class,
-        ObjectMapperConfiguration.class, RepositoryExceptionController.class, RolesAllowedInterceptor.class,
-        RepositoryLoginFilter.class, TransactionFilter.class })
-@ImportAutoConfiguration({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
-        JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, WebMvcAutoConfiguration.class })
+@Import({ QueryAPI.class, QueryAPITestConfiguration.class, NativeAPITestConfiguration.class })
+@ImportAutoConfiguration({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class })
 public class NativeQueryAPITestConfiguration {
 
     @Bean

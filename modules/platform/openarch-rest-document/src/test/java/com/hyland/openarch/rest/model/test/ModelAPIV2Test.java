@@ -41,17 +41,18 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
 import com.hyland.openarch.rest.model.Constants;
 import com.hyland.openarch.rest.model.ModelAPI;
 import com.hyland.openarch.rest.model.ModelManager;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import com.mongodb.client.MongoDatabase;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -62,13 +63,13 @@ import org.springframework.test.web.servlet.ResultActions;
  * a configuration document with no version field. That is exactly the "pre-optimistic-locking" state, so every test
  * starts from version {@code 0}.
  */
-@Features(CoreFeature.class)
-@SpringBootTest(classes = { ModelAPI.class, ModelManager.class, ModelValidator.class })
-class ModelAPIV2Test extends AbstractAPITest {
+@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, NativeQueryDocumentModelConfiguration.class })
+class ModelAPIV2Test extends NativeAPITest {
 
-    @RuntimeInject
-    protected CoreFeature coreFeature;
+    @Autowired
+    ObjectProvider<MongoDatabase> mongo;
 
+    @Autowired
     private TypeService typeService;
 
     @BeforeEach
@@ -77,15 +78,13 @@ class ModelAPIV2Test extends AbstractAPITest {
         // (MongoDBRepository implements ConfigurationServiceIO). The in-memory backend registers no engine, so config
         // stays in an in-JVM map and version tracking is a no-op; skip there rather than assert behaviour it cannot
         // provide (and which is moot for a single-JVM, non-persistent backend).
-        assumeTrue(coreFeature.getStorageConfiguration().isDBSMongoDB(),
+        assumeTrue(repositoryService.getRepository(REPO_ID) instanceof MongoDBRepository,
                 "Optimistic locking is only enforced on the MongoDB backend");
-        typeService = Framework.getService(TypeService.class);
         typeService.setSchemaManager(REPO_ID, typeService.getDefaultSchemaManager());
         // the write above atomically bumps the version; strip it so each test starts from a deterministic, version-less
         // baseline (as a freshly-bootstrapped or pre-optimistic-locking config would be), i.e. version 0
-        coreFeature.getStorageConfiguration().runWithMongoDatabase(db ->
-                db.getCollection(coreFeature.getStorageConfiguration().getRepositoryName() + ".config")
-                  .updateOne(Filters.eq(MONGODB_ID, CONFIG_TYPES), Updates.unset(MONGODB_CONFIG_VERSION)));
+        mongo.getObject().getCollection(REPO_ID + ".config")
+                .updateOne(Filters.eq(MONGODB_ID, CONFIG_TYPES), Updates.unset(MONGODB_CONFIG_VERSION));
     }
 
     /** Headers selecting the v2 media type (the default helper Accept is the v1 media type). */
@@ -267,9 +266,7 @@ class ModelAPIV2Test extends AbstractAPITest {
     void testWriteCreatesMissingConfig() throws Exception {
         // simulate a repository whose content-model config document does not exist yet (nothing bootstrapped it): a v2
         // write with version 0 must create it and start the counter at 1, not fail with a spurious 409
-        coreFeature.getStorageConfiguration().runWithMongoDatabase(db ->
-                db.getCollection(coreFeature.getStorageConfiguration().getRepositoryName() + ".config")
-                  .deleteOne(Filters.eq(MONGODB_ID, CONFIG_TYPES)));
+        mongo.getObject().getCollection(REPO_ID + ".config").deleteOne(Filters.eq(MONGODB_ID, CONFIG_TYPES));
 
         JSONObject model = getModel();
         model.put("version", 0);
@@ -303,13 +300,9 @@ class ModelAPIV2Test extends AbstractAPITest {
     private void addSchemaToStorageOnly(String schemaName, long newVersion) {
         Document schema = new Document("prefix", schemaName).append("fields",
                 new Document(schemaName + "_field", new Document("type", "string")));
-        coreFeature.getStorageConfiguration()
-                   .runWithMongoDatabase(db -> db.getCollection(
-                           coreFeature.getStorageConfiguration().getRepositoryName() + ".config")
-                                                 .updateOne(Filters.eq(MONGODB_ID, CONFIG_TYPES),
-                                                         Updates.combine(
-                                                                 Updates.set("schemas." + schemaName, schema),
-                                                                 Updates.set(MONGODB_CONFIG_VERSION, newVersion))));
+        mongo.getObject().getCollection(REPO_ID + ".config").updateOne(Filters.eq(MONGODB_ID, CONFIG_TYPES),
+                Updates.combine(Updates.set("schemas." + schemaName, schema),
+                        Updates.set(MONGODB_CONFIG_VERSION, newVersion)));
     }
 
     /**

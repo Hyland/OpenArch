@@ -57,6 +57,7 @@ import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.PrimaryTypeDTO;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import com.hyland.openarch.rest.query.OpenSearchQueryManager;
@@ -83,6 +84,9 @@ public class QueryAPITest extends NativeQueryAPITest {
     @Autowired
     TypeService typeService;
 
+    @Autowired
+    ObjectResolverService objectResolvers;
+
     DocumentModel document;
 
     @BeforeEach
@@ -102,7 +106,8 @@ public class QueryAPITest extends NativeQueryAPITest {
         try {
             // Index the document while its type has no hidden mixin.
             typeService.setSchemaManager(REPO_ID, new SchemaManagerDTO(
-                    new ContentModelDTO(model.schemas(), model.types(), model.mixinTypes(), primaryTypes), null, false));
+                    new ContentModelDTO(model.schemas(), model.types(), model.mixinTypes(), primaryTypes), null, false,
+                    objectResolvers));
             String visibleId = document.getId();
             DocumentModel doc = session.createDocumentModel("/", typeName, typeName);
             doc.setPropertyValue(SYS_TITLE, typeName);
@@ -129,7 +134,8 @@ public class QueryAPITest extends NativeQueryAPITest {
             primaryTypes.put(typeName,
                     new PrimaryTypeDTO(null, SYS_FILE, null, List.of(SYS_HIDDEN_IN_NAVIGATION), null));
             typeService.setSchemaManager(REPO_ID, new SchemaManagerDTO(
-                    new ContentModelDTO(model.schemas(), model.types(), model.mixinTypes(), primaryTypes), null, false));
+                    new ContentModelDTO(model.schemas(), model.types(), model.mixinTypes(), primaryTypes), null, false,
+                    objectResolvers));
 
             // OpenSearch still finds the document, but REST exposes mixins from the current model.
             JsonNode unfiltered = mapper.readTree(checkResponse(OK, PATH + "?sync=false", POST,

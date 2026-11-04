@@ -31,7 +31,6 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_CONTENT;
 import static com.hyland.openarch.rest.model.Constants.API_PATH;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
@@ -58,17 +57,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.model.ModelAPI;
 import com.hyland.openarch.rest.model.ModelManager;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
@@ -77,9 +76,8 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 /**
  * Model REST API tests.
  */
-@Features(CoreFeature.class)
-@SpringBootTest(classes = { ModelAPI.class, ModelManager.class, ModelValidator.class })
-class ModelAPITest extends AbstractAPITest {
+@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, NativeQueryDocumentModelConfiguration.class })
+class ModelAPITest extends NativeAPITest {
 
     private static final String PATH_VALIDATE_ONLY_TRUE = API_PATH + PARAM_VALIDATE_ONLY_TRUE;
 
@@ -139,16 +137,16 @@ class ModelAPITest extends AbstractAPITest {
     private static final String EXTENDING_ITSELF_PARENT_PATCH_BODY = BASE_PARENT_PATCH.formatted(NEW_TYPE_PARENT, NEW_TYPE_CHILD);
     private static final String LOOP_PARENT_PATCH_BODY = BASE_PARENT_PATCH.formatted(NEW_TYPE_CHILD, NEW_TYPE_PARENT);
 
+    @Autowired
     private TypeService typeService;
 
     @BeforeEach
     void setUp() {
-        typeService = Framework.getService(TypeService.class);
         typeService.setSchemaManager(REPO_ID, typeService.getDefaultSchemaManager());
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testGetUnauthenticated() throws Exception {
         mvc.perform(get(API_PATH).header(HXCS_REPOSITORY, REPO_ID))
                 .andExpect(status().is(UNAUTHORIZED.getStatusCode()));
@@ -160,14 +158,14 @@ class ModelAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGet() throws Exception {
         var result = checkResponse(OK, GET, REPO_ID, API_PATH);
         checkResponseBody("rest/model.json", result);
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGetV1() throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.add(CONTENT_TYPE, APPLICATION_JSON);
@@ -177,7 +175,7 @@ class ModelAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGetV0() throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.add(ACCEPT, "application/vnd.hxcs.v0+json");
@@ -276,7 +274,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testPutUnauthenticated(String queryParam) throws Exception {
         mvc.perform(put(API_PATH + queryParam).header(HXCS_REPOSITORY, REPO_ID).content("{}").with(csrf()))
                 .andExpect(status().is(UNAUTHORIZED.getStatusCode()));
@@ -284,7 +282,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testPutUnauthorized(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PUT, REPO_ID, "{}", API_PATH + queryParam);
     }
@@ -456,7 +454,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testPatchUnauthenticated(String queryParam) throws Exception {
         String url = API_PATH + queryParam;
         mvc.perform(patch(url).header(HXCS_REPOSITORY, REPO_ID).content("{}").with(csrf()))
@@ -465,7 +463,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testPatchUnauthorized(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PATCH, APPLICATION_JSON_PATCH_JSON, REPO_ID, "{}",
                 API_PATH + queryParam);
@@ -1706,7 +1704,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testPutUnauthenticatedForProject(String queryParam) throws Exception {
         String url = API_PATH + PROJECT_PF_00000 + queryParam;
         mvc.perform(put(url).header(HXCS_REPOSITORY, REPO_ID).content("{}").with(csrf()))
@@ -1715,7 +1713,7 @@ class ModelAPITest extends AbstractAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testPutUnauthorizedForProject(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PUT, REPO_ID, "{}", API_PATH + PROJECT_PF_00000 + queryParam);
     }
