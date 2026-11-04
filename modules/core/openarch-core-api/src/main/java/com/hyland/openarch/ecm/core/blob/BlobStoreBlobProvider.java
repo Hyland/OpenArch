@@ -32,7 +32,6 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.blob.BlobStore.OptionalOrUnknown;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * A {@link BlobProvider} implemented on top of an underlying {@link BlobStore}.

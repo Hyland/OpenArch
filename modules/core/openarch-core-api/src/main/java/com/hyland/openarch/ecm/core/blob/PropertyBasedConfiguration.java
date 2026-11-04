@@ -24,7 +24,7 @@ import java.util.function.Function;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Basic configuration based on properties.
@@ -42,7 +42,7 @@ public class PropertyBasedConfiguration {
     protected final Function<String, String> deploymentProperties;
 
     public PropertyBasedConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        this(systemPropertyPrefix, properties, Framework::getProperty);
+        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property);
     }
 
     public PropertyBasedConfiguration(String systemPropertyPrefix, Map<String, String> properties,

@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Configuration for the digest.
@@ -47,7 +47,7 @@ public class DigestConfiguration extends PropertyBasedConfiguration {
     }
 
     public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        this(systemPropertyPrefix, properties, Framework::getProperty);
+        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property);
     }
 
     public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties,

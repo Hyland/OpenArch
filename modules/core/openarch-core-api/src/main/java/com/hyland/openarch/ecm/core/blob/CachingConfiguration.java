@@ -22,7 +22,6 @@ import java.util.function.Function;
 
 import com.hyland.openarch.common.utils.SizeUtils;
 import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Configuration for a cache.
@@ -56,7 +55,7 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
     }
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir) {
-        this(systemPropertyPrefix, properties, dir, Framework::getProperty);
+        this(systemPropertyPrefix, properties, dir, LegacyCoreApiRuntimeServices::property);
     }
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir,
