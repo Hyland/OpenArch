@@ -64,6 +64,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -111,19 +112,36 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
     public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager,
             ACLMapper aclMapper, PermissionsMapper permissionsMapper, ObjectProvider<SecurityService> security,
             ObjectProvider<RepositoryService> repositoryServices, ObjectProvider<UserManager> users,
-            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions) {
+            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions,
+            Environment environment) {
         super(documentManager);
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        this.security = () -> security.getIfAvailable(() -> Framework.getService(SecurityService.class));
-        this.repositoryServices = () -> repositoryServices.getIfAvailable(() -> Framework.getService(RepositoryService.class));
-        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
-        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
+        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        this.security = () -> getService(security, SecurityService.class, legacyMode);
+        this.repositoryServices = () -> getService(repositoryServices, RepositoryService.class, legacyMode);
+        this.users = () -> getService(users, UserManager.class, legacyMode);
+        this.repositories = () -> getService(repositories, RepositoryManager.class, legacyMode);
         this.sessions = repository -> {
             var access = sessions.getIfAvailable();
-            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
+            if (access != null) {
+                return access.getSession(repository);
+            }
+            if (legacyMode) {
+                return CoreInstance.getCoreSession(repository);
+            }
+            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };
+    }
+
+    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, boolean legacyMode) {
+        return services.getIfAvailable(() -> {
+            if (legacyMode) {
+                return Framework.getService(serviceType);
+            }
+            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
+        });
     }
 
     @Target(ElementType.PARAMETER)

@@ -60,6 +60,7 @@ class NativeDocumentPermissionsTest {
                     DocumentPermissionsAPI.class, PermissionsManager.class, PermissionsMapper.class,
                     ACEMapper.class, ACLMapper.class)
                     .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class))
+                    .withPropertyValues("openarch.runtime.mode=native")
                     .withBean(DocumentManager.class, () -> mock(DocumentManager.class))
                     .withBean(UserManager.class, () -> users).run(context -> {
                         assertThat(context).hasNotFailed();
