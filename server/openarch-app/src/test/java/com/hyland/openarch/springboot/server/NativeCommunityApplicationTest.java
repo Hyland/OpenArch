@@ -49,18 +49,19 @@ import org.springframework.boot.web.server.context.WebServerApplicationContext;
 
 import com.mongodb.client.MongoClients;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
+import com.hyland.openarch.ecm.core.cache.CacheService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
-import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.rest.upload.UploadService;
 
 import tools.jackson.databind.ObjectMapper;
@@ -238,6 +239,7 @@ class NativeCommunityApplicationTest {
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(VocabularyService.class)).hasSize(1);
+                assertThat(context.getBeansOfType(CacheService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(SchedulerFactory.class)).containsKey("nativeMongoSchedulerFactory");
                 var scheduler = context.getBean(Scheduler.class);
