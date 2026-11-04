@@ -35,9 +35,9 @@ import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.document.DocumentManager;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = { DocumentAPI.class, DocumentMultipartController.class, DocumentManager.class })
+@Import({ DocumentAPI.class, DocumentMultipartController.class, DocumentManager.class })
 public class DocumentAPIByIdTest extends AbstractDocumentAPITest {
 
     @Autowired

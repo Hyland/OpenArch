@@ -35,9 +35,9 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.rest.document.DocumentAPI;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = { DocumentAPI.class, DocumentMultipartController.class })
+@Import({ DocumentAPI.class, DocumentMultipartController.class })
 public class DocumentAPIByPathTest extends AbstractDocumentAPITest {
 
     @Override

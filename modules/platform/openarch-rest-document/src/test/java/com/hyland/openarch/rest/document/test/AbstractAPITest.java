@@ -16,9 +16,6 @@
 package com.hyland.openarch.rest.document.test;
 
 import static jakarta.ws.rs.core.HttpHeaders.CONTENT_TYPE;
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ANCESTOR_IDS;
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATED;
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
 import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.rest.document.AbstractDocumentAPI.PATH;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
@@ -49,10 +46,8 @@ import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
 import com.hyland.openarch.runtime.springboot.junit.SpringBootObjectMappers;
 import com.hyland.openarch.runtime.test.runner.Deploy;
 import com.hyland.openarch.runtime.test.runner.Features;
-import org.skyscreamer.jsonassert.Customization;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.ValueMatcher;
-import org.skyscreamer.jsonassert.comparator.CustomComparator;
 import org.skyscreamer.jsonassert.comparator.JSONComparator;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -99,16 +94,13 @@ public abstract class AbstractAPITest extends RuntimeSpringBootTest {
 
     protected static final RepositoryPrincipal ALT_PRINCIPAL = DummyLoginFeature.getTestPrincipal(ALT_USER_ID, false);
 
-    protected static final ValueMatcher<Object> NON_NULL_MATCHER = (o1, o2) -> o1 != null && o2 != null;
+    protected static final ValueMatcher<Object> NON_NULL_MATCHER = ContentTestHelper.NON_NULL_MATCHER;
 
     protected static final String EVENT_DATA_PROPERTY = "data";
 
     protected static final ObjectMapper MAPPER = SpringBootObjectMappers.productive(ObjectMapperConfiguration.class);
 
-    protected static final JSONComparator DOC_COMPARATOR = new CustomComparator(NON_EXTENSIBLE,
-            new Customization(SYS_CREATED, NON_NULL_MATCHER), //
-            new Customization(SYS_MODIFIED, NON_NULL_MATCHER), //
-            new Customization(SYS_ANCESTOR_IDS, NON_NULL_MATCHER));
+    protected static final JSONComparator DOC_COMPARATOR = ContentTestHelper.DOCUMENT_COMPARATOR;
 
     protected static final StatusType UNPROCESSABLE_ENTITY = new StatusType(){
         @Override

@@ -20,6 +20,9 @@ import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 import static org.skyscreamer.jsonassert.JSONCompareMode.NON_EXTENSIBLE;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATED;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ANCESTOR_IDS;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +33,9 @@ import org.apache.commons.io.IOUtils;
 import org.json.JSONException;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.comparator.JSONComparator;
+import org.skyscreamer.jsonassert.comparator.CustomComparator;
+import org.skyscreamer.jsonassert.Customization;
+import org.skyscreamer.jsonassert.ValueMatcher;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
@@ -38,6 +44,13 @@ import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.core.Response.StatusType;
 
 public class ContentTestHelper {
+
+    public static final ValueMatcher<Object> NON_NULL_MATCHER = (a, b) -> a != null && b != null;
+
+    public static final JSONComparator DOCUMENT_COMPARATOR = new CustomComparator(NON_EXTENSIBLE,
+            new Customization(SYS_CREATED, NON_NULL_MATCHER),
+            new Customization(SYS_MODIFIED, NON_NULL_MATCHER),
+            new Customization(SYS_ANCESTOR_IDS, NON_NULL_MATCHER));
 
     private static boolean PRINT_ACTUAL_CONTENT = false;
 

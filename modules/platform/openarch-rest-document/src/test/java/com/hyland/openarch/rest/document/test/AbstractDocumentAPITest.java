@@ -55,8 +55,6 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_USER_GENERATION;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_FILISH;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_FOLDERISH;
@@ -101,6 +99,7 @@ import jakarta.ws.rs.core.MediaType;
 import org.json.JSONException;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -108,8 +107,6 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
@@ -120,11 +117,7 @@ import com.hyland.openarch.rest.upload.UploadAttachStatus;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -133,17 +126,28 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * Unit-test version of the server document api rest testing.
  */
-@Features(RestSingleDocumentFeature.class)
-@Deploy("com.hyland.openarch.ecm.platform.vocabularies:OSGI-INF/vocabulary-resolver-contrib.xml")
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-custom-facet-contrib.xml")
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-doc-constraints-contrib.xml")
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-update-primary-type-contrib.xml")
-@Import(DocumentAPITestConfiguration.class)
-public abstract class AbstractDocumentAPITest extends AbstractAPITest {
+@Import(NativeDocumentContractTestConfiguration.class)
+@TestPropertySource(properties = { "openarch.runtime.mode=native", "nuxeo.upload.handler.s3.enabled=false" })
+public abstract class AbstractDocumentAPITest extends NativeAPITest {
+
+    protected static final String TEST_ADMIN_USER = ADMIN_USER;
+
+    @Autowired
+    SecurityService securityService;
+
+    @BeforeEach
+    void populateDocumentContract() {
+        coreSession = session;
+        doc = RestTestDocuments.singleDocument(session);
+        nextTransaction();
+    }
 
     public static final String EXTERNAL_URL_UPLOAD_ID = "externalUrlUploadId";
 
@@ -166,13 +170,11 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
     @Autowired
     VocabularyService vocabularyService;
 
-    @RuntimeInject
     protected CoreSession coreSession;
 
-    @RuntimeInject
     DocumentModel doc;
 
-    @RuntimeInject
+    @Autowired
     LoginService loginService;
 
     private String aclFolderSysId;
@@ -214,14 +216,14 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testGetUnauthorized() throws Exception {
         mvc.perform(get(getRootApiPath()).header(HXCS_REPOSITORY, REPO_ID))
                 .andExpect(status().is(UNAUTHORIZED.getStatusCode()));
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testGetForbidden() throws Exception {
         checkResponse(FORBIDDEN, GET, REPO_ID, getRootApiPath());
     }
@@ -1168,7 +1170,7 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     public void testCreateDocumentAsNonAdminUserUnderAdminOwnedFolder() throws Exception {
         // non-admin user cannot access root document
         var getRootResult = checkResponseWithPayload(FORBIDDEN, GET, REPO_ID, null, getRootApiPath());
@@ -2439,7 +2441,7 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
     @Test
     public void testSetLegalHoldWithManageRetentionPermissionNonAdminForGovernableDocumentTypePUT() throws Exception {
         createRetentionFolderAndFile(getCreateGovernableFileAsRecordJson());
-        UserPrincipal myOtherUser = DummyLoginFeature.getTestPrincipal("myOtherUser", false);
+        UserPrincipal myOtherUser = new UserPrincipal("myOtherUser", null, false);
         String payloadFolder = """
                 {
                     "sys_acl": [
@@ -2650,7 +2652,6 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
 
     private void setCustomSecurityPolicy() {
         // default config
-        SecurityService securityService = Framework.getService(SecurityService.class);
         var config = securityService.getSecurityPolicyService(coreSession.getRepositoryName())
                                     .getSecurityPolicyConfigMap();
 
@@ -2667,7 +2668,6 @@ public abstract class AbstractDocumentAPITest extends AbstractAPITest {
     }
 
     private void resetSecurityPolicies() {
-        SecurityService securityService = Framework.getService(SecurityService.class);
         var config = securityService.getSecurityPolicyService(coreSession.getRepositoryName())
                                     .getSecurityPolicyConfigMap();
         config.remove("mypolicy");

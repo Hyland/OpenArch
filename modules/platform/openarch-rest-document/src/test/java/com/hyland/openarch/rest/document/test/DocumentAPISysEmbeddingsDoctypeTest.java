@@ -36,16 +36,14 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import com.hyland.openarch.rest.exception.RepositoryExceptionController;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.SysEmbeddingsViolation;
 import com.hyland.openarch.rest.document.DocumentAPI;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.LogFeature;
-import com.hyland.openarch.runtime.test.runner.LoggerLevel;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
@@ -71,10 +69,10 @@ import jakarta.ws.rs.core.Response.StatusType;
  * easier
  * maintenance and understanding of the business logic at the REST API layer.
  */
-@SpringBootTest(classes = { DocumentAPI.class, DocumentMultipartController.class, DocumentAPITestConfiguration.class })
-@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
-@Features({ LogFeature.class })
-public class DocumentAPISysEmbeddingsDoctypeTest extends AbstractAPITest {
+@Import({ DocumentAPI.class, DocumentMultipartController.class, DocumentAPITestConfiguration.class,
+        NativeQueryDocumentModelConfiguration.class, NativeUploadStoreTestConfiguration.class })
+@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false", "openarch.runtime.mode=native" })
+public class DocumentAPISysEmbeddingsDoctypeTest extends NativeAPITest {
 
     public static final String SYSEMB_EMBEDDINGS_FILENAME = SYSEMB_EMBEDDINGS + "." + KEY_BLOB_FILENAME;
     public static final String SYSEMB_EMBEDDINGS_DIGEST = SYSEMB_EMBEDDINGS + "." + KEY_BLOB_DIGEST;
@@ -106,7 +104,6 @@ public class DocumentAPISysEmbeddingsDoctypeTest extends AbstractAPITest {
      */
     @Test
     @WithMockUser(ADMIN)
-    @LoggerLevel(klass = RepositoryExceptionController.class, level = "OFF")
     public void testRemoveSysHasEmbeddingsOnParentWithSysEmbeddingsChildShouldConflict() throws Exception {
         // given a doc with SysHasEmbeddings mixin
         String id = createDocWithSysHasEmbeddings();
@@ -129,7 +126,6 @@ public class DocumentAPISysEmbeddingsDoctypeTest extends AbstractAPITest {
      */
     @Test
     @WithMockUser(ADMIN)
-    @LoggerLevel(klass = RepositoryExceptionController.class, level = "OFF")
     public void testCreateSysEmbeddingsWithoutSysHasEmbeddingsShouldFail() throws Exception {
         // given a doc without SysHasEmbeddings mixin
         String id = createDocWithoutSysHasEmbeddings();
@@ -154,7 +150,6 @@ public class DocumentAPISysEmbeddingsDoctypeTest extends AbstractAPITest {
      */
     @Test
     @WithMockUser(ADMIN)
-    @LoggerLevel(klass = RepositoryExceptionController.class, level = "OFF")
     public void testCreateSysEmbeddingsWithNonPrefixedNameAndEnforcementShouldFail() throws Exception {
         // given a doc with SysHasEmbeddings mixin
         String id = createDocWithSysHasEmbeddings();
@@ -244,7 +239,6 @@ public class DocumentAPISysEmbeddingsDoctypeTest extends AbstractAPITest {
      */
     @Test
     @WithMockUser(ADMIN)
-    @LoggerLevel(klass = RepositoryExceptionController.class, level = "OFF")
     public void testCreateDuplicateSysEmbeddingsNamesWithEnforcementShouldConflict() throws Exception {
         // given a doc with SysHasEmbeddings mixin
         String id = createDocWithSysHasEmbeddings();

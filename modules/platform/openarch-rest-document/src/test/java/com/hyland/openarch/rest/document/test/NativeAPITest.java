@@ -26,6 +26,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.ValueMatcher;
+import org.skyscreamer.jsonassert.comparator.JSONComparator;
+import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -65,6 +69,16 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
     protected static final String ADMIN = ADMIN_USER;
 
     protected static final String ALT_USER_ID = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae";
+
+    protected static final String ALT_USER = "testuser4";
+
+    protected static final String ALT_ANOTHER_USER = "testuser3";
+
+    protected static final RepositoryPrincipal ALT_PRINCIPAL = new UserPrincipal(ALT_USER_ID, null, false);
+
+    protected static final ValueMatcher<Object> NON_NULL_MATCHER = ContentTestHelper.NON_NULL_MATCHER;
+
+    protected static final JSONComparator DOC_COMPARATOR = ContentTestHelper.DOCUMENT_COMPARATOR;
 
     protected static final String PF_00000 = "PF00000";
 
