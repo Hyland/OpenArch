@@ -26,16 +26,34 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-security-policy.xml")
-@SpringBootTest(classes = { SecurityPolicyAPI.class, SecurityPolicyManager.class, SecurityPolicyConfigMapper.class })
+@Import({ SecurityPolicyAPI.class, SecurityPolicyManager.class, SecurityPolicyConfigMapper.class,
+        NativeQueryDocumentModelConfiguration.class, AbstractSecurityPolicyAPITest.PolicyModel.class })
 @TestPropertySource(properties = "logging.level.com.hyland.openarch.rest.security.SecurityPolicyManager=INFO")
-public abstract class AbstractSecurityPolicyAPITest extends AbstractAPITest {
+public abstract class AbstractSecurityPolicyAPITest extends NativeAPITest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PolicyModel {
+        @Bean
+        ContentModelResource securityPolicySchemas() {
+            return new ContentModelResource("rest-security-policy-schemas",
+                    getClass().getResource("/model/test-security-policy-schemas.json"), false, 900);
+        }
+
+        @Bean
+        ContentModelResource securityPolicyTypes() {
+            return new ContentModelResource("rest-security-policy-types",
+                    getClass().getResource("/model/test-security-policy-types.json"), false, 1000);
+        }
+    }
 
     protected static final String API_PROJECT_PATH = API_PATH + PROJECT_PF_00000;
 

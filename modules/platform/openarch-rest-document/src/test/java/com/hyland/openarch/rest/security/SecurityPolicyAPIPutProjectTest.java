@@ -22,7 +22,6 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.ecm.core.security.SecurityServiceImpl.CONFIG_SECURITY;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PUT;
@@ -37,23 +36,31 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
-import com.hyland.openarch.runtime.api.Framework;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.security.SecurityServiceImpl;
 
 class SecurityPolicyAPIPutProjectTest extends AbstractSecurityPolicyAPITest {
 
+    @Autowired
+    ConfigurationService configurationService;
+
+    @Autowired
+    SecurityServiceImpl security;
+
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testPutProjectUnauthenticated(String queryParam) throws Exception {
         checkUnauthorizedPutWithCsrf(API_PROJECT_PATH + queryParam);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testPutProjectUnauthorized(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PUT, REPO_ID, "{}", API_PROJECT_PATH + queryParam);
     }
@@ -112,9 +119,8 @@ class SecurityPolicyAPIPutProjectTest extends AbstractSecurityPolicyAPITest {
      * it while this node's local ones do not.
      */
     private void addPolicyToStorageOnly(String policyName, String policyProjectId) {
-        ConfigurationService configurationService = Framework.getService(ConfigurationService.class);
         Map<String, Object> stored = new HashMap<>(
-                configurationService.readConfiguration(REPO_ID, CONFIG_SECURITY).config());
+                configurationService.readConfigurationForUpdate(REPO_ID, security).config());
         stored.put(policyName,
                 Map.of("engine", "securitylevel", "mixin", "ClearanceElsewhere", "contentTypes",
                         List.of("TestDocument"), "permissions", List.of("Everything"), "userAttribute", "clearance",
@@ -124,7 +130,7 @@ class SecurityPolicyAPIPutProjectTest extends AbstractSecurityPolicyAPITest {
 
     /** The names of the policies as they are actually stored, hidden ones included. */
     private Set<String> storedPolicyNames() {
-        return new TreeSet<>(Framework.getService(ConfigurationService.class)
+        return new TreeSet<>(configurationService
                                       .readConfiguration(REPO_ID, CONFIG_SECURITY)
                                       .config()
                                       .keySet());

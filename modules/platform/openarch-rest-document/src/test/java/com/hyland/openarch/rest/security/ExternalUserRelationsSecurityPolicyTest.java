@@ -31,15 +31,35 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = { SecurityPolicyAPI.class, ExternalUserRelationsSecurityPolicyAPI.class,
-        SecurityPolicyManager.class, SecurityPolicyConfigMapper.class })
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-external-user-relations-security-policy.xml")
-class ExternalUserRelationsSecurityPolicyTest extends AbstractAPITest {
+@Import({ SecurityPolicyAPI.class, ExternalUserRelationsSecurityPolicyAPI.class, SecurityPolicyManager.class,
+        SecurityPolicyConfigMapper.class, NativeQueryDocumentModelConfiguration.class,
+        ExternalUserRelationsSecurityPolicyTest.PolicyModel.class })
+class ExternalUserRelationsSecurityPolicyTest extends NativeAPITest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PolicyModel {
+        @Bean
+        ContentModelResource externalRelationsSchemas() {
+            return new ContentModelResource("rest-external-relations-schemas",
+                    getClass().getResource("/model/test-external-user-relations-security-policy-schemas.json"),
+                    false, 900);
+        }
+
+        @Bean
+        ContentModelResource externalRelationsTypes() {
+            return new ContentModelResource("rest-external-relations-types",
+                    getClass().getResource("/model/test-external-user-relations-security-policy-types.json"),
+                    false, 1000);
+        }
+    }
 
     private static final String POLICY = "ExternalUserRelationsPolicy";
 

@@ -21,18 +21,18 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static jakarta.ws.rs.core.Response.Status.NOT_ACCEPTABLE;
 import static jakarta.ws.rs.core.Response.Status.NOT_FOUND;
 import static jakarta.ws.rs.core.Response.Status.OK;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static org.springframework.http.HttpMethod.GET;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.http.HttpHeaders;
 
 class SecurityPolicyAPIGetTest extends AbstractSecurityPolicyAPITest {
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testGetUnauthenticated() throws Exception {
         checkUnauthorizedGetWithCsrf();
     }
@@ -43,14 +43,14 @@ class SecurityPolicyAPIGetTest extends AbstractSecurityPolicyAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGet() throws Exception {
         var result = checkResponse(OK, GET, REPO_ID, SecurityPolicyAPI.API_PATH);
         checkResponseBodyEquals(ORIGINAL_POLICIES, result);
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGetV1() throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.add(CONTENT_TYPE, APPLICATION_JSON);
@@ -60,7 +60,7 @@ class SecurityPolicyAPIGetTest extends AbstractSecurityPolicyAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testGetV0() throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.add(ACCEPT, "application/vnd.hxcs.v0+json");

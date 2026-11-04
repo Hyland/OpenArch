@@ -25,6 +25,7 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static com.hyland.openarch.ecm.core.security.SecurityServiceImpl.CONFIG_SECURITY;
 import static com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository.MONGODB_CONFIG_VERSION;
@@ -44,14 +45,16 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
+import com.mongodb.client.MongoDatabase;
 
 /**
  * Security Policy REST API v2 tests, focused on the optimistic-locking behaviour.
@@ -61,14 +64,17 @@ import com.mongodb.client.model.Updates;
  */
 class SecurityPolicyAPIV2Test extends AbstractSecurityPolicyAPITest {
 
-    @RuntimeInject
-    protected CoreFeature coreFeature;
+    @Autowired
+    ObjectProvider<MongoDatabase> mongo;
 
     @BeforeEach
     void setUpV2() throws Exception {
         // optimistic locking is only enforced by the MongoDB persistence engine, see ModelAPIV2Test
-        assumeTrue(coreFeature.getStorageConfiguration().isDBSMongoDB(),
+        assumeTrue(repositoryService.getRepository(REPO_ID) instanceof MongoDBRepository,
                 "Optimistic locking is only enforced on the MongoDB backend");
+        // A fresh context has no persisted policy row until the first actual change.
+        checkResponseWithPayload(OK, PUT, v2PutHeaders(),
+                envelope(getPolicies().getLong("version"), NEW_POLICY), API_PATH_V2);
         resetPolicies();
     }
 
@@ -163,23 +169,16 @@ class SecurityPolicyAPIV2Test extends AbstractSecurityPolicyAPITest {
                                                                 .append("permissions", List.of("Everything"))
                                                                 .append("userAttribute", "clearance")
                                                                 .append("projectId", policyProjectId);
-        coreFeature.getStorageConfiguration()
-                   .runWithMongoDatabase(db -> db.getCollection(
-                           coreFeature.getStorageConfiguration().getRepositoryName() + ".config")
-                                                 .updateOne(Filters.eq(MONGODB_ID, CONFIG_SECURITY),
-                                                         Updates.combine(Updates.set(policyName, policy),
-                                                                 Updates.set(MONGODB_CONFIG_VERSION, newVersion))));
+        mongo.getObject().getCollection(REPO_ID + ".config").updateOne(Filters.eq(MONGODB_ID, CONFIG_SECURITY),
+                Updates.combine(Updates.set(policyName, policy), Updates.set(MONGODB_CONFIG_VERSION, newVersion)));
     }
 
     /** The names of the policies as they are actually stored, hidden ones included. */
     private Set<String> storedPolicyNames() {
-        Document[] doc = new Document[1];
-        coreFeature.getStorageConfiguration()
-                   .runWithMongoDatabase(db -> doc[0] = db.getCollection(
-                           coreFeature.getStorageConfiguration().getRepositoryName() + ".config")
-                                                          .find(Filters.eq(MONGODB_ID, CONFIG_SECURITY))
-                                                          .first());
-        return new TreeSet<>(doc[0].keySet());
+        Document doc = mongo.getObject().getCollection(REPO_ID + ".config")
+                .find(Filters.eq(MONGODB_ID, CONFIG_SECURITY)).first();
+        assertNotNull(doc);
+        return new TreeSet<>(doc.keySet());
     }
 
     /**

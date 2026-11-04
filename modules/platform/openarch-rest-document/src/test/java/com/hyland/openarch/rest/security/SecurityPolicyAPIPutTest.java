@@ -21,7 +21,6 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static org.skyscreamer.jsonassert.JSONCompareMode.NON_EXTENSIBLE;
 import static org.springframework.http.HttpMethod.PUT;
 
@@ -30,7 +29,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.skyscreamer.jsonassert.JSONAssert;
 
 /**
@@ -40,14 +40,14 @@ class SecurityPolicyAPIPutTest extends AbstractSecurityPolicyAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void testPutUnauthenticated(String queryParam) throws Exception {
         checkUnauthorizedPutWithCsrf(SecurityPolicyAPI.API_PATH + queryParam);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testPutUnauthorized(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PUT, REPO_ID, "{}", SecurityPolicyAPI.API_PATH + queryParam);
     }

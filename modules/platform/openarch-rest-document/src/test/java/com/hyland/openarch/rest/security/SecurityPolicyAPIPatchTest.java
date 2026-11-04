@@ -21,13 +21,13 @@ import static jakarta.ws.rs.core.Response.Status.NO_CONTENT;
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static jakarta.ws.rs.core.Response.Status.UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static org.springframework.http.HttpMethod.PATCH;
 import static org.springframework.http.HttpMethod.PUT;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import jakarta.ws.rs.core.MediaType;
 
@@ -36,7 +36,7 @@ import jakarta.ws.rs.core.MediaType;
  */
 class SecurityPolicyAPIPatchTest extends AbstractSecurityPolicyAPITest {
 
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
     void testPatchUnauthenticated(String queryParam) throws Exception {
@@ -45,7 +45,7 @@ class SecurityPolicyAPIPatchTest extends AbstractSecurityPolicyAPITest {
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE, PARAM_VALIDATE_ONLY_TRUE })
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER_ID)
     void testPatchUnauthorized(String queryParam) throws Exception {
         checkResponseWithPayload(UNAUTHORIZED, PATCH, MediaType.APPLICATION_JSON_PATCH_JSON, REPO_ID, "[]",
                 SecurityPolicyAPI.API_PATH + queryParam);
