@@ -15,13 +15,11 @@
  */
 package com.hyland.openarch.runtime.management;
 
-/**
- * @author Stephane Lacoin (Nuxeo EP Software Engineer)
- */
 public interface Dummy {
+
     String getMessage();
 
-    void setMessage(String message);
-
     String sayHelloWorld();
+
+    void setMessage(String message);
 }
