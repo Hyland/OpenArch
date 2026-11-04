@@ -33,7 +33,6 @@ import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.DurationUtils;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.model.DefaultComponent;
@@ -83,13 +82,13 @@ public class SchedulerServiceImpl extends DefaultComponent implements SchedulerS
 
     protected void setupScheduler() throws IOException, SchedulerException {
         Properties props = new Properties();
-        if (!Framework.isTestModeSet()) {
+        if (!LegacySchedulerRuntimeServices.isTestModeSet()) {
             String filename = "quartz-config/quartz.properties";
             ClassLoader cl = getClass().getClassLoader();
             String content;
             try (InputStream stream = cl.getResourceAsStream(filename)) {
                 content = IOUtils.toString(stream, UTF_8);
-                content = Framework.expandVars(content);
+                content = LegacySchedulerRuntimeServices.expandVars(content);
             } catch (IOException e) {
                 throw new IllegalArgumentException("Cannot load resource file: " + filename, e);
             }
@@ -178,8 +177,8 @@ public class SchedulerServiceImpl extends DefaultComponent implements SchedulerS
     }
 
     protected void startScheduler() {
-        ClusterService clusterService = Framework.getService(ClusterService.class);
-        String prop = Framework.getProperty(CLUSTER_START_DURATION_PROP);
+        ClusterService clusterService = LegacySchedulerRuntimeServices.cluster();
+        String prop = LegacySchedulerRuntimeServices.property(CLUSTER_START_DURATION_PROP);
         Duration duration = DurationUtils.parsePositive(prop, CLUSTER_START_DURATION_DEFAULT);
         Duration pollDelay = Duration.ofSeconds(1);
         clusterService.runAtomically("start-scheduler", duration, pollDelay, () -> {

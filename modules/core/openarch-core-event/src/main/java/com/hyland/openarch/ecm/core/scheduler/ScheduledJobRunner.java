@@ -23,7 +23,6 @@ import javax.security.auth.login.LoginException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -72,7 +71,7 @@ public class ScheduledJobRunner implements Job {
      */
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException {
-        SchedulerService scheduler = schedulers == null ? Framework.getService(SchedulerService.class) : schedulers.get();
+        SchedulerService scheduler = schedulers == null ? LegacySchedulerRuntimeServices.scheduler() : schedulers.get();
         if (scheduler == null || !scheduler.hasApplicationStarted()) {
             // too early
             return;
@@ -130,7 +129,7 @@ public class ScheduledJobRunner implements Job {
             return sessions.loginUserOrSystem(userid);
         }
         try {
-            return Framework.loginUserOrSystem(userid);
+            return LegacySchedulerRuntimeServices.loginUserOrSystem(userid);
         } catch (NullPointerException e) {
             // no PrincipalFactory registered
             // TODO set up tests properly for this to not happen
