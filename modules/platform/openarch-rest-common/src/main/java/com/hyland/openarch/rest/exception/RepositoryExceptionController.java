@@ -47,6 +47,7 @@ import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.env.Environment;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.InvalidMediaTypeException;
@@ -83,8 +84,13 @@ public class RepositoryExceptionController {
     }
 
     @Autowired
-    public RepositoryExceptionController(ObjectProvider<UserManager> users) {
-        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+    public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
+        this.users = () -> users.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(UserManager.class);
+            }
+            return null;
+        });
     }
 
     RepositoryErrorResponse createErrorResponse(int statusCode, Throwable cause) {
