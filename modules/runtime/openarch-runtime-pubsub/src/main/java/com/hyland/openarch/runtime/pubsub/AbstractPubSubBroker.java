@@ -62,7 +62,7 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
         this.pubSubService = () -> requiredPubSubService;
     }
 
-    protected AbstractPubSubBroker(Supplier<PubSubService> pubSubService) {
+    AbstractPubSubBroker(Supplier<PubSubService> pubSubService) {
         this.pubSubService = Objects.requireNonNull(pubSubService);
     }
 
