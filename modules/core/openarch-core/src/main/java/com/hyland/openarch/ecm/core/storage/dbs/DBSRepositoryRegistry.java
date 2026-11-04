@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 import java.util.List;
 
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Registry for {@link DBSRepositoryDescriptor} contributions retrieval, based on {@link DBSRepositoryContributor}
@@ -47,11 +46,7 @@ public class DBSRepositoryRegistry extends MapRegistry {
     }
 
     protected MapRegistry getTargetRegistry(String component, String point) {
-        return Framework.getRuntime()
-                        .getComponentManager()
-                        .<MapRegistry> getExtensionPointRegistry(component, point)
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                String.format("Unknown registry for extension point '%s--%s'", component, point)));
+        return LegacyDBSRuntimeServices.extensionRegistry(component, point);
     }
 
 }

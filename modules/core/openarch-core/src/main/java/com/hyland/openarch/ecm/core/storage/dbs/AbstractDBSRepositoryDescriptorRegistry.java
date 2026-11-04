@@ -22,7 +22,6 @@ import com.hyland.openarch.common.xmap.Context;
 import com.hyland.openarch.common.xmap.XAnnotatedObject;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.common.xmap.registry.Registry;
-import com.hyland.openarch.runtime.api.Framework;
 import org.w3c.dom.Element;
 
 /**
@@ -49,11 +48,7 @@ public abstract class AbstractDBSRepositoryDescriptorRegistry extends MapRegistr
     }
 
     protected Registry getTargetRegistry() {
-        return Framework.getRuntime()
-                        .getComponentManager()
-                        .getExtensionPointRegistry(COMPONENT_NAME, POINT_NAME)
-                        .orElseThrow(() -> new IllegalArgumentException(String.format(
-                                "Unknown registry for extension point '%s--%s'", COMPONENT_NAME, POINT_NAME)));
+        return LegacyDBSRuntimeServices.extensionRegistry(COMPONENT_NAME, POINT_NAME);
     }
 
     @Override

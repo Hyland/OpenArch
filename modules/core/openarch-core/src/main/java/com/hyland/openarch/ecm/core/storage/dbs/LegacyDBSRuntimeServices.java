@@ -15,12 +15,13 @@
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
 
+import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
@@ -90,5 +91,13 @@ public final class LegacyDBSRuntimeServices {
 
     public static String property(String name, String defaultValue) {
         return Framework.getProperty(name, defaultValue);
+    }
+
+    public static MapRegistry extensionRegistry(String component, String point) {
+        return Framework.getRuntime()
+                        .getComponentManager()
+                        .<MapRegistry> getExtensionPointRegistry(component, point)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                String.format("Unknown registry for extension point '%s--%s'", component, point)));
     }
 }
