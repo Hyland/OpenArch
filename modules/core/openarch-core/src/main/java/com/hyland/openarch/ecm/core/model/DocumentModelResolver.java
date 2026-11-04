@@ -26,7 +26,6 @@ import java.util.function.Supplier;
 
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.apache.commons.lang3.mutable.MutableObject;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -113,7 +112,7 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
 
     private final Supplier<CoreSessionAccess> sessions;
 
-    public DocumentModelResolver() {
+    protected DocumentModelResolver() {
         sessions = null;
     }
 
@@ -121,9 +120,8 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
         this.sessions = Objects.requireNonNull(sessions);
     }
 
-    private CoreSession openSession(String repositoryName) {
-        return sessions == null ? CoreInstance.getCoreSession(repositoryName)
-                : sessions.get().getSession(repositoryName);
+    protected CoreSession openSession(String repositoryName) {
+        return Objects.requireNonNull(sessions, "Core session access is not configured").get().getSession(repositoryName);
     }
 
     public MODE getMode() {
