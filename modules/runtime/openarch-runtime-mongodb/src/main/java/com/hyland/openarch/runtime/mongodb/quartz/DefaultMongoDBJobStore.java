@@ -15,12 +15,12 @@
  */
 package com.hyland.openarch.runtime.mongodb.quartz;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
+import com.hyland.openarch.runtime.mongodb.LegacyMongoDBRuntimeAccess;
 
 public class DefaultMongoDBJobStore extends com.novemberain.quartz.mongodb.MongoDBJobStore {
 
     public DefaultMongoDBJobStore() {
-        super(Framework.getService(MongoDBConnectionService.class).getClient());
+        super(LegacyMongoDBRuntimeAccess.getConnectionService().getClient());
     }
 }

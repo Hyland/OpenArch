@@ -49,7 +49,6 @@ import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import com.hyland.openarch.runtime.RuntimeServiceException;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
@@ -140,15 +139,15 @@ public class MongoDBConnectionHelper {
         config.keyStorePath = prop(KEY_STORE_PATH_PROP, KEY_STORE_PATH_DEFAULT);
         config.keyStorePassword = prop(KEY_STORE_PASSWORD_PROP, KEY_STORE_PASSWORD_DEFAULT);
         config.keyStoreType = prop(KEY_STORE_TYPE_PROP, KEY_STORE_TYPE_DEFAULT);
-        config.maxConnectionIdleTimeSec = Framework.getLongProperty(MAX_CONNECTION_IDLE_TIME_SEC_PROP,
+        config.maxConnectionIdleTimeSec = LegacyMongoDBRuntimeAccess.getLongProperty(MAX_CONNECTION_IDLE_TIME_SEC_PROP,
                 MONGODB_OPTION_MAX_CONNECTION_IDLE_TIME_SEC_DEFAULT);
-        config.maxConnectionLifeTimeSec = Framework.getLongProperty(MAX_CONNECTION_LIFE_TIME_SEC_PROP,
+        config.maxConnectionLifeTimeSec = LegacyMongoDBRuntimeAccess.getLongProperty(MAX_CONNECTION_LIFE_TIME_SEC_PROP,
                 MONGODB_OPTION_MAX_CONNECTION_LIFE_TIME_SEC_DEFAULT);
         return config;
     }
 
     private static String prop(String prop, String defaultValue) {
-        String value = Framework.getProperty(prop);
+        String value = LegacyMongoDBRuntimeAccess.getProperty(prop);
         if (isBlank(value)) {
             value = defaultValue;
         }
