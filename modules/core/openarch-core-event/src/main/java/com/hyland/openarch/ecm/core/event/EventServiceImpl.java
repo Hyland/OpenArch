@@ -43,7 +43,6 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import jakarta.transaction.RollbackException;
@@ -141,7 +140,7 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
         running = false;
         long timeout;
         if (shutdownTimeoutMillis == null) {
-            String value = Framework.getProperty("com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis");
+            String value = LegacyEventRuntimeServices.property("com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis");
             timeout = value == null ? DEFAULT_SHUTDOWN_TIMEOUT : Long.parseLong(value);
         } else {
             timeout = shutdownTimeoutMillis;
@@ -158,13 +157,8 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
         return running;
     }
 
-    @SuppressWarnings("unchecked")
     protected <T extends Registry> T getRegistry(String extensionPoint) {
-        return (T) Framework.getRuntime()
-                            .getComponentManager()
-                            .getExtensionPointRegistry(NAME, extensionPoint)
-                            .orElseThrow(() -> new IllegalArgumentException(String.format(
-                                    "Unknown registry for extension point '%s--%s'", NAME, extensionPoint)));
+        return LegacyEventRuntimeServices.extensionRegistry(NAME, extensionPoint);
 
     }
 

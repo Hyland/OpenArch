@@ -38,7 +38,7 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.ReconnectedEventBundle;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.opencensus.common.Scope;
@@ -131,9 +131,9 @@ public class PostCommitEventExecutor {
 
     protected int getDefaultTimeoutMs() {
         if (defaultTimeoutMs == null) {
-            if (Framework.getProperty(TIMEOUT_MS_PROP) != null) {
-                defaultTimeoutMs = Integer.parseInt(Framework.getProperty(TIMEOUT_MS_PROP));
-            } else if (Framework.isTestModeSet()) {
+            if (LegacyEventRuntimeServices.property(TIMEOUT_MS_PROP) != null) {
+                defaultTimeoutMs = Integer.parseInt(LegacyEventRuntimeServices.property(TIMEOUT_MS_PROP));
+            } else if (LegacyEventRuntimeServices.isTestModeSet()) {
                 defaultTimeoutMs = DEFAULT_TIMEOUT_TEST_MS;
             } else {
                 defaultTimeoutMs = DEFAULT_TIMEOUT_MS;
@@ -161,7 +161,7 @@ public class PostCommitEventExecutor {
     public void runBulk(List<EventListenerDescriptor> listeners, EventBundle event) {
         long timeoutMillis;
         if (configuredBulkTimeoutMillis == null) {
-            String timeoutSeconds = Framework.getProperty(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
+            String timeoutSeconds = LegacyEventRuntimeServices.property(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
             timeoutMillis = Long.parseLong(timeoutSeconds) * 1000;
         } else {
             timeoutMillis = configuredBulkTimeoutMillis;
