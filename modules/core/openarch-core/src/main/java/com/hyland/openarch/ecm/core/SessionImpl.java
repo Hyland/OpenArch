@@ -99,7 +99,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
 public class SessionImpl implements CoreSession {
@@ -135,7 +134,7 @@ public class SessionImpl implements CoreSession {
     }
 
     public InternalSession getSession() {
-        RepositoryService repositoryService = services == null ? Framework.getService(RepositoryService.class)
+        RepositoryService repositoryService = services == null ? LegacyCoreSessionServices.repositories()
                 : services.repositories();
         return repositoryService.getSession(repositoryName);
     }
@@ -907,7 +906,7 @@ public class SessionImpl implements CoreSession {
 
     @Override
     public boolean isTrashed(DocumentRef docRef) {
-        TrashService trashService = services == null ? Framework.getService(TrashService.class) : services.trash().get();
+        TrashService trashService = services == null ? LegacyCoreSessionServices.trash() : services.trash().get();
         return trashService.isTrashed(this, docRef);
     }
 
@@ -973,7 +972,7 @@ public class SessionImpl implements CoreSession {
         if (inline) {
             event.setInline(true);
         }
-        EventService eventService = services == null ? Framework.getService(EventService.class) : services.events();
+        EventService eventService = services == null ? LegacyCoreSessionServices.events() : services.events();
         eventService.fireEvent(event);
     }
 

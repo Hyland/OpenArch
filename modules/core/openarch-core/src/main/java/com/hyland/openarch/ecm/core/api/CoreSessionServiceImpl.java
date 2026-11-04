@@ -19,9 +19,9 @@ import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.CoreSessionServices;
+import com.hyland.openarch.ecm.core.LegacyCoreSessionServices;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Implementation for the service managing the acquisition/release of {@link CoreSession} instances.
@@ -55,7 +55,7 @@ public class CoreSessionServiceImpl implements CoreSessionService {
 
     @Override
     public int getNumberOfOpenCoreSessions() {
-        RepositoryService repositories = services == null ? Framework.getService(RepositoryService.class)
+        RepositoryService repositories = services == null ? LegacyCoreSessionServices.repositories()
                 : services.repositories();
         return repositories.getActiveSessionsCount();
     }

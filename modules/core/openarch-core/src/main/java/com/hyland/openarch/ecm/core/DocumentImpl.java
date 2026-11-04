@@ -83,7 +83,6 @@ import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class DocumentImpl implements DocumentModel {
 
@@ -141,7 +140,7 @@ public class DocumentImpl implements DocumentModel {
             enrichOnCreate();
         }
         // security policies
-        SecurityService security = services == null ? Framework.getService(SecurityService.class) : services.security();
+        SecurityService security = services == null ? LegacyCoreSessionServices.security() : services.security();
         security.getSecurityPolicyService(getRepositoryName()).setSecurityPolicies(this);
         doc.create();
 
@@ -238,7 +237,7 @@ public class DocumentImpl implements DocumentModel {
     }
 
     private void enrichOnCreate() {
-        DocumentEnrichmentService service = services == null ? Framework.getService(DocumentEnrichmentService.class)
+        DocumentEnrichmentService service = services == null ? LegacyCoreSessionServices.enrichment()
                 : services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(getPrincipal(), Instant.now(), doc, Map.of());
@@ -640,7 +639,7 @@ public class DocumentImpl implements DocumentModel {
     public void refresh() {
         // this gets called when the doc originates from a previous transaction
         // we must get a current session
-        RepositoryService repositoryService = services == null ? Framework.getService(RepositoryService.class)
+        RepositoryService repositoryService = services == null ? LegacyCoreSessionServices.repositories()
                 : services.repositories();
         InternalSession session = repositoryService.getSession(getRepositoryName());
         doc = (DBSDocument) session.getDocumentByUUID(getId());
