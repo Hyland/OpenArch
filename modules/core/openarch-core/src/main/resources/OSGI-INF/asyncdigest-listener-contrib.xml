@@ -9,7 +9,7 @@
 
   <extension target="com.hyland.openarch.ecm.core.scheduler.SchedulerService" point="schedule">
     <schedule id="blobManagerDeleteMarkedBlobsSchedule">
-      <class>com.hyland.openarch.ecm.core.blob.BlobDeleteScheduledJob</class>
+      <class>com.hyland.openarch.ecm.core.blob.LegacyBlobDeleteScheduledJob</class>
       <!-- every 15 minutes -->
       <cronExpression>0 0/15 * * * ?</cronExpression>
     </schedule>

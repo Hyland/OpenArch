@@ -33,7 +33,7 @@ class BlobDeleteScheduledJobTest {
         try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
             framework.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
 
-            new BlobDeleteScheduledJob().run();
+            new BlobDeleteScheduledJob(blobService).run();
         }
 
         verify(blobService).deleteBlobsMarkedForDeletion();
@@ -44,7 +44,7 @@ class BlobDeleteScheduledJobTest {
         try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
             framework.when(() -> Framework.getService(BlobService.class)).thenReturn(null);
 
-            assertDoesNotThrow(() -> new BlobDeleteScheduledJob().run());
+            assertDoesNotThrow(() -> new LegacyBlobDeleteScheduledJob().run());
         }
     }
 }

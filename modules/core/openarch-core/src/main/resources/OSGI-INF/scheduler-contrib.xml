@@ -12,7 +12,7 @@
     </schedule>
 
     <schedule id="blobGarbageCollectorScheduler">
-      <class>com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorScheduledJob</class>
+      <class>com.hyland.openarch.ecm.core.blob.LegacyBlobGarbageCollectorScheduledJob</class>
       <!-- every day at 02:00; overridable per environment -->
       <cronExpression>${hxpr.blob.gc.scheduler.cron:=0 0 2 * * ?}</cronExpression>
     </schedule>

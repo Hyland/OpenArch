@@ -20,7 +20,6 @@ import static com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcesso
 import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
@@ -34,19 +33,14 @@ public class BlobGarbageCollectorScheduledJob implements ScheduledJob {
 
     private final TaskService tasks;
 
-    public BlobGarbageCollectorScheduledJob() {
-        tasks = null;
-    }
-
     public BlobGarbageCollectorScheduledJob(TaskService tasks) {
         this.tasks = Objects.requireNonNull(tasks);
     }
 
     @Override
     public void run() {
-        TaskService taskService = tasks == null ? Framework.getService(TaskService.class) : tasks;
         // The GC is global (all repositories), so the task has no specific repository and no user.
         // The timestamp is forced to null as it is not related to a cache invalidation.
-        taskService.submitTask(new RepositoryTask(BLOB_GC_TASK_NAME, null, null));
+        tasks.submitTask(new RepositoryTask(BLOB_GC_TASK_NAME, null, null));
     }
 }

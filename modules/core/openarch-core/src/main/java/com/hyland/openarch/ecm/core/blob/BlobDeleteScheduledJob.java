@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.blob;
 import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Called periodically by a scheduler to delete the blobs marked for deletion, if enough time has elapsed.
@@ -29,20 +28,13 @@ public class BlobDeleteScheduledJob implements ScheduledJob {
 
     private final BlobService blobs;
 
-    public BlobDeleteScheduledJob() {
-        blobs = null;
-    }
-
     public BlobDeleteScheduledJob(BlobService blobs) {
         this.blobs = Objects.requireNonNull(blobs);
     }
 
     @Override
     public void run() {
-        BlobService blobService = blobs == null ? Framework.getService(BlobService.class) : blobs;
-        if (blobService != null) {
-            blobService.deleteBlobsMarkedForDeletion();
-        }
+        blobs.deleteBlobsMarkedForDeletion();
     }
 
 }
