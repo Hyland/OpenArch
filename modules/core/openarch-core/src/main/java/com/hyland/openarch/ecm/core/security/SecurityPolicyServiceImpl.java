@@ -56,7 +56,6 @@ import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurit
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession;
 import com.hyland.openarch.ecm.core.storage.dbs.StateAccessor;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
@@ -165,7 +164,7 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
     }
 
     private ConfigurationService getConfigurationService() {
-        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
+        return services == null ? LegacySecurityServices.configurations() : services.configurations();
     }
 
     @Override
@@ -299,7 +298,7 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
 
     @Override
     public void setSecurityPolicies(DocumentModel doc) {
-        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        TypeService types = services == null ? LegacySecurityServices.types() : services.types();
         SchemaManager schemaManager = types.getSchemaManager(repositoryName);
         Set<String> docTypes = schemaManager.getDocumentTypeNamesExtendedBy(doc.getType());
         if (docTypes == null) {

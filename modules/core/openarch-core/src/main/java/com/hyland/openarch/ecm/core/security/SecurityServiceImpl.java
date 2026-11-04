@@ -36,7 +36,6 @@ import java.util.function.Supplier;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
@@ -46,7 +45,6 @@ import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.AbstractSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -62,8 +60,6 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
     private static final Logger log = LogManager.getLogger(SecurityServiceImpl.class);
 
     public static final String CONFIG_SECURITY = "security";
-
-    private static final String PERMISSIONS_EXTENSION_POINT = "permissions";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -111,18 +107,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
             return;
         }
         securityPolicyServices.clear();
-        Map<String, PermissionConfiguration> permissions = configuredPermissions;
-        if (permissions == null) {
-            MapRegistry registry = Framework.getRuntime().getComponentManager()
-                    .<MapRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.security.SecurityService",
-                            PERMISSIONS_EXTENSION_POINT)
-                    .orElseThrow(() -> new IllegalStateException("No permission registry"));
-            permissions = new LinkedHashMap<>();
-            for (PermissionDescriptor descriptor : registry.<PermissionDescriptor> getContributionValues()) {
-                permissions.put(descriptor.getName(), new PermissionConfiguration(descriptor.getName(),
-                        descriptor.getSubPermissions()));
-            }
-        }
+        Map<String, PermissionConfiguration> permissions = getPermissionConfigurations();
         verifyPermissions(permissions);
         computePermissionGroups(permissions);
         started = true;
@@ -185,7 +170,11 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
 
     @Override
     public ConfigurationService getConfigurationService() {
-        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
+        return services == null ? LegacySecurityServices.configurations() : services.configurations();
+    }
+
+    protected Map<String, PermissionConfiguration> getPermissionConfigurations() {
+        return java.util.Objects.requireNonNull(configuredPermissions, "Permission configuration is not configured");
     }
 
     // check that all included permissions are defined

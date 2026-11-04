@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.config.ConfigurationService;
 
 public abstract class AbstractSecurityPolicy implements SecurityPolicy {
@@ -151,7 +150,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
     }
 
     private SecurityService getSecurityService() {
-        return services == null ? Framework.getService(SecurityService.class) : services.security();
+        return services == null ? LegacySecurityServices.security() : services.security();
     }
 
     protected boolean canDeleteUndeletable(RepositoryPrincipal principal) {
@@ -160,7 +159,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
     }
 
     protected ConfigurationService getPolicyConfigurationService() {
-        return services == null ? Framework.getService(ConfigurationService.class) : services.configurations();
+        return services == null ? LegacySecurityServices.configurations() : services.configurations();
     }
 
     protected boolean isNotBlankValue(Type type, String fieldName, String value, // NOSONAR ignore type is always the same
@@ -270,7 +269,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
      * deliberately not cached, as the content model may change.
      */
     protected SchemaManager getSchemaManager() {
-        TypeService types = services == null ? Framework.getService(TypeService.class) : services.types();
+        TypeService types = services == null ? LegacySecurityServices.types() : services.types();
         return types.getSchemaManager(repositoryName);
     }
 
