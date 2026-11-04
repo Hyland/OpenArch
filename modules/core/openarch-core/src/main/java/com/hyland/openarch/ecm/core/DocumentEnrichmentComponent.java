@@ -22,7 +22,6 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Invokes ordered {@link DocumentEnricher} hooks within the caller's transaction. Native contexts inject the hooks;
@@ -48,21 +47,12 @@ public class DocumentEnrichmentComponent implements DocumentEnrichmentService {
     }
 
     public void start() {
-        if (configuredEnrichers != null) {
-            enrichers = configuredEnrichers;
-        } else {
-            DocumentEnricherRegistry registry = Framework.getRuntime().getComponentManager()
-                                                        .<DocumentEnricherRegistry> getExtensionPointRegistry(
-                                                                "com.hyland.openarch.ecm.core.DocumentEnrichmentService",
-                                                                XP_ENRICHERS)
-                                                        .orElseThrow(() -> new IllegalStateException(
-                                                                "No document enricher registry"));
-            enrichers = registry.<DocumentEnricherDescriptor> getContributionValues()
-                                .stream()
-                                .map(DocumentEnricherDescriptor::getEnricher)
-                                .toList();
-        }
+        enrichers = getConfiguredEnrichers();
         log.debug("Registered {} document enricher(s)", enrichers.size());
+    }
+
+    protected List<DocumentEnricher> getConfiguredEnrichers() {
+        return java.util.Objects.requireNonNull(configuredEnrichers, "Document enrichers are not configured");
     }
 
     public void stop() {
