@@ -28,13 +28,8 @@ import static org.springframework.http.HttpMethod.PUT;
 import jakarta.ws.rs.core.MediaType;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.rest.document.DocumentAPI;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@SpringBootTest(classes = { DocumentAPI.class })
-@Import(DocumentAPITestConfiguration.class)
-public class AclBlockInheritanceMultipleAcesTest extends AbstractAPITest {
+public class AclBlockInheritanceMultipleAcesTest extends NativeDocumentAPITest {
 
     private String aclFolderSysId;
 
