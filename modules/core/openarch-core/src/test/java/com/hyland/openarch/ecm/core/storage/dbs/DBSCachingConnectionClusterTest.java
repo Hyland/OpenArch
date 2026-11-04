@@ -18,20 +18,17 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSTransactionState.ConditionalUpdates;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /**
@@ -48,10 +45,16 @@ class DBSCachingConnectionClusterTest {
 
     private DBSCachingConnection conn;
 
+    private DBSCachingRepository repository;
+
+    private ClusterService clusterService;
+
     @BeforeEach
     void setUp() {
         delegate = mock(DBSConnection.class);
-        DBSCachingRepository repository = mock(DBSCachingRepository.class);
+        repository = mock(DBSCachingRepository.class);
+        clusterService = mock(ClusterService.class);
+        when(repository.getClusterService()).thenReturn(clusterService);
         Cache<String, State> cache = CacheBuilder.newBuilder().build();
         Cache<String, String> childCache = CacheBuilder.newBuilder().build();
         // transactional backend -> connection-local caches, plus a propagator and a cluster invalidator
@@ -72,13 +75,9 @@ class DBSCachingConnectionClusterTest {
 
     @Test
     void commitSendsCollectedInvalidationsToOthers() {
-        ClusterService clusterService = mock(ClusterService.class);
         when(clusterService.getNodeId()).thenReturn("node1");
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            conn.updateState("id1", new StateDiff(), mock(ConditionalUpdates.class)); // collects an invalidation
-            conn.commit();
-        }
+        conn.updateState("id1", new StateDiff(), mock(ConditionalUpdates.class)); // collects an invalidation
+        conn.commit();
 
         verify(clusterInvalidator).sendInvalidations(any());
         verify(propagator).propagateInvalidations(any(), any());
@@ -94,11 +93,7 @@ class DBSCachingConnectionClusterTest {
         received.add(inv);
         when(clusterInvalidator.receiveInvalidations()).thenReturn(received);
 
-        ClusterService clusterService = mock(ClusterService.class);
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            conn.begin();
-        }
+        conn.begin();
 
         verify(delegate).begin();
         verify(propagator).propagateInvalidations(eq(received), any());
@@ -114,22 +109,17 @@ class DBSCachingConnectionClusterTest {
         received.add(inv);
         when(clusterInvalidator.receiveInvalidations()).thenReturn(received);
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(null);
-            conn.begin(); // must not throw when the runtime is shutting down
-        }
+        when(repository.getClusterService()).thenReturn(null);
+        conn = new DBSCachingConnection(delegate, repository);
+        conn.begin(); // must not throw when the runtime is shutting down
 
         verify(delegate).begin();
     }
 
     @Test
     void closeRemovesQueueAndSendsClusterInvalidation() {
-        ClusterService clusterService = mock(ClusterService.class);
         when(clusterService.getNodeId()).thenReturn("node1");
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            conn.close();
-        }
+        conn.close();
 
         verify(delegate).close();
         verify(propagator).removeQueue(any());
