@@ -33,15 +33,15 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -51,10 +51,25 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 
 class UpdateACEStatusTaskProcessorTest {
 
-    private final UpdateACEStatusTaskProcessor processor = new UpdateACEStatusTaskProcessor();
+    private static UpdateACEStatusTaskProcessor processor(TaskService taskService, LoginContext login,
+            CoreSession session) {
+        return new UpdateACEStatusTaskProcessor(new TaskProcessorServices(() -> taskService,
+                new CoreSessionAccess(() -> null, () -> null))) {
+            @Override
+            protected LoginContext loginUserOrSystem(String username) {
+                return login;
+            }
+
+            @Override
+            protected CoreSession getSession(String repositoryName) {
+                return session;
+            }
+        };
+    }
 
     @Test
     void nameAndTaskClass() {
+        var processor = processor(mock(TaskService.class), mock(LoginContext.class), null);
         assertEquals(UpdateACEStatusTaskProcessor.UPDATE_ACE_STATUS_TASK_NAME, processor.getName());
         assertEquals(RepositoryTask.class, processor.getTaskClass());
     }
@@ -76,12 +91,7 @@ class UpdateACEStatusTaskProcessorTest {
         TaskStatus status = mock(TaskStatus.class);
         when(taskService.getStatus("tid")).thenReturn(status);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            framework.when(() -> Framework.loginUserOrSystem("user")).thenReturn(mock(LoginContext.class));
-
-            processor.process(task);
-        }
+        processor(taskService, mock(LoginContext.class), null).process(task);
 
         verify(status).setState(COMPLETED);
         verify(taskService).setStatus(status);
@@ -116,15 +126,10 @@ class UpdateACEStatusTaskProcessorTest {
         when(session.getDocument(any(DocumentRef.class))).thenReturn(doc);
         when(doc.getLocalACL()).thenReturn(acl);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class);
-                MockedStatic<TransactionHelper> transactionHelper = mockStatic(TransactionHelper.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            framework.when(() -> Framework.loginUserOrSystem("user")).thenReturn(mock(LoginContext.class));
-            coreInstance.when(() -> CoreInstance.getCoreSession("repo")).thenReturn(session);
+        try (MockedStatic<TransactionHelper> transactionHelper = mockStatic(TransactionHelper.class)) {
             transactionHelper.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
 
-            processor.process(task);
+            processor(taskService, mock(LoginContext.class), session).process(task);
 
             transactionHelper.verify(TransactionHelper::setTransactionRollbackOnly, never());
             transactionHelper.verify(TransactionHelper::commitOrRollbackTransaction);
@@ -151,15 +156,10 @@ class UpdateACEStatusTaskProcessorTest {
         CoreSession session = mock(CoreSession.class);
         when(session.queryAndFetch(any(Statement.class))).thenThrow(new IllegalStateException("query failed"));
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class);
-                MockedStatic<TransactionHelper> transactionHelper = mockStatic(TransactionHelper.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            framework.when(() -> Framework.loginUserOrSystem("user")).thenReturn(mock(LoginContext.class));
-            coreInstance.when(() -> CoreInstance.getCoreSession("repo")).thenReturn(session);
+        try (MockedStatic<TransactionHelper> transactionHelper = mockStatic(TransactionHelper.class)) {
             transactionHelper.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
 
-            assertThrows(RepositoryException.class, () -> processor.process(task));
+            assertThrows(RepositoryException.class, () -> processor(taskService, mock(LoginContext.class), session).process(task));
 
             transactionHelper.verify(TransactionHelper::setTransactionRollbackOnly);
             transactionHelper.verify(TransactionHelper::commitOrRollbackTransaction);
@@ -178,12 +178,7 @@ class UpdateACEStatusTaskProcessorTest {
         TaskStatus status = mock(TaskStatus.class);
         when(taskService.getStatus("tid")).thenReturn(status);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            framework.when(() -> Framework.loginUserOrSystem("user")).thenReturn(mock(LoginContext.class));
-
-            processor.process(task);
-        }
+        processor(taskService, mock(LoginContext.class), null).process(task);
 
         verify(status).setState(COMPLETED);
         verify(taskService).setStatus(status);

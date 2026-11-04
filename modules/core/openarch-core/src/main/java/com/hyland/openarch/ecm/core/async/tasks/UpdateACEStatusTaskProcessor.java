@@ -38,7 +38,6 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -54,7 +53,6 @@ import com.hyland.openarch.ecm.core.query.sql.model.Reference;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.slf4j.Logger;
@@ -63,6 +61,7 @@ import org.slf4j.LoggerFactory;
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 
 public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTask> {
 
@@ -107,12 +106,26 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
 
     private final TaskProcessorServices services;
 
-    public UpdateACEStatusTaskProcessor() {
+    protected UpdateACEStatusTaskProcessor() {
         services = null;
     }
 
     public UpdateACEStatusTaskProcessor(TaskProcessorServices services) {
         this.services = Objects.requireNonNull(services);
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
+    }
+
+    protected LoginContext loginUserOrSystem(String username) throws javax.security.auth.login.LoginException {
+        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+                .loginUserOrSystem(username);
+    }
+
+    protected CoreSession getSession(String repositoryName) {
+        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+                .getSession(repositoryName);
     }
 
     @Override
@@ -130,7 +143,7 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
         Duration batchTimeout = Duration.ofSeconds(
                 requireNonNullElse((Long) task.getProperties().get(TIMEOUT_PROPERTY), 0L));
         int timeout = (int) requireNonNullElse(batchTimeout, Duration.ZERO).toSeconds();
-        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+        var asyncTasksService = getTaskService();
         var status = asyncTasksService.getStatus(task.getTaskId());
 
         TransactionHelper.startTransaction();
@@ -138,11 +151,8 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
         try {
             String username = task.getUsername();
             String repository = task.getRepository();
-            try (var __ = services == null ? Framework.loginUserOrSystem(username)
-                    : services.sessions().loginUserOrSystem(username)) {
-                CoreSession session = repository == null ? null
-                        : services == null ? CoreInstance.getCoreSession(repository)
-                                : services.sessions().getSession(repository);
+            try (var __ = loginUserOrSystem(username)) {
+                CoreSession session = repository == null ? null : getSession(repository);
                 if (session != null) {
                     var updatedACECount = executeTask(session);
                     status.addProcessed(updatedACECount);
