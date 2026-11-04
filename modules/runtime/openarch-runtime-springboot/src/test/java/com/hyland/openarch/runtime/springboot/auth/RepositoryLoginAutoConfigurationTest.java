@@ -106,4 +106,11 @@ class RepositoryLoginAutoConfigurationTest {
             assertThat(context.getBean(LoginService.class)).isSameAs(supplied);
         });
     }
+
+    @Test
+    void doesNotConfigureTheLegacyLoginServiceInNativeMode() {
+        runner.withPropertyValues("openarch.runtime.mode=native")
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
+                .run(context -> assertThat(context).doesNotHaveBean(LoginService.class));
+    }
 }

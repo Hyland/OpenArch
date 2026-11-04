@@ -32,7 +32,7 @@ public interface Authenticator {
      * This method is doing the authentication of the given username / password pair and returns the corresponding
      * principal object if authentication succeeded otherwise returns null.
      *
-     * @return the authenticated principal if authentication succeded otherwise null
+     * @return the authenticated principal if authentication succeeded otherwise null
      */
     Principal authenticate(String name, String password);
 

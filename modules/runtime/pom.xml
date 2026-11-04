@@ -14,6 +14,7 @@
     <module>openarch-async-tasks</module>
     <module>openarch-common</module>
     <module>openarch-config</module>
+    <module>openarch-runtime-api</module>
     <module>openarch-runtime</module>
     <module>openarch-runtime-cluster-api</module>
     <module>openarch-runtime-jtajca</module>
