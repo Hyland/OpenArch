@@ -29,7 +29,6 @@ import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyEntryNotF
 import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyNotFoundException;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 
@@ -122,7 +121,7 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
                 return fetchEntry(value);
             }
         }
-        return Framework.doPrivileged(() -> fetchEntry(value));
+        return LegacyVocabularyRuntimeServices.doPrivileged(() -> fetchEntry(value));
     }
 
     private Object fetchEntry(Object value) {

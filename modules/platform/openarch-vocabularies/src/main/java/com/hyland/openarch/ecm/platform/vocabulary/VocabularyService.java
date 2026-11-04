@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import java.util.Comparator;
 import java.util.List;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import java.util.function.Function;
@@ -46,7 +45,7 @@ public class VocabularyService {
 
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper) {
         this.internalVocabularyMapper = internalVocabularyMapper;
-        sessions = CoreInstance::getCoreSession;
+        sessions = LegacyVocabularyRuntimeServices::getCoreSession;
     }
 
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions) {
@@ -69,7 +68,7 @@ public class VocabularyService {
                 return access.getSession(repository);
             }
             if (legacyMode) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyVocabularyRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };
