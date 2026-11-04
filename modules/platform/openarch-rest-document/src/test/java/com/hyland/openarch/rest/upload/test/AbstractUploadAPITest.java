@@ -33,8 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.document.test.ContentTestHelper.getJsonPath;
 import static com.hyland.openarch.rest.upload.UploadAPI.PATH;
 import static org.skyscreamer.jsonassert.JSONCompareMode.NON_EXTENSIBLE;
@@ -59,15 +57,14 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.upload.test.config.UploadApiTestConfiguration;
+import com.hyland.openarch.rest.upload.UploadAPI;
+import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
+import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.comparator.CustomComparator;
 import org.skyscreamer.jsonassert.comparator.JSONComparator;
@@ -79,18 +76,21 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import jakarta.ws.rs.core.Response.StatusType;
 import net.minidev.json.JSONArray;
 
-@Features(UploadFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-store-contrib.xml")
-@Import(UploadApiTestConfiguration.class)
-public abstract class AbstractUploadAPITest extends AbstractAPITest {
+@Import({ UploadAPI.class, UploadServiceConfiguration.class, UploadHandlerCleaner.class,
+        NativeUploadStoreTestConfiguration.class })
+public abstract class AbstractUploadAPITest extends NativeAPITest {
 
     private static final String PATH_CREATE = PATH + "/create";
 
-    protected static final String USER = TEST_ADMIN_USER;
+    protected static final String USER = ADMIN_USER;
+
+    protected static final String ALT_USER = ALT_USER_ID;
 
     protected static final JSONComparator COMPARATOR = new CustomComparator(NON_EXTENSIBLE);
 
@@ -180,7 +180,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testCreateUnauthenticated() throws Exception {
         checkUnauthenticated(POST, PATH_CREATE);
     }
@@ -191,7 +191,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testUploadUnauthenticated() throws Exception {
         checkUnauthenticated(POST, PATH);
     }
@@ -342,7 +342,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER)
     public void testReUploadOtherUser() throws Exception {
         Upload upload = createTestUpload();
         String uploadId = upload.getId();
@@ -661,7 +661,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER)
     public void testUploadInfoOtherUser() throws Exception {
         Upload upload = createTestUpload();
         checkResponse(FORBIDDEN, GET, PATH + "/" + upload.getId());
@@ -684,7 +684,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testUploadInfoUnauthenticated() throws Exception {
         Upload upload = createTestUpload();
         checkUnauthenticated(GET, PATH + "/" + upload.getId());
@@ -700,7 +700,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER)
     public void testCancelOtherUser() throws Exception {
         Upload upload = createTestUpload();
         String id = upload.getId();
@@ -720,7 +720,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testCancelUnauthenticated() throws Exception {
         Upload upload = createTestUpload();
         String id = upload.getId();
@@ -735,7 +735,7 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testCompleteUploadUnauthenticated() throws Exception {
         String id = handler.newUpload().getId();
         // upload not completed
@@ -748,14 +748,14 @@ public abstract class AbstractUploadAPITest extends AbstractAPITest {
     }
 
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     public void testRenewCredentialsUnauthenticated() throws Exception {
         String id = handler.newUpload().getId();
         checkUnauthenticated(POST, PATH + "/%s/renewCredentials".formatted(id));
     }
 
     @Test
-    @WithUser(ALT_USER)
+    @WithMockUser(username = ALT_USER)
     public void testRenewCredentialsOtherUser() throws Exception {
         String id = handler.newUpload().getId();
         checkResponse(FORBIDDEN, POST, PATH + "/%s/renewCredentials".formatted(id));

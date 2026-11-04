@@ -20,6 +20,7 @@ import org.springframework.boot.http.converter.autoconfigure.HttpMessageConverte
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 
@@ -37,6 +38,6 @@ import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
         RepositoryExceptionController.class, RolesAllowedInterceptor.class,
         RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration({ JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class,
-        WebMvcAutoConfiguration.class, UserManagerResolverAutoConfiguration.class })
+        WebMvcAutoConfiguration.class, UserManagerResolverAutoConfiguration.class, ValidationAutoConfiguration.class })
 public class NativeAPITestConfiguration {
 }

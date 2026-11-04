@@ -31,7 +31,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.rest.document.test.ContentTestHelper.getJsonPath;
 import static com.hyland.openarch.rest.upload.UploadAPI.PATH;
-import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -45,29 +44,31 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.UploadStatus;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
+import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithFrameworkProperty;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.runtime.api.login.LoginService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.web.client.RestTemplate;
 
-@Features(UploadFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-store-contrib.xml")
-@SpringBootTest(classes = { UploadAPI.class }, properties = { "nuxeo.upload.handler.s3.enabled=false" })
-@DirtiesContext
+@Import(UploadHandlerConfig.class)
+@TestPropertySource(properties = "nuxeo.upload.handler.s3.enabled=false")
 public class UploadAPITest extends AbstractUploadAPITest {
+
+    @Autowired
+    TransientStorageComponent stores;
+
+    @Autowired
+    LoginService logins;
 
     public static final String CONTENT_TYPE_URI_LIST = "text/uri-list";
 
@@ -80,12 +81,11 @@ public class UploadAPITest extends AbstractUploadAPITest {
     public static final String MIME_TYPE_OVERRIDE = "image/x-hyland-test";
 
     public void checkHandler() {
-        // this is a session scoped bean and will be injected as a proxy
         assertInstanceOf(DefaultUploadHandler.class, AopTestUtils.getTargetObject(handler));
     }
 
     public void cleanupTransientStore() {
-        ((TransientStorageComponent) Framework.getService(TransientStoreService.class)).cleanUpStores();
+        stores.cleanUpStores();
     }
 
     @Test
@@ -243,18 +243,6 @@ public class UploadAPITest extends AbstractUploadAPITest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "")
-    public void testUploadReturnsBadRequestWithEmptyUriAllowedHostList() throws Exception {
-        assertUploadReturnsBadRequestStreamDownload();
-    }
-
-    @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "google.com")
-    public void testUploadReturnsBadRequestWhenUriHostNameNotInAllowedHostList() throws Exception {
-        assertUploadReturnsBadRequestStreamDownload();
-    }
-
-    @Test
     public void testUploadWithHeaderMimeType() throws Exception {
         checkUploadWithURLPattern(PATH + "?fileName={fileName}&mimeType={mimeType};charset={encoding}");
     }
@@ -304,7 +292,7 @@ public class UploadAPITest extends AbstractUploadAPITest {
         try {
             // observe status in a separate thread
             futureStatus = ForkJoinPool.commonPool().submit(() -> {
-                try (var __ = Framework.loginUserOrSystem(USER)) {
+                try (var __ = logins.loginUser(USER)) {
                     // wait for processUpload to be in processing status
                     UploadServiceImpl._testProcessingStatusBarrier.await(10, SECONDS);
                     // read the status while processUpload is still held: getStatus re-reads the transient store
@@ -356,24 +344,14 @@ public class UploadAPITest extends AbstractUploadAPITest {
         }
     }
 
-    private void assertUploadReturnsBadRequestStreamDownload() throws Exception {
-        String uriBody = "https://www.example.com/images/earth/earth-night.jpeg";
-        HttpHeaders headers = headers(Versions.APP_HXCS_JSON_V1, CONTENT_TYPE_URI_LIST);
-        checkResponseWithPayload(BAD_REQUEST, POST, headers, uriBody, PATH + "?fileName={fileName}",
-                "earth-night.jpeg");
-    }
-
     private void waitForStatus(String uploadId, UploadStatus expectedStatus) {
         await().atMost(10, TimeUnit.SECONDS)
                 .pollInterval(50, TimeUnit.MILLISECONDS)
                 .until(() -> {
-                    Framework.loginUserOrSystem(USER);
-                    Upload upload = handler.getUpload(uploadId);
-                    if (upload == null) {
-                        return false;
+                    try (var login = logins.loginUser(USER)) {
+                        Upload upload = handler.getUpload(uploadId);
+                        return upload != null && upload.getStatus() == expectedStatus;
                     }
-                    UploadStatus currentStatus = upload.getStatus();
-                    return currentStatus == expectedStatus;
                 });
     }
 

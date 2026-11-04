@@ -21,6 +21,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -43,6 +45,7 @@ import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.rest.utils.Versions;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.rest.document.test.multipart.MockMultiPartFilePart;
 
 import jakarta.ws.rs.core.Response.Status.Family;
 import jakarta.ws.rs.core.Response.StatusType;
@@ -127,6 +130,10 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
                 .andExpect(status().is(expected.getStatusCode()));
     }
 
+    protected ResultActions checkResponse(StatusType expected, HttpMethod method, String path) throws Exception {
+        return checkResponse(expected, method, new HttpHeaders(), path);
+    }
+
     protected ResultActions checkResponseWithReferencePayload(StatusType expected, String path, HttpMethod method,
             String reference, Object... args) throws Exception {
         String json = ContentTestHelper.getReferenceContent(reference);
@@ -167,6 +174,27 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
             builder.content(payload);
         }
         return mvc.perform(builder).andExpect(status().is(expected.getStatusCode()));
+    }
+
+    protected ResultActions checkResponseWithPayload(StatusType expected, HttpMethod method, HttpHeaders headers,
+            String path, byte[] payload, Object... variables) throws Exception {
+        return mvc.perform(getBaseRequestBuilder(method, headers, path, variables).content(payload))
+                .andExpect(status().is(expected.getStatusCode()));
+    }
+
+    protected ResultActions checkResponseWithPayloadWithContentTypeMultipartFormData(StatusType expected,
+            HttpMethod method, String repository, String payload, String path, MockMultipartFile[] files)
+            throws Exception {
+        var builder = multipart(method, path);
+        if (payload != null) {
+            builder.part(new MockMultiPartFilePart(
+                    new MockMultipartFile("main", "main", MediaType.MULTIPART_FORM_DATA_VALUE, payload.getBytes())));
+        }
+        for (var file : files) {
+            builder.part(new MockMultiPartFilePart(file));
+        }
+        return mvc.perform(builder.header(HXCS_REPOSITORY, repository).with(csrf()))
+                .andExpect(status().is(expected.getStatusCode()));
     }
 
     protected void checkResponseBody(String reference, ResultActions result) throws Exception {
