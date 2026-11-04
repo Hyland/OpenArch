@@ -19,7 +19,6 @@ import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +38,7 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
 
     private final BiFunction<String, String, ComputeDigestHelper> digests;
 
-    public ComputeDigestTaskProcessor() {
+    protected ComputeDigestTaskProcessor() {
         services = null;
         digests = null;
     }
@@ -48,6 +47,15 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
             BiFunction<String, String, ComputeDigestHelper> digests) {
         this.services = Objects.requireNonNull(services);
         this.digests = Objects.requireNonNull(digests);
+    }
+
+    protected ComputeDigestHelper getComputeDigestHelper(ComputeDigestTask task) {
+        return Objects.requireNonNull(digests, "Digest helper factory is not configured")
+                .apply(task.getBlobProviderId(), task.getKey());
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
     }
 
     @Override
@@ -64,15 +72,14 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
     public void process(ComputeDigestTask task) {
         log.debug("Start compute digest task");
         try {
-            ComputeDigestHelper helper = digests == null ? new ComputeDigestHelper(task.getBlobProviderId(), task.getKey())
-                    : digests.apply(task.getBlobProviderId(), task.getKey());
+            ComputeDigestHelper helper = getComputeDigestHelper(task);
             helper.computeAndReplaceDigest();
         } catch (RepositoryException e) {
             e.addInfo("For blob provider: " + task.getBlobProviderId() + " and key: " + task.getKey());
             throw e;
         }
         // Update the status of the indexing task
-        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+        var asyncTasksService = getTaskService();
         var status = asyncTasksService.getStatus(task.getTaskId());
         status.addProcessed(1);
         status.setState(COMPLETED);
