@@ -32,6 +32,7 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
@@ -50,13 +51,17 @@ public class ModelManager {
 
     private final Supplier<TypeService> types;
 
+    private final Supplier<ObjectResolverService> objectResolvers;
+
     public ModelManager() {
         types = () -> Framework.getService(TypeService.class);
+        objectResolvers = () -> Framework.getService(ObjectResolverService.class);
     }
 
     @Autowired
-    public ModelManager(ObjectProvider<TypeService> types) {
+    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers) {
         this.types = () -> types.getIfAvailable(() -> Framework.getService(TypeService.class));
+        this.objectResolvers = () -> objectResolvers.getIfAvailable(() -> Framework.getService(ObjectResolverService.class));
     }
 
     /** Maximum attempts for the atomic patch read-modify-write before surfacing the conflict. */
@@ -207,7 +212,7 @@ public class ModelManager {
      * than against the node-local model. Lenient about the model itself: it is existing content, not a proposed update.
      */
     SchemaManager asSchemaManager(ContentModelDTO model) {
-        return new SchemaManagerDTO(model, new ArrayList<>(), true);
+        return new SchemaManagerDTO(model, new ArrayList<>(), true, objectResolvers.get());
     }
 
     /**
@@ -222,6 +227,6 @@ public class ModelManager {
     private SchemaManager createSchemaManager(ContentModelDTO base, ContentModelDTO model,
             Map<String, Object> requestedMap, List<ValidationViolation> violations, boolean validateOnly) {
         SchemaValidationUtils.validateDTODiff(ModelMapCodec.write(base), requestedMap, violations);
-        return new SchemaManagerDTO(model, violations, validateOnly);
+        return new SchemaManagerDTO(model, violations, validateOnly, objectResolvers.get());
     }
 }
