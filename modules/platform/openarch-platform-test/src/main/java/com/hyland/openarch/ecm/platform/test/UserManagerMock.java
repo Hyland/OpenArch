@@ -37,7 +37,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManagerDescriptor;
  */
 public class UserManagerMock implements UserManager {
 
-    // UUID that corresponds to the default test user (same value as {@code UserManagerFeature.TEST_USER_ID}).
+    // UUID that corresponds to the default test user in the enterprise identity resource.
     public static final String TEST_USER_ID = "ff7b0360-3594-416c-b587-2fa4dd0839ce";
 
     // AbstractUserAPITest.TEST_USER_2_ID
