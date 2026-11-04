@@ -63,6 +63,21 @@ class NativeQueryManagerBoundaryTest {
     }
 
     @Test
+    void nativeQueryApiRequiresContextOwnedSessionAccess() {
+        var services = new StaticListableBeanFactory();
+        var api = new QueryAPI(mock(OpenSearchQueryManager.class), mock(RepositoryQueryManager.class),
+                mock(NamedQueryRegistry.class), services.getBeanProvider(CoreSessionAccess.class),
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+
+        try (var legacy = mockStatic(Framework.class)) {
+            assertThatThrownBy(() -> api.getCoreSession("repository"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("CoreSessionAccess bean is required in native mode");
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void nativeOpenSearchManagerRequiresContextOwnedMetrics() {
         var services = new StaticListableBeanFactory();
         try (var legacy = mockStatic(Framework.class); var sharedMetrics = mockStatic(SharedMetricRegistries.class)) {
