@@ -57,13 +57,6 @@
       <artifactId>openarch-core-cache</artifactId>
     </dependency>
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-core-cache</artifactId>
-      <type>test-jar</type>
-      <scope>compile</scope>
-    </dependency>
-
-    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
       <scope>compile</scope>
