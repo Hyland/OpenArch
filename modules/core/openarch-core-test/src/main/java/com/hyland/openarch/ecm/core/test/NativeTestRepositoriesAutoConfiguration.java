@@ -25,12 +25,8 @@ import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.config.ConfigurationService;
-import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 @AutoConfiguration
@@ -42,16 +38,7 @@ public class NativeTestRepositoriesAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(Repository.class)
         Repository repository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
-            RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "test";
-                descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
-                        Boolean.class, false);
-                descriptor.fulltextStoredInBlob = environment.getProperty(
-                        "native.test.repository.fulltext.stored-in-blob", Boolean.class, false);
-                return new MemRepository(descriptor, services.getObject());
-            };
-            return new Repository("test", "Native memory test repository", true, false, factory, new PoolConfiguration());
+            return NativeRepositoryTestConfiguration.memoryRepository("test", true, services, environment);
         }
     }
 

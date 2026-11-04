@@ -47,6 +47,8 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
+import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
+import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -148,9 +150,14 @@ public class NativeRepositoryTestConfiguration {
 
     public static Repository mongoRepository(ObjectProvider<DBSRepositoryServices> services,
             MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
+        return mongoRepository("test", true, services, mongo, configurations, environment);
+    }
+
+    public static Repository mongoRepository(String name, boolean isDefault, ObjectProvider<DBSRepositoryServices> services,
+            MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
         RepositoryFactory factory = () -> {
             var descriptor = new MongoDBRepositoryDescriptor();
-            descriptor.name = "test";
+            descriptor.name = name;
             descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
                     Boolean.class, false);
             descriptor.fulltextStoredInBlob = environment.getProperty("native.test.repository.fulltext.stored-in-blob",
@@ -158,6 +165,20 @@ public class NativeRepositoryTestConfiguration {
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
                     environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
         };
-        return new Repository("test", "Native MongoDB test repository", true, false, factory, new PoolConfiguration());
+        return new Repository(name, "Native MongoDB test repository", isDefault, false, factory, new PoolConfiguration());
+    }
+
+    public static Repository memoryRepository(String name, boolean isDefault,
+            ObjectProvider<DBSRepositoryServices> services, Environment environment) {
+        RepositoryFactory factory = () -> {
+            var descriptor = new MemRepositoryDescriptor();
+            descriptor.name = name;
+            descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
+                    Boolean.class, false);
+            descriptor.fulltextStoredInBlob = environment.getProperty("native.test.repository.fulltext.stored-in-blob",
+                    Boolean.class, false);
+            return new MemRepository(descriptor, services.getObject());
+        };
+        return new Repository(name, "Native memory test repository", isDefault, false, factory, new PoolConfiguration());
     }
 }
