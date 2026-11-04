@@ -22,9 +22,7 @@ import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -43,7 +41,7 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
 
     private final RepositoryManager repositories;
 
-    public RetentionExpiredFinderScheduledJob() {
+    protected RetentionExpiredFinderScheduledJob() {
         tasks = null;
         repositories = null;
     }
@@ -55,9 +53,8 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
 
     @Override
     public void run() {
-        TaskService service = tasks == null ? Framework.getService(TaskService.class) : tasks;
-        var names = repositories == null ? Framework.getService(RepositoryService.class).getRepositoryNames()
-                : repositories.getRepositoryNames();
+        TaskService service = getTaskService();
+        var names = getRepositoryNames();
 
         Instant now = Instant.now();
         String nxql = String.format(QUERY, now);
@@ -68,6 +65,14 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
                     SecurityConstants.SYSTEM_USERNAME).withTimestamp(null).build();
             service.submitTask(task);
         }
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(tasks, "Task service is not configured");
+    }
+
+    protected Iterable<String> getRepositoryNames() {
+        return Objects.requireNonNull(repositories, "Repository manager is not configured").getRepositoryNames();
     }
 
 }
