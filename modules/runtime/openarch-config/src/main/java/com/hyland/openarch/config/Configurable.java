@@ -18,8 +18,6 @@ package com.hyland.openarch.config;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
-import com.hyland.openarch.runtime.api.Framework;
-
 /**
  * Interface implemented by a service that wishes to have its configuration persisted by the
  * {@link ConfigurationService}.
@@ -43,7 +41,7 @@ public interface Configurable<T> {
      * the default is retained only for unmigrated legacy components.
      */
     default ConfigurationService getConfigurationService() {
-        return Framework.getService(ConfigurationService.class);
+        return LegacyConfigRuntimeServices.configurationService();
     }
 
     /**
