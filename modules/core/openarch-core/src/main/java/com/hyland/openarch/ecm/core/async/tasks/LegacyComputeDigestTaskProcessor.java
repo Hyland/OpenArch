@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.async.tasks;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
+import com.hyland.openarch.ecm.core.blob.LegacyComputeDigestHelper;
 import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides Framework dependencies for the legacy compute-digest task contribution. */
@@ -27,7 +28,7 @@ public class LegacyComputeDigestTaskProcessor extends ComputeDigestTaskProcessor
 
     @Override
     protected ComputeDigestHelper getComputeDigestHelper(ComputeDigestTask task) {
-        return new ComputeDigestHelper(task.getBlobProviderId(), task.getKey());
+        return new LegacyComputeDigestHelper(task.getBlobProviderId(), task.getKey());
     }
 
     @Override

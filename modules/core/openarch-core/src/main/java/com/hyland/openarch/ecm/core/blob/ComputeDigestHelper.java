@@ -25,12 +25,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -42,7 +42,6 @@ import com.hyland.openarch.ecm.core.query.sql.model.Reference;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -87,7 +86,7 @@ public class ComputeDigestHelper {
     }
 
     public void computeAndReplaceDigest() {
-        BlobService blobService = blobs == null ? Framework.getService(BlobService.class) : blobs;
+        BlobService blobService = getBlobService();
         BlobProvider blobProvider = blobService.getBlobProvider(blobProviderId);
         if (blobProvider == null) {
             throw new RepositoryException("Unknown blob provider");
@@ -139,8 +138,7 @@ public class ComputeDigestHelper {
 
         Path tmp = null;
         try {
-            tmp = temporaryDirectory == null ? Framework.createTempFilePath("blobdigest_", ".tmp")
-                    : Files.createTempFile(temporaryDirectory, "blobdigest_", ".tmp");
+            tmp = createTemporaryFile();
             if (!blobStore.readBlob(key, tmp)) {
                 return null;
             }
@@ -159,24 +157,32 @@ public class ComputeDigestHelper {
     }
 
     protected void replaceDigestAllRepositories() {
-        RepositoryManager repositoryManager = repositories == null ? Framework.getService(RepositoryManager.class)
-                : repositories;
-        if (repositoryManager == null) {
-            // happens in tests
-            return;
-        }
-        repositoryManager.getRepositoryNames().forEach(this::replaceDigest);
+        getRepositoryManager().getRepositoryNames().forEach(this::replaceDigest);
     }
 
     protected void replaceDigest(String repositoryName) {
         log.debug("Replacing blob key: {} with: {} in repository: {}", key, newKey, repositoryName);
         TransactionHelper.runInTransaction(() -> {
-            if (sessions == null) {
-                CoreInstance.doPrivileged(repositoryName, (CoreSession session) -> replaceDigest(session));
-            } else {
-                sessions.doPrivileged(repositoryName, this::replaceDigest);
-            }
+            doPrivileged(repositoryName, this::replaceDigest);
         });
+    }
+
+    protected BlobService getBlobService() {
+        return Objects.requireNonNull(blobs, "Blob service is not configured");
+    }
+
+    protected RepositoryManager getRepositoryManager() {
+        return Objects.requireNonNull(repositories, "Repository manager is not configured");
+    }
+
+    protected Path createTemporaryFile() throws IOException {
+        return Files.createTempFile(Objects.requireNonNull(temporaryDirectory, "Temporary directory is not configured"),
+                "blobdigest_", ".tmp");
+    }
+
+    protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
+        Objects.requireNonNull(sessions, "Core session access is not configured")
+                .doPrivileged(repositoryName, operation);
     }
 
     protected void replaceDigest(CoreSession session) {
