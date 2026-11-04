@@ -39,7 +39,7 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
     @TempDir
     protected Path directory;
 
-    private AnnotationConfigApplicationContext context;
+    protected AnnotationConfigApplicationContext context;
 
     private ImperativeTransactionFacility transactions;
 
@@ -53,6 +53,19 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
         return Map.of();
     }
 
+    protected void configureContext(AnnotationConfigApplicationContext context) {
+    }
+
+    protected void beforeContextRefresh() throws Exception {
+    }
+
+    protected void afterContextClose() throws Exception {
+    }
+
+    protected void asyncDigestRequested(String provider, String key) {
+        throw new AssertionError("Unexpected asynchronous digest");
+    }
+
     @BeforeEach
     @Override
     public void setUp() throws IOException {
@@ -60,10 +73,15 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
         transactions = ImperativeTransactionFacility.open(300);
         context = new AnnotationConfigApplicationContext();
         context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class);
+        configureContext(context);
         context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
-                () -> context.getBean(BlobService.class), (provider, key) -> {
-                    throw new AssertionError("Unexpected asynchronous digest");
-                }, context.getBean(KeyValueService.class), directory));
+                () -> context.getBean(BlobService.class), this::asyncDigestRequested,
+                context.getBean(KeyValueService.class), directory));
+        try {
+            beforeContextRefresh();
+        } catch (Exception e) {
+            throw new IOException("Cannot prepare native blob store test", e);
+        }
         for (String name : new String[] { "test", "other" }) {
             context.registerBean(name + "Definition", BlobProviderConfiguration.class,
                     () -> new BlobProviderConfiguration(name, () -> newProvider(context.getBean(BlobStoreServices.class)),
@@ -93,17 +111,23 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
                 }
             } finally {
                 try {
-                    if (transactions != null) {
-                        transactions.close();
-                    }
+                    afterContextClose();
+                } catch (Exception e) {
+                    throw new IOException("Cannot clean up native blob store test", e);
                 } finally {
                     try {
-                        if (legacy != null) {
-                            legacy.verifyNoInteractions();
+                        if (transactions != null) {
+                            transactions.close();
                         }
                     } finally {
-                        if (legacy != null) {
-                            legacy.close();
+                        try {
+                            if (legacy != null) {
+                                legacy.verifyNoInteractions();
+                            }
+                        } finally {
+                            if (legacy != null) {
+                                legacy.close();
+                            }
                         }
                     }
                 }
