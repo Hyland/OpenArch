@@ -47,6 +47,16 @@ public class NativeCloudBlobTestConfiguration {
         return new BlobDispatcherRule("blob_xpath=cloud-other_blob", "other");
     }
 
+    @Bean
+    ContentModelResource cloudRecordTypes() {
+        return model("test-cloud-record-doctype-types.json");
+    }
+
+    @Bean
+    BlobDispatcherRule cloudRecordDefaultProvider() {
+        return new BlobDispatcherRule("default", "native");
+    }
+
     private ContentModelResource model(String name) {
         return new ContentModelResource("native-cloud-blob:" + name,
                 Objects.requireNonNull(getClass().getResource("/model/" + name)), false);
