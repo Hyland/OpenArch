@@ -46,7 +46,7 @@ import org.apache.http.protocol.HttpContext;
  * An explicit opt-in allows all methods to use the broader status set when duplicate effects are acceptable.
  * Circuit-breaker rejections and requests marked with {@link #RETRY_DISABLED_CONTEXT_ATTRIBUTE} are not retried.
  * <p>
- * Use {@link HttpClientHelper#custom()} to create a builder with both I/O and response retries, or
+ * Use {@link HttpClientBuilderFactory#custom(Function)} to create a builder with both I/O and response retries, or
  * {@link #configure(HttpClientBuilder)} to configure an existing builder. Installing this object
  * with {@code setRetryHandler} alone enables only exception-based retries. Clients with their own status-retry
  * policy can use {@link #configure(HttpClientBuilder, boolean)} with {@code false} to avoid nested response retries.
@@ -102,7 +102,7 @@ public class RepositoryRetryHandler implements HttpRequestRetryHandler {
     private final Function<String, String> properties;
 
     /**
-     * Reads retry settings from Framework properties, falling back to the built-in defaults when absent.
+     * Uses built-in retry settings. Use {@link #withProperties(Function)} to supply a property source.
      */
     public static RepositoryRetryHandler withDefaults() {
         return new RepositoryRetryHandler(false);
