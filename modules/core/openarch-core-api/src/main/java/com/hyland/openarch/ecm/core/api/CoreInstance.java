@@ -19,8 +19,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import org.apache.commons.lang3.mutable.MutableObject;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * The CoreInstance is the main access point to a CoreSession.
@@ -74,10 +72,9 @@ public class CoreInstance {
      */
     public static CoreSession getCoreSession(String repositoryName, RepositoryPrincipal principal) {
         if (repositoryName == null) {
-            RepositoryManager repositoryManager = Framework.getService(RepositoryManager.class);
-            repositoryName = repositoryManager.getDefaultRepositoryName();
+            repositoryName = LegacyCoreApiRuntimeServices.defaultRepositoryName();
         }
-        return Framework.getService(CoreSessionService.class).createCoreSession(repositoryName, principal);
+        return LegacyCoreApiRuntimeServices.coreSessions().createCoreSession(repositoryName, principal);
     }
 
     protected static RepositoryPrincipal getPrincipal() {
@@ -85,7 +82,7 @@ public class CoreInstance {
         if (repositoryPrincipal != null) {
             return repositoryPrincipal;
         } else {
-            if (Framework.isTestModeSet()) {
+            if (LegacyCoreApiRuntimeServices.isTestMode()) {
                 return new SystemPrincipal();
             } else {
                 throw new RepositoryException(

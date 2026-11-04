@@ -22,8 +22,10 @@ import java.time.Duration;
 import java.util.Optional;
 
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Provides Framework services for core API compatibility paths. */
@@ -38,6 +40,26 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static AdministratorGroupsProvider administratorGroups() {
         return Framework.getService(AdministratorGroupsProvider.class);
+    }
+
+    public static CoreSessionService coreSessions() {
+        return Framework.getService(CoreSessionService.class);
+    }
+
+    public static String defaultRepositoryName() {
+        return Framework.getService(RepositoryManager.class).getDefaultRepositoryName();
+    }
+
+    public static boolean isTestMode() {
+        return Framework.isTestModeSet();
+    }
+
+    public static LoginContext loginSystem(String originatingUserId) {
+        return Framework.loginSystem(originatingUserId);
+    }
+
+    public static void doPrivileged(Runnable operation) {
+        Framework.doPrivileged(operation);
     }
 
     public static String property(String name) {

@@ -16,8 +16,6 @@
 
 package com.hyland.openarch.ecm.core.api;
 
-import com.hyland.openarch.runtime.api.Framework;
-
 /**
  * Helper class to run code with an unrestricted session.
  * <p>
@@ -103,13 +101,13 @@ public abstract class UnrestrictedSessionRunner {
                     run();
                 } else {
                     // should be removed when login and session will be synchronized / NXP-27399
-                    Framework.doPrivileged(this::run);
+                    LegacyCoreApiRuntimeServices.doPrivileged(this::run);
                 }
                 return;
             }
 
             CoreSession baseSession = session;
-            try (var __ = Framework.loginSystem(originatingUserId)) {
+            try (var __ = LegacyCoreApiRuntimeServices.loginSystem(originatingUserId)) {
                 session = CoreInstance.getCoreSession(repositoryName);
                 run();
             } finally {
