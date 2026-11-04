@@ -20,6 +20,7 @@ import java.util.Properties;
 
 import org.quartz.spi.TriggerFiredBundle;
 import org.quartz.SchedulerException;
+import org.quartz.SchedulerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -46,12 +47,18 @@ public class SchedulerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(SchedulerFactoryBean.class)
     public SchedulerFactoryBean nativeSchedulerFactory(
-            @Qualifier("nativeScheduledJobFactory") SpringBeanJobFactory jobs, Environment environment) {
+            @Qualifier("nativeScheduledJobFactory") SpringBeanJobFactory jobs, Environment environment,
+            ObjectProvider<SchedulerFactory> schedulerFactories) {
         var factory = new SchedulerFactoryBean();
         var properties = new Properties();
         properties.putAll(Binder.get(environment)
                 .bind("spring.quartz.properties", Bindable.mapOf(String.class, String.class)).orElse(Map.of()));
-        factory.setQuartzProperties(properties);
+        SchedulerFactory schedulerFactory = schedulerFactories.getIfAvailable();
+        if (schedulerFactory == null) {
+            factory.setQuartzProperties(properties);
+        } else {
+            factory.setSchedulerFactory(schedulerFactory);
+        }
         String name = environment.getProperty("spring.quartz.scheduler-name");
         if (name != null) {
             factory.setSchedulerName(name);

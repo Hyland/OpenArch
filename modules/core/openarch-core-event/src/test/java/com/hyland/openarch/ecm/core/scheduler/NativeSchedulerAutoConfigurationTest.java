@@ -45,7 +45,9 @@ import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerFactory;
 import org.quartz.TriggerKey;
+import org.quartz.impl.StdSchedulerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -286,6 +288,23 @@ class NativeSchedulerAutoConfigurationTest {
                 assertThat(context.getBean(SchedulerFactoryBean.class)).isSameAs(factory);
                 assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("CustomNativeQuartz");
                 assertThat(context.getBean(QuartzSchedulerService.class).hasApplicationStarted()).isTrue();
+            });
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void usesAnApplicationProvidedSchedulerFactory() throws Exception {
+        var properties = new Properties();
+        properties.setProperty("org.quartz.scheduler.instanceName", "ProvidedFactoryQuartz");
+        properties.setProperty("org.quartz.threadPool.threadCount", "1");
+        properties.setProperty("org.quartz.scheduler.skipUpdateCheck", "true");
+        var schedulerFactory = new StdSchedulerFactory();
+        schedulerFactory.initialize(properties);
+        try (var legacy = mockStatic(Framework.class)) {
+            runner().withBean(SchedulerFactory.class, () -> schedulerFactory).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("ProvidedFactoryQuartz");
             });
             legacy.verifyNoInteractions();
         }

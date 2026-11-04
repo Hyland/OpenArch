@@ -16,6 +16,7 @@
 package com.hyland.openarch.springboot.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mockStatic;
 
 import java.net.URI;
@@ -34,12 +35,17 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
+import org.bson.Document;
+import org.quartz.Scheduler;
+import org.quartz.SchedulerFactory;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 
 import com.mongodb.client.MongoClients;
+import com.novemberain.quartz.mongodb.MongoDBJobStore;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -94,6 +100,12 @@ class NativeCommunityApplicationTest {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
+                assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
+                assertThat(context.getBeansOfType(SchedulerFactory.class)).containsKey("nativeMongoSchedulerFactory");
+                var scheduler = context.getBean(Scheduler.class);
+                assertThat(scheduler.getMetaData().isJobStoreSupportsPersistence()).isTrue();
+                assertThat(scheduler.getMetaData().isJobStoreClustered()).isTrue();
+                assertThat(scheduler.getMetaData().getJobStoreClass()).isEqualTo(MongoDBJobStore.class);
                 try (var login = context.getBean(LoginService.class).loginSystem();
                         var globals = mockStatic(ApplicationContextHelper.class)) {
                     TransactionHelper.runInTransaction(() -> {
@@ -167,6 +179,9 @@ class NativeCommunityApplicationTest {
                             .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(health.statusCode()).withFailMessage(health.body()).isEqualTo(200);
                 }
+                scheduler.shutdown(true);
+                assertThatCode(() -> context.getBean(MongoDBConnectionService.class).getClient()
+                        .getDatabase("admin").runCommand(new Document("ping", 1))).doesNotThrowAnyException();
             } finally {
                 for (String index : indexes) {
                     if (admin.indexExists(index)) {

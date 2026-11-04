@@ -38,6 +38,7 @@ import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+import com.hyland.openarch.runtime.mongodb.quartz.config.NativeMongoQuartzAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
 /** Explicit native community distribution assembly; no manifest/component discovery is performed. */
@@ -50,7 +51,8 @@ import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
         CoreTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
-        NativeSearchIndexingAutoConfiguration.class, SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
+        NativeSearchIndexingAutoConfiguration.class, NativeMongoQuartzAutoConfiguration.class,
+        SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class,
         NativeUploadStoreAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
