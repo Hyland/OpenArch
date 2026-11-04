@@ -141,8 +141,17 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         this.search = () -> getService(search, OpenSearchService.class, environment);
         this.tasks = () -> getService(tasks, TaskService.class, environment);
         this.security = security;
-        omittedOnPremChunksCounter = metrics.getIfAvailable(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
+        omittedOnPremChunksCounter = getMetrics(metrics, environment)
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+    }
+
+    private static MetricRegistry getMetrics(ObjectProvider<MetricRegistry> metrics, Environment environment) {
+        return metrics.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+            }
+            throw new IllegalStateException("MetricRegistry bean is required in native mode");
+        });
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
