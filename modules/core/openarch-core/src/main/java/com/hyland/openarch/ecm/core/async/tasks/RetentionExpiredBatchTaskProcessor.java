@@ -30,7 +30,6 @@ import com.hyland.openarch.ecm.core.api.event.DocumentEventTypes;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +46,7 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
 
     private final EventService events;
 
-    public RetentionExpiredBatchTaskProcessor() {
+    protected RetentionExpiredBatchTaskProcessor() {
         events = null;
     }
 
@@ -116,7 +115,10 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
         ctx.setProperty(CoreEventConstants.RETAIN_UNTIL, retainUntil);
         ctx.setProperty(DocumentEventContext.COMMENT_PROPERTY_KEY, retainUntil.toString());
         Event event = ctx.newEvent(DocumentEventTypes.RETENTION_EXPIRED);
-        EventService service = events == null ? Framework.getService(EventService.class) : events;
-        service.fireEvent(event);
+        getEventService().fireEvent(event);
+    }
+
+    protected EventService getEventService() {
+        return Objects.requireNonNull(events, "Event service is not configured");
     }
 }

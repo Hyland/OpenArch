@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,13 +28,11 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -65,10 +62,7 @@ class RetentionExpiredBatchTaskProcessorTest {
         when(session.getDocument(ref)).thenReturn(mock(DocumentModel.class));
         when(session.getRepositoryName()).thenReturn("repo");
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            processor.process(mock(BatchTask.class), List.of("doc1"), session);
-            fw.verifyNoInteractions();
-        }
+        processor.process(mock(BatchTask.class), List.of("doc1"), session);
 
         verify(session).setRetainUntil(ref, null);
         verify(eventService).fireEvent(any());

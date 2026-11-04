@@ -2,6 +2,6 @@
 <component name="com.hyland.openarch.ecm.core.retention.contrib">
 
   <extension target="com.hyland.openarch.async.tasks.AsyncTasksService" point="asyncTasks">
-    <asyncTask name="retentionExpired" class="com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTaskProcessor"/>
+    <asyncTask name="retentionExpired" class="com.hyland.openarch.ecm.core.async.tasks.LegacyRetentionExpiredBatchTaskProcessor"/>
   </extension>
 </component>

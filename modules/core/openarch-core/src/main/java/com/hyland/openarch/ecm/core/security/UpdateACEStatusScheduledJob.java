@@ -25,7 +25,6 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Listener triggering the work updating ACE status.
@@ -38,7 +37,7 @@ public class UpdateACEStatusScheduledJob implements ScheduledJob {
 
     private final RepositoryManager repositories;
 
-    public UpdateACEStatusScheduledJob() {
+    protected UpdateACEStatusScheduledJob() {
         tasks = null;
         repositories = null;
     }
@@ -50,12 +49,20 @@ public class UpdateACEStatusScheduledJob implements ScheduledJob {
 
     @Override
     public void run() {
-        TaskService taskService = tasks == null ? Framework.getService(TaskService.class) : tasks;
-        RepositoryManager manager = repositories == null ? Framework.getService(RepositoryManager.class) : repositories;
+        TaskService taskService = getTaskService();
+        RepositoryManager manager = getRepositoryManager();
         manager.getRepositoryNames().forEach(repoId -> {
             // Force the timestamp to null as it is not related to a cache invalidation
             taskService.submitTask(new RepositoryTask(UPDATE_ACE_STATUS_TASK_NAME, repoId, SYSTEM_USERNAME));
         });
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(tasks, "Task service is not configured");
+    }
+
+    protected RepositoryManager getRepositoryManager() {
+        return Objects.requireNonNull(repositories, "Repository manager is not configured");
     }
 
 }
