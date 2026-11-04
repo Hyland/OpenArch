@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.springboot.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
+import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.FilteredClassLoader;
 
@@ -46,7 +48,8 @@ class NativeRuntimeModeTest {
     void nativeModeContextDoesNotRequireOsgiClasses() {
         new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi"))
-                .withUserConfiguration(OpenArchApplicationConfiguration.class)
+                .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+                .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withPropertyValues("openarch.runtime.mode=native")
                 .run(context -> assertThat(context).hasNotFailed());
     }
