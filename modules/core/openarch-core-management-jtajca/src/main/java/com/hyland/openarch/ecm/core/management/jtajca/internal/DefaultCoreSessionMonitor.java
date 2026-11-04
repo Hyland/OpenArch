@@ -20,9 +20,9 @@ import java.util.Objects;
 import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.management.jtajca.CoreSessionMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultMonitorComponent.ServerInstance;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import io.dropwizard.metrics5.Gauge;
@@ -61,7 +61,8 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
     @Override
     public int getCount() {
-        return (sessions == null ? Framework.getService(CoreSessionService.class) : sessions).getNumberOfOpenCoreSessions();
+        CoreSessionService service = sessions == null ? LegacyCoreApiRuntimeServices.coreSessions() : sessions;
+        return service.getNumberOfOpenCoreSessions();
     }
 
     @Override
