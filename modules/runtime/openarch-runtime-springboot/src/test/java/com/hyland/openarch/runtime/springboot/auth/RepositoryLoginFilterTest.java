@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.springboot.auth;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -33,9 +34,12 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
+import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
@@ -43,6 +47,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @SpringBootTest(classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class })
 public class RepositoryLoginFilterTest {
@@ -107,6 +115,22 @@ public class RepositoryLoginFilterTest {
                      .thenThrow(new LoginException("principal " + USER + " does not exist"));
         mvc.perform(get("/test/exception")).andExpect(status().isUnauthorized());
         frameworkMock.close();
+    }
+
+    @Test
+    void nativeModeDoesNotFallBackToFrameworkWhenLoginServiceIsUnavailable() throws Exception {
+        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class),
+                new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        FilterChain filterChain = mock(FilterChain.class);
+
+        try (MockedStatic<Framework> frameworkMock = mockStatic(Framework.class)) {
+            nativeFilter.doFilterInternal(request, response, filterChain);
+
+            verify(filterChain).doFilter(request, response);
+            frameworkMock.verifyNoInteractions();
+        }
     }
 
 }

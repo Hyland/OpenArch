@@ -25,6 +25,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,13 +57,21 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
 
     private final ObjectProvider<LoginService> loginServices;
 
+    private final RuntimeModeProperties runtimeMode;
+
     public RepositoryLoginFilter() {
         loginServices = null;
+        runtimeMode = null;
+    }
+
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
+        this(loginServices, null);
     }
 
     @Autowired
-    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices, RuntimeModeProperties runtimeMode) {
         this.loginServices = loginServices;
+        this.runtimeMode = runtimeMode;
     }
 
     private LoginService getLoginService() {
@@ -77,11 +86,17 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        if ((getLoginService() != null || Framework.isInitialized()) && !SpringSecurityHelper.isAnonymous()) {
+        LoginService loginService = getLoginService();
+        boolean legacyRuntimeAvailable = loginService == null && isLegacyMode() && Framework.isInitialized();
+        if ((loginService != null || legacyRuntimeAvailable) && !SpringSecurityHelper.isAnonymous()) {
             doFilterWithLogin(request, response, filterChain);
         } else {
             filterChain.doFilter(request, response);
         }
+    }
+
+    private boolean isLegacyMode() {
+        return runtimeMode == null || runtimeMode.mode() == RuntimeModeProperties.Mode.LEGACY;
     }
 
     protected void doFilterWithLogin(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
