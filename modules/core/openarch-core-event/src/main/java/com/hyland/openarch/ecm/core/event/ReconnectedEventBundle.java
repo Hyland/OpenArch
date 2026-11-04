@@ -16,8 +16,8 @@
 
 package com.hyland.openarch.ecm.core.event;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 
 /**
  * Because {@link EventBundle} can be processed asynchronously, they can be executed:
@@ -27,7 +27,7 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
  * </ul>
  * This interface is used to mark Bundles that supports this kind of processing. This basically means:
  * <ul>
- * <li>Create a JAAS session via {@link Framework#login()}
+ * <li>Create a scoped {@link LoginContext}
  * <li>Create a new usage {@link CoreSession}
  * <li>refetch any {@link EventContext} args / properties according to new session
  * <li>provide cleanup method
