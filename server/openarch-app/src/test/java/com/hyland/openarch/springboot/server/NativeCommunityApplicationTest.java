@@ -100,6 +100,7 @@ class NativeCommunityApplicationTest {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
+                assertThat(context.getBeansOfType(VocabularyService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(SchedulerFactory.class)).containsKey("nativeMongoSchedulerFactory");
                 var scheduler = context.getBean(Scheduler.class);
