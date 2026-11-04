@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.api.local.dummy.login">
-
-  <extension target="com.hyland.openarch.runtime.LoginService" point="principalFactory">
-    <implementation class="com.hyland.openarch.ecm.core.api.local.DummyLoginAs" />
-  </extension>
-
-</component>
