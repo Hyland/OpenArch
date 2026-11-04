@@ -15,30 +15,15 @@
  */
 package com.hyland.openarch.rest.upload.test;
 
-import java.nio.file.Path;
-
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
-import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
-import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 
 @TestConfiguration(proxyBeanMethods = false)
-@Import({ UploadServiceConfiguration.class, UploadHandlerConfig.class, UploadHandlerCleaner.class })
-@ImportAutoConfiguration(TransientStoreAutoConfiguration.class)
+@Import({ UploadServiceConfiguration.class, UploadHandlerConfig.class, UploadHandlerCleaner.class,
+        NativeUploadStoreTestConfiguration.class })
 public class NativeUploadTestConfiguration {
-
-    @Bean
-    TransientStoreConfiguration nativeUploadStore(@Value("${nuxeo.tmp.dir}") Path directory) {
-        return new TransientStoreConfiguration(new TransientStoreConfig(UploadHandlerConfig.TRANSIENT_STORE_NAME),
-                () -> new SimpleTransientStore(directory.resolve("transient")));
-    }
 }
