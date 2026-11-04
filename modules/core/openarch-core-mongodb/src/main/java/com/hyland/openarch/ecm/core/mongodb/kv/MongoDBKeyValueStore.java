@@ -44,7 +44,6 @@ import org.apache.logging.log4j.Logger;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.Binary;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.AbstractKeyValueStoreProvider;
 import com.hyland.openarch.runtime.kv.KeyValueStoreDescriptor;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -112,8 +111,7 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
         if (mongoService != null) {
             return mongoService;
         }
-        return Objects.requireNonNull(Framework.getService(MongoDBConnectionService.class),
-                "MongoDB connection service is not registered");
+        return LegacyMongoDBKeyValueRuntimeServices.connection();
     }
 
     @Override
