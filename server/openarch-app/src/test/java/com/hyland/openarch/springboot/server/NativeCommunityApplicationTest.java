@@ -31,6 +31,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -60,6 +62,21 @@ import com.hyland.openarch.rest.upload.UploadService;
 import tools.jackson.databind.ObjectMapper;
 
 class NativeCommunityApplicationTest {
+
+    @Test
+    @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
+    void nativeCommunityArchiveExcludesRuntimeImplementations() throws Exception {
+        Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
+        assertThat(archive).isAbsolute();
+        try (var jar = new JarFile(archive.toFile())) {
+            assertThat(jar.stream().map(JarEntry::getName).filter(name -> name.startsWith("BOOT-INF/lib/"))
+                    .filter(name -> name.matches("BOOT-INF/lib/openarch-runtime-[0-9].*\\.jar")
+                            || name.contains("openarch-runtime-osgi") || name.contains("org.osgi.core")))
+                    .isEmpty();
+            assertThat(jar.stream().map(JarEntry::getName))
+                    .anyMatch(name -> name.startsWith("BOOT-INF/lib/openarch-runtime-api-"));
+        }
+    }
 
     @Test
     @EnabledIfSystemProperty(named = "native.community.mongodb.server", matches = ".+")

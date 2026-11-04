@@ -207,4 +207,34 @@
     </plugins>
   </build>
 
+  <profiles>
+    <profile>
+      <id>native-runtime-implementation-free</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+            <configuration>
+              <excludes>
+                <exclude>
+                  <groupId>com.hyland.openarch</groupId>
+                  <artifactId>openarch-runtime</artifactId>
+                </exclude>
+                <exclude>
+                  <groupId>com.hyland.openarch</groupId>
+                  <artifactId>openarch-runtime-osgi</artifactId>
+                </exclude>
+                <exclude>
+                  <groupId>org.osgi</groupId>
+                  <artifactId>org.osgi.core</artifactId>
+                </exclude>
+              </excludes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
 </project>
