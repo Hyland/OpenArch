@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle and dispatcher-registry adapter. */
 public class DocumentBlobServiceComponent extends DefaultComponent {
 
-    private final DocumentBlobServiceImpl service = new DocumentBlobServiceImpl();
+    private final DocumentBlobServiceImpl service = new LegacyDocumentBlobServiceImpl();
 
     @Override
     public void start() {

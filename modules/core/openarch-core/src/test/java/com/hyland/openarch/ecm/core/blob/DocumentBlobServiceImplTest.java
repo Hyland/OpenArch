@@ -38,7 +38,7 @@ import com.hyland.openarch.runtime.api.Framework;
  */
 class DocumentBlobServiceImplTest {
 
-    private final DocumentBlobServiceImpl service = new DocumentBlobServiceImpl();
+    private final DocumentBlobServiceImpl service = new LegacyDocumentBlobServiceImpl();
 
     @Test
     void readBlobReturnsNullWhenKeyIsNull() throws IOException {

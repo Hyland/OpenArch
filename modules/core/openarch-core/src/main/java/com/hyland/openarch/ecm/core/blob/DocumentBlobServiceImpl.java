@@ -50,8 +50,6 @@ import com.hyland.openarch.ecm.core.model.InternalDocument.BlobAccessor;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.model.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -112,12 +110,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
         if (configuredDispatcher != null) {
             blobDispatcher = configuredDispatcher;
         } else {
-            SingleRegistry registry = Framework.getRuntime().getComponentManager()
-                    .<SingleRegistry> getExtensionPointRegistry("com.hyland.openarch.ecm.core.blob.DocumentBlobService", XP)
-                    .orElseThrow(() -> new IllegalStateException("No document blob dispatcher registry"));
-            blobDispatcher = registry.<BlobDispatcherDescriptor> getContribution()
-                                     .map(BlobDispatcherDescriptor::getBlobDispatcher)
-                                     .orElse(DEFAULT_BLOB_DISPATCHER);
+            blobDispatcher = getLegacyDispatcher();
         }
     }
 
@@ -125,8 +118,16 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
         blobDispatcher = null;
     }
 
-    private BlobService getBlobService() {
-        return blobService == null ? Framework.getService(BlobService.class) : blobService;
+    protected BlobService getBlobService() {
+        return Objects.requireNonNull(blobService, "Blob service is not configured");
+    }
+
+    protected BlobDispatcher getLegacyDispatcher() {
+        throw new IllegalStateException("Blob dispatcher is not configured");
+    }
+
+    protected RepositoryService getRepositoryService() {
+        return Objects.requireNonNull(repositories, "Repository service is not configured").get();
     }
 
     protected BlobDispatcher getBlobDispatcher() {
@@ -503,8 +504,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
                 };
                 // in all repositories, mark referenced binaries
                 Collection<String> keyPrefixes = getMarkKeyPrefixes(slot);
-                RepositoryService repositoryService = repositories == null ? Framework.getService(RepositoryService.class)
-                        : repositories.get();
+                RepositoryService repositoryService = getRepositoryService();
                 for (String repositoryName : repositoryService.getRepositoryNames()) {
                     Repository repository = repositoryService.getRepository(repositoryName);
                     repository.markReferencedBlobs(markerCallback, keyPrefixes);
