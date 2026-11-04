@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.blob;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
 
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +46,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
 
     private final DocumentBlobService blobs;
 
-    public BlobGarbageCollectorTaskProcessor() {
+    protected BlobGarbageCollectorTaskProcessor() {
         services = null;
         blobs = null;
     }
@@ -55,6 +54,14 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
     public BlobGarbageCollectorTaskProcessor(TaskProcessorServices services, DocumentBlobService blobs) {
         this.services = Objects.requireNonNull(services);
         this.blobs = Objects.requireNonNull(blobs);
+    }
+
+    protected DocumentBlobService getDocumentBlobService() {
+        return Objects.requireNonNull(blobs, "Document blob service is not configured");
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
     }
 
     @Override
@@ -75,7 +82,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
         boolean success = true;
         String errorMessage = null;
         try {
-            DocumentBlobService documentBlobService = blobs == null ? Framework.getService(DocumentBlobService.class) : blobs;
+            DocumentBlobService documentBlobService = getDocumentBlobService();
             BinaryManagerStatus status = documentBlobService.garbageCollectBinaries(DELETE);
             log.info("Completed blob GC task {} (delete={}, deleteWithRecovery={}, recoverRecovery={}): {}", taskId,
                     DELETE, AbstractBlobGarbageCollector.DELETE_WITH_RECOVERY,
@@ -86,7 +93,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
             errorMessage = e.getMessage();
             throw e;
         } finally {
-            var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+            var asyncTasksService = getTaskService();
             var status = asyncTasksService.getStatus(taskId);
             if (success) {
                 status.setState(COMPLETED);
