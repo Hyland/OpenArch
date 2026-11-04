@@ -22,7 +22,6 @@ import java.io.IOException;
 import javax.security.auth.login.LoginException;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
@@ -87,7 +86,8 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         LoginService loginService = getLoginService();
-        boolean legacyRuntimeAvailable = loginService == null && isLegacyMode() && Framework.isInitialized();
+        boolean legacyRuntimeAvailable = loginService == null && isLegacyMode()
+                && LegacyRepositoryLoginRuntimeServices.isInitialized();
         if ((loginService != null || legacyRuntimeAvailable) && !SpringSecurityHelper.isAnonymous()) {
             doFilterWithLogin(request, response, filterChain);
         } else {
@@ -109,7 +109,8 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
         LoginContext loginContext;
         try {
             LoginService service = getLoginService();
-            loginContext = service == null ? Framework.loginUser(userId) : service.loginUser(userId);
+            loginContext = service == null ? LegacyRepositoryLoginRuntimeServices.loginUser(userId)
+                    : service.loginUser(userId);
         } catch (LoginException e) {
             log.info(e.getMessage(), e);
             response.sendError(SC_UNAUTHORIZED);
