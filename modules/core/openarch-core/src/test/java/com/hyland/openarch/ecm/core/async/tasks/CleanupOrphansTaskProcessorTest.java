@@ -31,15 +31,15 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.SessionImpl;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.runtime.api.Framework;
 
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
 
@@ -48,8 +48,6 @@ import com.hyland.openarch.async.tasks.TaskStatus;
  * {@link SessionImpl} to bypass the transaction/login wrapper.
  */
 class CleanupOrphansTaskProcessorTest {
-
-    private final CleanupOrphansTaskProcessor processor = new CleanupOrphansTaskProcessor();
 
     private static SessionImpl session(InternalSession internal, RepositoryPrincipal principal) {
         SessionImpl session = mock(SessionImpl.class);
@@ -68,8 +66,14 @@ class CleanupOrphansTaskProcessorTest {
         return task;
     }
 
+    private static CleanupOrphansTaskProcessor processor(TaskService taskService) {
+        return new CleanupOrphansTaskProcessor(new TaskProcessorServices(() -> taskService,
+                new CoreSessionAccess(() -> null, () -> null)));
+    }
+
     @Test
     void nameAndTaskClass() {
+        var processor = processor(mock(TaskService.class));
         assertEquals(CleanupOrphansTaskProcessor.CLEANUP_ORPHANS_TASK_NAME, processor.getName());
         assertEquals(CleanupOrphansTask.class, processor.getTaskClass());
     }
@@ -91,10 +95,7 @@ class CleanupOrphansTaskProcessorTest {
                 Map.of("sys_id", "orphan", "sys_parentId", "p-missing"), //
                 Map.of("sys_id", "kept", "sys_parentId", "p-exists"));
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            processor.batchRemoveDocuments(session, rows, task(10));
-        }
+        processor(taskService).batchRemoveDocuments(session, rows, task(10));
 
         verify(internal).removeDocument("orphan", principal);
         verify(internal, never()).removeDocument(eq("kept"), any());
@@ -116,10 +117,7 @@ class CleanupOrphansTaskProcessorTest {
 
         List<Map<String, Object>> rows = List.of(Map.of("sys_id", "orphan", "sys_parentId", "p-missing"));
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            processor.batchRemoveDocuments(session, rows, task(1)); // batch size 1 -> mid-loop flush
-        }
+        processor(taskService).batchRemoveDocuments(session, rows, task(1)); // batch size 1 -> mid-loop flush
 
         verify(internal).removeDocument("orphan", principal);
     }
@@ -137,10 +135,7 @@ class CleanupOrphansTaskProcessorTest {
 
         List<Map<String, Object>> rows = List.of(Map.of("sys_id", "orphan", "sys_parentId", "p-missing"));
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            assertDoesNotThrow(() -> processor.batchRemoveDocuments(session, rows, task(10)));
-        }
+        assertDoesNotThrow(() -> processor(taskService).batchRemoveDocuments(session, rows, task(10)));
 
         verify(session).save();
     }

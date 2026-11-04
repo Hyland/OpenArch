@@ -24,12 +24,11 @@ import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.ecm.core.SessionImpl;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -45,12 +44,25 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
 
     private final TaskProcessorServices services;
 
-    public CleanupOrphansTaskProcessor() {
+    protected CleanupOrphansTaskProcessor() {
         services = null;
     }
 
     public CleanupOrphansTaskProcessor(TaskProcessorServices services) {
         this.services = Objects.requireNonNull(services);
+    }
+
+    protected LoginContext loginSystem() {
+        return Objects.requireNonNull(services, "Task processor services are not configured").sessions().loginSystem();
+    }
+
+    protected CoreSession getSystemSession(String repositoryName) {
+        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+                .getSystemSession(repositoryName);
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
     }
 
     @Override
@@ -67,9 +79,8 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
     public void process(CleanupOrphansTask task) {
         int timeout = (int) requireNonNullElse(task.getBatchTransactionTimeoutDuration(), Duration.ZERO).toSeconds();
         TransactionHelper.runInTransaction(timeout, () -> {
-            try (var __ = services == null ? Framework.loginSystem() : services.sessions().loginSystem()) {
-                CoreSession sysSession = services == null ? CoreInstance.getCoreSessionSystem(task.getRepository())
-                        : services.sessions().getSystemSession(task.getRepository());
+            try (var __ = loginSystem()) {
+                CoreSession sysSession = getSystemSession(task.getRepository());
                 try (var result = sysSession.queryAndFetch(SEARCH_QUERY)) {
                     batchRemoveDocuments(sysSession, result, task);
                 }
@@ -78,7 +89,7 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
     }
 
     protected void batchRemoveDocuments(CoreSession session, Iterable<Map<String, Object>> results, CleanupOrphansTask task) {
-        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+        var asyncTasksService = getTaskService();
         var status = asyncTasksService.getStatus(task.getTaskId());
         String rootDocumentId = session.getRootDocument().getId();
         List<String> ids = new ArrayList<>();
