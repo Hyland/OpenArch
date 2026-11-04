@@ -62,8 +62,8 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-springboot-test</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -114,6 +114,9 @@
         <artifactId>maven-jar-plugin</artifactId>
         <executions>
           <execution>
+            <configuration>
+              <archive combine.self="override" />
+            </configuration>
             <goals>
               <goal>test-jar</goal>
             </goals>

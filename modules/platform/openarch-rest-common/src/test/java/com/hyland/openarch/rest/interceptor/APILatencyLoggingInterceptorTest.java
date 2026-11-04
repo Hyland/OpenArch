@@ -28,8 +28,10 @@ import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorT
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestAuthFilter;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestEndpointBean;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.rest.user.NativeIdentityAPITest;
+import com.hyland.openarch.rest.auth.NativeWebSecurityTestConfiguration;
+import org.springframework.context.annotation.Import;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,7 +75,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = { APILatencyLoggingInterceptorTestConfig.class, APILatencyLoggingInterceptor.class })
 @TestPropertySource(properties = { "spring.profiles.active=default" })
 @ExtendWith(OutputCaptureExtension.class)
-public class APILatencyLoggingInterceptorTest extends RuntimeSpringBootTest {
+@Import({ NativeWebSecurityTestConfiguration.class, TestAuthFilter.class, TestEndpointBean.class })
+public class APILatencyLoggingInterceptorTest extends NativeIdentityAPITest {
 
     @BeforeEach
     public void setup(@Autowired WebApplicationContext context, @Autowired APILatencyLoggingInterceptor interceptor,

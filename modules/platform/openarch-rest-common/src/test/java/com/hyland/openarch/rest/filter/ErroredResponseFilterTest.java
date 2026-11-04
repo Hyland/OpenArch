@@ -35,18 +35,17 @@ import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 @SpringBootTest(classes = {
         ErroredResponseFilter.class }, properties = ErroredResponseFilter.LOG_ERRORED_RESPONSE_ENABLED + "=true")
 @ExtendWith({ OutputCaptureExtension.class })
-class ErroredResponseFilterTest extends RuntimeSpringBootTest {
+class ErroredResponseFilterTest {
 
-    @MockitoSpyBean
+    @Autowired
     ErroredResponseFilter erroredResponseFilter;
 
     private static final String PAYLOAD = "{ \"foo\": \"bar\" }";

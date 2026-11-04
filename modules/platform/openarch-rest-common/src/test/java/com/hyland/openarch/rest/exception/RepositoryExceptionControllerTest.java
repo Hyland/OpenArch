@@ -47,7 +47,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.common.RetryAfterHint;
 import com.hyland.openarch.ecm.core.api.RenditionException;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation.PathNode;
 import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
@@ -63,10 +62,8 @@ import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.InvalidObjectViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.TypeRecursionViolation;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockFeature;
 import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.rest.user.NativeIdentityAPITest;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.slf4j.LoggerFactory;
@@ -93,10 +90,9 @@ import tools.jackson.databind.DatabindException;
 /**
  * Unit test for {@link RepositoryExceptionController}
  */
-@Features({ UserManagerMockFeature.class, DummyLoginFeature.class })
 @Import(UserManagerMockTestConfiguration.class)
 @SpringBootTest(classes = { RepositoryExceptionController.class, RepositoryExceptionControllerTest.ExceptionTestResource.class })
-class RepositoryExceptionControllerTest extends RuntimeSpringBootTest {
+class RepositoryExceptionControllerTest extends NativeIdentityAPITest {
 
     @RestController
     @EnableWebMvc
