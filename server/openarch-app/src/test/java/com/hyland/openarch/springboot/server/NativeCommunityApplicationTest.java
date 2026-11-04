@@ -102,7 +102,7 @@ class NativeCommunityApplicationTest {
                 port = socket.getLocalPort();
             }
             List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-jar", archive.toString(), "--openarch.runtime.mode=native", "--server.port=" + port,
+                    "-jar", archive.toString(), "--server.port=" + port,
                     "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
                     "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
                     "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),
@@ -220,7 +220,7 @@ class NativeCommunityApplicationTest {
                     password: "{noop}native-test-password"
                     groups: [administrators]
                 """);
-        var properties = new ArrayList<>(List.of("--openarch.runtime.mode=native", "--server.port=0",
+        var properties = new ArrayList<>(List.of("--server.port=0",
                 "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
                 "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
                 "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),
