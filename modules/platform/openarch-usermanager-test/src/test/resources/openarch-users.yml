@@ -1,7 +1,7 @@
 # OpenArch User Store — Test Fixture
 #
 # This file is bundled in the openarch-login-filestore test-jar and serves as the
-# default user store for tests that use UserManagerFileStoreFeature.
+# default user store for tests that use UserManagerFileStoreTestConfiguration.
 #
 # The UUIDs match UserManagerMock constants used across the test suite.
 # Do not change the UUIDs — they are stored in test documents and fixtures.
@@ -43,8 +43,6 @@ users:
       - members
 
   # Primary test user; authenticated via HTTP Basic Auth as "testuser" / "password"
-  # DummyLoginFeature.TEST_ADMIN_USER_NAME = "testuser"
-  # DummyLoginFeature.TEST_ADMIN_USER      = "ff7b0360-3594-416c-b587-2fa4dd0839ce"
   - id: "ff7b0360-3594-416c-b587-2fa4dd0839ce"
     username: testuser
     password: "{noop}password"

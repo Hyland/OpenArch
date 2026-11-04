@@ -15,14 +15,12 @@
  */
 package com.hyland.openarch.ecm.platform.login.filestore;
 
-import com.hyland.openarch.runtime.springboot.junit.security.MockAuthenticationSupport;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -35,24 +33,21 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * Spring {@link TestConfiguration} that registers {@link UserManagerFileStore} as the {@code UserManager} bean,
  * backed by the YAML user-store bundled in the test-jar ({@code classpath:openarch-users.yml}).
  * <p>
- * Use together with {@link UserManagerFileStoreFeature}.
+ * Include in a {@code @SpringBootTest} class configuration.
  *
  * <pre>{@code
- * @Features({UserManagerFileStoreFeature.class, DummyLoginFeature.class})
- * @Import(UserManagerFileStoreTestConfiguration.class)
- * @SpringBootTest(classes = { MyController.class })
- * class MyControllerTest extends RuntimeSpringBootTest { ... }
+ * @SpringBootTest(classes = { MyController.class, UserManagerFileStoreTestConfiguration.class })
+ * class MyControllerTest { ... }
  * }</pre>
  *
  * <p>
  * This configuration also provides a {@link SecurityFilterChain} that requires authentication for every request.
- * Unauthenticated requests receive a {@code 401 Unauthorized} response. Authentication is set up per-test by
- * {@link UserManagerFileStoreFeature} via {@link MockAuthenticationSupport}.
+ * Unauthenticated requests receive a {@code 401 Unauthorized} response. Tests can use Spring Security's
+ * {@code @WithMockUser} for authenticated requests.
  *
- * @see UserManagerFileStoreFeature
  * @see UserManagerFileStore
  */
-@Configuration
+@TestConfiguration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableConfigurationProperties(FileStoreUsersProperties.class)
 public class UserManagerFileStoreTestConfiguration {
