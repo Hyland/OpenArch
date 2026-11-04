@@ -15,13 +15,10 @@
  */
 package com.hyland.openarch.rest.user;
 
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStore;
-import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStoreFeature;
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStoreTestConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
@@ -29,7 +26,6 @@ import org.springframework.boot.test.context.SpringBootTest;
  * {@link UserManagerFileStore} loaded from the bundled
  * {@code openarch-users.yml} test fixture.
  */
-@Features({ UserManagerFileStoreFeature.class, DummyLoginFeature.class })
 @SpringBootTest(classes = { UserAPI.class, RepositoryExceptionController.class, UserManagerFileStoreTestConfiguration.class })
 class UserAPIFileStoreTest extends AbstractUserAPITest {
 }

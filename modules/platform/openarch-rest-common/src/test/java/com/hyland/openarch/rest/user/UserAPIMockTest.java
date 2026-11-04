@@ -15,19 +15,15 @@
  */
 package com.hyland.openarch.rest.user;
 
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.platform.test.UserManagerMock;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockFeature;
 import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
  * Variant of {@link AbstractUserAPITest} backed by the in-memory {@link UserManagerMock}.
  */
-@Features({ UserManagerMockFeature.class, DummyLoginFeature.class })
 @Import(UserManagerMockTestConfiguration.class)
 @SpringBootTest(classes = { UserAPI.class, RepositoryExceptionController.class })
 class UserAPIMockTest extends AbstractUserAPITest {

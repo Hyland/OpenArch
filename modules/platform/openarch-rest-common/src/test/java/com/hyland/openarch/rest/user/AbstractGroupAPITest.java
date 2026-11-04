@@ -24,13 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
 
 /**
  * Abstract base class for {@link GroupAPI} tests, shared between variants.
- * Subclasses provide the Spring/OpenArch annotations and the {@link UserManager} implementation via their feature/config.
+ * Subclasses provide the Spring configuration and the {@link UserManager} implementation.
  */
-public abstract class AbstractGroupAPITest extends RuntimeSpringBootTest {
+public abstract class AbstractGroupAPITest extends NativeIdentityAPITest {
 
     static final String TEST_GROUP_ID = "e41b8531-41ec-42c2-bd4d-91e5bcbf5e49";
 

@@ -23,13 +23,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
 
 /**
  * Abstract base class for {@link UserAPI} tests, shared between variants.
- * Subclasses provide the Spring/OpenArch annotations and the {@link UserManager} implementation via their feature/config.
+ * Subclasses provide the Spring configuration and the {@link UserManager} implementation.
  */
-public abstract class AbstractUserAPITest extends RuntimeSpringBootTest {
+public abstract class AbstractUserAPITest extends NativeIdentityAPITest {
 
     static final String TEST_USER_ID = "ff7b0360-3594-416c-b587-2fa4dd0839ce";
 
