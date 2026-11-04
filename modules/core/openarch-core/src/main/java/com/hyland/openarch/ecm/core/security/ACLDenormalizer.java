@@ -54,7 +54,6 @@ import com.hyland.openarch.ecm.core.storage.StateHelper;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocumentState;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession;
 import com.hyland.openarch.ecm.core.storage.dbs.StateAccessor;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -175,7 +174,7 @@ public class ACLDenormalizer {
 
             // bulk async task to do the whole tree
             nxql = "SELECT sys_id FROM SysContent WHERE sys_ancestorIds = '%s'".formatted(id);
-            TaskService asyncTasksService = taskService == null ? Framework.getService(TaskService.class)
+            TaskService asyncTasksService = taskService == null ? LegacySecurityServices.tasks()
                     : taskService.get();
             int batchSize = 250;
             ScrollerTask command = new ScrollerTask.Builder(BATCH_UPDATE_READ_ACLS_TASK_NAME, nxql,
