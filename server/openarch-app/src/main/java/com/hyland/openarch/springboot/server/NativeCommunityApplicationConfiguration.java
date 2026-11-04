@@ -38,6 +38,7 @@ import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
 /** Explicit native community distribution assembly; no manifest/component discovery is performed. */
 @Configuration(proxyBeanMethods = false)
@@ -50,6 +51,7 @@ import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfigur
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
         NativeSearchIndexingAutoConfiguration.class, SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
-        FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class })
+        FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class,
+        NativeUploadStoreAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }

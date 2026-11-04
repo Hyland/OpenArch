@@ -82,6 +82,7 @@ public class NativeRepositoryTestConfiguration {
             properties.add("nuxeo.test.core", () -> selected);
             properties.add("nuxeo.mongodb.dbname", storage::database);
             properties.add("nuxeo.tmp.dir", () -> storage.directory().toString());
+            properties.add("nuxeo.binarystores.root", () -> storage.directory().toString());
         };
     }
 
@@ -102,7 +103,7 @@ public class NativeRepositoryTestConfiguration {
                 Map.of("path", "blobs"));
     }
 
-    @Bean
+    @Bean({ "defaultBlobDefinition", "defaultBlobProvider" })
     BlobProviderConfiguration defaultBlobDefinition(BlobStoreServices services, OwnedStorage storage) {
         return new BlobProviderConfiguration("default", () -> new LocalBlobProvider(services, storage.directory()),
                 Map.of("path", "default-blobs"));

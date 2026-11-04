@@ -53,7 +53,7 @@ import net.minidev.json.JSONArray;
 
 @Import({ UploadApiTestConfiguration.class, UploadAPI.class })
 @ImportAutoConfiguration(TransientStoreAutoConfiguration.class)
-@TestPropertySource(properties = "nuxeo.upload.handler.s3.enabled=false")
+@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false", "openarch.runtime.mode=native" })
 public class UploadAPITestUsingKVBlobTransientStore extends NativeAPITest {
 
     protected static final String REPO_ID = "test";

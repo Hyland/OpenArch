@@ -21,20 +21,23 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
-import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.config.UploadStoreProperties;
+import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
 @TestConfiguration(proxyBeanMethods = false)
-@ImportAutoConfiguration(TransientStoreAutoConfiguration.class)
+@ImportAutoConfiguration({ TransientStoreAutoConfiguration.class, NativeUploadStoreAutoConfiguration.class })
+@EnableConfigurationProperties(UploadStoreProperties.class)
 public class NativeUploadStoreTestConfiguration {
 
-    @Bean
-    TransientStoreConfiguration nativeUploadStore(@Value("${nuxeo.tmp.dir}") Path directory) {
-        return new TransientStoreConfiguration(new TransientStoreConfig(UploadHandlerConfig.TRANSIENT_STORE_NAME),
+    @Bean("uploadTransientStoreDefinition")
+    TransientStoreConfiguration nativeUploadStore(@Value("${nuxeo.tmp.dir}") Path directory,
+            UploadStoreProperties properties) {
+        return new TransientStoreConfiguration(NativeUploadStoreAutoConfiguration.descriptor(properties),
                 () -> new SimpleTransientStore(directory.resolve("transient")));
     }
 }
