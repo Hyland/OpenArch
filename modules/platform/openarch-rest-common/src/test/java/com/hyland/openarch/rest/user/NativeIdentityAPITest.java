@@ -32,6 +32,7 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -39,6 +40,7 @@ import org.springframework.web.context.WebApplicationContext;
 @ExtendWith(SpringExtension.class)
 @Import(NativeIdentityAPITest.WebConfiguration.class)
 @WithMockUser
+@TestPropertySource(properties = "openarch.runtime.mode=native")
 public abstract class NativeIdentityAPITest {
 
     @TestConfiguration(proxyBeanMethods = false)

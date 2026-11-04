@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -57,8 +58,14 @@ public class GroupAPI {
     }
 
     @Autowired
-    public GroupAPI(ObjectProvider<UserManager> users) {
-        this.users = () -> users.getIfAvailable(() -> Framework.getService(UserManager.class));
+    public GroupAPI(ObjectProvider<UserManager> users, Environment environment) {
+        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        this.users = () -> users.getIfAvailable(() -> {
+            if (legacyMode) {
+                return Framework.getService(UserManager.class);
+            }
+            throw new IllegalStateException("UserManager bean is required in native mode");
+        });
     }
 
     protected UserManager getUserManager() {
