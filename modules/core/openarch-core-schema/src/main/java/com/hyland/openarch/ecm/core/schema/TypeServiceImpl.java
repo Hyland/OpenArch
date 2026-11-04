@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
 import com.hyland.openarch.config.Configurable;
@@ -70,12 +69,10 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
     /** Legacy construction path; native contexts supply model resources and service dependencies explicitly. */
     public TypeServiceImpl() {
         bootstrapModel = () -> {
-            ModelRegistry registry = Framework.getRuntime().getComponentManager()
-                                              .<ModelRegistry> getExtensionPointRegistry(COMPONENT_NAME, XP_MODEL)
-                                              .orElseThrow(() -> new IllegalStateException("No model registry"));
+            ModelRegistry registry = LegacySchemaRuntimeServices.modelRegistry();
             return ModelComposer.compose(ContentModelDTO.empty(), registry.getModels());
         };
-        configurationServices = () -> Framework.getService(ConfigurationService.class);
+        configurationServices = LegacySchemaRuntimeServices::configuration;
         objectResolvers = null;
     }
 

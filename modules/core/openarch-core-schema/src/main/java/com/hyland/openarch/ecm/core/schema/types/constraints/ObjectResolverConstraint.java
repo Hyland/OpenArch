@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.schema.LegacySchemaRuntimeServices;
 
 /**
  * External references are document field with a simple type whose value refers to an external business entity. This
@@ -48,7 +48,7 @@ public final class ObjectResolverConstraint extends AbstractConstraint {
     }
 
     public static ObjectResolverConstraint fromMap(Map<String, Object> map) {
-        return fromMap(map, () -> Framework.getService(ObjectResolverService.class));
+        return fromMap(map, LegacySchemaRuntimeServices::objectResolvers);
     }
 
     public static ObjectResolverConstraint fromMap(Map<String, Object> map, ObjectResolverService resolverService) {
