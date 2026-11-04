@@ -23,10 +23,10 @@ import java.util.function.Function;
 
 import org.apache.commons.io.FileUtils;
 
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.blob.AbstractBlobStoreConfiguration;
 import com.hyland.openarch.ecm.core.blob.CachingConfiguration;
 import com.hyland.openarch.ecm.core.blob.DigestConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Abstract blob store configuration for cloud providers.
@@ -56,7 +56,7 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
     private final Path ownedCacheDirectory;
 
     protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
-        this(systemPropertyPrefix, properties, Framework::getProperty, null);
+        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property, null);
     }
 
     protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
@@ -66,7 +66,8 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
         digestConfiguration = new DigestConfiguration(systemPropertyPrefix, properties, deploymentProperties);
         ownedCacheDirectory = temporaryDirectory == null ? null
                 : Files.createTempDirectory(temporaryDirectory, "nxbincache.");
-        Path cache = ownedCacheDirectory == null ? Framework.createTempDirectory("nxbincache.") : ownedCacheDirectory;
+        Path cache = ownedCacheDirectory == null ? LegacyCoreApiRuntimeServices.createTempDirectory("nxbincache.")
+                : ownedCacheDirectory;
         try {
             cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties, cache,
                     deploymentProperties);
