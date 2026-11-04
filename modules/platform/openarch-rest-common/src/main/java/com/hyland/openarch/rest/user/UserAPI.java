@@ -38,7 +38,7 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse400;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestCommonRuntimeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,7 +59,7 @@ public class UserAPI {
     private final Supplier<UserManager> users;
 
     public UserAPI() {
-        users = () -> Framework.getService(UserManager.class);
+        users = () -> LegacyRestCommonRuntimeServices.getService(UserManager.class);
     }
 
     @Autowired
@@ -67,7 +67,7 @@ public class UserAPI {
         boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
         this.users = () -> users.getIfAvailable(() -> {
             if (legacyMode) {
-                return Framework.getService(UserManager.class);
+                return LegacyRestCommonRuntimeServices.getService(UserManager.class);
             }
             throw new IllegalStateException("UserManager bean is required in native mode");
         });

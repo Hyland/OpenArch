@@ -38,7 +38,7 @@ import com.hyland.openarch.ecm.core.schema.validation.ValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestCommonRuntimeServices;
 import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.slf4j.Logger;
@@ -80,14 +80,14 @@ public class RepositoryExceptionController {
     private final Supplier<UserManager> users;
 
     public RepositoryExceptionController() {
-        users = () -> Framework.getService(UserManager.class);
+        users = () -> LegacyRestCommonRuntimeServices.getService(UserManager.class);
     }
 
     @Autowired
     public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
         this.users = () -> users.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(UserManager.class);
+                return LegacyRestCommonRuntimeServices.getService(UserManager.class);
             }
             return null;
         });
