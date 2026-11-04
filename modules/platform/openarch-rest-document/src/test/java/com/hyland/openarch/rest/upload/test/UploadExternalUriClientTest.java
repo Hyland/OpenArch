@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY;
+import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY;
 import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY;
 import static com.hyland.openarch.rest.upload.test.UploadAPITest.EXTERNAL_URI;
 
@@ -64,6 +65,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -73,15 +75,11 @@ import com.hyland.openarch.rest.upload.UriWithHeaders;
 import com.hyland.openarch.rest.upload.UploadExternalUriClient;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
-import com.hyland.openarch.runtime.test.runner.WithFrameworkProperty;
 
-@ExtendWith(FeaturesExtension.class)
-@Features({RuntimeFeature.class, MockitoFeature.class})
+@ExtendWith(MockitoExtension.class)
 public class UploadExternalUriClientTest {
+
+    private final MockEnvironment environment = new MockEnvironment();
 
     @Mock
     private HttpResponse headers;
@@ -255,7 +253,7 @@ public class UploadExternalUriClientTest {
     @Test
     public void testDownloadFromExternalUri() throws IOException, URISyntaxException {
         try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
-            UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+            UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
             try (CloseableHttpResponse response = client.downloadResourceFromURI(UriWithHeaders.of(getInputStream(EXTERNAL_URI)))) {
                 assertEquals(Status.OK.getStatusCode(), response.getStatusLine().getStatusCode());
                 assertNotNull(response.getEntity().getContent());
@@ -270,22 +268,22 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY, value = "true")
     public void testInvalidUriSchemeHTTPWithAllowInsecureProperty() throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY, "true");
         String body = "http://www.example.com/images/earth/earth-night.jpeg";
         assertTrue(isValidUri(getInputStream(body)));
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "hello.com")
     public void testUriHostNotInAllowedHostListProperty() throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "hello.com");
         String body = "https://www.example.com/images/earth/earth-night.jpeg";
         assertFalse(isValidUri(getInputStream(body)));
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
     public void testUriHostInAllowedHostListProperty() throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com");
         String body = "https://www.example.com/images/earth/earth-night.jpeg";
         assertTrue(isValidUri(getInputStream(body)));
     }
@@ -303,10 +301,10 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowExceptionWhenNoAllowedHostList() throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
         String body = """
             # Authorization: Bearer token
             https://www.example.com/images/earth/earth-night.jpeg
@@ -319,11 +317,11 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowExceptionWhenEmptyAllowedHostList() throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
         String body = """
             # Authorization: Bearer token
             https://www.example.com/images/earth/earth-night.jpeg
@@ -336,13 +334,13 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowExceptionWhenNullResponse() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         when(httpClient.execute(any(HttpGet.class))).thenReturn(null);
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -356,14 +354,14 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowRepositoryExceptionWhenExecuteThrowsInterruptedIOException() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         InterruptedIOException cause = new InterruptedIOException("Read timed out");
         when(httpClient.execute(any(HttpGet.class))).thenThrow(cause);
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -380,14 +378,14 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowRepositoryExceptionWhenSendThrowsIOException() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         IOException cause = new IOException("Connection reset");
         when(httpClient.execute(any(HttpGet.class))).thenThrow(cause);
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -404,16 +402,16 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrowExceptionWhenNullResponseBody() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
 
         when(httpClient.execute(any(HttpGet.class))).thenReturn(response);
         when(response.getEntity()).thenReturn(null);
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -434,7 +432,7 @@ public class UploadExternalUriClientTest {
         when(httpClient.execute(any(HttpGet.class))).thenReturn(response);
         when(response.getEntity()).thenReturn(new InputStreamEntity(getInputStream("not found")));
         when(response.getStatusLine()).thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 404, "Not Found"));
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         RepositoryException exception = assertThrows(RepositoryException.class,
                 () -> client.downloadResourceFromURI(new UriWithHeaders(URI.create(EXTERNAL_URI), Map.of())));
@@ -444,17 +442,12 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com,www.hyland.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization")
     void shouldThrow400WhenForbiddenHeaderPassed() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com,www.hyland.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
-        CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
 
-        when(httpClient.execute(any(HttpGet.class))).thenReturn(response);
-        when(response.getEntity()).thenReturn(new InputStreamEntity(getInputStream("ok")));
-        when(response.getStatusLine()).thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"));
-
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -466,20 +459,16 @@ public class UploadExternalUriClientTest {
 
         var e = assertThrows(RepositoryException.class, () -> client.downloadResourceFromURI(UriWithHeaders.of(getInputStream(body))));
         assertEquals(BAD_REQUEST.getStatusCode(), e.getStatusCode());
+        Mockito.verifyNoInteractions(httpClient);
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "")
     void shouldThrow400WhenNoHeadersAllowedButPassed() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
-        CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
 
-        when(httpClient.execute(any(HttpGet.class))).thenReturn(response);
-        when(response.getEntity()).thenReturn(new InputStreamEntity(getInputStream("ok")));
-        when(response.getStatusLine()).thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"));
-
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -487,11 +476,12 @@ public class UploadExternalUriClientTest {
             """;
         var e = assertThrows(RepositoryException.class, () -> client.downloadResourceFromURI(UriWithHeaders.of(getInputStream(body))));
         assertEquals(400, e.getStatusCode());
+        Mockito.verifyNoInteractions(httpClient);
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
     void shouldParseDefaultHeaderSuccessfully() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
 
@@ -499,7 +489,7 @@ public class UploadExternalUriClientTest {
         when(response.getEntity()).thenReturn(new InputStreamEntity(getInputStream("ok")));
         when(response.getStatusLine()).thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"));
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -516,9 +506,9 @@ public class UploadExternalUriClientTest {
     }
 
     @Test
-    @WithFrameworkProperty(name = UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, value = "www.example.com")
-    @WithFrameworkProperty(name = UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, value = "Authorization,Cookie,Header")
     void shouldPassMoreThanOneHeaderIfAllowedAndIgnoreBlankLinesAndComments() throws Exception {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com")
+                .withProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY, "Authorization,Cookie,Header");
         CloseableHttpClient httpClient = Mockito.mock(CloseableHttpClient.class);
         CloseableHttpResponse response = Mockito.mock(CloseableHttpResponse.class);
 
@@ -526,7 +516,7 @@ public class UploadExternalUriClientTest {
         when(response.getEntity()).thenReturn(new InputStreamEntity(getInputStream("ok")));
         when(response.getStatusLine()).thenReturn(new BasicStatusLine(HttpVersion.HTTP_1_1, 200, "OK"));
 
-        UploadExternalUriClient client = new UploadExternalUriClient(httpClient);
+        UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
 
         String body = """
             # Authorization: Bearer token
@@ -550,7 +540,7 @@ public class UploadExternalUriClientTest {
 
 
     private UploadExternalUriClient getUploadExternalUriManager() {
-        return new UploadExternalUriClient(Mockito.mock(CloseableHttpClient.class));
+        return new UploadExternalUriClient(Mockito.mock(CloseableHttpClient.class), environment::getProperty);
     }
 
     private boolean isValidUri(InputStream inputStream) throws IOException, URISyntaxException {
