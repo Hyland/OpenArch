@@ -16,10 +16,8 @@
 package com.hyland.openarch.ecm.core.event.raiser;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 
 import java.io.Serializable;
 import java.util.Map;
@@ -28,7 +26,6 @@ import java.util.Set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,7 +33,9 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT
 
 class DocumentBlobModifiedEventRaiserTest {
 
-    private final DocumentBlobModifiedEventRaiser raiser = new DocumentBlobModifiedEventRaiser();
+    private final DocumentEventSenderService sender = mock(DocumentEventSenderService.class);
+
+    private final DocumentBlobModifiedEventRaiser raiser = new DocumentBlobModifiedEventRaiser(sender);
 
     @Test
     void raiseDelegatesToSenderWithBlobContext() {
@@ -49,15 +48,10 @@ class DocumentBlobModifiedEventRaiserTest {
         DocumentEventRaiserContext context = new DocumentEventRaiserContext(session, principal, null,
                 blobs, null, null, null, null);
 
-        DocumentEventSenderService sender = mock(DocumentEventSenderService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(DocumentEventSenderService.class)).thenReturn(sender);
+        raiser.raise(context);
 
-            raiser.raise(context);
-
-            verify(sender).sendDocumentEvents(eq("default"), eq(DOCUMENT_BLOB_MODIFIED), eq(Set.of("doc-1")),
-                    eq(principal), eq(blobs));
-        }
+        verify(sender).sendDocumentEvents(eq("default"), eq(DOCUMENT_BLOB_MODIFIED), eq(Set.of("doc-1")),
+                eq(principal), eq(blobs));
     }
 
     @Test
@@ -69,15 +63,9 @@ class DocumentBlobModifiedEventRaiserTest {
         DocumentEventRaiserContext context = new DocumentEventRaiserContext(session, null, null, blobs, null,
                 null, null, null);
 
-        DocumentEventSenderService sender = mock(DocumentEventSenderService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(DocumentEventSenderService.class)).thenReturn(sender);
+        raiser.raise(context);
 
-            raiser.raise(context);
-
-            verify(sender).sendDocumentEvents(eq("default"), eq(DOCUMENT_BLOB_MODIFIED), eq(Set.of("doc-2")),
-                    any(), any());
-        }
+        verify(sender).sendDocumentEvents(eq("default"), eq(DOCUMENT_BLOB_MODIFIED), eq(Set.of("doc-2")), any(), any());
     }
 
     @Test
@@ -85,13 +73,8 @@ class DocumentBlobModifiedEventRaiserTest {
         DocumentEventRaiserContext context = new DocumentEventRaiserContext(null, null, null, null, null,
                 null, null, null);
 
-        DocumentEventSenderService sender = mock(DocumentEventSenderService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(DocumentEventSenderService.class)).thenReturn(sender);
+        raiser.raise(context);
 
-            raiser.raise(context);
-
-            verify(sender, never()).sendDocumentEvents(any(), any(), any(), any(), any());
-        }
+        verify(sender, never()).sendDocumentEvents(any(), any(), any(), any(), any());
     }
 }

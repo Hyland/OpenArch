@@ -32,9 +32,9 @@
 
     <extension target="com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService" point="raisers">
         <raiser name="DOCUMENT_UPDATED"
-                class="com.hyland.openarch.ecm.core.event.raiser.DocumentUpdatedEventRaiser" />
+            class="com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentUpdatedEventRaiser" />
         <raiser name="DOCUMENT_BLOB_MODIFIED"
-                class="com.hyland.openarch.ecm.core.event.raiser.DocumentBlobModifiedEventRaiser" />
+            class="com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentBlobModifiedEventRaiser" />
     </extension>
 
 </component>
