@@ -34,46 +34,45 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
+import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
+import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.test.config.UploadApiTestConfiguration;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.AopTestUtils;
 
 import net.minidev.json.JSONArray;
 
-@Features({UploadFeature.class})
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-kvstore-contrib.xml")
-@Import(UploadApiTestConfiguration.class)
-@SpringBootTest(classes = { UploadAPI.class }, properties = { "nuxeo.upload.handler.s3.enabled=false" })
-@DirtiesContext
-public class UploadAPITestUsingKVBlobTransientStore extends AbstractAPITest {
+@Import({ UploadApiTestConfiguration.class, UploadAPI.class })
+@ImportAutoConfiguration(TransientStoreAutoConfiguration.class)
+@TestPropertySource(properties = "nuxeo.upload.handler.s3.enabled=false")
+public class UploadAPITestUsingKVBlobTransientStore extends NativeAPITest {
 
     protected static final String REPO_ID = "test";
 
     @Autowired
     protected UploadHandler handler;
 
+    @Autowired
+    TransientStorageComponent stores;
+
     @BeforeEach
     public void runCheckUploadHandler() {
-        // this is a session scoped bean and will be injected as a proxy
         assertInstanceOf(DefaultUploadHandler.class, AopTestUtils.getTargetObject(handler));
+        assertInstanceOf(KeyValueBlobTransientStore.class, handler.getTransientStore());
     }
 
     @AfterEach
     public void cleanupTransientStores() {
-        ((TransientStorageComponent) Framework.getService(TransientStoreService.class)).cleanUpStores();
+        stores.cleanUpStores();
     }
 
     @Test
