@@ -117,17 +117,19 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
     @Override
     public Object fetch(Object value) {
         checkConfig();
+        if (logins != null) {
+            try (var login = logins.get().loginSystem()) {
+                return fetchEntry(value);
+            }
+        }
+        return Framework.doPrivileged(() -> fetchEntry(value));
+    }
+
+    private Object fetchEntry(Object value) {
         checkVocabularyConfig();
         if (value instanceof String id) {
-            String finalId = id; // Effectively final
             try {
-                if (logins != null) {
-                    try (var login = logins.get().loginSystem()) {
-                        return getVocabularyService().getVocabularyEntry(repositoryName, vocabularyId, finalId);
-                    }
-                }
-                return Framework.doPrivileged(
-                        () -> getVocabularyService().getVocabularyEntry(repositoryName, vocabularyId, finalId));
+                return getVocabularyService().getVocabularyEntry(repositoryName, vocabularyId, id);
             } catch (VocabularyEntryNotFoundException e) {
                 return null;
             }
@@ -137,8 +139,6 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
 
     @Override
     public <T> T fetch(Class<T> type, Object value) {
-        checkConfig();
-        checkVocabularyConfig();
         VocabularyEntryWrapper de = (VocabularyEntryWrapper) fetch(value);
         if (de != null && type.isInstance(de)) {
             return type.cast(de);
