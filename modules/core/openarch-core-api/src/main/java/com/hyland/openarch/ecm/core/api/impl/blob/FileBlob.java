@@ -34,7 +34,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * A {@link Blob} backed by a {@link File}.
@@ -155,7 +155,7 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
         isTemporary = true;
         try {
             file = File.createTempFile("nxblob-", ".tmp", tmpDir);
-            Framework.trackFile(file, file);
+            LegacyCoreApiRuntimeServices.trackFile(file, file);
             filename = file.getName();
             try (OutputStream out = new FileOutputStream(file)) {
                 in.transferTo(out);
@@ -173,8 +173,8 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      */
     public FileBlob(String ext) throws IOException {
         isTemporary = true;
-        file = Framework.createTempFile("nxblob-", ext);
-        Framework.trackFile(file, file);
+        file = LegacyCoreApiRuntimeServices.createTempFile("nxblob-", ext);
+        LegacyCoreApiRuntimeServices.trackFile(file, file);
         filename = file.getName();
     }
 

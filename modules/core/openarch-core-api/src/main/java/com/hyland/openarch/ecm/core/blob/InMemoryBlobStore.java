@@ -33,6 +33,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -40,7 +41,6 @@ import org.apache.commons.lang3.mutable.MutableObject;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Blob storage in memory, mostly for unit tests.
@@ -246,7 +246,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             Path tmp = services == null ? Files.createTempFile("tmp_", ".tmp")
                     : Files.createTempFile(services.temporaryDirectory(), "tmp_", ".tmp");
             if (services == null) {
-                Framework.trackFile(tmp.toFile(), tmp);
+                LegacyCoreApiRuntimeServices.trackFile(tmp.toFile(), tmp);
             } else {
                 FILE_CLEANER.register(tmp, new TemporaryFileCleanup(tmp.toString()));
             }

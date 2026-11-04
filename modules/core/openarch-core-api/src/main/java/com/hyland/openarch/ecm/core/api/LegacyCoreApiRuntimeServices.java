@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.api;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
@@ -46,5 +47,13 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static void trackFile(File file, Object marker) {
         Framework.trackFile(file, marker);
+    }
+
+    public static Path createTempDirectory(String prefix) throws IOException {
+        return Framework.createTempDirectory(prefix);
+    }
+
+    public static Path createTempFilePath(String prefix, String suffix) throws IOException {
+        return Framework.createTempFilePath(prefix, suffix);
     }
 }

@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 import com.hyland.openarch.common.utils.SizeUtils;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 
 /**
@@ -51,7 +52,7 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
     public final long minAge;
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
-        this(systemPropertyPrefix, properties, Framework.createTempDirectory("nxbincache."));
+        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices.createTempDirectory("nxbincache."));
     }
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir) {
