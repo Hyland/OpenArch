@@ -52,7 +52,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalDocument.BlobAccessor;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Default blob dispatcher, that uses the repository name as the blob provider.
@@ -274,9 +273,7 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     public Collection<String> getBlobProviderIds() {
         if (useRepositoryName) {
             if (repositoryNames == null) {
-                RepositoryManager manager = repositoryManager == null ? Framework.getService(RepositoryManager.class)
-                        : repositoryManager;
-                repositoryNames = manager.getRepositoryNames();
+                repositoryNames = getRepositoryManager().getRepositoryNames();
             }
             return repositoryNames;
         }
@@ -506,12 +503,19 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     }
 
     protected void deleteBlobIfRecord(String blobProviderId, InternalDocument doc, String xpath) {
-        BlobService service = blobService == null ? Framework.getService(BlobService.class) : blobService;
-        BlobProvider blobProvider = service.getBlobProvider(blobProviderId);
+        BlobProvider blobProvider = getBlobService().getBlobProvider(blobProviderId);
         if (blobProvider != null && blobProvider.isRecordMode()) {
             checkBlobCanBeDeleted(doc, xpath);
             blobProvider.deleteBlob(new BlobContext(doc, xpath));
         }
+    }
+
+    protected BlobService getBlobService() {
+        return Objects.requireNonNull(blobService, "Blob service is not configured");
+    }
+
+    protected RepositoryManager getRepositoryManager() {
+        return Objects.requireNonNull(repositoryManager, "Repository manager is not configured");
     }
 
     protected void checkBlobCanBeDeleted(InternalDocument doc, String xpath) {

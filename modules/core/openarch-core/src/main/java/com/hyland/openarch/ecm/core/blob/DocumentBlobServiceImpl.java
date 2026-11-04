@@ -65,7 +65,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     protected static final String XP = "configuration";
 
-    protected static final BlobDispatcher DEFAULT_BLOB_DISPATCHER = new DefaultBlobDispatcher();
+    protected static final BlobDispatcher DEFAULT_BLOB_DISPATCHER = new LegacyDefaultBlobDispatcher();
 
     // public for tests
     public BlobDispatcher blobDispatcher;
