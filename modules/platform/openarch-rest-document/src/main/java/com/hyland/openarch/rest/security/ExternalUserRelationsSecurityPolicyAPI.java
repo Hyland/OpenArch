@@ -58,6 +58,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import jakarta.validation.Valid;
 
@@ -87,9 +88,19 @@ public class ExternalUserRelationsSecurityPolicyAPI {
 
     @Autowired
     public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
-            ObjectProvider<SecurityService> security) {
-        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
-        this.security = () -> security.getIfAvailable(() -> Framework.getService(SecurityService.class));
+            ObjectProvider<SecurityService> security, Environment environment) {
+        this.repositories = () -> repositories.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(RepositoryManager.class);
+            }
+            throw new IllegalStateException("RepositoryManager bean is required in native mode");
+        });
+        this.security = () -> security.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(SecurityService.class);
+            }
+            throw new IllegalStateException("SecurityService bean is required in native mode");
+        });
     }
 
     @GetMapping(path = "/{policyName}/externaluserrelations", consumes = ALL_VALUE)

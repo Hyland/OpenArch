@@ -69,6 +69,7 @@ import com.hyland.openarch.runtime.api.Framework;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -118,11 +119,16 @@ public class SecurityPolicyAPI {
 
     @Autowired
     public SecurityPolicyAPI(SecurityPolicyManager manager, ObjectMapper mapper, SecurityPolicyConfigMapper configMapper,
-            ObjectProvider<RepositoryManager> repositories) {
+            ObjectProvider<RepositoryManager> repositories, Environment environment) {
         this.manager = manager;
         this.mapper = mapper;
         this.configMapper = configMapper;
-        this.repositories = () -> repositories.getIfAvailable(() -> Framework.getService(RepositoryManager.class));
+        this.repositories = () -> repositories.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(RepositoryManager.class);
+            }
+            throw new IllegalStateException("RepositoryManager bean is required in native mode");
+        });
     }
 
     public RepositoryManager getRepositoryManager() {

@@ -45,6 +45,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -65,8 +66,13 @@ public class SecurityPolicyManager {
     }
 
     @Autowired
-    public SecurityPolicyManager(ObjectProvider<SecurityService> security) {
-        this.security = () -> security.getIfAvailable(() -> Framework.getService(SecurityService.class));
+    public SecurityPolicyManager(ObjectProvider<SecurityService> security, Environment environment) {
+        this.security = () -> security.getIfAvailable(() -> {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(SecurityService.class);
+            }
+            throw new IllegalStateException("SecurityService bean is required in native mode");
+        });
     }
 
     protected SecurityService getSecurityService() {
