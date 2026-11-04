@@ -39,12 +39,12 @@ public class NativeCloudBlobTestConfiguration {
 
     @Bean
     BlobDispatcherRule cloudTestBlobProvider() {
-        return new BlobDispatcherRule("blob_xpath=cloud-test_blob", "cloud-test");
+        return new BlobDispatcherRule("blob_xpath=cloud-test_blob", "test");
     }
 
     @Bean
     BlobDispatcherRule cloudOtherBlobProvider() {
-        return new BlobDispatcherRule("blob_xpath=cloud-other_blob", "cloud-other");
+        return new BlobDispatcherRule("blob_xpath=cloud-other_blob", "other");
     }
 
     private ContentModelResource model(String name) {
