@@ -30,7 +30,6 @@ import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.schema.types.resolver.AbstractObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * This {@link ObjectResolver} allows to manage integrity for fields containing group or user references.
@@ -99,7 +98,7 @@ public class UserManagerResolver extends AbstractObjectResolver implements Objec
             if (userManagers != null) {
                 userManager = Objects.requireNonNull(userManagers.get(), "User manager must not be null");
             } else {
-                userManager = Framework.getService(UserManager.class);
+                userManager = LegacyUserManagerRuntimeServices.getUserManager();
             }
         }
         return userManager;

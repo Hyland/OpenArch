@@ -24,7 +24,7 @@ import javax.security.auth.login.LoginException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.platform.usermanager.LegacyUserManagerRuntimeServices;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
@@ -46,13 +46,13 @@ public class UserManagerPrincipalFactory implements PrincipalFactory {
 
     @Override
     public Principal createPrincipal(String username) throws LoginException {
-        UserManager manager = userManager == null ? Framework.getService(UserManager.class) : userManager;
+        UserManager manager = userManager == null ? LegacyUserManagerRuntimeServices.getUserManager() : userManager;
         if (manager == null) {
             return new RepositoryPrincipalImpl(username);
         }
         RepositoryPrincipal principal;
         if (systemLogin == null) {
-            principal = Framework.doPrivileged(() -> manager.getPrincipal(username));
+            principal = LegacyUserManagerRuntimeServices.doPrivileged(() -> manager.getPrincipal(username));
         } else {
             try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
                 principal = manager.getPrincipal(username);

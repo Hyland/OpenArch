@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Set;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class RepositoryPrincipalImpl implements RepositoryPrincipal {
 
@@ -299,9 +298,10 @@ public class RepositoryPrincipalImpl implements RepositoryPrincipal {
             }
 
             private Object readResolve() throws ObjectStreamException {
-                UserManager userManager = Framework.getService(UserManager.class);
+                UserManager userManager = LegacyUserManagerRuntimeServices.getUserManager();
                 // look up principal as system user to avoid permission checks in directories
-                RepositoryPrincipal principal = Framework.doPrivileged(() -> userManager.getPrincipal(userid));
+                RepositoryPrincipal principal = LegacyUserManagerRuntimeServices
+                        .doPrivileged(() -> userManager.getPrincipal(userid));
                 if (principal == null) {
                     throw new NullPointerException("No principal: " + userid);
                 }
