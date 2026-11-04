@@ -15,11 +15,13 @@
  */
 package com.hyland.openarch.rest.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
 public class ApplicationContextProvider implements ApplicationContextAware {
     private static ApplicationContext context;
 
