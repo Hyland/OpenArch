@@ -41,7 +41,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.Path;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -67,7 +66,6 @@ import com.hyland.openarch.ecm.core.query.sql.model.Predicates;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -83,7 +81,7 @@ public class TrashServiceImpl implements TrashService {
 
     private final CoreSessionAccess sessions;
 
-    public TrashServiceImpl() {
+    protected TrashServiceImpl() {
         events = null;
         tasks = null;
         sessions = null;
@@ -207,20 +205,13 @@ public class TrashServiceImpl implements TrashService {
     }
 
     private void setTrashed(CoreSession session, DocumentRef docRef, boolean value) {
-        if (sessions == null) {
-            CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
-                systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
-            });
-        } else {
-            sessions.doPrivileged(session.getRepositoryName(), systemSession -> {
-                systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value);
-            });
-        }
+        doPrivileged(session.getRepositoryName(),
+                systemSession -> systemSession.getDocument(docRef).setPropertyValue(SYS_IS_TRASHED, value));
     }
 
     private void trashDescendants(DocumentModel model, Boolean value) {
         CoreSession session = model.getCoreSession();
-        TaskService service = tasks == null ? Framework.getService(TaskService.class) : tasks.get();
+        TaskService service = getTaskService();
         String nxql = "SELECT * FROM SysContent where sys_ancestorIds='%s'".formatted(model.getId());
         String user = session.getPrincipal().getId();
         service.submitTask(
@@ -243,8 +234,19 @@ public class TrashServiceImpl implements TrashService {
         Event event = ctx.newEvent(eventId);
         event.setInline(false);
         event.setImmediate(immediate);
-        EventService eventService = events == null ? Framework.getService(EventService.class) : events;
-        eventService.fireEvent(event);
+        getEventService().fireEvent(event);
+    }
+
+    protected void doPrivileged(String repositoryName, java.util.function.Consumer<CoreSession> operation) {
+        Objects.requireNonNull(sessions, "Core session access is not configured").doPrivileged(repositoryName, operation);
+    }
+
+    protected TaskService getTaskService() {
+        return Objects.requireNonNull(tasks, "Task service is not configured").get();
+    }
+
+    protected EventService getEventService() {
+        return Objects.requireNonNull(events, "Event service is not configured");
     }
 
     private static class TrashInfo {

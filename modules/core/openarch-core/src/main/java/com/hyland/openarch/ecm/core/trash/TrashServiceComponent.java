@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy service-registration adapter. */
 public class TrashServiceComponent extends DefaultComponent {
 
-    private final TrashServiceImpl service = new TrashServiceImpl();
+    private final TrashServiceImpl service = new LegacyTrashServiceImpl();
 
     @Override
     public <T> T getAdapter(Class<T> adapter) {
