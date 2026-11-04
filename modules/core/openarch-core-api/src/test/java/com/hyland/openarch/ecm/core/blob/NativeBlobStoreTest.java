@@ -53,6 +53,10 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
         return Map.of();
     }
 
+    protected String[] providerNames() {
+        return new String[] { "test", "other" };
+    }
+
     protected void configureContext(AnnotationConfigApplicationContext context) {
     }
 
@@ -82,7 +86,7 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
         } catch (Exception e) {
             throw new IOException("Cannot prepare native blob store test", e);
         }
-        for (String name : new String[] { "test", "other" }) {
+        for (String name : providerNames()) {
             context.registerBean(name + "Definition", BlobProviderConfiguration.class,
                     () -> new BlobProviderConfiguration(name, () -> newProvider(context.getBean(BlobStoreServices.class)),
                             providerProperties(name)));
