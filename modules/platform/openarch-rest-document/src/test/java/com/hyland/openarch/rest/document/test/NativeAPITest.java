@@ -18,6 +18,7 @@ package com.hyland.openarch.rest.document.test;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static org.skyscreamer.jsonassert.JSONCompareMode.NON_EXTENSIBLE;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -151,6 +152,17 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
     protected ResultActions checkResponseWithPayload(StatusType expected, HttpMethod method, HttpHeaders headers,
             String payload, String path, Object... variables) throws Exception {
         var builder = getBaseRequestBuilder(method, headers, path, variables);
+        if (payload != null) {
+            builder.content(payload);
+        }
+        return mvc.perform(builder).andExpect(status().is(expected.getStatusCode()));
+    }
+
+    protected ResultActions checkResponseWithPayloadWithUser(StatusType expected, HttpMethod method, String contentType,
+            String repository, String payload, String path, String username, Object... variables) throws Exception {
+        var headers = getRepositoryHttpHeaders(repository);
+        headers.set(HttpHeaders.CONTENT_TYPE, contentType);
+        var builder = getBaseRequestBuilder(method, headers, path, variables).with(user(username));
         if (payload != null) {
             builder.content(payload);
         }

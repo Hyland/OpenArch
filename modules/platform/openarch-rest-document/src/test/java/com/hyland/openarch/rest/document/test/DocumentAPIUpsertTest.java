@@ -24,6 +24,7 @@ import static jakarta.ws.rs.core.Response.Status.OK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
@@ -36,33 +37,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.rest.document.DocumentAPI;
 import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.document.DocumentManager;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
 import com.hyland.openarch.rest.document.UpsertDocumentResult;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 
-@Features(RestSingleDocumentFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-update-primary-type-contrib.xml")
-@Import(DocumentAPITestConfiguration.class)
-@SpringBootTest(classes = { DocumentAPI.class,
-        DocumentMultipartController.class }, properties = "hxpr.core.allowSetIdOnCreation=true")
-public class DocumentAPIUpsertTest extends AbstractAPITest {
+@Import(DocumentMultipartController.class)
+@TestPropertySource(properties = "hxpr.core.allowSetIdOnCreation=true")
+public class DocumentAPIUpsertTest extends NativeDocumentAPITest {
 
     private static final String NOTE_PATH = PATH + "/path/note?upsert=true";
 
@@ -71,8 +68,15 @@ public class DocumentAPIUpsertTest extends AbstractAPITest {
     @Autowired
     protected DocumentManager documentManager;
 
-    @RuntimeInject
     protected CoreSession coreSession;
+
+    @Autowired
+    LoginService logins;
+
+    @BeforeEach
+    void setUpSession() {
+        coreSession = session;
+    }
 
     @Test
     public void testUpsertByPathCreatesThenMergeUpdates() throws Exception {
@@ -191,7 +195,7 @@ public class DocumentAPIUpsertTest extends AbstractAPITest {
                     { "user": { "id": "%s" }, "permission": "Everything", "granted": true }
                   ]
                 }
-                """.formatted(ALT_USER), PATH + "/path/restricted?upsert=true");
+                """.formatted(ALT_USER_ID), PATH + "/path/restricted?upsert=true");
         checkResponseWithPayload(CREATED, PUT, REPO_ID, """
                 {
                   "sys_primaryType": "SysFile",
@@ -207,7 +211,7 @@ public class DocumentAPIUpsertTest extends AbstractAPITest {
                   "sys_title": "Mine now",
                   "sys_primaryType": "SysFile"
                 }
-                """, HIDDEN_PATH, ALT_USER);
+                """, HIDDEN_PATH, ALT_USER_ID);
     }
 
     @Test
@@ -304,7 +308,7 @@ public class DocumentAPIUpsertTest extends AbstractAPITest {
                     Thread.currentThread().interrupt();
                     return;
                 }
-                try {
+                try (var login = logins.loginUser(ADMIN_USER)) {
                     DocumentDTO dto = new DocumentDTO();
                     dto.setName("shared");
                     dto.setPrimaryType("SysFile");
@@ -321,10 +325,20 @@ public class DocumentAPIUpsertTest extends AbstractAPITest {
             threads.add(t);
             t.start();
         }
-        ready.await();
-        go.countDown();
-        for (Thread t : threads) {
-            t.join();
+        try {
+            assertTrue(ready.await(10, TimeUnit.SECONDS), "Upsert workers did not become ready");
+            go.countDown();
+            for (Thread t : threads) {
+                t.join(30_000);
+                assertFalse(t.isAlive(), "Upsert worker did not finish");
+            }
+        } finally {
+            go.countDown();
+            threads.stream().filter(Thread::isAlive).forEach(Thread::interrupt);
+            for (Thread t : threads) {
+                t.join(1000);
+                assertFalse(t.isAlive(), "Upsert worker did not stop");
+            }
         }
 
         // the create-race retry means no thread fails, exactly one creates, and a single document exists

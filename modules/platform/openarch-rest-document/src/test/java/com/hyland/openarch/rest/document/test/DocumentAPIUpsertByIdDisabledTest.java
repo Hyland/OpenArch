@@ -20,10 +20,7 @@ import static com.hyland.openarch.rest.document.AbstractDocumentAPI.PATH;
 import static org.springframework.http.HttpMethod.PUT;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.rest.document.DocumentAPI;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
-import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
 /**
@@ -31,10 +28,8 @@ import org.springframework.context.annotation.Import;
  * This test runs with the property at its default (unset), so the feature must be refused rather than silently
  * degrading into repeated creates.
  */
-@Features(RestSingleDocumentFeature.class)
-@Import(DocumentAPITestConfiguration.class)
-@SpringBootTest(classes = { DocumentAPI.class, DocumentMultipartController.class })
-public class DocumentAPIUpsertByIdDisabledTest extends AbstractAPITest {
+@Import(DocumentMultipartController.class)
+public class DocumentAPIUpsertByIdDisabledTest extends NativeDocumentAPITest {
 
     @Test
     public void testUpsertByIdRequiresAllowSetIdOnCreation() throws Exception {
