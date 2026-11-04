@@ -18,10 +18,10 @@ package com.hyland.openarch.runtime.pubsub;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 import org.apache.commons.io.output.StringBuilderWriter;
 import com.hyland.openarch.common.utils.TooLargeException;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -49,20 +49,25 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
 
     protected String discriminatorAndSep;
 
-    private final PubSubService pubSubService;
+    private final Supplier<PubSubService> pubSubService;
 
     private final BiConsumer<String, String> subscriber = this::subscriber;
 
     protected AbstractPubSubBroker() {
-        pubSubService = null;
+        this(LegacyPubSubService::get);
     }
 
     protected AbstractPubSubBroker(PubSubService pubSubService) {
+        PubSubService requiredPubSubService = Objects.requireNonNull(pubSubService);
+        this.pubSubService = () -> requiredPubSubService;
+    }
+
+    protected AbstractPubSubBroker(Supplier<PubSubService> pubSubService) {
         this.pubSubService = Objects.requireNonNull(pubSubService);
     }
 
     private PubSubService getPubSubService() {
-        return pubSubService == null ? Framework.getService(PubSubService.class) : pubSubService;
+        return Objects.requireNonNull(pubSubService.get());
     }
 
     /** Deserializes a message, or returns {@code null}. */
