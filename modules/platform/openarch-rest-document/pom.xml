@@ -100,8 +100,8 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-springboot-test</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -169,9 +169,7 @@
         <executions>
           <execution>
             <configuration>
-              <archive>
-                <manifestFile>src/test/resources/META-INF/MANIFEST.MF</manifestFile>
-              </archive>
+              <archive combine.self="override" />
             </configuration>
             <goals>
               <goal>test-jar</goal>

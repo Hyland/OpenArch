@@ -57,7 +57,7 @@ public class UserManagerMock implements UserManager {
     public static final String MEMBERS_GROUP_ID = "8d6542c9-50e9-4027-aa10-2cfb2179413f";
     public static final String MEMBERS_GROUP_NAME = "members";
 
-    // UUID of the alternative test user "testuser4", referenced by {@code AbstractAPITest.ALT_USER_ID}.
+    // UUID of the alternative test user "testuser4", used by the native REST test fixtures.
     public static final String ALT_USER_ID = "ced9ee59-c4d5-4b58-866a-b84cd6cc6fae";
     public static final String ALT_USER_NAME = "testuser4";
 
@@ -73,7 +73,7 @@ public class UserManagerMock implements UserManager {
         addUser(TEST_USER_3_ID, "MyFirstTwo", "MyFamilyTwo", "firstTwo.lastnameTwo@example.com", "myUserNameTwo");
         // User with identical first and last name to exercise deduplication in searchPrincipalsByName
         addUser("dd94b0c1-bbb0-4e22-b0e6-8f07b93dcf01", "Demo", "Demo", "testuser3@example.com", "testuser3");
-        // Alternative test user referenced by AbstractAPITest.ALT_USER / ALT_USER_ID
+        // Alternative test user used by the native REST test fixtures.
         addUser(ALT_USER_ID, "Test", "User Four", "testuser4@example.com", ALT_USER_NAME);
 
         addGroup(TEST_GROUP_1_ID, TEST_GROUP_1_NAME);
