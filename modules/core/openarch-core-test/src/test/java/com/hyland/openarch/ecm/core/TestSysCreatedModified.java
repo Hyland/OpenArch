@@ -26,7 +26,6 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATOR;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_LAST_CONTRIBUTOR;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
@@ -63,7 +62,7 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         session.save();
         doc.refresh();
         assertNotNull(doc.getPropertyValue(SYS_CREATED));
-        assertEquals(TEST_ADMIN_USER, doc.getPropertyValue(SYS_CREATOR));
+        assertEquals(ADMIN_USER, doc.getPropertyValue(SYS_CREATOR));
     }
 
     @Test
@@ -102,10 +101,10 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         doc.refresh();
 
         String author = (String) doc.getPropertyValue(SYS_CREATOR);
-        assertEquals(TEST_ADMIN_USER, author);
+        assertEquals(ADMIN_USER, author);
 
         List<String> contributorsList = (List<String>) doc.getPropertyValue(SYS_CONTRIBUTORS);
-        assertTrue(contributorsList.contains(TEST_ADMIN_USER));
+        assertTrue(contributorsList.contains(ADMIN_USER));
 
         // modify security to test with a new user
 
@@ -125,7 +124,7 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
 
         contributorsList = (List<String>) doc2.getPropertyValue(SYS_CONTRIBUTORS);
         assertTrue(contributorsList.contains("Jacky"));
-        assertEquals(TEST_ADMIN_USER, doc2.getPropertyValue(SYS_CREATOR));
+        assertEquals(ADMIN_USER, doc2.getPropertyValue(SYS_CREATOR));
     }
 
     @Test
@@ -136,10 +135,10 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         doc.refresh();
 
         String lastContributor = (String) doc.getPropertyValue(SYS_LAST_CONTRIBUTOR);
-        assertEquals(TEST_ADMIN_USER, lastContributor);
+        assertEquals(ADMIN_USER, lastContributor);
 
         List<String> contributorsList = (List<String>) doc.getPropertyValue(SYS_CONTRIBUTORS);
-        assertTrue(contributorsList.contains(TEST_ADMIN_USER));
+        assertTrue(contributorsList.contains(ADMIN_USER));
 
         // modify security to test with tow new user
         DocumentModel root = session.getRootDocument();
@@ -182,8 +181,8 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         doc2.refresh();
 
         contributorsList = (List<String>) doc2.getPropertyValue(SYS_CONTRIBUTORS);
-        assertTrue(contributorsList.contains(TEST_ADMIN_USER));
-        assertEquals(TEST_ADMIN_USER, doc2.getPropertyValue(SYS_LAST_CONTRIBUTOR));
+        assertTrue(contributorsList.contains(ADMIN_USER));
+        assertEquals(ADMIN_USER, doc2.getPropertyValue(SYS_LAST_CONTRIBUTOR));
     }
 
     @Test
@@ -273,7 +272,7 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         // note's created/modified info was correctly filled in
         Instant created = (Instant) note.getPropertyValue(SYS_CREATED);
         assertNotNull(created);
-        assertEquals(TEST_ADMIN_USER, note.getPropertyValue(SYS_LAST_CONTRIBUTOR));
+        assertEquals(ADMIN_USER, note.getPropertyValue(SYS_LAST_CONTRIBUTOR));
         // one version exists
         List<DocumentModel> versions = getVersions(note);
         assertEquals(1, versions.size());
@@ -283,7 +282,7 @@ public class TestSysCreatedModified extends NativeRepositoryTest {
         Instant versionCreated = (Instant) version.getPropertyValue(SYS_CREATED);
         assertNotNull(versionCreated);
         assertEquals(created, versionCreated);
-        assertEquals(TEST_ADMIN_USER, version.getPropertyValue(SYS_LAST_CONTRIBUTOR));
+        assertEquals(ADMIN_USER, version.getPropertyValue(SYS_LAST_CONTRIBUTOR));
     }
 
     protected void waitForAsyncCompletion() {

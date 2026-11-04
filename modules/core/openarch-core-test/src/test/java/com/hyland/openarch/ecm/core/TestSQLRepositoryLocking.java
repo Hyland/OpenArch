@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.util.concurrent.CountDownLatch;
@@ -63,7 +62,7 @@ public class TestSQLRepositoryLocking extends NativeRepositoryTest {
         doc = session.getChild(root.getRef(), "doc");
         doc.setLock();
 
-        assertEquals(TEST_ADMIN_USER, doc.getLockInfo().getOwner());
+        assertEquals(ADMIN_USER, doc.getLockInfo().getOwner());
         assertNotNull(doc.getLockInfo().getCreated());
         assertTrue(doc.isLocked());
 
@@ -72,7 +71,7 @@ public class TestSQLRepositoryLocking extends NativeRepositoryTest {
 
         doc = session.getChild(root.getRef(), "doc");
 
-        assertEquals(TEST_ADMIN_USER, doc.getLockInfo().getOwner());
+        assertEquals(ADMIN_USER, doc.getLockInfo().getOwner());
         assertNotNull(doc.getLockInfo().getCreated());
         assertTrue(doc.isLocked());
 

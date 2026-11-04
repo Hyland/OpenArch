@@ -40,7 +40,6 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PARENT_PATH
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PATH;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_GENERATION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYONE;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
@@ -1347,12 +1346,12 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         createDocs();
         DocumentModel root = session.getRootDocument();
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(READ).build());
         root.setACL(acl, true);
         DocumentModel folder1 = session.getDocument(new PathRef("/testfolder1"));
         acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.BLOCK);
         folder1.setACL(acl, true);
         session.save();
@@ -1368,12 +1367,12 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         createDocs();
         DocumentModel root = session.getRootDocument();
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(READ).build());
         root.setACL(acl, true);
         DocumentModel folder1 = session.getDocument(new PathRef("/testfolder1"));
         acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.BLOCK);
         folder1.setACL(acl, true);
         session.save();
@@ -1417,12 +1416,12 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         createDocs();
         DocumentModel folder1 = session.getDocument(new PathRef("/testfolder1"));
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(READ).build());
         acl.add(ACE.builder().user("steve").permission(READ).build());
         Instant begin = Instant.now().minus(5, DAYS);
         Instant end = Instant.now().plus(5, DAYS);
-        acl.add(ACE.builder().user("leela").permission("Write").creator(TEST_ADMIN_USER).begin(begin).end(end).build());
+        acl.add(ACE.builder().user("leela").permission("Write").creator(ADMIN_USER).begin(begin).end(end).build());
 
         acl.add(ACE.BLOCK);
 
@@ -1457,7 +1456,7 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         checkQueryACL(1, queryBase + "sys_acl/*/principal = 'u:bob' AND sys_acl/*/permission = 'Read'");
 
         // creator is TestAdministrator
-        checkQueryACL(1, queryBase + "sys_acl/*/creator = '%s'".formatted(TEST_ADMIN_USER));
+        checkQueryACL(1, queryBase + "sys_acl/*/creator = '%s'".formatted(ADMIN_USER));
 
         // document for leela with a begin date after 2007-01-01
         checkQueryACL(1, queryBase
@@ -1537,13 +1536,13 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         createDocs();
         DocumentModel folder1 = session.getDocument(new PathRef("/testfolder1"));
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(READ).build());
         acl.add(ACE.builder().user("steve").permission(READ).build());
         // avoid DB rounding for timestamp on milliseconds
         Instant begin = Instant.now().minus(5, DAYS).truncatedTo(SECONDS);
         Instant end = Instant.now().plus(5, DAYS).truncatedTo(SECONDS);
-        acl.add(ACE.builder().user("leela").permission("Write").creator(TEST_ADMIN_USER).begin(begin).end(end).build());
+        acl.add(ACE.builder().user("leela").permission("Write").creator(ADMIN_USER).begin(begin).end(end).build());
         acl.add(ACE.BLOCK);
         folder1.setACL(acl, true);
         session.save();
@@ -1591,10 +1590,10 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         }
         res.close();
         assertEquals(Set.of( //
-                "u:%s:%s:true:null:null:null".formatted(TEST_ADMIN_USER, EVERYTHING), //
+                "u:%s:%s:true:null:null:null".formatted(ADMIN_USER, EVERYTHING), //
                 "u:bob:%s:true:null:null:null".formatted(READ), //
                 "u:steve:%s:true:null:null:null".formatted(READ), //
-                "u:leela:%s:true:%s:%s:%s".formatted(WRITE, TEST_ADMIN_USER, begin.toEpochMilli(),
+                "u:leela:%s:true:%s:%s:%s".formatted(WRITE, ADMIN_USER, begin.toEpochMilli(),
                         end.toEpochMilli()), //
                 "%s:%s:false:null:null:null".formatted(EVERYONE, EVERYTHING) //
         ), set);
@@ -1609,7 +1608,7 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         Instant end = Instant.now().plus(10, DAYS);
 
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user("leela").permission(READ).creator(TEST_ADMIN_USER).begin(begin).end(end).build());
+        acl.add(ACE.builder().user("leela").permission(READ).creator(ADMIN_USER).begin(begin).end(end).build());
 
         folder1.setACL(acl, true);
         session.save();
@@ -1871,7 +1870,7 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         /*
          * sysver_creator
          */
-        dml = session.query("SELECT * FROM SysContent WHERE sysver_creator = '" + TEST_ADMIN_USER + "'");
+        dml = session.query("SELECT * FROM SysContent WHERE sysver_creator = '" + ADMIN_USER + "'");
         assertIdSet(dml, version.getId(), noteVersionId, v1.toString(), v2.toString());
     }
 
@@ -3375,12 +3374,12 @@ public class TestSQLRepositoryQuery extends NativeRepositoryTest {
         createDocs();
         DocumentModel root = session.getRootDocument();
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user("bob").permission(READ).build());
         root.setACL(acl, true);
         DocumentModel folder1 = session.getDocument(new PathRef("/testfolder1"));
         acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.BLOCK);
         folder1.setACL(acl, true);
         session.save();
