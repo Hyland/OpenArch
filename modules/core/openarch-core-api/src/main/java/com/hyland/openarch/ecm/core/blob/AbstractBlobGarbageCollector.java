@@ -31,7 +31,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
@@ -466,7 +465,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      * Gets the key/value store holding the cluster-wide garbage collection locks and marks.
      */
     protected KeyValueStore getKVStore() {
-        KeyValueService service = Framework.getService(KeyValueService.class);
+        KeyValueService service = LegacyBlobRuntimeServices.keyValues();
         return service.getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId());
     }
 

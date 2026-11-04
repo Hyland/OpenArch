@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Interface for {@link Blob}s created and managed by the {@link BlobService}.
@@ -45,7 +44,7 @@ public interface ManagedBlob extends Blob {
 
     @Override
     default InputStream getStream() throws IOException {
-        BlobService blobService = Framework.getService(BlobService.class);
+        BlobService blobService = LegacyBlobRuntimeServices.blobs();
         BlobProvider blobProvider = blobService.getBlobProvider(this);
         if (blobProvider == null) {
             return null;
@@ -55,7 +54,7 @@ public interface ManagedBlob extends Blob {
 
     @Override
     default File getFile() {
-        BlobService blobService = Framework.getService(BlobService.class);
+        BlobService blobService = LegacyBlobRuntimeServices.blobs();
         BlobProvider blobProvider = blobService.getBlobProvider(this);
         if (blobProvider == null) {
             return null;

@@ -361,7 +361,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     }
 
     protected KeyValueStore getBlobKeyReplacementKeyValuestore() {
-        KeyValueService kvService = configurations == null ? Framework.getService(KeyValueService.class) : keyValueService;
+        KeyValueService kvService = configurations == null ? LegacyBlobRuntimeServices.keyValues() : keyValueService;
         return kvService == null ? null : kvService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV);
     }
 
@@ -385,7 +385,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     }
 
     protected KeyValueStore getBlobDeletionKeyValueStore() {
-        KeyValueService kvService = configurations == null ? Framework.getService(KeyValueService.class) : keyValueService;
+        KeyValueService kvService = configurations == null ? LegacyBlobRuntimeServices.keyValues() : keyValueService;
         return kvService == null ? null : kvService.getKeyValueStore(BLOB_DELETION_KV);
     }
 

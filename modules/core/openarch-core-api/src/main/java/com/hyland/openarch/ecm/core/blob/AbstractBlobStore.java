@@ -32,7 +32,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.KeyStrategy.WriteObserver;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
@@ -344,7 +343,7 @@ public abstract class AbstractBlobStore implements BlobStore {
         // due to dependency issues between openarch-core-api and openarch-core,
         // we have to use a "runtime" event instead of a core event for dependency inversion
         // to trigger code living in openarch-core (because it needs to access the repository)
-        EventService eventService = Framework.getService(EventService.class);
+        EventService eventService = LegacyBlobRuntimeServices.events();
         Map<String, String> data = new HashMap<>();
         data.put("blobProviderId", blobProviderId);
         data.put("key", key);
@@ -362,7 +361,7 @@ public abstract class AbstractBlobStore implements BlobStore {
     }
 
     private BlobService getBlobService() {
-        return services == null ? Framework.getService(BlobService.class) : services.blobs().get();
+        return services == null ? LegacyBlobRuntimeServices.blobs() : services.blobs().get();
     }
 
     /**
