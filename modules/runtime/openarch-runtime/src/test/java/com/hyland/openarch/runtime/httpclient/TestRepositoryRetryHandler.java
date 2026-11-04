@@ -27,8 +27,6 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.io.IOException;
@@ -44,6 +42,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CyclicBarrier;
+import java.util.function.Function;
 import java.util.function.IntPredicate;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -158,16 +157,15 @@ public class TestRepositoryRetryHandler {
             framework.when(Framework::isInitialized).thenReturn(true);
             framework.when(() -> Framework.getProperty(anyString()))
                     .thenAnswer(invocation -> properties.get(invocation.getArgument(0)));
-            framework.when(() -> Framework.getIntProperty(anyString(), anyInt()))
-                    .thenAnswer(invocation -> Integer.parseInt(properties.get(invocation.getArgument(0))));
-            framework.when(() -> Framework.getLongProperty(anyString(), anyLong()))
-                    .thenAnswer(invocation -> Long.parseLong(properties.get(invocation.getArgument(0))));
-            RepositoryRetryHandler configured = RepositoryRetryHandler.withDefaults();
-            assertEquals(7, configured.getRetryInterval(1));
-            assertFalse(configured.retryRequest(new ConnectException(), 2, contextFor("GET")));
-
             HttpClientBuilder builder = mock(HttpClientBuilder.class);
-            configured.configure(builder);
+            try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
+                clients.when(HttpClients::custom).thenReturn(builder);
+                HttpClientHelper.custom();
+            }
+            ArgumentCaptor<RepositoryRetryHandler> handler = ArgumentCaptor.forClass(RepositoryRetryHandler.class);
+            verify(builder).setRetryHandler(handler.capture());
+            assertEquals(7, handler.getValue().getRetryInterval(1));
+            assertFalse(handler.getValue().retryRequest(new ConnectException(), 2, contextFor("GET")));
             ArgumentCaptor<RequestConfig> config = ArgumentCaptor.forClass(RequestConfig.class);
             verify(builder).setDefaultRequestConfig(config.capture());
             assertEquals(1000, config.getValue().getConnectTimeout());
@@ -184,15 +182,53 @@ public class TestRepositoryRetryHandler {
             for (String value : new String[] { "0", "-1" }) {
                 try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
                     framework.when(Framework::isInitialized).thenReturn(true);
-                    framework.when(() -> Framework.getIntProperty(anyString(), anyInt()))
-                            .thenAnswer(invocation -> property.equals(invocation.getArgument(0))
-                                    ? Integer.parseInt(value) : invocation.getArgument(1));
-                    framework.when(() -> Framework.getLongProperty(anyString(), anyLong()))
-                            .thenAnswer(invocation -> invocation.getArgument(1));
-                    assertThrows(IllegalArgumentException.class,
-                            () -> RepositoryRetryHandler.withDefaults().configure(HttpClients.custom()));
+                    framework.when(() -> Framework.getProperty(anyString()))
+                            .thenAnswer(invocation -> property.equals(invocation.getArgument(0)) ? value : null);
+                    try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
+                        clients.when(HttpClients::custom).thenReturn(mock(HttpClientBuilder.class));
+                        assertThrows(IllegalArgumentException.class, HttpClientHelper::custom);
+                    }
                 }
             }
+        }
+    }
+
+    @Test
+    public void explicitFactoryReadsSettingsWithoutFramework() {
+        Map<String, String> properties = Map.of(
+                "hxpr.httpclient.timeout.connect", "1234",
+                "hxpr.httpclient.pool.max-total", "20",
+                "hxpr.httpclient.pool.max-per-route", "10");
+        HttpClientBuilder builder = mock(HttpClientBuilder.class);
+        try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class);
+                MockedStatic<Framework> framework = mockStatic(Framework.class)) {
+            clients.when(HttpClients::custom).thenReturn(builder);
+            HttpClientBuilderFactory.custom(properties::get);
+            ArgumentCaptor<RequestConfig> config = ArgumentCaptor.forClass(RequestConfig.class);
+            verify(builder).setDefaultRequestConfig(config.capture());
+            assertEquals(1234, config.getValue().getConnectTimeout());
+            verify(builder).setMaxConnTotal(20);
+            verify(builder).setMaxConnPerRoute(10);
+            framework.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    public void nullLegacyPropertyLookupUsesFrameworkSettings() {
+        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
+                MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
+            framework.when(Framework::isInitialized).thenReturn(true);
+            framework.when(() -> Framework.getProperty(anyString()))
+                    .thenAnswer(invocation -> "hxpr.httpclient.timeout.connect".equals(invocation.getArgument(0))
+                            ? "1234" : null);
+            HttpClientBuilder builder = mock(HttpClientBuilder.class);
+            clients.when(HttpClients::custom).thenReturn(builder);
+
+            HttpClientHelper.custom((Function<String, String>) null);
+
+            ArgumentCaptor<RequestConfig> config = ArgumentCaptor.forClass(RequestConfig.class);
+            verify(builder).setDefaultRequestConfig(config.capture());
+            assertEquals(1234, config.getValue().getConnectTimeout());
         }
     }
 

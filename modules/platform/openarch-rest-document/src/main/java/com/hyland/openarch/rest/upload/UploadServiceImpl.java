@@ -56,7 +56,7 @@ import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.httpclient.HttpClientHelper;
+import com.hyland.openarch.runtime.httpclient.HttpClientBuilderFactory;
 
 public class UploadServiceImpl implements UploadService {
 
@@ -92,7 +92,7 @@ public class UploadServiceImpl implements UploadService {
     }
 
     private static CloseableHttpClient createHttpClient(Environment environment) {
-        return HttpClientHelper.custom(environment::getProperty)
+        return HttpClientBuilderFactory.custom(environment::getProperty)
                 .disableRedirectHandling() // don't bypass URI allowedHostList or risk leaking credentials
                 .disableCookieManagement() // don't share cookie state between uploaders
                 .build();

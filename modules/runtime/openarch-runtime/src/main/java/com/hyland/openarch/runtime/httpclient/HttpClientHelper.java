@@ -42,7 +42,7 @@ public final class HttpClientHelper {
      * A {@code null} lookup uses Framework properties.
      */
     public static HttpClientBuilder custom(Function<String, String> properties) {
-        return new RepositoryRetryHandler(false, properties).configure(HttpClients.custom());
+        return new RepositoryRetryHandler(false, propertiesOrFramework(properties)).configure(HttpClients.custom());
     }
 
     /**
@@ -53,7 +53,8 @@ public final class HttpClientHelper {
     }
 
     private static HttpClientBuilder custom(boolean retryResponses) {
-        return RepositoryRetryHandler.withDefaults().configure(HttpClients.custom(), retryResponses);
+        return new RepositoryRetryHandler(false, HttpClientHelper::frameworkProperty)
+                .configure(HttpClients.custom(), retryResponses);
     }
 
     /**
@@ -61,13 +62,22 @@ public final class HttpClientHelper {
      * Use only when duplicate request effects are acceptable, such as issuing an additional IDP token.
      */
     public static HttpClientBuilder customWithNonIdempotentResponseRetries() {
-        return RepositoryRetryHandler.withRetryNonIdempotentResponses().configure(HttpClients.custom());
+        return new RepositoryRetryHandler(true, HttpClientHelper::frameworkProperty).configure(HttpClients.custom());
     }
 
     /**
      * Enables non-idempotent response retries using an explicit property lookup, or Framework if {@code null}.
      */
     public static HttpClientBuilder customWithNonIdempotentResponseRetries(Function<String, String> properties) {
-        return new RepositoryRetryHandler(true, properties).configure(HttpClients.custom());
+        return new RepositoryRetryHandler(true, propertiesOrFramework(properties)).configure(HttpClients.custom());
+    }
+
+    private static String frameworkProperty(String name) {
+        return com.hyland.openarch.runtime.api.Framework.isInitialized()
+                ? com.hyland.openarch.runtime.api.Framework.getProperty(name) : null;
+    }
+
+    private static Function<String, String> propertiesOrFramework(Function<String, String> properties) {
+        return properties == null ? HttpClientHelper::frameworkProperty : properties;
     }
 }

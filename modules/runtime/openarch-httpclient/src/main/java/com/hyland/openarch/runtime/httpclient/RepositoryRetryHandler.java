@@ -36,7 +36,6 @@ import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.protocol.HttpContext;
 
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Shared Apache HttpClient retry policy using exponential backoff with jitter for transient I/O failures and
@@ -57,10 +56,7 @@ import com.hyland.openarch.runtime.api.Framework;
  * for each retry, with a random adjustment of up to the configured jitter fraction. Instances may be shared
  * between concurrent requests.
  * <p>
- * The factory methods read {@code hxpr.httpclient.retry.*} from {@link Framework}. Configuration also
- * applies {@code hxpr.httpclient.timeout.*} (milliseconds, default 5000) and {@code hxpr.httpclient.pool.*}
- * (default 50 total and per route). Spring callers can supply their environment's property lookup through
- * {@link HttpClientHelper} before Framework starts. Otherwise built-in defaults are used before initialization.
+ * The factory methods accept an explicit property lookup for {@code hxpr.httpclient.*} configuration.
  * Client-specific timeout and pool settings may be applied to the builder after {@code configure}.
  */
 public class RepositoryRetryHandler implements HttpRequestRetryHandler {
@@ -113,11 +109,25 @@ public class RepositoryRetryHandler implements HttpRequestRetryHandler {
     }
 
     /**
-     * Reads the shared retry settings, applying the idempotent status policy to all methods.
+     * Reads shared retry settings from the supplied property source.
+     */
+    public static RepositoryRetryHandler withProperties(Function<String, String> properties) {
+        return new RepositoryRetryHandler(false, properties);
+    }
+
+    /**
+     * Creates a handler with built-in defaults and applies the idempotent status policy to all methods.
      * Enable only when duplicate effects of non-idempotent requests are acceptable, such as token issuance.
      */
     public static RepositoryRetryHandler withRetryNonIdempotentResponses() {
         return new RepositoryRetryHandler(true);
+    }
+
+    /**
+     * Reads shared retry settings from the supplied property source and retries responses for all methods.
+     */
+    public static RepositoryRetryHandler withRetryNonIdempotentResponses(Function<String, String> properties) {
+        return new RepositoryRetryHandler(true, properties);
     }
 
     protected RepositoryRetryHandler(boolean retryNonIdempotentResponses) {
@@ -223,34 +233,28 @@ public class RepositoryRetryHandler implements HttpRequestRetryHandler {
     }
 
     private static int intProperty(String name, int defaultValue, Function<String, String> properties) {
-        if (properties == null) {
-            return Framework.isInitialized() ? Framework.getIntProperty(name, defaultValue) : defaultValue;
-        }
         try {
-            return Integer.parseInt(properties.apply(name));
+            String value = properties == null ? null : properties.apply(name);
+            return value == null ? defaultValue : Integer.parseInt(value);
         } catch (NumberFormatException e) {
             return defaultValue;
         }
     }
 
     private static long longProperty(String name, long defaultValue, Function<String, String> properties) {
-        if (properties == null) {
-            return Framework.isInitialized() ? Framework.getLongProperty(name, defaultValue) : defaultValue;
-        }
         try {
-            return Long.parseLong(properties.apply(name));
+            String value = properties == null ? null : properties.apply(name);
+            return value == null ? defaultValue : Long.parseLong(value);
         } catch (NumberFormatException e) {
             return defaultValue;
         }
     }
 
     private static double doubleProperty(String name, double defaultValue, Function<String, String> properties) {
-        if (properties == null && !Framework.isInitialized()) {
-            return defaultValue;
-        }
         try {
-            return Double.parseDouble(properties == null ? Framework.getProperty(name) : properties.apply(name));
-        } catch (NullPointerException | NumberFormatException e) {
+            String value = properties == null ? null : properties.apply(name);
+            return value == null ? defaultValue : Double.parseDouble(value);
+        } catch (NumberFormatException e) {
             return defaultValue;
         }
     }
