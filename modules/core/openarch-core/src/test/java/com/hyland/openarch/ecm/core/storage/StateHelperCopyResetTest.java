@@ -30,14 +30,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.model.DeltaLong;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Direct tests for the thread-safe {@link StateHelper#deepCopy} variants and {@link StateHelper#resetDeltas}.
  */
 class StateHelperCopyResetTest {
-
-    private static final String DISABLED_DELTA_PROP = "com.hyland.openarch.core.delta.disabled";
 
     @Test
     void deepCopyReturnsScalarsAndNullUnchanged() {
@@ -88,8 +85,8 @@ class StateHelperCopyResetTest {
         child.put("nested", DeltaLong.valueOf(1L, 2));
         state.put("child", child);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getProperty(DISABLED_DELTA_PROP, "false")).thenReturn("false");
+        try (MockedStatic<LegacyDeltaConfiguration> config = mockStatic(LegacyDeltaConfiguration.class)) {
+            config.when(LegacyDeltaConfiguration::isDisabled).thenReturn(false);
 
             StateHelper.resetDeltas(state);
         }
@@ -105,8 +102,8 @@ class StateHelperCopyResetTest {
         DeltaLong delta = DeltaLong.valueOf(10L, 5);
         state.put("counter", delta);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getProperty(DISABLED_DELTA_PROP, "false")).thenReturn("true");
+        try (MockedStatic<LegacyDeltaConfiguration> config = mockStatic(LegacyDeltaConfiguration.class)) {
+            config.when(LegacyDeltaConfiguration::isDisabled).thenReturn(true);
 
             StateHelper.resetDeltas(state);
         }

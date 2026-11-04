@@ -36,14 +36,11 @@ import com.hyland.openarch.ecm.core.api.PropertyException;
 import com.hyland.openarch.ecm.core.api.model.Delta;
 import com.hyland.openarch.ecm.core.storage.State.ListDiff;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Helpers for deep copy and deep diff of {@link State} objects.
  */
 public class StateHelper {
-
-    private static final String DISABLED_DELTA_PROP = "com.hyland.openarch.core.delta.disabled";
 
     /** Utility class. */
     private StateHelper() {
@@ -571,7 +568,7 @@ public class StateHelper {
     }
 
     public static boolean isDeltaDisabled() {
-        return Boolean.parseBoolean(Framework.getProperty(DISABLED_DELTA_PROP, "false"));
+        return LegacyDeltaConfiguration.isDisabled();
     }
 
     public static void resetDeltas(State state, boolean disabled) {
