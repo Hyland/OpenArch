@@ -185,10 +185,21 @@ public abstract class NativeAPITest extends NativeRepositoryTest {
     protected ResultActions checkResponseWithPayloadWithContentTypeMultipartFormData(StatusType expected,
             HttpMethod method, String repository, String payload, String path, MockMultipartFile[] files)
             throws Exception {
+        return checkMultipart(expected, method, repository, payload, path, files, MediaType.MULTIPART_FORM_DATA_VALUE);
+    }
+
+    protected ResultActions checkResponseWithPayloadForMultipartFormData(StatusType expected, HttpMethod method,
+            String repository, String payload, String path, MockMultipartFile[] files) throws Exception {
+        return checkMultipart(expected, method, repository, payload, path, files, MediaType.APPLICATION_JSON_VALUE);
+    }
+
+    private ResultActions checkMultipart(StatusType expected, HttpMethod method, String repository, String payload,
+            String path, MockMultipartFile[] files, String mainContentType) throws Exception {
         var builder = multipart(method, path);
         if (payload != null) {
             builder.part(new MockMultiPartFilePart(
-                    new MockMultipartFile("main", "main", MediaType.MULTIPART_FORM_DATA_VALUE, payload.getBytes())));
+                    new MockMultipartFile("main", "main", mainContentType,
+                            payload.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         }
         for (var file : files) {
             builder.part(new MockMultiPartFilePart(file));
