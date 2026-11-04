@@ -38,7 +38,6 @@ import org.apache.geronimo.transaction.manager.TransactionManagerImpl;
 import org.apache.geronimo.transaction.manager.XidImpl;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -168,7 +167,7 @@ public class RepositoryContainer {
     }
 
     protected static TransactionManagerImpl createTransactionManager() {
-        String prop = Framework.getProperty(TX_TIMEOUT_PROPERTY, TX_TIMEOUT_PROPERTY_DEFAULT);
+        String prop = LegacyTransactionRuntimeServices.getProperty(TX_TIMEOUT_PROPERTY, TX_TIMEOUT_PROPERTY_DEFAULT);
         try {
             return createTransactionManager(Integer.parseInt(prop));
         } catch (NumberFormatException e) {
