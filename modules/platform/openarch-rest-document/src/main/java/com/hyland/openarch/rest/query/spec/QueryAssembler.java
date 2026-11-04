@@ -23,7 +23,6 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
 import com.hyland.openarch.ecm.core.query.QuerySyntax;
 import com.hyland.openarch.ecm.core.query.nxql.SortInfo;
@@ -42,13 +41,8 @@ import com.hyland.openarch.ecm.core.query.sql.model.Reference;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
-import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.WhereClauseDTO;
-import com.hyland.openarch.runtime.api.Framework;
-
-import com.hyland.openarch.expr.ExprPredicates;
 
 /**
  * Builds the NXQL a query request asks for.
@@ -88,17 +82,6 @@ public class QueryAssembler {
         public String boundQuery() {
             return statement.toString();
         }
-    }
-
-    /**
-     * Builds the query text for a request.
-     *
-     * @param query the request
-     * @param sortInfos the sorts to apply, which replace any {@code ORDER BY} the query text already has
-     * @return the HXQL to execute and the same query with its parameters bound
-     */
-    public static AssembledQuery assemble(DocumentAdvancedQueryDTO query, List<SortInfo> sortInfos) {
-        return assemble(query, sortInfos, expr -> exprPredicate(expr, query.repositoryId()));
     }
 
     /**
@@ -167,13 +150,6 @@ public class QueryAssembler {
             return query.query();
         }
         return DEFAULT_SELECT_STATEMENT;
-    }
-
-    /** The predicate an expression means for the current user, or {@code null} if it filters nothing out. */
-    protected static Predicate exprPredicate(String expr, String repositoryId) {
-        // the content model is per repository, and is not cached as it may change
-        SchemaManager schemaManager = Framework.getService(TypeService.class).getSchemaManager(repositoryId);
-        return ExprPredicates.toPredicate(expr, RepositoryPrincipal.getCurrent(), schemaManager);
     }
 
     protected static Predicate conjunction(List<Predicate> conjuncts) {
