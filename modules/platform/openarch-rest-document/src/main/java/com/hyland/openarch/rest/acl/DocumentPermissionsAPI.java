@@ -36,7 +36,6 @@ import java.util.function.Supplier;
 import java.util.function.Function;
 
 import org.apache.commons.lang3.StringUtils;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
@@ -55,7 +54,7 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404DocumentNotFound;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -101,11 +100,11 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        security = () -> Framework.getService(SecurityService.class);
-        repositoryServices = () -> Framework.getService(RepositoryService.class);
-        users = () -> Framework.getService(UserManager.class);
-        repositories = () -> Framework.getService(RepositoryManager.class);
-        sessions = CoreInstance::getCoreSession;
+        security = () -> LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
+        repositoryServices = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryService.class);
+        users = () -> LegacyRestDocumentRuntimeServices.getService(UserManager.class);
+        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
+        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
     }
 
     @Autowired
@@ -129,7 +128,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
                 return access.getSession(repository);
             }
             if (legacyMode) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };
@@ -138,7 +137,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
     private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, boolean legacyMode) {
         return services.getIfAvailable(() -> {
             if (legacyMode) {
-                return Framework.getService(serviceType);
+                return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
         });

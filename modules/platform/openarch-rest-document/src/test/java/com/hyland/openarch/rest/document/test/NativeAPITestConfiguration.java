@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest.document.test;
 
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -30,10 +31,12 @@ import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
+import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 
 @TestConfiguration(proxyBeanMethods = false)
 @EnableAspectJAutoProxy(proxyTargetClass = true)
+@EnableConfigurationProperties(RuntimeModeProperties.class)
 @Import({ UserManagerMockTestConfiguration.class, ObjectMapperConfiguration.class,
         RepositoryExceptionController.class, RolesAllowedInterceptor.class,
         RepositoryLoginFilter.class, TransactionFilter.class })

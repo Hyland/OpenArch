@@ -49,7 +49,6 @@ import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.utils.RFC2231;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -76,7 +75,7 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.utils.Headers;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -131,8 +130,10 @@ public class DownloadManager {
     private final Set<Path> ownedTemporaryDownloads = ConcurrentHashMap.newKeySet();
 
     public DownloadManager(HttpServletRequest request) {
-        this(request, CoreInstance::getCoreSession, () -> Framework.getService(BlobService.class),
-                () -> Framework.getService(EventService.class), () -> Framework.getService(TypeService.class), null);
+        this(request, LegacyRestDocumentRuntimeServices::getCoreSession,
+                () -> LegacyRestDocumentRuntimeServices.getService(BlobService.class),
+                () -> LegacyRestDocumentRuntimeServices.getService(EventService.class),
+                () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class), null);
     }
 
     @Autowired
@@ -145,7 +146,7 @@ public class DownloadManager {
                 return access.getSession(repository);
             }
             if (isLegacyMode(environment)) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         }, () -> getService(blobs, BlobService.class, environment),
@@ -156,7 +157,7 @@ public class DownloadManager {
     private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
         return services.getIfAvailable(() -> {
             if (isLegacyMode(environment)) {
-                return Framework.getService(serviceType);
+                return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
         });
@@ -640,7 +641,7 @@ public class DownloadManager {
 
     public static Result getXPathAndFilename(String propertyXPathAndFilename, String repoId) {
         return getXPathAndFilenameForSchema(propertyXPathAndFilename,
-                Framework.getService(TypeService.class).getSchemaManager(repoId));
+                LegacyRestDocumentRuntimeServices.getService(TypeService.class).getSchemaManager(repoId));
     }
 
     public Result resolveXPathAndFilename(String propertyXPathAndFilename, String repoId) {
