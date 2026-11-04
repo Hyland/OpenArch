@@ -108,7 +108,7 @@ public abstract class UnrestrictedSessionRunner {
 
             CoreSession baseSession = session;
             try (var __ = LegacyCoreApiRuntimeServices.loginSystem(originatingUserId)) {
-                session = CoreInstance.getCoreSession(repositoryName);
+                session = LegacyCoreApiRuntimeServices.coreSession(repositoryName);
                 run();
             } finally {
                 session = baseSession;

@@ -25,16 +25,18 @@ import org.junit.jupiter.api.Test;
 
 class LegacyCoreApiRuntimeArchitectureTest {
 
-    private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
+    private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
+                    + "import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.ecm\\.core\\.api\\.CoreInstance;|"
+                    + "Framework\\.|CoreInstance\\.)");
 
     @Test
     void frameworkAccessIsConfinedToTheLegacyRuntimeAdapter() throws Exception {
         var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core");
         try (var files = Files.walk(sourceRoot)) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Framework access in %s", file)
+                if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    assertThat(file.getFileName().toString()).as("Legacy runtime access in %s", file)
                             .startsWith("Legacy");
                 }
             }

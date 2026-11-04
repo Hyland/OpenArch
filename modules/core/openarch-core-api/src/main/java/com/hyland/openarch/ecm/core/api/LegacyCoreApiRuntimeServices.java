@@ -46,6 +46,10 @@ public final class LegacyCoreApiRuntimeServices {
         return Framework.getService(CoreSessionService.class);
     }
 
+    public static CoreSession coreSession(String repositoryName) {
+        return CoreInstance.getCoreSession(repositoryName);
+    }
+
     public static String defaultRepositoryName() {
         return Framework.getService(RepositoryManager.class).getDefaultRepositoryName();
     }
