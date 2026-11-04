@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="openarch-platform-test.local-resources-test">
-
-  <extension target="com.hyland.openarch.ecm.core.schema.TypeService" point="model">
-    <documentation>The core document types</documentation>
-    <model src="model/local-resource-test-types.json" />
-  </extension>
-
-</component>

@@ -15,12 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.test;
 
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
+import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -58,7 +58,7 @@ public class DocumentSetRepositoryInit extends DefaultRepositoryInit {
         super.populate(session);
         DocumentModel test = session.getDocument(new PathRef(ROOT));
         ACL acl = new ACLImpl();
-        acl.add(ACE.builder().user(TEST_ADMIN_USER).permission(EVERYTHING).build());
+        acl.add(ACE.builder().user(ADMIN_USER).permission(EVERYTHING).build());
         acl.add(ACE.builder().user(USERNAME).permission(WRITE).build());
         acl.add(ACE.builder().user(USERNAME).permission(READ).build());
         test.setACL(acl, false);

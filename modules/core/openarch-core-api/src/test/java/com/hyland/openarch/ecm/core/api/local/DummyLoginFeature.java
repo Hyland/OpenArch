@@ -43,7 +43,7 @@ import com.google.inject.Binder;
  * <p>
  * You can then get the logged in principal with help of {@link #getPrincipal()} or by using injection.
  * <p>
- * By default the feature will log in as Administrator, like the {@code com.hyland.openarch.ecm.core.test.CoreFeature} does.
+ * By default the feature will log in as Administrator for compatibility with the legacy core test fixtures.
  *
  * @since 11.1
  */

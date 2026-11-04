@@ -15,6 +15,5 @@ Import-Package: com.google.inject,
  com.hyland.openarch.ecm.core.api;api=split,
  com.hyland.openarch.ecm.core.schema,
  com.hyland.openarch.ecm.core.schema.types,
- com.hyland.openarch.ecm.core.test,
  com.hyland.openarch.ecm.platform.usermanager
 Bundle-SymbolicName: com.hyland.openarch.ecm.platform.test;singleton:=true

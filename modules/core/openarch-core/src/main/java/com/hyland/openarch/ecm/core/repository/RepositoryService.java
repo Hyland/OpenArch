@@ -224,8 +224,8 @@ public class RepositoryService implements AutoCloseable {
     }
 
     /**
-     * Start a tx and initialize repositories content. This method is publicly exposed since it is needed by tests to
-     * initialize repositories after cleanups (see CoreFeature).
+     * Start a transaction and initialize repository content. Native repository fixtures call this after setup or
+     * cleanup.
      *
      * @since 8.4
      */

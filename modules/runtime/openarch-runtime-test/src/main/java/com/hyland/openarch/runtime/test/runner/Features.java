@@ -29,7 +29,7 @@ import java.lang.annotation.Target;
  *
  * <pre>
  * &#064;ExtendWith(FeaturesExtension.class)
- * &#064;Features({ CoreFeature.class, WebDriverFeature.class, WebEngineFeature.class })
+ * &#064;Features({ MyCoreFeature.class, WebDriverFeature.class, WebEngineFeature.class })
  * public class MyTest {
  *
  * }

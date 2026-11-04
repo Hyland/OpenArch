@@ -55,13 +55,7 @@
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-test</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-cluster-api</artifactId>
-      <type>test-jar</type>
-      <scope>compile</scope>
+      <scope>test</scope>
     </dependency>
 
     <dependency>

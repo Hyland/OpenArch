@@ -22,7 +22,6 @@ Import-Package: com.google.inject,
  com.hyland.openarch.ecm.core.test,
  com.hyland.openarch.ecm.core.test.annotations,
  com.hyland.openarch.runtime.api,
- com.hyland.openarch.runtime.test.runner,
  org.osgi.framework,
  com.hyland.openarch.ecm.core.work,
  com.hyland.openarch.runtime
