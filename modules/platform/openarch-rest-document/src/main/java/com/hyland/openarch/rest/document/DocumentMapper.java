@@ -104,9 +104,12 @@ import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
 import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
@@ -114,7 +117,7 @@ import org.springframework.stereotype.Component;
  * Helper methods to translate {@link DocumentModel} from/to {@link DocumentDTO}.
  */
 @Component
-public class DocumentMapper {
+public class DocumentMapper implements ApplicationContextAware {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentMapper.class);
 
@@ -138,6 +141,8 @@ public class DocumentMapper {
 
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
+
+    private ApplicationContext applicationContext;
 
     // only used for testing
     public static volatile CyclicBarrier _testAttachStatusBarrier;
@@ -172,10 +177,13 @@ public class DocumentMapper {
     }
 
     UploadHandlerCleaner getCleaner() {
-        if (cleaners == null) {
-            throw new IllegalStateException("UploadHandlerCleaner bean provider is required to attach an upload");
+        if (cleaners != null) {
+            return cleaners.getObject();
         }
-        return cleaners.getObject();
+        if (applicationContext == null) {
+            throw new IllegalStateException("UploadHandlerCleaner bean is required to attach an upload");
+        }
+        return applicationContext.getBean(UploadHandlerCleaner.class);
     }
 
     public DocumentDTO documentModelToDocumentDTO(DocumentModel doc) {
@@ -442,6 +450,11 @@ public class DocumentMapper {
             updateBlobFileName(blob, value);
         }
         return blob;
+    }
+
+    @Override
+    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        this.applicationContext = applicationContext;
     }
 
     /**
