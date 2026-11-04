@@ -142,7 +142,7 @@ class RepositoryExceptionControllerTest extends NativeIdentityAPITest {
 
         protected ConstraintViolation getResolverConstraintViolation(String name, String value) {
             Field field = new FieldImpl(name, null, null, null, null);
-            ObjectResolver resolver = new DocumentModelResolver();
+            ObjectResolver resolver = new DocumentModelResolver(() -> null);
             resolver.configure(Map.of(NAME_KEY, "documentResolver"));
             Constraint constraint = new ObjectResolverConstraint(resolver);
             return new ConstraintViolation(List.of(new PathNode(field, 0)), constraint, value);
