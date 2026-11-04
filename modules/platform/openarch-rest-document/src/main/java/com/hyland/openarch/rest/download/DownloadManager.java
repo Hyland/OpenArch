@@ -88,6 +88,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import jakarta.annotation.PreDestroy;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -137,13 +138,32 @@ public class DownloadManager {
     @Autowired
     public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory, Environment environment) {
         this(request, repository -> {
             var access = sessions.getIfAvailable();
-            return access == null ? CoreInstance.getCoreSession(repository) : access.getSession(repository);
-        }, () -> blobs.getIfAvailable(() -> Framework.getService(BlobService.class)),
-                () -> events.getIfAvailable(() -> Framework.getService(EventService.class)),
-                () -> types.getIfAvailable(() -> Framework.getService(TypeService.class)), temporaryDirectory);
+            if (access != null) {
+                return access.getSession(repository);
+            }
+            if (isLegacyMode(environment)) {
+                return CoreInstance.getCoreSession(repository);
+            }
+            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
+        }, () -> getService(blobs, BlobService.class, environment),
+                () -> getService(events, EventService.class, environment),
+                () -> getService(types, TypeService.class, environment), temporaryDirectory);
+    }
+
+    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
+        return services.getIfAvailable(() -> {
+            if (isLegacyMode(environment)) {
+                return Framework.getService(serviceType);
+            }
+            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
+        });
+    }
+
+    private static boolean isLegacyMode(Environment environment) {
+        return !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
     }
 
     private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,

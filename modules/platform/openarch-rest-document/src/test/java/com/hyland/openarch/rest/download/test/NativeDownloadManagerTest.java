@@ -29,6 +29,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -81,7 +82,8 @@ public abstract class NativeDownloadManagerTest extends NativeRepositoryTest {
     }
 
     protected DownloadManager newDownloadManager() {
-        var manager = new DownloadManager(request, sessionAccess, blobs, events, types, temporaryDirectory);
+        var manager = new DownloadManager(request, sessionAccess, blobs, events, types, temporaryDirectory,
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
         managers.add(manager);
         return manager;
     }
