@@ -28,16 +28,11 @@ import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
 import com.hyland.openarch.rest.vocabulary.io.VocabularyDTO;
 import com.hyland.openarch.rest.vocabulary.io.VocabularyEntryRequestDTO;
 import com.hyland.openarch.rest.vocabulary.io.VocabularyEntryResponseDTO;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@Import({ VocabularyAPITestConfiguration.class })
-@SpringBootTest(classes = { VocabularyAPI.class })
-public class InternalVocabularyMapperTest extends AbstractAPITest {
+public class InternalVocabularyMapperTest {
 
     private final String MY_VOCABULARY_ID = "MyVocabulary";
 

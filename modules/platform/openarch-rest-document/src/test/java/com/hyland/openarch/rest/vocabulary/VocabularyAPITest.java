@@ -27,7 +27,6 @@ import static com.hyland.openarch.ecm.core.api.VocabularyConstants.VOCABULARY_KE
 import static com.hyland.openarch.ecm.core.api.VocabularyConstants.VOCABULARY_LABEL;
 import static com.hyland.openarch.ecm.core.api.VocabularyConstants.VOCABULARY_PATH;
 import static com.hyland.openarch.ecm.core.api.VocabularyConstants.VOCABULARY_REPOSITORY_SUFFIX;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ANONYMOUS_USER;
 import static com.hyland.openarch.rest.document.test.ContentTestHelper.getJsonPath;
 import static com.hyland.openarch.rest.utils.Headers.HXCS_REPOSITORY;
 import static com.hyland.openarch.rest.vocabulary.exception.VocabularyValidationException.VOCABULARY_ID_BLANK_OR_NULL_MESSAGE;
@@ -48,20 +47,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
-import com.hyland.openarch.ecm.core.api.local.WithUser;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 
-@Import({ VocabularyAPITestConfiguration.class })
-@SpringBootTest(classes = { VocabularyAPI.class })
-public class VocabularyAPITest extends AbstractAPITest {
+@Import({ VocabularyAPITestConfiguration.class, VocabularyAPI.class,
+        NativeVocabularyRepositoryTestConfiguration.class })
+public class VocabularyAPITest extends NativeAPITest {
 
     private static final String FIRST_ENTRY_PAYLOAD = """
             {
@@ -98,11 +95,8 @@ public class VocabularyAPITest extends AbstractAPITest {
 
     private static final String MESSAGE = "message";
 
-    @RuntimeInject
-    protected CoreSession coreSession;
-
     @Test
-    @WithUser(TEST_ANONYMOUS_USER)
+    @WithAnonymousUser
     void shouldRejectUnauthorizedPost() throws Exception {
         mvc.perform(post(VOCABULARY_PATH).header(HXCS_REPOSITORY, REPO_ID).content("{}").with(csrf()))
                 .andExpect(status().isUnauthorized());
@@ -483,8 +477,8 @@ public class VocabularyAPITest extends AbstractAPITest {
     }
 
     private CoreSession getVocabulariesSession() {
-        return CoreInstance.getCoreSession(coreSession.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
-                coreSession.getPrincipal());
+        return sessionService.createCoreSession(session.getRepositoryName() + VOCABULARY_REPOSITORY_SUFFIX,
+                session.getPrincipal());
     }
 
     private ResultActions createVocabulary() throws Exception {
