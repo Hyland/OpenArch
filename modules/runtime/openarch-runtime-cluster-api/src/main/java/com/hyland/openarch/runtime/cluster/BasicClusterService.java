@@ -22,7 +22,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.xmap.registry.SingleRegistry;
-import com.hyland.openarch.runtime.api.Framework;
 
 import java.time.Duration;
 import java.util.Map;
@@ -65,10 +64,7 @@ public class BasicClusterService implements ClusterService {
     }
 
     private SingleRegistry getClusterNodeRegistry() {
-        return Framework.getRuntime()
-                .getComponentManager()
-                .<SingleRegistry> getExtensionPointRegistry(COMPONENT_NAME, XP_CONFIG)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'".formatted(COMPONENT_NAME, XP_CONFIG)));
+        return LegacyClusterApiRuntimeServices.clusterNodeRegistry();
     }
 
     protected ClusterNodeDescriptor getClusterNodeContribution() {
@@ -79,8 +75,10 @@ public class BasicClusterService implements ClusterService {
     protected void setupFromContribution(ClusterNodeDescriptor descr) {
         Boolean enabledProp = descr == null ? null : descr.getEnabled();
         String id = descr == null ? null : defaultIfBlank(descr.getName(), null);
-        setupNode(enabledProp == null ? Framework.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP) : enabledProp,
-                id == null ? Framework.getProperty(NODE_ID_OLD_PROP) : id);
+        setupNode(enabledProp == null
+                ? LegacyClusterApiRuntimeServices.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP)
+                : enabledProp,
+                id == null ? LegacyClusterApiRuntimeServices.getProperty(NODE_ID_OLD_PROP) : id);
     }
 
     private void setupNode(boolean enabled, String id) {

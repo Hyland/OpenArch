@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.cluster.LegacyClusterApiRuntimeServices;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /**
@@ -66,7 +66,7 @@ public interface IdempotencyHandler {
      */
     static IdempotencyHandler instance() {
         return INSTANCE_REF.updateAndGet(current -> current != null ? current
-                : new KeyValueStoreIdempotencyHandler(Framework.getService(KeyValueService.class), DEFAULT_STORE_NAME,
+                : new KeyValueStoreIdempotencyHandler(LegacyClusterApiRuntimeServices.keyValueService(), DEFAULT_STORE_NAME,
                         DEFAULT_IDEMPOTENCY_NAMESPACE, DEFAULT_TTL));
     }
 
