@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle and store-registry adapter. */
 public class TransientStoreServiceComponent extends DefaultComponent {
 
-    private final TransientStorageComponent service = new TransientStorageComponent();
+    private final TransientStorageComponent service = new LegacyTransientStorageComponent();
 
     @Override
     public void start() {

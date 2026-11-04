@@ -23,7 +23,6 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Simple Listener used to GC Work for {@link TransientStore}s
@@ -35,18 +34,13 @@ public class TransientStorageGCScheduledJob implements ScheduledJob {
 
     private final TaskService tasks;
 
-    public TransientStorageGCScheduledJob() {
-        tasks = null;
-    }
-
     public TransientStorageGCScheduledJob(TaskService tasks) {
         this.tasks = Objects.requireNonNull(tasks);
     }
 
     @Override
     public void run() {
-        TaskService taskService = tasks == null ? Framework.getService(TaskService.class) : tasks;
         // Force the timestamp to be null as it is not related to a cache invalidation
-        taskService.submitTask(new RepositoryTask(TRANSIENT_STORAGE_GC_TASK_NAME, null, null));
+        tasks.submitTask(new RepositoryTask(TRANSIENT_STORAGE_GC_TASK_NAME, null, null));
     }
 }

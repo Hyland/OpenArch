@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
@@ -46,7 +47,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExce
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
@@ -168,18 +168,18 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
 
     protected ObjectMapper mapper;
 
-    private final KeyValueService keyValueService;
+    private final Supplier<KeyValueService> keyValueService;
 
-    private final BlobService blobService;
+    private final Supplier<BlobService> blobService;
 
-    public KeyValueBlobTransientStore() {
-        keyValueService = null;
-        blobService = null;
+    protected KeyValueBlobTransientStore(Supplier<KeyValueService> keyValueService,
+            Supplier<BlobService> blobService) {
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.blobService = Objects.requireNonNull(blobService);
     }
 
     public KeyValueBlobTransientStore(KeyValueService keyValueService, BlobService blobService) {
-        this.keyValueService = Objects.requireNonNull(keyValueService);
-        this.blobService = Objects.requireNonNull(blobService);
+        this(() -> Objects.requireNonNull(keyValueService), () -> Objects.requireNonNull(blobService));
     }
 
     // ---------- TransientStoreProvider ----------
@@ -206,13 +206,11 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
     }
 
     protected KeyValueStore getKeyValueStore() {
-        KeyValueService service = keyValueService == null ? Framework.getService(KeyValueService.class) : keyValueService;
-        return service.getKeyValueStore(keyValueStoreName);
+        return keyValueService.get().getKeyValueStore(keyValueStoreName);
     }
 
     public BlobProvider getBlobProvider() {
-        BlobService service = blobService == null ? Framework.getService(BlobService.class) : blobService;
-        BlobProvider blobProvider = service.getBlobProviderWithNamespace(blobProviderId, defaultBlobProviderId);
+        BlobProvider blobProvider = blobService.get().getBlobProviderWithNamespace(blobProviderId, defaultBlobProviderId);
         if (blobProvider == null) {
             throw new RepositoryException("No blob provider with id '%s'".formatted(blobProviderId));
         }

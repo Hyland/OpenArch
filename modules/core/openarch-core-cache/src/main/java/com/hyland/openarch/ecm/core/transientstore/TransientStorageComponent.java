@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
@@ -32,11 +34,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
-import com.hyland.openarch.runtime.RuntimeMessage.Level;
-import com.hyland.openarch.runtime.RuntimeMessage;
-import com.hyland.openarch.runtime.RuntimeMessage.Source;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 
 /**
@@ -54,15 +51,22 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
 
     public static final String DEFAULT_STORE_NAME = "default";
 
-    private static final String COMPONENT_NAME = "com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent";
-
     private final Map<String, TransientStoreConfiguration> configurations;
+
+    private final Function<String, Optional<TransientStoreConfig>> legacyDescriptor;
+
+    private final Supplier<Collection<TransientStoreConfig>> legacyDescriptors;
+
+    private final Consumer<String> legacyWarning;
 
     private boolean closed;
 
-    /** Legacy construction path. Native contexts provide immutable definition snapshots and provider factories. */
-    public TransientStorageComponent() {
+    protected TransientStorageComponent(Function<String, Optional<TransientStoreConfig>> legacyDescriptor,
+            Supplier<Collection<TransientStoreConfig>> legacyDescriptors, Consumer<String> legacyWarning) {
         configurations = null;
+        this.legacyDescriptor = Objects.requireNonNull(legacyDescriptor);
+        this.legacyDescriptors = Objects.requireNonNull(legacyDescriptors);
+        this.legacyWarning = Objects.requireNonNull(legacyWarning);
     }
 
     public TransientStorageComponent(Collection<TransientStoreConfiguration> configurations) {
@@ -73,24 +77,21 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
             }
         }
         this.configurations = Map.copyOf(byName);
-    }
-
-    private MapRegistry legacyRegistry() {
-        return Framework.getRuntime().getComponentManager()
-                        .<MapRegistry> getExtensionPointRegistry(COMPONENT_NAME, EP_STORE)
-                        .orElseThrow(() -> new IllegalStateException("No transient store registry"));
+        legacyDescriptor = null;
+        legacyDescriptors = null;
+        legacyWarning = null;
     }
 
     private Optional<TransientStoreConfig> descriptor(String name) {
         if (configurations == null) {
-            return legacyRegistry().getContribution(name);
+            return legacyDescriptor.apply(name);
         }
         var configuration = configurations.get(name);
         return configuration == null ? Optional.empty() : Optional.of(configuration.descriptor());
     }
 
     private Collection<TransientStoreConfig> descriptors() {
-        return configurations == null ? legacyRegistry().getContributionValues()
+        return configurations == null ? legacyDescriptors.get()
                 : configurations.values().stream().map(TransientStoreConfiguration::descriptor).toList();
     }
 
@@ -178,8 +179,7 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
             // TODO make this a hard error
             String message = "Missing configuration for default transient store, using in-memory";
             log.warn(message);
-            Framework.getRuntime().getMessageHandler()
-                     .addMessage(new RuntimeMessage(Level.WARNING, message, Source.COMPONENT, COMPONENT_NAME));
+            legacyWarning.accept(message);
             // use in-memory store
             return new TransientStoreConfig(DEFAULT_STORE_NAME);
         }

@@ -22,7 +22,6 @@ import java.util.function.Supplier;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,14 +36,14 @@ public class TransientStorageGCTaskProcessor implements TaskProcessor<Repository
 
     private final Supplier<TaskService> tasks;
 
-    private final TransientStoreService stores;
-
-    public TransientStorageGCTaskProcessor() {
-        tasks = null;
-        stores = null;
-    }
+    private final Supplier<TransientStoreService> stores;
 
     public TransientStorageGCTaskProcessor(Supplier<TaskService> tasks, TransientStoreService stores) {
+        this(tasks, () -> Objects.requireNonNull(stores));
+    }
+
+    protected TransientStorageGCTaskProcessor(Supplier<TaskService> tasks,
+            Supplier<TransientStoreService> stores) {
         this.tasks = Objects.requireNonNull(tasks);
         this.stores = Objects.requireNonNull(stores);
     }
@@ -64,10 +63,9 @@ public class TransientStorageGCTaskProcessor implements TaskProcessor<Repository
         long startTime = System.currentTimeMillis();
         log.debug("Starting transient storage garbage collection task: {}", task.getTaskId());
 
-        TransientStoreService tss = stores == null ? Framework.getService(TransientStoreService.class) : stores;
         String errorMessage = null;
         try {
-            tss.doGC();
+            stores.get().doGC();
             long duration = System.currentTimeMillis() - startTime;
             log.info("Transient storage garbage collection completed in {} ms", duration);
         } catch (Exception e) {
@@ -77,7 +75,7 @@ public class TransientStorageGCTaskProcessor implements TaskProcessor<Repository
             throw e;
         } finally {
             // Update the status of the GC task
-            var asyncTasksService = tasks == null ? Framework.getService(TaskService.class) : tasks.get();
+            var asyncTasksService = tasks.get();
             var status = asyncTasksService.getStatus(task.getTaskId());
             status.setState(COMPLETED);
             if (errorMessage != null) {

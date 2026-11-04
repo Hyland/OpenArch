@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import java.util.List;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
+import com.hyland.openarch.async.tasks.TaskService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,7 +118,8 @@ public class TestTransientStorageGCTaskProcessor {
     @Test
     void testTaskProcessorBasicFunctionality() {
         // Test the task processor methods
-        TransientStorageGCTaskProcessor processor = new TransientStorageGCTaskProcessor();
+        TransientStorageGCTaskProcessor processor = new TransientStorageGCTaskProcessor(
+                () -> mock(TaskService.class), component);
 
         assertEquals("transientStorageGC", processor.getName());
         assertEquals(RepositoryTask.class, processor.getTaskClass());
