@@ -471,13 +471,6 @@
       </dependency>
       <dependency>
         <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-login</artifactId>
-        <version>${project.version}</version>
-        <type>test-jar</type>
-        <scope>test</scope>
-      </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
         <artifactId>openarch-opensearch</artifactId>
         <version>${project.version}</version>
       </dependency>
