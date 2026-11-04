@@ -42,6 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
@@ -58,6 +59,7 @@ import tools.jackson.databind.ObjectMapper;
 @Import(NativeAPITestConfiguration.class)
 @WebAppConfiguration
 @WithMockUser(username = NativeRepositoryTest.ADMIN_USER)
+@TestPropertySource(properties = "openarch.runtime.mode=native")
 public abstract class NativeAPITest extends NativeRepositoryTest {
 
     protected static final String REPO_ID = "test";
