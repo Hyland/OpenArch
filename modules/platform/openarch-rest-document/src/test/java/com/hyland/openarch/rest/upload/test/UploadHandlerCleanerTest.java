@@ -27,27 +27,20 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
-import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 
 /**
  * Unit tests for {@link UploadHandlerCleaner}, which frees the blob storage of the uploads a request consumed once
  * that request's transaction has committed.
  */
-@Features(UploadFeature.class)
-@Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-store-contrib.xml")
-@SpringBootTest(classes = { DefaultUploadHandler.class, UploadHandlerCleaner.class })
-public class UploadHandlerCleanerTest extends RuntimeSpringBootTest {
+@Import(NativeUploadTestConfiguration.class)
+public class UploadHandlerCleanerTest extends NativeRepositoryTest {
 
     @Autowired
     protected UploadHandler handler;
@@ -55,9 +48,12 @@ public class UploadHandlerCleanerTest extends RuntimeSpringBootTest {
     @Autowired
     protected UploadHandlerCleaner cleaner;
 
+    @Autowired
+    TransientStorageComponent stores;
+
     @AfterEach
     public void cleanupTransientStore() {
-        ((TransientStorageComponent) Framework.getService(TransientStoreService.class)).cleanUpStores();
+        stores.cleanUpStores();
     }
 
     @Test
@@ -104,7 +100,7 @@ public class UploadHandlerCleanerTest extends RuntimeSpringBootTest {
         return upload.getId();
     }
 
-    /** Ends the transaction the test feature started, and opens a fresh one for the assertions and the teardown. */
+    /** Commits or rolls back, then opens a fresh transaction for assertions and teardown. */
     protected void endTransaction() {
         TransactionHelper.commitOrRollbackTransaction();
         TransactionHelper.startTransaction();
