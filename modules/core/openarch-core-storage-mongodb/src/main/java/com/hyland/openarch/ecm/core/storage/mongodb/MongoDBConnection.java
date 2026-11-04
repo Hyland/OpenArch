@@ -85,7 +85,6 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSExpressionEvaluator;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSStateFlattener;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSTransactionState.ConditionalUpdates;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBConverter.ConditionsAndUpdates;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.MongoDBOperators;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -179,7 +178,7 @@ public class MongoDBConnection extends DBSConnectionBase {
         if (mongoDBRepository.supportsTransactions()) {
             // join the session already in use for the current transaction, if any, or create it
             MongoDBConnectionService service = mongoDBRepository.getServices() == null
-                    ? Framework.getService(MongoDBConnectionService.class) : mongoDBRepository.getConnectionService();
+                    ? LegacyMongoDBRuntimeServices.connections() : mongoDBRepository.getConnectionService();
             clientSession = service.getOrCreateSession();
             transactionStarted = true;
         }

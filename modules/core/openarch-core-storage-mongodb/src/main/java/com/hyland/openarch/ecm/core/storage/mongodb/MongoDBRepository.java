@@ -185,7 +185,6 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.DateType;
 import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryBase;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 import com.hyland.openarch.config.ConfigurationService;
@@ -357,7 +356,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
         super(descriptor.name, descriptor, services);
         this.descriptor = descriptor;
 
-        this.connectionService = services == null ? Framework.getService(MongoDBConnectionService.class)
+        this.connectionService = services == null ? LegacyMongoDBRuntimeServices.connections()
                 : Objects.requireNonNull(connectionService);
         this.configurationService = services == null ? null : Objects.requireNonNull(configurationService);
         mongoClient = this.connectionService.getClient();
@@ -389,7 +388,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
                 hasTransactions = false;
             }
             boolean enabled = services == null
-                    ? Boolean.parseBoolean(Framework.getProperty(TRANSACTIONS_ENABLED_PROP, "false"))
+                    ? Boolean.parseBoolean(LegacyMongoDBRuntimeServices.property(TRANSACTIONS_ENABLED_PROP, "false"))
                     : transactionsEnabled;
             if (!enabled) {
                 hasSessions = false;
@@ -432,7 +431,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
     }
 
     MongoDBConnectionService getConnectionService() {
-        return getServices() == null ? Framework.getService(MongoDBConnectionService.class) : connectionService;
+        return getServices() == null ? LegacyMongoDBRuntimeServices.connections() : connectionService;
     }
 
     /**
@@ -440,7 +439,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
      * {@link ConfigurationServiceIO} methods ({@link #readConfiguration} and {@link #writeConfiguration})
      */
     private void registerConfigurationServiceIO() {
-        ConfigurationService configService = getServices() == null ? Framework.getService(ConfigurationService.class)
+        ConfigurationService configService = getServices() == null ? LegacyMongoDBRuntimeServices.configuration()
                 : configurationService;
         if (configService != null) {
             configService.registerConfigurationServiceIO(repositoryName, this);
@@ -453,7 +452,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
             return;
         }
         configurationRegistered = false;
-        ConfigurationService configService = getServices() == null ? Framework.getService(ConfigurationService.class)
+        ConfigurationService configService = getServices() == null ? LegacyMongoDBRuntimeServices.configuration()
                 : configurationService;
         if (configService != null) {
             configService.unregisterConfigurationServiceIO(repositoryName);
