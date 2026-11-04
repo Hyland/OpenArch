@@ -42,7 +42,6 @@ import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,7 +63,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private final EventService events;
 
-    public TrashBatchTaskProcessor() {
+    protected TrashBatchTaskProcessor() {
         trash = null;
         events = null;
     }
@@ -90,7 +89,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
         List<DocumentRef> updatedRefs = new ArrayList<>(ids.size());
         String query = String.format(SYSPROP_QUERY_TEMPLATE, value ? "0" : "1", String.join("', '", ids));
         try (IterableQueryResult result = session.queryAndFetch(query)) {
-            TrashService trashService = trash == null ? Framework.getService(TrashService.class) : trash.get();
+            TrashService trashService = trash == null ? getLegacyTrashService() : trash.get();
             for (Map<String, Object> map : result) {
                 DocumentRef ref = new IdRef((String) map.get(SYS_ID));
                 try {
@@ -121,7 +120,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
     }
 
     protected void fireEvent(CoreSession session, String eventId, Collection<DocumentRef> refs) {
-        EventService eventService = events == null ? Framework.getService(EventService.class) : events;
+        EventService eventService = events == null ? getLegacyEventService() : events;
         DocumentModelList docs = session.getDocuments(refs.toArray(new DocumentRef[0]));
         docs.forEach(d -> {
             DocumentEventContext ctx = new DocumentEventContext(session, session.getPrincipal(), d);
@@ -132,5 +131,13 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
             event.setInline(false);
             eventService.fireEvent(event);
         });
+    }
+
+    protected TrashService getLegacyTrashService() {
+        return Objects.requireNonNull(trash, "Trash service is not configured").get();
+    }
+
+    protected EventService getLegacyEventService() {
+        return Objects.requireNonNull(events, "Event service is not configured");
     }
 }

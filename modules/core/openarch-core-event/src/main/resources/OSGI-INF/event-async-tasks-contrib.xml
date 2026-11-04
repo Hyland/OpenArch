@@ -2,6 +2,6 @@
 <component name="com.hyland.openarch.ecm.core.event.async.tasks">
 
   <extension target="com.hyland.openarch.async.tasks.AsyncTasksService" point="asyncTasks">
-    <asyncTask name="trash" class="com.hyland.openarch.ecm.core.event.async.TrashBatchTaskProcessor"/>
+    <asyncTask name="trash" class="com.hyland.openarch.ecm.core.event.async.LegacyTrashBatchTaskProcessor"/>
   </extension>
 </component>
