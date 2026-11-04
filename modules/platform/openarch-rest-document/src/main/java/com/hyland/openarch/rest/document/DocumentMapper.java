@@ -110,6 +110,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
@@ -134,6 +135,8 @@ public class DocumentMapper implements ApplicationContextAware {
 
     private final ObjectProvider<EventService> events;
 
+    private final Environment environment;
+
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
 
@@ -147,6 +150,7 @@ public class DocumentMapper implements ApplicationContextAware {
         this.aclMapper = aclMapper;
         users = null;
         events = null;
+        environment = null;
     }
 
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users) {
@@ -154,15 +158,17 @@ public class DocumentMapper implements ApplicationContextAware {
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
         events = null;
+        environment = null;
     }
 
     @Autowired
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users,
-            ObjectProvider<EventService> events) {
+            ObjectProvider<EventService> events, Environment environment) {
         this.handler = handler;
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
         this.events = Objects.requireNonNull(events);
+        this.environment = environment;
     }
 
     UploadHandlerCleaner getCleaner() {
@@ -260,8 +266,7 @@ public class DocumentMapper implements ApplicationContextAware {
         if (SYSTEM_USERNAME.equals(principalId)) {
             principal = new RepositoryPrincipalImpl(SYSTEM_USERNAME);
         } else {
-            UserManager manager = users == null ? Framework.getService(UserManager.class)
-                    : users.getIfAvailable(() -> Framework.getService(UserManager.class));
+            UserManager manager = getService(users, UserManager.class);
             principal = manager.getPrincipal(principalId);
             if (principal == null) {
                 log.debug("No such principal: {}", principalId);
@@ -659,8 +664,20 @@ public class DocumentMapper implements ApplicationContextAware {
         if (events == null) {
             uploadEvent.fire();
         } else {
-            uploadEvent.fire(events.getIfAvailable(() -> Framework.getService(EventService.class)));
+            uploadEvent.fire(getService(events, EventService.class));
         }
+    }
+
+    private <T> T getService(ObjectProvider<T> services, Class<T> serviceType) {
+        if (services == null) {
+            return Framework.getService(serviceType);
+        }
+        return services.getIfAvailable(() -> {
+            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(serviceType);
+            }
+            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
+        });
     }
 
     private void updateBlobFileName(Blob blob, Map<String, Object> metadata) {
