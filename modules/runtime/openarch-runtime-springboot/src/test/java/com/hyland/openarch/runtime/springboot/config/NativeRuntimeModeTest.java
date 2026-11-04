@@ -24,6 +24,7 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.FilteredClassLoader;
 
 class NativeRuntimeModeTest {
 
@@ -39,5 +40,14 @@ class NativeRuntimeModeTest {
                     });
             framework.verifyNoInteractions();
         }
+    }
+
+    @Test
+    void nativeModeContextDoesNotRequireOsgiClasses() {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi"))
+                .withUserConfiguration(OpenArchApplicationConfiguration.class)
+                .withPropertyValues("openarch.runtime.mode=native")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 }
