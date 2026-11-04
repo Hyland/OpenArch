@@ -37,9 +37,7 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.model.Repository;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.utils.BlobsExtractor;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -123,9 +121,7 @@ public class FulltextExtractionSupport implements FulltextSupport {
         return sb.toString();
     }
 
-    public static FulltextConfiguration getFulltextConfiguration(String repositoryName) {
-        RepositoryService repositoryService = Framework.getService(RepositoryService.class);
-        Repository repository = repositoryService.getRepository(repositoryName);
+    public static FulltextConfiguration getFulltextConfiguration(Repository repository) {
         return repository.getFulltextConfiguration();
     }
 
