@@ -1,3 +1,0 @@
-Manifest-Version: 1.0
-Bundle-Name: OpenArch Runtime SpringBoot Test
-Bundle-SymbolicName: com.hyland.openarch.runtime.springboot.test;singleton:=true

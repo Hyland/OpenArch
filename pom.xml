@@ -58,7 +58,7 @@
     <sonar.dynamicAnalysis>reuseReports</sonar.dynamicAnalysis>
     <sonar.organization>hylandsoftware</sonar.organization>
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-    <sonar.coverage.exclusions>**/IdpUtil.java,**/MockAuthenticationSupport.java,**/UserManagerMock.java</sonar.coverage.exclusions>
+    <sonar.coverage.exclusions>**/IdpUtil.java,**/UserManagerMock.java</sonar.coverage.exclusions>
     <it.jacoco.destFile>${session.executionRootDirectory}/target/jacoco-it.exec</it.jacoco.destFile>
     <!-- Sonar & JaCoCo (related profile: coverage)-->
     <coverage.reporting.outputDirectory>${project.reporting.outputDirectory}</coverage.reporting.outputDirectory>
@@ -282,11 +282,6 @@
         <artifactId>openarch-runtime-springboot</artifactId>
         <type>test-jar</type>
         <scope>test</scope>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-runtime-springboot-test</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

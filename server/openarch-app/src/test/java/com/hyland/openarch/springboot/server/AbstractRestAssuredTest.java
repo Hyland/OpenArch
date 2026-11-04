@@ -16,8 +16,6 @@
 package com.hyland.openarch.springboot.server;
 
 import static io.restassured.RestAssured.given;
-import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER_NAME;
-
 import io.restassured.RestAssured;
 import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +32,7 @@ import org.springframework.test.context.TestPropertySource;
 public abstract class AbstractRestAssuredTest {
 
     // "testuser"'s UUID (in identity-resources.json)
-    protected static final String USER_NAME = TEST_ADMIN_USER_NAME;
+    protected static final String USER_NAME = "testuser";
 
     @LocalServerPort
     String port;
