@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,6 +39,7 @@ import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
+import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -128,6 +130,33 @@ public class RepositoryLoginFilterTest {
         try (MockedStatic<Framework> frameworkMock = mockStatic(Framework.class)) {
             nativeFilter.doFilterInternal(request, response, filterChain);
 
+            verify(filterChain).doFilter(request, response);
+            frameworkMock.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void nativeModeUsesTheInjectedLoginService() throws Exception {
+        ObjectProvider<LoginService> loginServices = mock(ObjectProvider.class);
+        LoginService loginService = mock(LoginService.class);
+        LoginContext loginContext = mock(LoginContext.class);
+        when(loginServices.getIfAvailable()).thenReturn(loginService);
+        when(loginService.loginUser(USER)).thenReturn(loginContext);
+        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices,
+                new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        FilterChain filterChain = mock(FilterChain.class);
+
+        try (MockedStatic<Framework> frameworkMock = mockStatic(Framework.class);
+                MockedStatic<SpringSecurityHelper> securityMock = mockStatic(SpringSecurityHelper.class)) {
+            securityMock.when(SpringSecurityHelper::isAnonymous).thenReturn(false);
+            securityMock.when(SpringSecurityHelper::getPrincipalId).thenReturn(USER);
+
+            nativeFilter.doFilterInternal(request, response, filterChain);
+
+            verify(loginService).loginUser(USER);
+            verify(request).setAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE, Boolean.TRUE);
             verify(filterChain).doFilter(request, response);
             frameworkMock.verifyNoInteractions();
         }
