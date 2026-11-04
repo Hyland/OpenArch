@@ -17,16 +17,13 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -38,11 +35,7 @@ class AsyncDigestListenerTest {
         Event event = new Event("blob", "digest", null, Map.of("blobProviderId", "bp", "key", "k"));
         TaskService taskService = mock(TaskService.class);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-
-            new AsyncDigestListener().handleEvent(event);
-        }
+        new AsyncDigestListener(taskService).handleEvent(event);
 
         ArgumentCaptor<ComputeDigestTask> captor = ArgumentCaptor.forClass(ComputeDigestTask.class);
         verify(taskService).submitTask(captor.capture());

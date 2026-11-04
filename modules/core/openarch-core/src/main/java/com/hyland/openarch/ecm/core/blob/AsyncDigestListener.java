@@ -19,7 +19,6 @@ import java.util.Map;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventListener;
 
@@ -30,6 +29,12 @@ import com.hyland.openarch.runtime.services.event.EventListener;
  */
 public class AsyncDigestListener implements EventListener {
 
+    private final TaskService taskService;
+
+    public AsyncDigestListener(TaskService taskService) {
+        this.taskService = taskService;
+    }
+
     @Override
     public void handleEvent(Event event) {
         @SuppressWarnings("unchecked")
@@ -37,7 +42,7 @@ public class AsyncDigestListener implements EventListener {
         String blobProviderId = data.get("blobProviderId");
         String key = data.get("key");
         ComputeDigestTask task = new ComputeDigestTask(blobProviderId, key);
-        Framework.getService(TaskService.class).submitTask(task);
+        taskService.submitTask(task);
     }
 
 }
