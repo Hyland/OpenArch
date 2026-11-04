@@ -16,8 +16,6 @@
 
 package com.hyland.openarch.ecm.core.api;
 
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -63,7 +61,7 @@ public class LockHelper {
      */
     public static <R> R doAtomically(String key, Supplier<R> supplier) throws ConcurrentUpdateException {
 
-        KeyValueStore kvStore = Framework.getService(KeyValueService.class).getKeyValueStore(DOCUMENT_LOCK);
+        KeyValueStore kvStore = LegacyCoreApiRuntimeServices.keyValues().getKeyValueStore(DOCUMENT_LOCK);
         return doAtomically(kvStore, key, supplier);
     }
 
