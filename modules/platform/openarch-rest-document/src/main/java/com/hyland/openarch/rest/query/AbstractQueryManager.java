@@ -28,7 +28,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.StopWatch;
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
@@ -57,7 +56,7 @@ import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QueryAssembler;
 import com.hyland.openarch.rest.query.spec.QueryAssembler.AssembledQuery;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 
 
 public abstract class AbstractQueryManager implements QueryManager {
@@ -81,10 +80,10 @@ public abstract class AbstractQueryManager implements QueryManager {
         this.queryConfig = queryConfig;
         this.namedQueryRegistry = namedQueryRegistry;
         this.translator = translator;
-        events = () -> Framework.getService(EventService.class);
-        types = () -> Framework.getService(TypeService.class);
-        repositories = () -> Framework.getService(RepositoryManager.class);
-        sessions = CoreInstance::getCoreSession;
+        events = () -> LegacyRestDocumentRuntimeServices.getService(EventService.class);
+        types = () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class);
+        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
+        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
     }
 
     protected AbstractQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
@@ -103,7 +102,7 @@ public abstract class AbstractQueryManager implements QueryManager {
                 return access.getSession(repository);
             }
             if (isLegacyMode(environment)) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };
@@ -112,7 +111,7 @@ public abstract class AbstractQueryManager implements QueryManager {
     protected static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
         return services.getIfAvailable(() -> {
             if (isLegacyMode(environment)) {
-                return Framework.getService(serviceType);
+                return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
         });

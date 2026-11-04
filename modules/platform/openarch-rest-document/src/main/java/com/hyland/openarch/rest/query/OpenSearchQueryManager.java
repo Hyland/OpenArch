@@ -76,7 +76,7 @@ import com.hyland.openarch.rest.query.io.TermsAggregationQueryResultDTO;
 import com.hyland.openarch.rest.query.io.SearchAfterToken;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 import org.opensearch.client.opensearch.core.search.Hit;
@@ -123,8 +123,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         this.chunkTextFetcher = chunkTextFetcher;
         omittedOnPremChunksCounter = SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
-        search = () -> Framework.getService(OpenSearchService.class);
-        tasks = () -> Framework.getService(TaskService.class);
+        search = () -> LegacyRestDocumentRuntimeServices.getService(OpenSearchService.class);
+        tasks = () -> LegacyRestDocumentRuntimeServices.getService(TaskService.class);
         security = null;
     }
 

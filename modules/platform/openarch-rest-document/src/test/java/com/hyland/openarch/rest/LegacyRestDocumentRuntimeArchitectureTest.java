@@ -29,8 +29,7 @@ class LegacyRestDocumentRuntimeArchitectureTest {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> path.endsWith("DownloadManager.java") || path.endsWith("ACEMapper.java")
-                            || path.endsWith("DocumentPermissionsAPI.java"))
+                    .filter(path -> !path.endsWith("LegacyRestDocumentRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);

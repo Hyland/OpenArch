@@ -36,9 +36,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -93,7 +93,7 @@ public class QueryAPI {
         this.osqm = osqm;
         this.rqm = rqm;
         this.namedQueryRegistry = namedQueryRegistry;
-        sessions = CoreInstance::getCoreSession;
+        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
     }
 
     @Autowired
@@ -108,7 +108,7 @@ public class QueryAPI {
                 return access.getSession(repository);
             }
             if (isLegacyMode(environment)) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         };

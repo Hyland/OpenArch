@@ -38,7 +38,6 @@ import java.util.function.Supplier;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -62,7 +61,7 @@ import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -108,7 +107,8 @@ public class DocumentManager {
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService) {
         this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService,
-                CoreInstance::getCoreSession, () -> Framework.getService(EventService.class));
+                LegacyRestDocumentRuntimeServices::getCoreSession,
+                () -> LegacyRestDocumentRuntimeServices.getService(EventService.class));
     }
 
     @Autowired
@@ -121,12 +121,12 @@ public class DocumentManager {
                 return access.getSession(repository);
             }
             if (isLegacyMode(environment)) {
-                return CoreInstance.getCoreSession(repository);
+                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
             }
             throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
         }, () -> events.getIfAvailable(() -> {
             if (isLegacyMode(environment)) {
-                return Framework.getService(EventService.class);
+                return LegacyRestDocumentRuntimeServices.getService(EventService.class);
             }
             throw new IllegalStateException("EventService bean is required in native mode");
         }));

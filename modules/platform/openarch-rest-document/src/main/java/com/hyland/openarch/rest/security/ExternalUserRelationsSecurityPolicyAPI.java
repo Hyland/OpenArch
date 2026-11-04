@@ -47,7 +47,7 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse400;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -82,8 +82,8 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     private final Supplier<SecurityService> security;
 
     public ExternalUserRelationsSecurityPolicyAPI() {
-        repositories = () -> Framework.getService(RepositoryManager.class);
-        security = () -> Framework.getService(SecurityService.class);
+        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
+        security = () -> LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
     }
 
     @Autowired
@@ -91,13 +91,13 @@ public class ExternalUserRelationsSecurityPolicyAPI {
             ObjectProvider<SecurityService> security, Environment environment) {
         this.repositories = () -> repositories.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(RepositoryManager.class);
+                return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
             }
             throw new IllegalStateException("RepositoryManager bean is required in native mode");
         });
         this.security = () -> security.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(SecurityService.class);
+                return LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
             }
             throw new IllegalStateException("SecurityService bean is required in native mode");
         });

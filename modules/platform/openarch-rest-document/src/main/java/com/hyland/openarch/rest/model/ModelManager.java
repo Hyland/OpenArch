@@ -33,7 +33,7 @@ import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,8 +55,8 @@ public class ModelManager {
     private final Supplier<ObjectResolverService> objectResolvers;
 
     public ModelManager() {
-        types = () -> Framework.getService(TypeService.class);
-        objectResolvers = () -> Framework.getService(ObjectResolverService.class);
+        types = () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class);
+        objectResolvers = () -> LegacyRestDocumentRuntimeServices.getService(ObjectResolverService.class);
     }
 
     @Autowired
@@ -69,7 +69,7 @@ public class ModelManager {
     private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
         return services.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(serviceType);
+                return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
         });

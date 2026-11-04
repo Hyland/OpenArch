@@ -101,7 +101,7 @@ import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -646,11 +646,11 @@ public class DocumentMapper {
 
     private <T> T getService(ObjectProvider<T> services, Class<T> serviceType) {
         if (services == null) {
-            return Framework.getService(serviceType);
+            return LegacyRestDocumentRuntimeServices.getService(serviceType);
         }
         return services.getIfAvailable(() -> {
             if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(serviceType);
+                return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
         });

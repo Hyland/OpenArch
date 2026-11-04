@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides runtime-backed dependencies for legacy REST document constructors. */
@@ -28,7 +29,19 @@ public final class LegacyRestDocumentRuntimeServices {
         return Framework.getService(serviceType);
     }
 
-    public static com.hyland.openarch.ecm.core.api.CoreSession getCoreSession(String repository) {
+    public static CoreSession getCoreSession(String repository) {
         return CoreInstance.getCoreSession(repository);
+    }
+
+    public static String getProperty(String key, String defaultValue) {
+        return Framework.getProperty(key, defaultValue);
+    }
+
+    public static boolean isBooleanPropertyTrue(String key) {
+        return Framework.isBooleanPropertyTrue(key);
+    }
+
+    public static boolean isInitialized() {
+        return Framework.isInitialized();
     }
 }

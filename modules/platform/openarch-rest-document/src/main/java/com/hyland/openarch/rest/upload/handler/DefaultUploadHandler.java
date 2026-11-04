@@ -34,7 +34,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.rest.upload.ChunkInfo;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadStatus;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 
 /**
  * Default upload handler: common code.
@@ -59,7 +59,7 @@ public class DefaultUploadHandler implements UploadHandler {
 
     @Override
     public TransientStore getTransientStore() {
-        var service = stores == null ? Framework.getService(TransientStoreService.class) : stores;
+        var service = stores == null ? LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class) : stores;
         return service.getStore(TRANSIENT_STORE_NAME);
     }
 

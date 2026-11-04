@@ -36,7 +36,7 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.entity.ContentType;
 import org.apache.http.impl.client.CloseableHttpClient;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -108,9 +108,10 @@ public class UploadExternalUriClient {
 
     public boolean isValidURI(URI uri) {
         boolean isUriSchemeInsecureAllowed = properties == null
-                ? Framework.isBooleanPropertyTrue(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY)
+                ? LegacyRestDocumentRuntimeServices.isBooleanPropertyTrue(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY)
                 : Boolean.parseBoolean(properties.apply(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY));
-        String hosts = properties == null ? Framework.getProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "*")
+        String hosts = properties == null
+                ? LegacyRestDocumentRuntimeServices.getProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "*")
                 : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY), "*");
         List<String> uriAllowedHostList = Arrays.asList(hosts.split(","));
         return (isUriInAllowedHostList(uriAllowedHostList, uri)
@@ -152,11 +153,12 @@ public class UploadExternalUriClient {
     }
 
     private List<String> getAllowedHeaders() {
-        if (properties == null && !Framework.isInitialized()) {
+        if (properties == null && !LegacyRestDocumentRuntimeServices.isInitialized()) {
             return List.of();
         }
-        String headers = properties == null ? Framework.getProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY,
-                DEFAULT_ALLOWED_HEADERS)
+        String headers = properties == null
+                ? LegacyRestDocumentRuntimeServices.getProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY,
+                        DEFAULT_ALLOWED_HEADERS)
                 : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY),
                         DEFAULT_ALLOWED_HEADERS);
         return Arrays.stream(headers.split(","))

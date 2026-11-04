@@ -65,7 +65,7 @@ import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
 import com.hyland.openarch.rest.swagger.annotation.ParameterValidateOnly;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,7 +114,7 @@ public class SecurityPolicyAPI {
         this.manager = manager;
         this.mapper = mapper;
         this.configMapper = configMapper;
-        repositories = () -> Framework.getService(RepositoryManager.class);
+        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
     }
 
     @Autowired
@@ -125,7 +125,7 @@ public class SecurityPolicyAPI {
         this.configMapper = configMapper;
         this.repositories = () -> repositories.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
-                return Framework.getService(RepositoryManager.class);
+                return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
             }
             throw new IllegalStateException("RepositoryManager bean is required in native mode");
         });
