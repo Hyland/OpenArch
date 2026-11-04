@@ -44,42 +44,48 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockFeature;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
+import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.platform.test.UserManagerMock;
+import com.hyland.openarch.ecm.platform.usermanager.UserManager;
+import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
+import com.hyland.openarch.rest.acl.ACLMapper;
+import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.document.DocumentDTO;
 import com.hyland.openarch.rest.document.DocumentMapper;
+import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.upload.UploadAttachStatus;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.mockito.MockitoFeature;
-import com.hyland.openarch.runtime.mockito.RuntimeInject;
-import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
+import com.hyland.openarch.rest.upload.test.NativeUploadTestConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
-@Features({ CoreFeature.class, UserManagerMockFeature.class, MockitoFeature.class })
-@Deploy("com.hyland.openarch.springboot.rest.document")
-@Import(UserManagerMockTestConfiguration.class)
-@SpringBootTest(classes = { DocumentMapper.class, DocumentAPITestConfiguration.class })
-public class DocumentMapperTest extends RuntimeSpringBootTest {
+@Import(DocumentMapperTest.MapperConfiguration.class)
+public class DocumentMapperTest extends NativeRepositoryTest {
 
-    @RuntimeInject
-    CoreSession session;
+    @TestConfiguration(proxyBeanMethods = false)
+    @Import({ DocumentMapper.class, ACLMapper.class, ACEMapper.class, ObjectMapperConfiguration.class,
+            NativeUploadTestConfiguration.class })
+    @ImportAutoConfiguration({ JacksonAutoConfiguration.class, UserManagerResolverAutoConfiguration.class })
+    static class MapperConfiguration {
+        @Bean
+        UserManager userManager() {
+            return new UserManagerMock();
+        }
+    }
 
     @Autowired
     DocumentMapper mapper;
@@ -120,15 +126,14 @@ public class DocumentMapperTest extends RuntimeSpringBootTest {
         doc.create();
 
         assertThat(mapper.documentModelToDocumentDTO(doc).getIsTrashed()).isNull();
-        CoreInstance.doPrivileged(session.getRepositoryName(), systemSession -> {
+        sessions.doPrivileged(session.getRepositoryName(), systemSession -> {
             systemSession.getDocument(doc.getRef()).setPropertyValue(SYS_IS_TRASHED, Boolean.TRUE);
         });
         assertThat(mapper.documentModelToDocumentDTO(doc).getIsTrashed()).isTrue();
     }
 
     protected CoreSession openSessionAs(String username) {
-        return CoreInstance.getCoreSession(session.getRepositoryName(),
-                DummyLoginFeature.getTestPrincipal(username, false));
+        return getCoreSession(username);
     }
 
     @Test

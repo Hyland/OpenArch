@@ -17,6 +17,7 @@ package com.hyland.openarch.rest.event.test;
 
 import static jakarta.ws.rs.core.Response.Status.OK;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 import static com.hyland.openarch.rest.document.AbstractDocumentAPI.PATH;
@@ -26,36 +27,39 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.event.Event;
+import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.document.UploadEvent;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
 import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.test.AbstractAPITest;
+import com.hyland.openarch.rest.document.test.NativeAPITest;
 import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.document.test.RestSingleDocumentFeature;
+import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.WithApplicationProperties;
+import com.hyland.openarch.rest.upload.test.NativeUploadTestConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
 
-@Features(RestSingleDocumentFeature.class)
-@WithApplicationProperties("usage-application.properties")
-@SpringBootTest(classes = { UploadHandlerConfig.class, DocumentAPITestConfiguration.class, DocumentAPI.class })
-class UploadEventTest extends AbstractAPITest {
+@Import({ DocumentAPITestConfiguration.class, DocumentAPI.class, NativeQueryDocumentModelConfiguration.class,
+        NativeUploadTestConfiguration.class })
+@TestPropertySource("classpath:usage-application.properties")
+class UploadEventTest extends NativeAPITest {
 
     private static final String EVENT_NAME = UploadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(UploadEvent.EVENT_NAME_PREFIX, UploadEvent.GENERIC_TYPE_KEY_SUFFIX);
 
     @Autowired
     UploadHandler handler;
 
+    @Autowired
+    EventService events;
+
     @Test
     void testUsageEvent() throws Exception {
-        try (CapturingEventListener listener = new CapturingEventListener(EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, EVENT_NAME)) {
             // create a new upload and add a blob to it
             Upload upload = handler.newUpload();
             String content = "test content";
@@ -79,8 +83,8 @@ class UploadEventTest extends AbstractAPITest {
             assertEquals(EVENT_NAME, event.getName());
 
             // Validate UploadEvent metadata
-            String actualJson = (String) event.getContext().getProperty(EVENT_DATA_PROPERTY);
-            assert actualJson != null;
+            String actualJson = (String) event.getContext().getProperty("data");
+            assertNotNull(actualJson);
             String expectedJson = """
                 {
                   "mimeType": "%s",
