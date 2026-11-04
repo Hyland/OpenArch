@@ -39,6 +39,7 @@ import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 
 /**
  * Helper methods to translate {@link ACE} from/to {@link ACEDTO}.
@@ -48,18 +49,29 @@ public class ACEMapper {
 
     private final ObjectProvider<UserManager> users;
 
+    private final Environment environment;
+
     public ACEMapper() {
         users = null;
+        environment = null;
     }
 
     @Autowired
-    public ACEMapper(ObjectProvider<UserManager> users) {
+    public ACEMapper(ObjectProvider<UserManager> users, Environment environment) {
         this.users = Objects.requireNonNull(users);
+        this.environment = environment;
     }
 
     private UserManager getUserManager() {
-        return users == null ? Framework.getService(UserManager.class)
-                : users.getIfAvailable(() -> Framework.getService(UserManager.class));
+        if (users == null) {
+            return Framework.getService(UserManager.class);
+        }
+        return users.getIfAvailable(() -> {
+            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+                return Framework.getService(UserManager.class);
+            }
+            throw new IllegalStateException("UserManager bean is required in native mode");
+        });
     }
 
     /**

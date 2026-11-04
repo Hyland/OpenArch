@@ -27,9 +27,11 @@ import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
+import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.acl.DocumentPermissionsAPI;
 import com.hyland.openarch.rest.acl.PermissionsManager;
@@ -53,6 +55,21 @@ class NativeDocumentPermissionsBoundaryTest {
             assertThatThrownBy(() -> api.getDocumentFullEffectiveACL("document", List.of(), "repository"))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("RepositoryManager bean is required in native mode");
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void nativeAceMappingRequiresSpringUserManagerWithoutFrameworkFallback() {
+        var services = new StaticListableBeanFactory();
+        var mapper = new ACEMapper(services.getBeanProvider(UserManager.class),
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+        var ace = ACE.builder().user("user").permission("Read").isGranted(true).build();
+
+        try (var legacy = mockStatic(Framework.class)) {
+            assertThatThrownBy(() -> mapper.acesToAceDTOs(List.of(ace)))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("UserManager bean is required in native mode");
             legacy.verifyNoInteractions();
         }
     }
