@@ -35,6 +35,7 @@ import com.hyland.openarch.common.utils.StringUtils;
 import com.hyland.openarch.common.utils.ZipUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 
 /**
@@ -51,7 +52,7 @@ public class BlobUtils {
     public static final String ZIP_ENTRY_ENCODING_PROPERTY = "zip.entry.encoding";
 
     protected static String escapeEntryPath(String path) {
-        String zipEntryEncoding = Framework.getProperty(ZIP_ENTRY_ENCODING_PROPERTY);
+        String zipEntryEncoding = LegacyCoreApiRuntimeServices.property(ZIP_ENTRY_ENCODING_PROPERTY);
         if (zipEntryEncoding != null && zipEntryEncoding.equals(ZIP_ENTRY_ENCODING_OPTIONS.ascii.toString())) {
             return StringUtils.toAscii(path, true);
         }

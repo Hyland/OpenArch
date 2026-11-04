@@ -24,12 +24,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Collection;
 
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.Access;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * An ACL implementation.
@@ -103,7 +103,7 @@ public class ACLImpl extends ArrayList<ACE> implements ACL {
 
     protected List<ACE> getAdminEverythingACES() {
         List<ACE> aces = new ArrayList<>();
-        AdministratorGroupsProvider provider = Framework.getService(AdministratorGroupsProvider.class);
+        AdministratorGroupsProvider provider = LegacyCoreApiRuntimeServices.administratorGroups();
         List<String> administratorsGroups = provider.getAdministratorsGroups();
         for (String adminGroup : administratorsGroups) {
             aces.add(ACE.builder().group(adminGroup).permission(SecurityConstants.EVERYTHING).build());

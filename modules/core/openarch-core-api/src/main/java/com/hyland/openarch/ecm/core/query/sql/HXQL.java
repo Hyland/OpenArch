@@ -21,7 +21,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 
 import com.hyland.openarch.common.utils.PeriodAndDuration;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * This defines the constants for HXQL queries.
@@ -104,8 +104,8 @@ public class HXQL {
     // also used by HXQLQueryConverter
     public static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText) {
         ZonedDateTime now;
-        if (Framework.getProperty(TEST_HXQL_NOW) != null) {
-            now = ZonedDateTime.parse(Framework.getProperty(TEST_HXQL_NOW));
+        if (LegacyCoreApiRuntimeServices.property(TEST_HXQL_NOW) != null) {
+            now = ZonedDateTime.parse(LegacyCoreApiRuntimeServices.property(TEST_HXQL_NOW));
         } else {
             now = ZonedDateTime.now(ZoneOffset.UTC);
         }

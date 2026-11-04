@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.api;
 
+import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
@@ -26,5 +27,13 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static KeyValueService keyValues() {
         return Framework.getService(KeyValueService.class);
+    }
+
+    public static AdministratorGroupsProvider administratorGroups() {
+        return Framework.getService(AdministratorGroupsProvider.class);
+    }
+
+    public static String property(String name) {
+        return Framework.getProperty(name);
     }
 }
