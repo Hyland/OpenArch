@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskServiceImpl;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -41,7 +42,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.message.Task;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class MemTaskQueue<T extends Task> implements Runnable {
 
@@ -210,7 +210,9 @@ public class MemTaskQueue<T extends Task> implements Runnable {
         if (suppressed != null) {
             log.error("Error when processing the task {} after {} retries", processor.getName(), retryCount, suppressed);
             // Update the status of the task
-            var asyncTasksService = taskService == null ? Framework.getService(TaskService.class) : taskService;
+            var asyncTasksService = taskService == null
+                    ? LegacyAsyncTasksRuntimeServices.getService(TaskService.class)
+                    : taskService;
             var status = asyncTasksService.getStatus(task.getTaskId());
             status.setState(COMPLETED);
             status.setErrorMessage(suppressed.getMessage());

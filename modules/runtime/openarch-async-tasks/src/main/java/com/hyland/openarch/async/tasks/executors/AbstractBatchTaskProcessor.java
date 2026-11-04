@@ -28,17 +28,16 @@ import java.util.stream.Collectors;
 import javax.security.auth.login.LoginException;
 
 import org.apache.commons.collections4.ListUtils;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.query.sql.HXQL;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
@@ -77,10 +76,10 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
             TransactionHelper.runInTransaction(timeout, () -> {
                 String username = task.getUsername();
                 String repository = task.getRepository();
-                try (var __ = services == null ? Framework.loginUserOrSystem(username)
+                try (var __ = services == null ? LegacyAsyncTasksRuntimeServices.loginUserOrSystem(username)
                         : services.sessions().loginUserOrSystem(username)) {
                     CoreSession session = repository == null ? null
-                            : services == null ? CoreInstance.getCoreSession(repository)
+                            : services == null ? LegacyAsyncTasksRuntimeServices.getCoreSession(repository)
                                     : services.sessions().getSession(repository);
                     process(task, batch, session);
                 } catch (LoginException e) {
@@ -90,7 +89,9 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
         }
         handlePostProcessing(task);
         // Update the status of the task
-        var asyncTasksService = services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+        var asyncTasksService = services == null
+                ? LegacyAsyncTasksRuntimeServices.getService(TaskService.class)
+                : services.tasks().get();
         var status = asyncTasksService.getStatus(task.getTaskId());
         if (status.getState() == UNKNOWN) {
             log.error("Missing status for batch task: {}", task.getTaskId());
@@ -115,7 +116,7 @@ public abstract class AbstractBatchTaskProcessor implements TaskProcessor<BatchT
 
     protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
         if (services == null) {
-            CoreInstance.doPrivileged(repositoryName, operation);
+            LegacyAsyncTasksRuntimeServices.doPrivileged(repositoryName, operation);
         } else {
             services.sessions().doPrivileged(repositoryName, operation);
         }

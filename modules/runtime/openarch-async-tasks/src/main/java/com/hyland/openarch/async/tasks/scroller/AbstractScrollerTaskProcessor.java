@@ -25,15 +25,14 @@ import java.util.Objects;
 
 import javax.security.auth.login.LoginException;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -58,7 +57,7 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
     }
 
     protected TaskService getTaskService() {
-        return services == null ? Framework.getService(TaskService.class) : services.tasks().get();
+        return services == null ? LegacyAsyncTasksRuntimeServices.getService(TaskService.class) : services.tasks().get();
     }
 
     @Override
@@ -78,9 +77,9 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
             int documentCount = 0;
             int bucketCount = 0;
             String username = task.getUsername();
-            try (var __ = services == null ? Framework.loginUserOrSystem(username)
+            try (var __ = services == null ? LegacyAsyncTasksRuntimeServices.loginUserOrSystem(username)
                     : services.sessions().loginUserOrSystem(username)) {
-                var session = services == null ? CoreInstance.getCoreSessionSystem(task.getRepository())
+                var session = services == null ? LegacyAsyncTasksRuntimeServices.getSystemCoreSession(task.getRepository())
                         : services.sessions().getSystemSession(task.getRepository());
                 var result = session.scroll(task.getQuery(), task.getBatchSize(), SCROLL_KEEPALIVE);
                 while (result.hasResults()) {

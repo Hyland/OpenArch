@@ -46,10 +46,7 @@ import io.cloudevents.core.provider.EventFormatProvider;
 import io.cloudevents.jackson.JsonFormat;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.utils.TooLargeException;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
@@ -70,11 +67,11 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(TaskServiceImpl.class);
 
-    private static final String NAME = "com.hyland.openarch.async.tasks.AsyncTasksService";
+    static final String NAME = "com.hyland.openarch.async.tasks.AsyncTasksService";
 
-    private static final String XP_TASKS = "asyncTasks";
+    static final String XP_TASKS = "asyncTasks";
 
-    private static final String XP_TASKS_RUNNER = "runner";
+    static final String XP_TASKS_RUNNER = "runner";
 
     private static final String ASYNC_TASKS_KV_STORE_NAME = "asyncTasks";
 
@@ -178,12 +175,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     }
 
     private TaskRunnerDescriptor getTasksRunnerContribution() {
-        SingleRegistry registry = (SingleRegistry) Framework.getRuntime()
-                .getComponentManager()
-                .getExtensionPointRegistry(NAME, XP_TASKS_RUNNER)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'".formatted(NAME, XP_TASKS_RUNNER)));
-        Optional<TaskRunnerDescriptor> descriptor = registry.getContribution();
-        return descriptor.orElseThrow(() -> new RepositoryException("No Async Tasks runner has been defined"));
+        return LegacyAsyncTasksRuntimeServices.getTasksRunnerContribution();
     }
 
     /**
@@ -244,12 +236,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     }
 
     private List<TaskProcessorDescriptor> getEnabledDescriptors() {
-        MapRegistry registry = (MapRegistry) Framework.getRuntime()
-                .getComponentManager()
-                .getExtensionPointRegistry(NAME, XP_TASKS)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'".formatted(NAME, XP_TASKS)));
-
-        List<TaskProcessorDescriptor> contributions = registry.getContributionValues();
+        List<TaskProcessorDescriptor> contributions = LegacyAsyncTasksRuntimeServices.getTaskProcessorContributions();
         return contributions.stream()
                 .filter(TaskProcessorDescriptor::isEnabled)
                 .filter(this::isActivatedByConditionalProperty)
@@ -289,7 +276,8 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
         }
 
         // Check that the repository exists
-        RepositoryManager repoManager = configuredProcessors == null ? Framework.getService(RepositoryManager.class)
+        RepositoryManager repoManager = configuredProcessors == null
+                ? LegacyAsyncTasksRuntimeServices.getService(RepositoryManager.class)
                 : repositoryManager.get();
         if (repoManager != null) {
             // It is possible to have a task triggered with a null repository because it's not related to documents
@@ -462,7 +450,8 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     }
 
     private KeyValueStore getKvStore() {
-        KeyValueService service = configuredProcessors == null ? Framework.getService(KeyValueService.class)
+        KeyValueService service = configuredProcessors == null
+                ? LegacyAsyncTasksRuntimeServices.getService(KeyValueService.class)
                 : keyValueService;
         return service.getKeyValueStore(ASYNC_TASKS_KV_STORE_NAME);
     }
@@ -559,7 +548,8 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     @Override
     public void addExtraInfoToTaskMessage(Task task) {
         if (task.getNodeId() == null && task instanceof AbstractTask abstractTask) {
-            ClusterService service = configuredProcessors == null ? Framework.getService(ClusterService.class)
+            ClusterService service = configuredProcessors == null
+                    ? LegacyAsyncTasksRuntimeServices.getService(ClusterService.class)
                     : clusterService;
             if (service != null) {
                 abstractTask.setNodeId(service.getNodeId());
