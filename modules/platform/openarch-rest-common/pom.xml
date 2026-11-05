@@ -67,17 +67,6 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-opensearch</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-opensearch</artifactId>
-      <type>test-jar</type>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
