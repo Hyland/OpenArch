@@ -21,10 +21,6 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-jtajca</artifactId>
     </dependency>
 
