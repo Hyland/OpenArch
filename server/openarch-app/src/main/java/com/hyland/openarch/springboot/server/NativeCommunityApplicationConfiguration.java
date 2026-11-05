@@ -34,8 +34,8 @@ import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderA
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyAutoConfiguration;
-import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.FileStoreUserManagerAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
