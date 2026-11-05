@@ -32,8 +32,4 @@ public final class LegacyRestDocumentRuntimeServices {
     public static CoreSession getCoreSession(String repository) {
         return CoreInstance.getCoreSession(repository);
     }
-
-    public static boolean isInitialized() {
-        return Framework.isInitialized();
-    }
 }
