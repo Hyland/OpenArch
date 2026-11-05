@@ -649,7 +649,7 @@ public class DocumentMapper {
             return LegacyRestDocumentRuntimeServices.getService(serviceType);
         }
         return services.getIfAvailable(() -> {
-            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");

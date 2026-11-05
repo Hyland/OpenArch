@@ -64,7 +64,7 @@ public class UserAPI {
 
     @Autowired
     public UserAPI(ObjectProvider<UserManager> users, Environment environment) {
-        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
         this.users = () -> users.getIfAvailable(() -> {
             if (legacyMode) {
                 return LegacyRestCommonRuntimeServices.getService(UserManager.class);

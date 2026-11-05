@@ -39,7 +39,7 @@ import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 @AutoConfiguration(before = { BlobServiceAutoConfiguration.class, TransientStoreAutoConfiguration.class })
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native")
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(UploadStoreProperties.class)
 public class NativeUploadStoreAutoConfiguration {
 

@@ -67,7 +67,7 @@ public class ACEMapper {
             return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
         }
         return users.getIfAvailable(() -> {
-            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
             }
             throw new IllegalStateException("UserManager bean is required in native mode");

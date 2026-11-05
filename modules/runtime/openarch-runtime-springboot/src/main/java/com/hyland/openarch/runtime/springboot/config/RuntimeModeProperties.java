@@ -18,9 +18,9 @@ package com.hyland.openarch.runtime.springboot.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** Temporary explicit bootstrap selection while distribution conversion is completed. */
+/** Explicit native or legacy bootstrap selection while the remaining compatibility layer is retired. */
 @ConfigurationProperties("openarch.runtime")
-public record RuntimeModeProperties(@DefaultValue("legacy") Mode mode) {
+public record RuntimeModeProperties(@DefaultValue("native") Mode mode) {
 
     public enum Mode {
         LEGACY, NATIVE

@@ -68,7 +68,7 @@ public class SecurityPolicyManager {
     @Autowired
     public SecurityPolicyManager(ObjectProvider<SecurityService> security, Environment environment) {
         this.security = () -> security.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
             }
             throw new IllegalStateException("SecurityService bean is required in native mode");

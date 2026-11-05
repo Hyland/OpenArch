@@ -115,7 +115,7 @@ public class QueryAPI {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
     }
 
     protected CoreSession getCoreSession(String repoId) {

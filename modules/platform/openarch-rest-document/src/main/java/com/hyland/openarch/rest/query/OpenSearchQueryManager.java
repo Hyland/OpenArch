@@ -147,7 +147,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private static MetricRegistry getMetrics(ObjectProvider<MetricRegistry> metrics, Environment environment) {
         return metrics.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
             }
             throw new IllegalStateException("MetricRegistry bean is required in native mode");

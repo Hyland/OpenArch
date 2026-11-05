@@ -118,7 +118,7 @@ public abstract class AbstractQueryManager implements QueryManager {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
     }
 
     protected String findRepositoryId(String repositoryId) {

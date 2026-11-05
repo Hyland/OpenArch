@@ -28,14 +28,24 @@ import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProv
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
 
 class NativeRuntimeModeTest {
 
     @Test
-    void doesNotConfigureOrStartTheLegacyRuntime() {
+    void defaultsToNativeMode() {
+        new ApplicationContextRunner().withUserConfiguration(RuntimeModeConfiguration.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(RuntimeModeProperties.class).mode())
+                    .isEqualTo(RuntimeModeProperties.Mode.NATIVE);
+        });
+    }
+
+    @Test
+    void doesNotConfigureOrStartTheLegacyRuntimeByDefault() {
         try (var framework = mockStatic(Framework.class)) {
             new ApplicationContextRunner().withUserConfiguration(OpenArchApplicationConfiguration.class)
-                    .withPropertyValues("openarch.runtime.mode=native")
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context).doesNotHaveBean(OpenArchApplication.class);
@@ -52,7 +62,11 @@ class NativeRuntimeModeTest {
                 .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
-                .withPropertyValues("openarch.runtime.mode=native")
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(RuntimeModeProperties.class)
+    static class RuntimeModeConfiguration {
     }
 }

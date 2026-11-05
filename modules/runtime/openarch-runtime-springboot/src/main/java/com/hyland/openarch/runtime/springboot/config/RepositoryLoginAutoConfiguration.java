@@ -25,7 +25,7 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class RepositoryLoginAutoConfiguration {
 
     @Bean

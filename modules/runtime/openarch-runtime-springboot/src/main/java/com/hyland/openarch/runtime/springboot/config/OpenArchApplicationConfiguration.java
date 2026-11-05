@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Configuration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 @Import(LegacyRuntimeServicesConfiguration.class)
 public class OpenArchApplicationConfiguration {
 

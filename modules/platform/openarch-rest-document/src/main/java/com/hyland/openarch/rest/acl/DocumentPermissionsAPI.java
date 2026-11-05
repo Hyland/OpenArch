@@ -117,7 +117,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
         this.security = () -> getService(security, SecurityService.class, legacyMode);
         this.repositoryServices = () -> getService(repositoryServices, RepositoryService.class, legacyMode);
         this.users = () -> getService(users, UserManager.class, legacyMode);

@@ -55,7 +55,7 @@ import org.springframework.boot.health.contributor.Health;
 public class OpenArchRuntimeSpringbootAutoConfiguration {
 
     @Bean(name = "openArchApplicationHealthIndicator")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     HealthIndicator nativeApplicationHealth(ApplicationAvailability availability) {
         return () -> availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
                 ? Health.up().build() : Health.down().build();

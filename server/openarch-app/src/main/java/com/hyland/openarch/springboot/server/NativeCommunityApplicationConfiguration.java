@@ -46,7 +46,7 @@ import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
 /** Explicit native community distribution assembly; no manifest/component discovery is performed. */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native")
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, DefaultMongoDBRepositoriesAutoConfiguration.class,
         DefaultLocalBlobProviderAutoConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
         UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class,

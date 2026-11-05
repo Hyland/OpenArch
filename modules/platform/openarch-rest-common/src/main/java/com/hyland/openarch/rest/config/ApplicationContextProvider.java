@@ -21,7 +21,7 @@ import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class ApplicationContextProvider implements ApplicationContextAware {
     private static ApplicationContext context;
 

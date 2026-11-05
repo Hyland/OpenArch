@@ -26,8 +26,14 @@ class ApplicationContextProviderTest {
             .withUserConfiguration(ApplicationContextProvider.class);
 
     @Test
-    void registersByDefaultForLegacyCompatibility() {
-        runner.run(context -> assertThat(context).hasSingleBean(ApplicationContextProvider.class));
+    void isNotRegisteredByDefault() {
+        runner.run(context -> assertThat(context).doesNotHaveBean(ApplicationContextProvider.class));
+    }
+
+    @Test
+    void registersOnlyInExplicitLegacyMode() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasSingleBean(ApplicationContextProvider.class));
     }
 
     @Test

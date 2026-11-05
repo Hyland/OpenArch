@@ -58,7 +58,7 @@ public class UploadHandlerConfig {
         if (service != null) {
             return new DefaultUploadHandler(service, temporaryDirectory);
         }
-        if ("native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+        if ("native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
             throw new IllegalStateException("TransientStoreService bean is required in native mode");
         }
         return new DefaultUploadHandler();

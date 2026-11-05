@@ -68,7 +68,7 @@ public class ModelManager {
 
     private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
         return services.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");

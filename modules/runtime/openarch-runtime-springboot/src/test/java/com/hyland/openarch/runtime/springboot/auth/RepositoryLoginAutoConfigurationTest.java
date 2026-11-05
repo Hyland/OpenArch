@@ -44,7 +44,8 @@ class RepositoryLoginAutoConfigurationTest {
     void retainsNestedPrincipalScopesAndSystemIdentityWithoutFrameworkBootstrap() {
         Principal user = () -> "user";
         try (var legacy = mockStatic(Framework.class)) {
-            runner.withBean(PrincipalFactory.class, () -> name -> user).run(context -> {
+            runner.withPropertyValues("openarch.runtime.mode=legacy")
+                    .withBean(PrincipalFactory.class, () -> name -> user).run(context -> {
                 var service = context.getBean(LoginService.class);
                 assertThat(LoginContext.getCurrentPrincipal()).isNull();
                 try (var system = service.loginSystem()) {
@@ -64,7 +65,7 @@ class RepositoryLoginAutoConfigurationTest {
 
     @Test
     void propagatesPrincipalFactoryRejectionWithoutChangingThePrincipalStack() {
-        runner.withBean(PrincipalFactory.class, () -> name -> {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").withBean(PrincipalFactory.class, () -> name -> {
             throw new LoginException("unknown user");
         }).run(context -> {
             var service = context.getBean(LoginService.class);
@@ -76,7 +77,7 @@ class RepositoryLoginAutoConfigurationTest {
 
     @Test
     void retainsNullAndExplicitSystemUserSelection() {
-        runner.withBean(PrincipalFactory.class, () -> name -> {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").withBean(PrincipalFactory.class, () -> name -> {
             throw new AssertionError("System login must not consult the principal factory");
         }).run(context -> {
             var service = context.getBean(LoginService.class);
@@ -94,8 +95,8 @@ class RepositoryLoginAutoConfigurationTest {
     }
 
     @Test
-    void requiresAnExplicitPrincipalFactoryForNativeAssembly() {
-        runner.run(context -> assertThat(context).hasFailed());
+    void legacyLoginServiceRequiresAnExplicitPrincipalFactory() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> assertThat(context).hasFailed());
     }
 
     @Test
@@ -105,6 +106,12 @@ class RepositoryLoginAutoConfigurationTest {
             assertThat(context).hasSingleBean(LoginService.class);
             assertThat(context.getBean(LoginService.class)).isSameAs(supplied);
         });
+    }
+
+    @Test
+    void doesNotConfigureTheLegacyLoginServiceByDefault() {
+        runner.withBean(PrincipalFactory.class, () -> name -> () -> name)
+                .run(context -> assertThat(context).doesNotHaveBean(LoginService.class));
     }
 
     @Test

@@ -32,7 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @SpringBootTest(classes = { OpenArchApplicationConfiguration.class })
-@TestPropertySource(locations = { "classpath:application.properties" })
+@TestPropertySource(locations = { "classpath:application.properties" }, properties = "openarch.runtime.mode=legacy")
 public class OpenArchRuntimeSpringBootTest {
 
     @BeforeAll

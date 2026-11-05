@@ -164,7 +164,7 @@ public class DownloadManager {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"));
+        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
     }
 
     private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,

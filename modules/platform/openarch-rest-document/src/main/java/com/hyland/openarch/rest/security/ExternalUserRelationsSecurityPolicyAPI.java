@@ -90,13 +90,13 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<SecurityService> security, Environment environment) {
         this.repositories = () -> repositories.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
             }
             throw new IllegalStateException("RepositoryManager bean is required in native mode");
         });
         this.security = () -> security.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
             }
             throw new IllegalStateException("SecurityService bean is required in native mode");

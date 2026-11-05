@@ -124,7 +124,7 @@ public class SecurityPolicyAPI {
         this.mapper = mapper;
         this.configMapper = configMapper;
         this.repositories = () -> repositories.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
             }
             throw new IllegalStateException("RepositoryManager bean is required in native mode");

@@ -33,7 +33,7 @@ import com.hyland.openarch.runtime.mongodb.quartz.NativeMongoSchedulerFactory;
 
 @AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class,
         beforeName = "com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration")
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native")
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class NativeMongoQuartzAutoConfiguration {
 
     @Bean

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 @Component()
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy", matchIfMissing = true)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class OpenArchApplicationHealthIndicator implements HealthIndicator {
 
     private final OpenArchApplication application;

@@ -56,7 +56,7 @@ public class VocabularyService {
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
             Environment environment) {
         this(internalVocabularyMapper, sessions,
-                !"native".equals(environment.getProperty("openarch.runtime.mode", "legacy")));
+                !"native".equals(environment.getProperty("openarch.runtime.mode", "native")));
     }
 
     private VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,

@@ -86,7 +86,7 @@ public class RepositoryExceptionController {
     @Autowired
     public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
         this.users = () -> users.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "legacy"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestCommonRuntimeServices.getService(UserManager.class);
             }
             return null;
