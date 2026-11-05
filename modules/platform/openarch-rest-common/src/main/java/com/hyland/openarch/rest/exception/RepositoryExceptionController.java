@@ -32,6 +32,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.ws.rs.WebApplicationException;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.RetryAfterHint;
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.RenditionException;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationException;
@@ -87,7 +88,7 @@ public class RepositoryExceptionController {
     @Autowired
     public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
         this.users = () -> users.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return LegacyRestCommonRuntimeServices.getService(UserManager.class);
             }
             return null;

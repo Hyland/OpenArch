@@ -21,6 +21,7 @@ import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_JSON_V1;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.common.RuntimeMode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -59,7 +60,7 @@ public class GroupAPI {
 
     @Autowired
     public GroupAPI(ObjectProvider<UserManager> users, Environment environment) {
-        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
         this.users = () -> users.getIfAvailable(() -> {
             if (legacyMode) {
                 return LegacyRestCommonRuntimeServices.getService(UserManager.class);

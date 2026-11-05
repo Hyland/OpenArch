@@ -41,4 +41,21 @@ class NativeIdentityApiBoundaryTest {
             legacy.verifyNoInteractions();
         }
     }
+
+    @Test
+    void runtimeModeParsingIsCaseInsensitiveAndRejectsUnsupportedValues() {
+        var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
+        try (var legacy = mockStatic(Framework.class)) {
+            var uppercaseNative = new MockEnvironment().withProperty("openarch.runtime.mode", "NATIVE");
+            assertThatThrownBy(() -> new UserAPI(users, uppercaseNative).getUserById("user"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("UserManager bean is required in native mode");
+
+            var unsupported = new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid");
+            assertThatThrownBy(() -> new GroupAPI(users, unsupported).getGroupById("group"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+            legacy.verifyNoInteractions();
+        }
+    }
 }

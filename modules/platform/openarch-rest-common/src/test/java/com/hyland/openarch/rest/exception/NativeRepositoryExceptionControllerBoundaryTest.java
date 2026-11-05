@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,20 @@ class NativeRepositoryExceptionControllerBoundaryTest {
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThat(controller.getUserManager()).isNull();
+            legacy.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void unsupportedRuntimeModeFailsInsteadOfEnablingLegacyLookup() {
+        var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
+        var controller = new RepositoryExceptionController(users,
+                new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid"));
+
+        try (var legacy = mockStatic(Framework.class)) {
+            assertThatThrownBy(controller::getUserManager)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
             legacy.verifyNoInteractions();
         }
     }
