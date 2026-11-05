@@ -18,11 +18,11 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import java.util.Comparator;
 import java.util.List;
 
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.PathRef;
@@ -39,29 +39,14 @@ import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
 
 public class VocabularyService {
 
-    private InternalVocabularyMapper internalVocabularyMapper;
+    private final InternalVocabularyMapper internalVocabularyMapper;
 
     private final Function<String, CoreSession> sessions;
 
-    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper) {
-        this.internalVocabularyMapper = internalVocabularyMapper;
-        sessions = LegacyVocabularyRuntimeServices::getCoreSession;
-    }
-
-    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions) {
-        this(internalVocabularyMapper, sessions, true);
-    }
-
-    @Autowired
     public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
             Environment environment) {
-        this(internalVocabularyMapper, sessions,
-                !"native".equals(environment.getProperty("openarch.runtime.mode", "native")));
-    }
-
-    private VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
-            boolean legacyMode) {
         this.internalVocabularyMapper = internalVocabularyMapper;
+        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
         this.sessions = repository -> {
             var access = sessions.getIfAvailable();
             if (access != null) {

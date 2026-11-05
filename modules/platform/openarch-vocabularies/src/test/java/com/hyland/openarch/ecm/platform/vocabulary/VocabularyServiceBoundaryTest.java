@@ -44,4 +44,24 @@ class VocabularyServiceBoundaryTest {
             legacy.verifyNoInteractions();
         }
     }
+
+    @Test
+    void runtimeModeParsingIsCaseInsensitiveAndRejectsUnsupportedValues() {
+        var beans = new StaticListableBeanFactory();
+        var uppercaseNative = new VocabularyService(mock(InternalVocabularyMapper.class),
+                beans.getBeanProvider(CoreSessionAccess.class),
+                new MockEnvironment().withProperty("openarch.runtime.mode", "NATIVE"));
+        try (var legacy = mockStatic(Framework.class)) {
+            var nativeFailure = assertThrows(IllegalStateException.class,
+                    () -> uppercaseNative.createVocabulary("repository", new CreateVocabulary("vocabulary")));
+            assertEquals("CoreSessionAccess bean is required in native mode", nativeFailure.getMessage());
+
+            var unsupported = assertThrows(IllegalStateException.class,
+                    () -> new VocabularyService(mock(InternalVocabularyMapper.class),
+                            beans.getBeanProvider(CoreSessionAccess.class),
+                            new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid")));
+            assertEquals("openarch.runtime.mode must be 'native' or 'legacy'", unsupported.getMessage());
+            legacy.verifyNoInteractions();
+        }
+    }
 }
