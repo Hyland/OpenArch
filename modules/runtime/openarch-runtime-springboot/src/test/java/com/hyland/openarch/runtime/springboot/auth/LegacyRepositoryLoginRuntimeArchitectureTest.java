@@ -28,5 +28,6 @@ class LegacyRepositoryLoginRuntimeArchitectureTest {
     void filterDelegatesAllFrameworkCallsToLegacyAdapter() throws Exception {
         String source = Files.readString(Path.of("src/main/java/com/hyland/openarch/runtime/springboot/auth/RepositoryLoginFilter.java"));
         assertThat(source).doesNotContain("Framework.", "import com.hyland.openarch.runtime.api.Framework");
+        assertThat(source).doesNotContain("SpringSecurityHelper");
     }
 }

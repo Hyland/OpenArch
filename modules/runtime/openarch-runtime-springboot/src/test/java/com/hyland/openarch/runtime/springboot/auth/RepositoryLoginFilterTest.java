@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import javax.security.auth.login.LoginException;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -38,10 +39,11 @@ import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
-import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -64,6 +66,11 @@ public class RepositoryLoginFilterTest {
     RepositoryLoginFilter repositoryLoginFilter;
 
     MockMvc mvc;
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
 
     @BeforeEach
     public void setup(@Autowired WebApplicationContext context, @Autowired RepositoryLoginFilter interceptor) {
@@ -149,16 +156,14 @@ public class RepositoryLoginFilterTest {
         when(loginService.loginUser(USER)).thenReturn(loginContext);
         RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices,
                 new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
 
         try (MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class);
-                MockedStatic<SpringSecurityHelper> securityMock = mockStatic(SpringSecurityHelper.class)) {
-            securityMock.when(SpringSecurityHelper::isAnonymous).thenReturn(false);
-            securityMock.when(SpringSecurityHelper::getPrincipalId).thenReturn(USER);
-
+                mockStatic(LegacyRepositoryLoginRuntimeServices.class)) {
             nativeFilter.doFilterInternal(request, response, filterChain);
 
             verify(loginService).loginUser(USER);

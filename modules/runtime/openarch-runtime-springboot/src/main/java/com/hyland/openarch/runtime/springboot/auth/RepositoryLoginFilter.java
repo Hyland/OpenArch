@@ -26,13 +26,15 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
-import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -89,7 +91,9 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
         LoginService loginService = getLoginService();
         boolean legacyRuntimeAvailable = loginService == null && isLegacyMode()
                 && LegacyRepositoryLoginRuntimeServices.isInitialized();
-        if ((loginService != null || legacyRuntimeAvailable) && !SpringSecurityHelper.isAnonymous()) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if ((loginService != null || legacyRuntimeAvailable)
+                && !(authentication instanceof AnonymousAuthenticationToken)) {
             doFilterWithLogin(request, response, filterChain);
         } else {
             filterChain.doFilter(request, response);
@@ -102,7 +106,8 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
 
     protected void doFilterWithLogin(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws IOException, ServletException {
-        String userId = SpringSecurityHelper.getPrincipalId();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String userId = authentication == null ? null : authentication.getName();
         // Only a failure of the login itself is turned into a status here. What the request throws afterwards is for
         // the REST exception handler, or failing that the container, to render: swallowing it would answer with a
         // bare status and no body, and would silently drop failures raised by the filters we wrap (the request
