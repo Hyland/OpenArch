@@ -21,6 +21,9 @@ import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.metrics.MetricsService;
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /** Provides runtime-backed services and properties for legacy OpenSearch paths. */
 public final class LegacyOpenSearchRuntimeServices {
@@ -55,6 +58,10 @@ public final class LegacyOpenSearchRuntimeServices {
 
     public static CoreSession getSystemCoreSession(String repository) {
         return CoreInstance.getCoreSessionSystem(repository);
+    }
+
+    public static MetricRegistry getMetricRegistry() {
+        return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
     }
 
     public static <T> T doPrivileged(CoreSession session, Function<CoreSession, T> operation) {

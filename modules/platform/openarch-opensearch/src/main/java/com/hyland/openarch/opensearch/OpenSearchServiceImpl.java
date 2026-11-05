@@ -70,7 +70,6 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.Timer;
 import io.dropwizard.metrics5.Timer.Context;
 import org.apache.hc.core5.http.HttpStatus;
@@ -109,7 +108,6 @@ import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.opensearch.query.WildcardUtils;
 import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.SearchType;
@@ -252,7 +250,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     public OpenSearchServiceImpl(Supplier<Map<String, OpenSearchIndexConfig>> indexes,
             Supplier<Map<String, EmbeddingsParserDescriptor>> parsers) {
-        this(SharedMetricRegistries.getOrCreate(MetricsService.class.getName()), indexes, parsers,
+        this(LegacyOpenSearchRuntimeServices.getMetricRegistry(), indexes, parsers,
                 null, null, null, null, null, null);
     }
 

@@ -53,7 +53,6 @@ import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.io.EmbeddingOSDTO;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.Refresh;
 import org.opensearch.client.opensearch._types.Time;
@@ -71,7 +70,6 @@ import org.opensearch.client.opensearch.core.search.Hit;
 
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.Timer;
 
 /**
@@ -98,7 +96,7 @@ public class EmbeddingsIndexer {
     private final Function<String, String> properties;
 
     EmbeddingsIndexer(OpenSearchServiceImpl service) {
-        this(service, SharedMetricRegistries.getOrCreate(MetricsService.class.getName()),
+        this(service, LegacyOpenSearchRuntimeServices.getMetricRegistry(),
                 EmbeddingsParserLoader.load(service.getEmbeddingsParserDescriptors()),
                 () -> LegacyOpenSearchRuntimeServices.getService(OnPremChunkTextWriter.class),
                 LegacyOpenSearchRuntimeServices::getProperty);
