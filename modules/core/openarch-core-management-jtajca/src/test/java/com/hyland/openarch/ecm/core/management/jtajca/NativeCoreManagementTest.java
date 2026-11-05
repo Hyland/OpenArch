@@ -16,12 +16,10 @@
 package com.hyland.openarch.ecm.core.management.jtajca;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
 
 import javax.management.MBeanServer;
 import javax.management.JMX;
-import javax.management.MBeanServerDelegate;
 import javax.management.MBeanServerFactory;
 import javax.management.ObjectName;
 
@@ -48,9 +46,6 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.management.ServerLocator;
-import com.hyland.openarch.runtime.management.MBeanServerLocator;
-import com.hyland.openarch.runtime.management.ManagementRuntimeException;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.dropwizard.metrics5.Gauge;
@@ -76,7 +71,7 @@ class NativeCoreManagementTest {
         try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
             runner(server).withBean(MetricRegistry.class, () -> registry).run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context.getBean(ServerLocator.class).lookupServer()).isSameAs(server);
+                assertThat(context.getBean(MBeanServer.class)).isSameAs(server);
                 assertThat(server.isRegistered(sessionName)).isTrue();
                 assertThat(server.isRegistered(transactionName)).isTrue();
                 assertThat(server.isRegistered(poolName)).isTrue();
@@ -151,28 +146,11 @@ class NativeCoreManagementTest {
         runner(first).withBean("selectedServer", MBeanServer.class, () -> selected)
                 .withPropertyValues("spring.jmx.server=selectedServer").run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(ServerLocator.class).lookupServer()).isSameAs(selected);
+                    assertThat(context.getBean(MBeanExporter.class).getServer()).isSameAs(selected);
                     assertThat(selected.isRegistered(name)).isTrue();
                     assertThat(first.isRegistered(name)).isFalse();
                 });
         assertThat(selected.isRegistered(name)).isFalse();
-    }
-
-    @Test
-    void scopedLocatorCannotResolveAnotherContextsMBean() throws Exception {
-        var first = MBeanServerFactory.createMBeanServer("first");
-        try {
-            var second = MBeanServerFactory.newMBeanServer("second");
-            var name = new ObjectName("native:type=Peer");
-            first.registerMBean(new MBeanServerDelegate(), name);
-            var firstLocator = new MBeanServerLocator(first);
-            var secondLocator = new MBeanServerLocator(second);
-            assertThat(firstLocator.lookupServer(name)).isSameAs(first);
-            assertThat(secondLocator.lookupServer("first")).isSameAs(second);
-            assertThatThrownBy(() -> secondLocator.lookupServer(name)).isInstanceOf(ManagementRuntimeException.class);
-        } finally {
-            MBeanServerFactory.releaseMBeanServer(first);
-        }
     }
 
     private ApplicationContextRunner runner(MBeanServer server) {

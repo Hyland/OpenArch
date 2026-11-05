@@ -21,6 +21,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.jmx.JmxAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jmx.export.MBeanExporter;
 
@@ -31,13 +32,11 @@ import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultCoreSessio
 import com.hyland.openarch.ecm.core.management.jtajca.internal.DefaultTransactionMonitor;
 import com.hyland.openarch.ecm.core.management.jtajca.internal.RepositoryPoolMonitoring;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
-import com.hyland.openarch.runtime.management.config.NativeJmxManagementAutoConfiguration;
-
 import io.dropwizard.metrics5.MetricRegistry;
 
-@AutoConfiguration(after = NativeJmxManagementAutoConfiguration.class)
+@AutoConfiguration(after = JmxAutoConfiguration.class)
 @ConditionalOnProperty(name = "spring.jmx.enabled", havingValue = "true")
-@ImportAutoConfiguration(NativeJmxManagementAutoConfiguration.class)
+@ImportAutoConfiguration(JmxAutoConfiguration.class)
 public class NativeCoreManagementAutoConfiguration {
 
     @Bean(initMethod = "install", destroyMethod = "uninstall")

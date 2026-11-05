@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<component name="org.nuxeo.runtime.management.tests.isolated-server-contrib">
-	<extension target="com.hyland.openarch.runtime.management.ServerLocator"
-		point="locators">
-		<locator domain="com.hyland.openarch" exist="false" remote="false" />
-	</extension>
-</component>
