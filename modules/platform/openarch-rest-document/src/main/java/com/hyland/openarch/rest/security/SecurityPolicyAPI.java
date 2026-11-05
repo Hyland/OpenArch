@@ -109,14 +109,6 @@ public class SecurityPolicyAPI {
 
     private final Supplier<RepositoryManager> repositories;
 
-    public SecurityPolicyAPI(SecurityPolicyManager manager, ObjectMapper mapper,
-            SecurityPolicyConfigMapper configMapper) {
-        this.manager = manager;
-        this.mapper = mapper;
-        this.configMapper = configMapper;
-        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-    }
-
     @Autowired
     public SecurityPolicyAPI(SecurityPolicyManager manager, ObjectMapper mapper, SecurityPolicyConfigMapper configMapper,
             ObjectProvider<RepositoryManager> repositories, Environment environment) {
