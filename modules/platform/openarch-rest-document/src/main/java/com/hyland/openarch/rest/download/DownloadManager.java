@@ -633,11 +633,6 @@ public class DownloadManager {
     record Result(String xpath, String filename) {
     }
 
-    public static Result getXPathAndFilename(String propertyXPathAndFilename, String repoId) {
-        return getXPathAndFilenameForSchema(propertyXPathAndFilename,
-                LegacyRestDocumentRuntimeServices.getService(TypeService.class).getSchemaManager(repoId));
-    }
-
     public Result resolveXPathAndFilename(String propertyXPathAndFilename, String repoId) {
         return getXPathAndFilenameForSchema(propertyXPathAndFilename, types.get().getSchemaManager(repoId));
     }
