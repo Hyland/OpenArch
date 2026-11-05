@@ -52,7 +52,8 @@ class DBSCachingRepositoryTest {
     /** Builds a caching repository with a mocked backend and cluster service active during construction. */
     private DBSCachingRepository build(boolean transactions, boolean clusterEnabled,
             Class<? extends DBSClusterInvalidator> invalidatorClass, String name) {
-        backend = mock(DBSRepository.class);
+        var fixture = new NativeDBSConstructionTest.Fixture();
+        backend = fixture.repository;
         when(backend.supportsTransactions()).thenReturn(transactions);
         when(backend.getName()).thenReturn(name);
         DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
@@ -61,13 +62,11 @@ class DBSCachingRepositoryTest {
         descriptor.cacheMaxSize = 100L;
         descriptor.cacheConcurrencyLevel = 1;
         descriptor.clusterInvalidatorClass = invalidatorClass;
-        ClusterService clusterService = mock(ClusterService.class);
-        when(clusterService.isEnabled()).thenReturn(clusterEnabled);
-        when(clusterService.getNodeId()).thenReturn("node1");
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            return new LegacyDBSCachingRepository(backend, descriptor);
-        }
+        when(fixture.services.cluster().isEnabled()).thenReturn(clusterEnabled);
+        when(fixture.services.cluster().getNodeId()).thenReturn("node1");
+        return invalidatorClass == RecordingClusterInvalidator.class
+                ? new DBSCachingRepository(backend, descriptor, RecordingClusterInvalidator::new)
+                : new DBSCachingRepository(backend, descriptor);
     }
 
     @Test
@@ -113,8 +112,21 @@ class DBSCachingRepositoryTest {
 
     @Test
     void clusterInvalidatorInstantiationFailureWrapsInRepositoryException() {
-        assertThrows(RepositoryException.class,
-                () -> build(true, true, FailingClusterInvalidator.class, "cachingRepoTestC"));
+        DBSRepository legacyBackend = mock(DBSRepository.class);
+        when(legacyBackend.supportsTransactions()).thenReturn(true);
+        when(legacyBackend.getName()).thenReturn("cachingRepoTestC");
+        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        descriptor.name = "cachingRepoTestC";
+        descriptor.cacheTTL = 1L;
+        descriptor.cacheMaxSize = 100L;
+        descriptor.cacheConcurrencyLevel = 1;
+        descriptor.clusterInvalidatorClass = FailingClusterInvalidator.class;
+        ClusterService clusterService = mock(ClusterService.class);
+        when(clusterService.isEnabled()).thenReturn(true);
+        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
+            framework.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
+            assertThrows(RepositoryException.class, () -> new LegacyDBSCachingRepository(legacyBackend, descriptor));
+        }
     }
 
     @Test
