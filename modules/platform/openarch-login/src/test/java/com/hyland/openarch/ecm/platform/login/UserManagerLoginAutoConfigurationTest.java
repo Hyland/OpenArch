@@ -34,12 +34,13 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+import com.hyland.openarch.runtime.springboot.config.NativeLoginAutoConfiguration;
 
 class UserManagerLoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class));
+            AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
+            .withPropertyValues("openarch.runtime.mode=native");
 
     @Test
     void resolvesUsersUnderASystemScopeAndRestoresTheCaller() {
