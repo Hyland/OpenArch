@@ -19,9 +19,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
-import com.hyland.openarch.runtime.springboot.OpenArchApplication;
+import com.hyland.openarch.runtime.api.LegacyRuntimeStatus;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
 import java.util.function.Supplier;
@@ -43,16 +42,14 @@ public class GreetingResourceController {
 
     private final Supplier<String> status;
 
-    public GreetingResourceController(OpenArchApplication application) {
-        status = application::getStatus;
-    }
-
-    @Autowired
-    public GreetingResourceController(ObjectProvider<OpenArchApplication> applications, ApplicationAvailability availability) {
+    public GreetingResourceController(ObjectProvider<LegacyRuntimeStatus> applications,
+            ApplicationAvailability availability) {
         status = () -> {
             var application = applications.getIfAvailable();
-            return application == null ? availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
-                    ? OpenArchApplication.STATUS_STARTED : OpenArchApplication.STATUS_NONE : application.getStatus();
+            return application == null
+                    ? availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
+                            ? LegacyRuntimeStatus.STATUS_STARTED : LegacyRuntimeStatus.STATUS_NONE
+                    : application.getStatus();
         };
     }
 

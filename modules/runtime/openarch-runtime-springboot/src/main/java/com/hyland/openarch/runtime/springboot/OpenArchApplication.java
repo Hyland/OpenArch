@@ -51,6 +51,7 @@ import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.osgi.BundleManifestReader;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.LegacyRuntimeStatus;
 import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
 import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
@@ -69,15 +70,15 @@ import org.springframework.core.env.MutablePropertySources;
 /**
  * Basic runtime startup triggered by {@link ContextRefreshedEvent}
  */
-public class OpenArchApplication {
+public class OpenArchApplication implements LegacyRuntimeStatus {
 
     private static final Logger log = LoggerFactory.getLogger(OpenArchApplication.class);
 
-    public static final String STATUS_NONE = "none";
+    public static final String STATUS_NONE = LegacyRuntimeStatus.STATUS_NONE;
 
-    public static final String STATUS_STARTED = "started";
+    public static final String STATUS_STARTED = LegacyRuntimeStatus.STATUS_STARTED;
 
-    public static final String STATUS_STOPPED = "stopped";
+    public static final String STATUS_STOPPED = LegacyRuntimeStatus.STATUS_STOPPED;
 
     private static final String DEFAULT_HOME = "nuxeo";
 
@@ -298,6 +299,7 @@ public class OpenArchApplication {
         status = STATUS_STOPPED;
     }
 
+    @Override
     public String getStatus() {
         return status;
     }

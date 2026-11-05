@@ -16,12 +16,14 @@
 package com.hyland.openarch.springboot.server.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.springboot.server.ApplicationLifeCycle;
 import com.hyland.openarch.springboot.server.GreetingResourceController;
 import com.hyland.openarch.springboot.server.LegacyRuntimeStartupListener;
 import com.hyland.openarch.springboot.server.RootResourceController;
+import com.hyland.openarch.springboot.server.ServerApplicationInfo;
 import com.hyland.openarch.springboot.server.VersionController;
 
 /**
@@ -34,6 +36,7 @@ import com.hyland.openarch.springboot.server.VersionController;
  * to be picked up by the application.
  */
 @AutoConfiguration
+@EnableConfigurationProperties(ServerApplicationInfo.class)
 @Import({
         ApplicationLifeCycle.class,
         LegacyRuntimeStartupListener.class,

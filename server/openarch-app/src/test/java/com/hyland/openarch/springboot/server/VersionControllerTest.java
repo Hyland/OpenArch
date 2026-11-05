@@ -19,14 +19,14 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.springboot.actuator.ApplicationInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import com.hyland.openarch.springboot.server.ServerApplicationInfo;
 
 public class VersionControllerTest extends AbstractRestAssuredTest {
 
     @Test
-    public void testIndexPage(@Autowired ApplicationInfo appInfo) {
+    public void testIndexPage(@Autowired ServerApplicationInfo appInfo) {
         given().get("/v").then().statusCode(HttpStatus.OK.value()).body("version", equalTo(appInfo.version()));
     }
 

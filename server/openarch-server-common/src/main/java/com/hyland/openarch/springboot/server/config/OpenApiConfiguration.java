@@ -49,7 +49,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.tags.Tag;
-import com.hyland.openarch.runtime.springboot.actuator.ApplicationInfo;
+import com.hyland.openarch.springboot.server.ServerApplicationInfo;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -360,7 +360,7 @@ public class OpenApiConfiguration implements WebMvcConfigurer {
     }
 
     @Bean
-    public OpenApiCustomizer setInfo(ApplicationInfo applicationInfo) {
+    public OpenApiCustomizer setInfo(ServerApplicationInfo applicationInfo) {
         Info info = new Info();
         info.setTitle("openarch-app API");
         info.setVersion(applicationInfo.version());

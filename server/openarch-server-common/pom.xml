@@ -35,7 +35,7 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-springboot</artifactId>
+      <artifactId>openarch-runtime-api</artifactId>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>

@@ -21,9 +21,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import com.hyland.openarch.runtime.springboot.actuator.ApplicationInfo;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,15 +35,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping(RootResourceController.PATH)
 @Tag(name = "Application Resource", description = "Application Information API")
 @Schema(hidden = true)
-@EnableConfigurationProperties(ApplicationInfo.class)
 @ConditionalOnProperty(name = "info.pages.debug.enabled", havingValue = "true")
 public class RootResourceController {
 
     public static final String PATH = "";
 
-    ApplicationInfo appInfo;
+    private final ServerApplicationInfo appInfo;
 
-    public RootResourceController(ApplicationInfo appInfo) {
+    public RootResourceController(ServerApplicationInfo appInfo) {
         this.appInfo = appInfo;
     }
 
