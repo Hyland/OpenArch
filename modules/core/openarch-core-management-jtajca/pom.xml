@@ -108,7 +108,13 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <configuration>
-          <archive combine.self="override" />
+          <archive combine.self="override">
+            <manifestFile>${manifest.file}</manifestFile>
+            <manifestEntries>
+              <Bundle-Version>${project.version}-t${buildNumber}</Bundle-Version>
+              <Bundle-ManifestVersion>2</Bundle-ManifestVersion>
+            </manifestEntries>
+          </archive>
         </configuration>
         <executions>
           <execution>

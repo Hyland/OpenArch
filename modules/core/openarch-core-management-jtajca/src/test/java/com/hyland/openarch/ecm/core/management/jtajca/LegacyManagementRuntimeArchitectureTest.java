@@ -38,7 +38,8 @@ class LegacyManagementRuntimeArchitectureTest {
                         .as("Runtime access in %s", file).isFalse();
             }
         }
-        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .contains("Require-Bundle: com.hyland.openarch.ecm.core;visibility:=reexport");
         assertThat(Path.of("src/main/resources/OSGI-INF/default-monitor-component.xml")).doesNotExist();
     }
 }
