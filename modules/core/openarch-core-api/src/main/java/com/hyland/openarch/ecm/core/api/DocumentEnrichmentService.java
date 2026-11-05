@@ -16,10 +16,8 @@
 package com.hyland.openarch.ecm.core.api;
 
 /**
- * Fans out document create/update events to the registered {@link DocumentEnricher} contributions.
- * <p>
- * Looked up from the core create/update code path via {@code Framework.getService}. When no
- * enrichers are registered the calls are cheap no-ops.
+ * Fans out document create/update events to the configured {@link DocumentEnricher} implementations.
+ * When no enrichers are configured the calls are cheap no-ops.
  */
 public interface DocumentEnrichmentService {
 

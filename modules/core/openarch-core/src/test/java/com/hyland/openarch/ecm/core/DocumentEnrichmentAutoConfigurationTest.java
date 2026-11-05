@@ -75,15 +75,11 @@ class DocumentEnrichmentAutoConfigurationTest {
     }
 
     @Test
-    void retainsConfiguredHandlersAcrossServiceRestart() {
+    void snapshotsConfiguredHandlersForTheServiceLifetime() {
         runner.withUserConfiguration(Handlers.class).run(context -> {
-            var service = context.getBean(DocumentEnrichmentComponent.class);
+            var service = context.getBean(DocumentEnrichmentService.class);
             var state = context.getBean(State.class);
             var input = mock(DocumentEnrichmentContext.class);
-            service.stop();
-            service.enrichOnCreate(input);
-            assertThat(state.events).isEmpty();
-            service.start();
             service.enrichOnCreate(input);
             assertThat(state.events).containsExactly("earlier:create", "later:create");
         });

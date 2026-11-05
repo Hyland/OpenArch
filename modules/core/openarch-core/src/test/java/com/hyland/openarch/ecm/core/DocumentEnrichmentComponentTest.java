@@ -16,15 +16,13 @@
 package com.hyland.openarch.ecm.core;
 
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Field;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
+
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 
@@ -33,32 +31,13 @@ import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
  */
 public class DocumentEnrichmentComponentTest {
 
-    @Mock
-    private DocumentEnricher enricherA;
-
-    @Mock
-    private DocumentEnricher enricherB;
-
-    @Mock
-    private DocumentEnrichmentContext context;
-
-    private DocumentEnrichmentComponent component;
-
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-        component = new DocumentEnrichmentComponent();
-    }
-
-    private void registerEnrichers(DocumentEnricher... enrichers) throws ReflectiveOperationException {
-        Field field = DocumentEnrichmentComponent.class.getDeclaredField("enrichers");
-        field.setAccessible(true);
-        field.set(component, List.of(enrichers));
-    }
-
     @Test
-    void enrichOnCreate_fansOutToAllEnrichersInRegistrationOrder() throws ReflectiveOperationException {
-        registerEnrichers(enricherA, enricherB);
+    void enrichOnCreate_fansOutToAllEnrichersInRegistrationOrder() {
+        var enricherA = mock(DocumentEnricher.class);
+        var enricherB = mock(DocumentEnricher.class);
+        var context = mock(DocumentEnrichmentContext.class);
+        var component = new DocumentEnrichmentComponent(List.of(enricherA, enricherB));
+        component.start();
 
         component.enrichOnCreate(context);
 
@@ -69,8 +48,12 @@ public class DocumentEnrichmentComponentTest {
     }
 
     @Test
-    void enrichOnUpdate_fansOutToAllEnrichersInRegistrationOrder() throws ReflectiveOperationException {
-        registerEnrichers(enricherA, enricherB);
+    void enrichOnUpdate_fansOutToAllEnrichersInRegistrationOrder() {
+        var enricherA = mock(DocumentEnricher.class);
+        var enricherB = mock(DocumentEnricher.class);
+        var context = mock(DocumentEnrichmentContext.class);
+        var component = new DocumentEnrichmentComponent(List.of(enricherA, enricherB));
+        component.start();
 
         component.enrichOnUpdate(context);
 
