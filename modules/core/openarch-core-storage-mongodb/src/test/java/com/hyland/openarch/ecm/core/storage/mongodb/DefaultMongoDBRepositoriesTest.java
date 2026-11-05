@@ -46,6 +46,7 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -120,6 +121,20 @@ class DefaultMongoDBRepositoriesTest {
                     assertThat(descriptor.cacheMaxSize).isEqualTo(300);
                     assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(4);
                     assertThat(descriptor.cacheTTL).isEqualTo(55);
+                });
+    }
+
+    @Test
+    void additionalSpringRepositoryContributionsComposeWithMongoDBDefaults() {
+        var additional = new Repository("custom", "Custom Repository", false, false, () -> null, null);
+        metadata.withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
+                .withBean("customRepository", Repository.class, () -> additional)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var manager = context.getBean(RepositoryManager.class);
+                    assertThat(manager.getRepositoryNames()).containsExactlyInAnyOrder(
+                            "default", "default_vocabularies", "default_configuration", "custom");
+                    assertThat(manager.getRepository("custom")).isSameAs(additional);
                 });
     }
 
