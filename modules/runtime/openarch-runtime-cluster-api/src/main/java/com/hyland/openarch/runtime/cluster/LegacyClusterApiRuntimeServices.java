@@ -17,6 +17,7 @@ package com.hyland.openarch.runtime.cluster;
 
 import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Provides Framework access for legacy cluster and idempotency construction. */
@@ -43,5 +44,9 @@ public final class LegacyClusterApiRuntimeServices {
 
     public static KeyValueService keyValueService() {
         return Framework.getService(KeyValueService.class);
+    }
+
+    public static IdempotencyHandler idempotencyHandler() {
+        return IdempotencyHandler.instance();
     }
 }
