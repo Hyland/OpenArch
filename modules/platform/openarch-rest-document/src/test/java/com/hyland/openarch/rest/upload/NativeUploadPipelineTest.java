@@ -225,13 +225,13 @@ class NativeUploadPipelineTest {
 
     @Configuration(proxyBeanMethods = false)
     static class Storage {
-        @Bean
+        @Bean("defaultBlobProvider")
         BlobProviderConfiguration uploadBlobProvider(BlobStoreServices services) {
             return new BlobProviderConfiguration("default", () -> new InMemoryBlobProvider(services),
                     Map.of("transient", "true"));
         }
 
-        @Bean
+        @Bean("uploadTransientStoreDefinition")
         TransientStoreConfiguration uploadStore(Environment environment) {
             if ("file".equals(environment.getProperty("native.upload.backend"))) {
                 return new TransientStoreConfiguration(new TransientStoreConfig("default"),
