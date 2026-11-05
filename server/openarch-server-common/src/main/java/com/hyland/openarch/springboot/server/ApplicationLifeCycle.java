@@ -17,15 +17,10 @@ package com.hyland.openarch.springboot.server;
 
 import java.util.Arrays;
 
-import com.hyland.openarch.runtime.RuntimeService;
-import com.hyland.openarch.runtime.api.Framework;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -35,27 +30,6 @@ public class ApplicationLifeCycle implements ApplicationListener<ApplicationEnvi
 
     public void onStart(ApplicationEnvironmentPreparedEvent event) {
         log.info("Starting with profiles {}", Arrays.toString(event.getEnvironment().getActiveProfiles()));
-    }
-
-    @EventListener
-    public void handleStrictMode(ApplicationReadyEvent event) {
-        if ("native".equalsIgnoreCase(event.getApplicationContext().getEnvironment()
-                .getProperty("openarch.runtime.mode", "native"))) {
-            return; // Spring startup failures already prevent a native application from becoming ready.
-        }
-        boolean strict = event.getApplicationContext()
-                              .getEnvironment()
-                              .getProperty(Framework.STRICT_STARTUP_SYSTEM_PROP, Boolean.class, true);
-        if (strict) {
-            RuntimeService runtime = Framework.getRuntime();
-            if (runtime == null) {
-                log.error("Shutting down because OpenArch Runtime is not initialized");
-                SpringApplication.exit(event.getApplicationContext(), () -> 1);
-            } else if (runtime.hasErrors()) {
-                log.error("Shutting down because of OpenArch Runtime errors at startup in strict mode");
-                SpringApplication.exit(event.getApplicationContext(), () -> 1);
-            }
-        }
     }
 
     @Override

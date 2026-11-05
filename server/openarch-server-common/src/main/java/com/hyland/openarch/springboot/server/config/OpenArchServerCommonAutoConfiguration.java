@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.springboot.server.ApplicationLifeCycle;
 import com.hyland.openarch.springboot.server.GreetingResourceController;
+import com.hyland.openarch.springboot.server.LegacyRuntimeStartupListener;
 import com.hyland.openarch.springboot.server.RootResourceController;
 import com.hyland.openarch.springboot.server.VersionController;
 
@@ -35,6 +36,7 @@ import com.hyland.openarch.springboot.server.VersionController;
 @AutoConfiguration
 @Import({
         ApplicationLifeCycle.class,
+        LegacyRuntimeStartupListener.class,
         VersionController.class,
         GreetingResourceController.class,
         RootResourceController.class,
