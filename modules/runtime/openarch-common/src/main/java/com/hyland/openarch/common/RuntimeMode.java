@@ -26,7 +26,7 @@ public enum RuntimeMode {
         if (value == null) {
             return NATIVE;
         }
-        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
             case "native" -> NATIVE;
             case "legacy" -> LEGACY;
             default -> throw new IllegalStateException("openarch.runtime.mode must be 'native' or 'legacy'");

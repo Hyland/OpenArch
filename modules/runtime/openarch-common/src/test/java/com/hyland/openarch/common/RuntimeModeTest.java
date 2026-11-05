@@ -23,15 +23,18 @@ import org.junit.jupiter.api.Test;
 class RuntimeModeTest {
 
     @Test
-    void defaultsToNativeAndAcceptsCaseAndSurroundingWhitespace() {
+    void defaultsToNativeAndAcceptsCaseInsensitiveValues() {
         assertThat(RuntimeMode.parse(null)).isEqualTo(RuntimeMode.NATIVE);
-        assertThat(RuntimeMode.parse(" NATIVE ")).isEqualTo(RuntimeMode.NATIVE);
-        assertThat(RuntimeMode.parse(" Legacy ")).isEqualTo(RuntimeMode.LEGACY);
+        assertThat(RuntimeMode.parse("NATIVE")).isEqualTo(RuntimeMode.NATIVE);
+        assertThat(RuntimeMode.parse("Legacy")).isEqualTo(RuntimeMode.LEGACY);
     }
 
     @Test
     void rejectsUnsupportedModes() {
         assertThatThrownBy(() -> RuntimeMode.parse("unknown"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+        assertThatThrownBy(() -> RuntimeMode.parse(" legacy "))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
     }

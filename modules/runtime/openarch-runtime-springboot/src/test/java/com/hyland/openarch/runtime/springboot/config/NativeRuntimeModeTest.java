@@ -52,6 +52,18 @@ class NativeRuntimeModeTest {
     }
 
     @Test
+    void acceptsCaseInsensitiveNativeRuntimeMode() {
+        new ApplicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+                .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
+                .withPropertyValues("openarch.runtime.mode=NATIVE")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("openArchApplicationHealthIndicator");
+                });
+    }
+
+    @Test
     void doesNotConfigureOrStartTheLegacyRuntimeByDefault() {
         try (var framework = mockStatic(Framework.class)) {
             new ApplicationContextRunner().withUserConfiguration(OpenArchApplicationConfiguration.class)
