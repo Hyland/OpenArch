@@ -12,15 +12,4 @@
 
   <implementation class="com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent" />
 
-  <extension-point name="configuration">
-    <documentation>
-      Defines the cluster configuration:
-      <code>
-        <clusterNode id="123" enabled="true"/>
-      </code>
-    </documentation>
-
-    <object class="com.hyland.openarch.runtime.cluster.ClusterNodeDescriptor" />
-  </extension-point>
-
 </component>

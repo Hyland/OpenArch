@@ -15,17 +15,13 @@
  */
 package com.hyland.openarch.runtime.cluster;
 
-import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 
 import java.time.Duration;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Random;
 
 public class BasicClusterService implements ClusterService {
@@ -59,26 +55,20 @@ public class BasicClusterService implements ClusterService {
         if (nativeConfiguration != null) {
             setupNode(nativeConfiguration.enabled(), nativeConfiguration.nodeId());
         } else {
-            setupFromContribution(getClusterNodeRegistry().<ClusterNodeDescriptor> getContribution().orElse(null));
+            setupFromLegacyProperties();
         }
     }
 
-    private SingleRegistry getClusterNodeRegistry() {
-        return LegacyClusterApiRuntimeServices.clusterNodeRegistry();
+    protected void setupFromLegacyProperties() {
+        setupNode(isLegacyClusteringEnabled(), getLegacyNodeId());
     }
 
-    protected ClusterNodeDescriptor getClusterNodeContribution() {
-        Optional<ClusterNodeDescriptor> descriptor = getClusterNodeRegistry().getContribution();
-        return descriptor.orElseThrow(() -> new RepositoryException("No Cluster Config has been defined"));
+    protected boolean isLegacyClusteringEnabled() {
+        return LegacyClusterApiRuntimeServices.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP);
     }
 
-    protected void setupFromContribution(ClusterNodeDescriptor descr) {
-        Boolean enabledProp = descr == null ? null : descr.getEnabled();
-        String id = descr == null ? null : defaultIfBlank(descr.getName(), null);
-        setupNode(enabledProp == null
-                ? LegacyClusterApiRuntimeServices.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP)
-                : enabledProp,
-                id == null ? LegacyClusterApiRuntimeServices.getProperty(NODE_ID_OLD_PROP) : id);
+    protected String getLegacyNodeId() {
+        return LegacyClusterApiRuntimeServices.getProperty(NODE_ID_OLD_PROP);
     }
 
     private void setupNode(boolean enabled, String id) {

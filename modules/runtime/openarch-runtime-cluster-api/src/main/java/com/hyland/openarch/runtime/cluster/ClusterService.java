@@ -29,10 +29,6 @@ import jakarta.validation.constraints.NotNull;
  */
 public interface ClusterService {
 
-    String COMPONENT_NAME = "com.hyland.openarch.runtime.cluster.ClusterService";
-
-    String XP_CONFIG = "configuration";
-
     String NODE_ID_OLD_PROP = "repository.clustering.id";
 
     String CLUSTERING_ENABLED_OLD_PROP = "repository.clustering.enabled";

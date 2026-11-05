@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.runtime.cluster;
 
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -24,14 +23,6 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 public final class LegacyClusterApiRuntimeServices {
 
     private LegacyClusterApiRuntimeServices() {
-    }
-
-    public static SingleRegistry clusterNodeRegistry() {
-        return Framework.getRuntime()
-                .getComponentManager()
-                .<SingleRegistry> getExtensionPointRegistry(BasicClusterService.COMPONENT_NAME, BasicClusterService.XP_CONFIG)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown registry for extension point '%s--%s'"
-                        .formatted(BasicClusterService.COMPONENT_NAME, BasicClusterService.XP_CONFIG)));
     }
 
     public static boolean isBooleanPropertyTrue(String name) {

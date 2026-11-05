@@ -85,6 +85,20 @@ public class TestBasicClusterService {
     }
 
     @Test
+    public void testLegacyComponentReadsRepositoryClusterProperties() {
+        try (var legacy = mockStatic(Framework.class)) {
+            legacy.when(() -> Framework.isBooleanPropertyTrue("repository.clustering.enabled")).thenReturn(true);
+            legacy.when(() -> Framework.getProperty("repository.clustering.id")).thenReturn(" legacy-node ");
+
+            var service = new BasicClusterService();
+            service.start();
+
+            assertTrue(service.isEnabled());
+            assertEquals("legacy-node", service.getNodeId());
+        }
+    }
+
+    @Test
     public void testUpdateCachesStatusPerNodeIsIgnored() {
         check(enabled(), service -> {
             service.updateCachesStatusPerNode("node1", 123L);
