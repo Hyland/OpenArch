@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
 import com.hyland.openarch.rest.LegacyRestCommonRuntimeServices;
-import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +56,8 @@ import org.springframework.http.ResponseEntity.BodyBuilder;
 import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -115,7 +116,8 @@ public class RepositoryExceptionController {
         } else {
             log.warn(causeMessage, cause);
         }
-        String userId = SpringSecurityHelper.getPrincipalId();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String userId = authentication == null ? null : authentication.getName();
         UserManager userManager = getUserManager();
         RepositoryPrincipal principal = (StringUtils.isNotEmpty(userId) && userManager != null) ? userManager.getPrincipal(userId) : null;
         LoggingEventBuilder statusLog = log.atInfo();

@@ -26,8 +26,8 @@ import java.nio.charset.StandardCharsets;
 import com.hyland.openarch.rest.config.RestInterceptorConfiguration;
 import com.hyland.openarch.rest.interceptor.APILatencyLoggingInterceptor;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -58,7 +58,7 @@ public class APILatencyLoggingInterceptorTestConfig {
         @GetMapping("{id}")
         public void testMethod(HttpServletRequest request) {
             // do nothing
-            assert request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE) != null;
+            assert request.getAttribute(RepositoryLoginRequestAttributes.AUTHENTICATED) != null;
             assert request.getAttribute(APILatencyLoggingInterceptor.REQUEST_START_TIME_ATTRIBUTE) != null;
         }
 
@@ -90,7 +90,7 @@ public class APILatencyLoggingInterceptorTestConfig {
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
                     throws ServletException, IOException {
-            request.setAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE, authenticated);
+            request.setAttribute(RepositoryLoginRequestAttributes.AUTHENTICATED, authenticated);
             filterChain.doFilter(request, response);
         }
 

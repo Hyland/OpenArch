@@ -19,7 +19,9 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.SYSTEM
 
 import java.io.IOException;
 
-import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -39,7 +41,9 @@ public class DenySystemSecurityPolicy extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        if (!SpringSecurityHelper.isAnonymous() && SYSTEM_USERNAME.equals(SpringSecurityHelper.getPrincipalId())) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (!(authentication instanceof AnonymousAuthenticationToken) && authentication != null
+                && SYSTEM_USERNAME.equals(authentication.getName())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "System user is not allowed to login");
         } else {
             filterChain.doFilter(request, response);

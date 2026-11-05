@@ -24,6 +24,7 @@ import javax.security.auth.login.LoginException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import com.hyland.openarch.runtime.springboot.security.SpringSecurityHelper;
 import org.slf4j.Logger;
@@ -51,7 +52,7 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RepositoryLoginFilter.class);
 
-    public static final String AUTHENTICATED_ATTRIBUTE = "HxP.AUTHENTICATED";
+    public static final String AUTHENTICATED_ATTRIBUTE = RepositoryLoginRequestAttributes.AUTHENTICATED;
     public static final String PUBSUB_AUTHENTICATED = "hxpJwtAPIFactory.AUTHENTICATED";
 
     private final ObjectProvider<LoginService> loginServices;

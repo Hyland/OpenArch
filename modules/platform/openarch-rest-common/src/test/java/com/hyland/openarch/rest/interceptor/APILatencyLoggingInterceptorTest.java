@@ -27,8 +27,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestAuthFilter;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestEndpointBean;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
 import com.hyland.openarch.rest.user.NativeIdentityAPITest;
 import com.hyland.openarch.rest.auth.NativeWebSecurityTestConfiguration;
 import org.springframework.context.annotation.Import;
@@ -91,7 +91,7 @@ public class APILatencyLoggingInterceptorTest extends NativeIdentityAPITest {
     public void whenAuthenticatedIsNullThenIsAuthenticatedShouldReturnFalse(
             @Autowired APILatencyLoggingInterceptor apiLatencyLoggingInterceptor) {
         HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE)).thenReturn(null);
+        when(request.getAttribute(RepositoryLoginRequestAttributes.AUTHENTICATED)).thenReturn(null);
         assertFalse(apiLatencyLoggingInterceptor.isAuthenticated(request));
     }
 
@@ -99,7 +99,7 @@ public class APILatencyLoggingInterceptorTest extends NativeIdentityAPITest {
     public void whenAuthenticatedIsTrueThenIsAuthenticatedShouldReturnTrue(
             @Autowired APILatencyLoggingInterceptor apiLatencyLoggingInterceptor) {
         HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE)).thenReturn(true);
+        when(request.getAttribute(RepositoryLoginRequestAttributes.AUTHENTICATED)).thenReturn(true);
         assertTrue(apiLatencyLoggingInterceptor.isAuthenticated(request));
     }
 
@@ -107,7 +107,7 @@ public class APILatencyLoggingInterceptorTest extends NativeIdentityAPITest {
     public void whenAuthenticatedIsFalseThenIsAuthenticatedShouldReturnFalse(
             @Autowired APILatencyLoggingInterceptor apiLatencyLoggingInterceptor) {
         HttpServletRequest request = mock(HttpServletRequest.class);
-        when(request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE)).thenReturn(false);
+        when(request.getAttribute(RepositoryLoginRequestAttributes.AUTHENTICATED)).thenReturn(false);
         assertFalse(apiLatencyLoggingInterceptor.isAuthenticated(request));
     }
 
