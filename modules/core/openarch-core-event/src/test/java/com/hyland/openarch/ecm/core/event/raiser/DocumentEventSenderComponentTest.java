@@ -17,8 +17,6 @@ package com.hyland.openarch.ecm.core.event.raiser;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
@@ -27,20 +25,17 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.runtime.api.Framework;
 
 import java.io.Serializable;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventCategories.EVENT_DOCUMENT_CATEGORY;
 
@@ -49,8 +44,6 @@ class DocumentEventSenderComponentTest {
     private static final String REPOSITORY = "default";
 
     private static final String EVENT_NAME = "documentModified";
-
-    private final DocumentEventSenderComponent component = new DocumentEventSenderComponent();
 
     @Test
     void sendDocumentEventsFiresEventWithContextPropertiesAndCategory() {
@@ -63,22 +56,17 @@ class DocumentEventSenderComponentTest {
         Map<String, Map<String, Serializable>> contextPropertiesById = Map.of("doc-1", docProps);
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-1"), principal,
+                contextPropertiesById);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-1"), principal, contextPropertiesById);
-
-            ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
-            verify(eventService).fireEvent(captor.capture());
-            Event event = captor.getValue();
-            assertThat(event.getName()).isEqualTo(EVENT_NAME);
-            DocumentEventContext ctx = (DocumentEventContext) event.getContext();
-            assertThat(ctx.getCategory()).isEqualTo(EVENT_DOCUMENT_CATEGORY);
-            assertThat(ctx.getProperties()).containsEntry("key1", "value1");
-            assertThat(ctx.getSourceDocument()).isSameAs(doc);
-        }
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(eventService).fireEvent(captor.capture());
+        Event event = captor.getValue();
+        assertThat(event.getName()).isEqualTo(EVENT_NAME);
+        DocumentEventContext ctx = (DocumentEventContext) event.getContext();
+        assertThat(ctx.getCategory()).isEqualTo(EVENT_DOCUMENT_CATEGORY);
+        assertThat(ctx.getProperties()).containsEntry("key1", "value1");
+        assertThat(ctx.getSourceDocument()).isSameAs(doc);
     }
 
     @Test
@@ -88,15 +76,9 @@ class DocumentEventSenderComponentTest {
         when(session.getDocument(new IdRef("doc-2"))).thenReturn(doc);
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-2"), null, null);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-2"), null, null);
-
-            verify(eventService).fireEvent(any(Event.class));
-        }
+        verify(eventService).fireEvent(any(Event.class));
     }
 
     @Test
@@ -108,18 +90,13 @@ class DocumentEventSenderComponentTest {
         Map<String, Map<String, Serializable>> contextPropertiesById = Map.of("other", Map.of("k", "v"));
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-3"), null,
+                contextPropertiesById);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-3"), null, contextPropertiesById);
-
-            ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
-            verify(eventService).fireEvent(captor.capture());
-            DocumentEventContext ctx = (DocumentEventContext) captor.getValue().getContext();
-            assertThat(ctx.getProperties()).doesNotContainKey("k");
-        }
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(eventService).fireEvent(captor.capture());
+        DocumentEventContext ctx = (DocumentEventContext) captor.getValue().getContext();
+        assertThat(ctx.getProperties()).doesNotContainKey("k");
     }
 
     @Test
@@ -131,15 +108,9 @@ class DocumentEventSenderComponentTest {
         when(session.getDocument(new IdRef("doc-2"))).thenReturn(doc2);
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-1", "doc-2"), null, null);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("doc-1", "doc-2"), null, null);
-
-            verify(eventService, times(2)).fireEvent(any(Event.class));
-        }
+        verify(eventService, times(2)).fireEvent(any(Event.class));
     }
 
     @Test
@@ -148,29 +119,19 @@ class DocumentEventSenderComponentTest {
         when(session.getDocument(new IdRef("missing"))).thenThrow(new DocumentNotFoundException("missing"));
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("missing"), null, null);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of("missing"), null, null);
-
-            verify(eventService, never()).fireEvent(any(Event.class));
-        }
+        verify(eventService, times(0)).fireEvent(any(Event.class));
     }
 
     @Test
     void sendDocumentEventsWithEmptyIdsDoesNothing() {
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
+        CoreSession session = mock(CoreSession.class);
 
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of(), null, null);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of(), null, null);
 
-            framework.verifyNoInteractions();
-            coreInstance.verifyNoInteractions();
-            verify(eventService, never()).fireEvent(any(Event.class));
-        }
+        verifyNoInteractions(eventService, session);
     }
 
     @Test
@@ -182,16 +143,13 @@ class DocumentEventSenderComponentTest {
                 .thenThrow(new DocumentNotFoundException("doc-missing"));
 
         EventService eventService = mock(EventService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<CoreInstance> coreInstance = mockStatic(CoreInstance.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(eventService);
-            coreInstance.when(() -> CoreInstance.getCoreSessionSystem(REPOSITORY)).thenReturn(session);
+        sender(eventService, session).sendDocumentEvents(REPOSITORY, EVENT_NAME,
+                Set.of("doc-ok", "doc-missing"), null, null);
 
-            // Use a List-backed ordered set to keep deterministic behaviour
-            component.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.copyOf(List.of("doc-ok", "doc-missing")), null,
-                    null);
+        verify(eventService).fireEvent(any(Event.class));
+    }
 
-            verify(eventService, times(1)).fireEvent(any(Event.class));
-        }
+    private static DocumentEventSenderComponent sender(EventService eventService, CoreSession session) {
+        return new DocumentEventSenderComponent(eventService, ignored -> session);
     }
 }
