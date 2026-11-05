@@ -38,8 +38,7 @@ class LegacyManagementRuntimeArchitectureTest {
                         .as("Runtime access in %s", file).isFalse();
             }
         }
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("Repository-Component:");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Path.of("src/main/resources/OSGI-INF/default-monitor-component.xml")).doesNotExist();
     }
 }
