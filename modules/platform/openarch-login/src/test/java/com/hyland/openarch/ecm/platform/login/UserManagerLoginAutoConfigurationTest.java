@@ -34,7 +34,7 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.springboot.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
 
 class UserManagerLoginAutoConfigurationTest {
 

@@ -40,7 +40,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 
 class NativeFileStoreLoginTest {
