@@ -41,4 +41,22 @@ class LegacyClusterApiRuntimeArchitectureTest {
             assertThat(violations).isEmpty();
         }
     }
+
+    @Test
+    void idempotencySingletonAccessIsConfinedToLegacyAdapter() throws Exception {
+        var sourceRoot = Path.of("src/main/java");
+        try (var files = Files.walk(sourceRoot)) {
+            var violations = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> !path.endsWith("LegacyClusterApiRuntimeServices.java"))
+                    .filter(path -> {
+                        try {
+                            return Files.readString(path).contains("IdempotencyHandler.instance()");
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    .toList();
+            assertThat(violations).isEmpty();
+        }
+    }
 }
