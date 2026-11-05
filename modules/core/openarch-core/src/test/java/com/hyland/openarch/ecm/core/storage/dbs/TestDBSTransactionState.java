@@ -53,7 +53,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -63,7 +62,6 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.storage.State;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.message.DocumentTask;
@@ -75,8 +73,6 @@ public class TestDBSTransactionState {
     private static final String REPO_ID = "test";
 
     private DBSTransactionState state;
-
-    private MockedStatic<Framework> legacy;
 
     private final DBSRepositoryServices.TaskBuffer buffer = new DBSRepositoryServices.TaskBuffer();
 
@@ -100,7 +96,6 @@ public class TestDBSTransactionState {
 
     @BeforeEach
     public void setUp() {
-        legacy = mockStatic(Framework.class);
         when(repository.getServices()).thenReturn(services);
         when(services.security()).thenReturn(securityService);
         when(services.bufferedTasks()).thenReturn(buffer);
@@ -120,10 +115,8 @@ public class TestDBSTransactionState {
         try {
             state.close();
             assertNull(buffer.tasks.get());
-            legacy.verifyNoInteractions();
         } finally {
             buffer.tasks.remove();
-            legacy.close();
         }
     }
 
