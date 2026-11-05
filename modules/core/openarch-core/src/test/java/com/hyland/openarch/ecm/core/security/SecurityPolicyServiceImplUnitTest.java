@@ -38,8 +38,11 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.runtime.api.Framework;
 
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 
 /**
  * Pure unit tests for {@link SecurityPolicyServiceImpl}: config-map construction, the {@code hasPermission} policy
@@ -58,6 +61,57 @@ class SecurityPolicyServiceImplUnitTest {
         when(policy.getName()).thenReturn(name);
         when(policy.getConfig()).thenReturn(mock(SecurityPolicyConfig.class));
         return policy;
+    }
+
+    private SecurityPolicyServiceImpl serviceWithConfigurationService(ConfigurationService configService,
+            SecurityPolicy policy) {
+        var services = new SecurityPolicyServices(securityService, mock(TypeService.class), configService,
+                () -> mock(TaskService.class));
+        SecurityPolicyConfig config = new SecurityPolicyConfig() {
+            @Override
+            public String getEngine() {
+                return null;
+            }
+
+            @Override
+            public String getMixin() {
+                return null;
+            }
+
+            @Override
+            public String getProjectId() {
+                return null;
+            }
+
+            @Override
+            public Set<String> getContentTypes() {
+                return Set.of();
+            }
+
+            @Override
+            public Set<String> getPermissions() {
+                return Set.of();
+            }
+
+            @Override
+            public SecurityPolicyConfig withProjectId(String projectId) {
+                return this;
+            }
+
+            @Override
+            public SecurityPolicy newSecurityPolicy(String repositoryName, String name,
+                    List<ValidationViolation> violations) {
+                return policy;
+            }
+
+            @Override
+            public SecurityPolicy newSecurityPolicy(String repositoryName, String name,
+                    List<ValidationViolation> violations, SecurityPolicyServices services) {
+                return policy;
+            }
+        };
+        when(policy.getConfig()).thenReturn(config);
+        return new SecurityPolicyServiceImpl(services, "repo", Map.of(policy.getName(), config), List.of());
     }
 
     @Test
@@ -112,15 +166,11 @@ class SecurityPolicyServiceImplUnitTest {
                 withSettings().extraInterfaces(Configurable.class));
         when(configurablePolicy.getName()).thenReturn("cp");
         when(configurablePolicy.getConfig()).thenReturn(mock(SecurityPolicyConfig.class));
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo",
-                List.of(configurablePolicy));
-
         ConfigurationService configService = mock(ConfigurationService.class);
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ConfigurationService.class)).thenReturn(configService);
-            service.registerConfigurables();
-            service.unregisterConfigurables();
-        }
+        SecurityPolicyServiceImpl service = serviceWithConfigurationService(configService, configurablePolicy);
+
+        service.registerConfigurables();
+        service.unregisterConfigurables();
 
         verify(configService).registerConfigurable(any());
         verify(configService).unregisterConfigurable(any());
@@ -129,13 +179,10 @@ class SecurityPolicyServiceImplUnitTest {
     @Test
     void registerIgnoresNonConfigurablePolicies() {
         SecurityPolicy p1 = policy("p1"); // not Configurable
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
-
         ConfigurationService configService = mock(ConfigurationService.class);
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ConfigurationService.class)).thenReturn(configService);
-            service.registerConfigurables();
-        }
+        SecurityPolicyServiceImpl service = serviceWithConfigurationService(configService, p1);
+
+        service.registerConfigurables();
 
         verify(configService, never()).registerConfigurable(any());
     }
