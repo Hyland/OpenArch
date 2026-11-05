@@ -189,6 +189,8 @@ class NativeCommunityApplicationTest {
 
     private static void assertRuntimeImplementationsExcluded(Path archive) throws IOException {
         try (var jar = new JarFile(archive.toFile())) {
+            assertThat(jar.getManifest().getMainAttributes().getValue("Bundle-SymbolicName")).isNull();
+            assertThat(jar.getManifest().getMainAttributes().getValue("Bundle-ManifestVersion")).isNull();
             assertThat(jar.stream().map(JarEntry::getName).filter(name -> name.startsWith("BOOT-INF/lib/"))
                     .filter(name -> name.matches("BOOT-INF/lib/openarch-runtime-[0-9].*\\.jar")
                             || name.contains("openarch-runtime-osgi") || name.contains("org.osgi.core")
