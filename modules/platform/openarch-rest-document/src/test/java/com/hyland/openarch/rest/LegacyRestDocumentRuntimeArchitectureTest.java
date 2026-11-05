@@ -44,6 +44,24 @@ class LegacyRestDocumentRuntimeArchitectureTest {
     }
 
     @Test
+    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws Exception {
+        var sourceRoot = Path.of("src/main/java");
+        try (var files = Files.walk(sourceRoot)) {
+            var violations = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> !path.endsWith("LegacyRestDocumentRuntimeServices.java"))
+                    .filter(path -> {
+                        try {
+                            return Files.readString(path).contains("SharedMetricRegistries.");
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    .toList();
+            assertThat(violations).isEmpty();
+        }
+    }
+
+    @Test
     void defaultUploadHandlerDoesNotResolveServicesFromTheLegacyRuntime() throws Exception {
         var source = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/rest/upload/handler/DefaultUploadHandler.java"));

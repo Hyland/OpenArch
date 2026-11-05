@@ -17,7 +17,10 @@ package com.hyland.openarch.rest;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.api.Framework;
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /** Provides runtime-backed dependencies for legacy REST document constructors. */
 public final class LegacyRestDocumentRuntimeServices {
@@ -31,5 +34,9 @@ public final class LegacyRestDocumentRuntimeServices {
 
     public static CoreSession getCoreSession(String repository) {
         return CoreInstance.getCoreSession(repository);
+    }
+
+    public static MetricRegistry getMetricRegistry() {
+        return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
     }
 }

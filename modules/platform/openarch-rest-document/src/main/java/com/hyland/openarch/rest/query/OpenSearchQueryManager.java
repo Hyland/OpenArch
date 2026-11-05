@@ -83,7 +83,6 @@ import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
 import org.opensearch.client.opensearch.core.search.TotalHits;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -96,7 +95,6 @@ import com.hyland.openarch.async.tasks.TaskService;
 
 import io.dropwizard.metrics5.Counter;
 import io.dropwizard.metrics5.MetricName;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.MetricRegistry;
 
 /**
@@ -138,7 +136,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
     private static MetricRegistry getMetrics(ObjectProvider<MetricRegistry> metrics, Environment environment) {
         return metrics.getIfAvailable(() -> {
             if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+                return LegacyRestDocumentRuntimeServices.getMetricRegistry();
             }
             throw new IllegalStateException("MetricRegistry bean is required in native mode");
         });
