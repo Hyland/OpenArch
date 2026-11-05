@@ -17,6 +17,7 @@ package com.hyland.openarch.runtime.springboot.auth.test.config;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.springboot.auth.test.RepositoryLoginTestEndpoint;
 import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -44,6 +45,11 @@ public class OpenArchLoginTestEndpointConfig {
     @Bean
     public RepositoryLoginTestEndpoint repositoryLoginTestEndpoint() {
         return new RepositoryLoginTestEndpoint();
+    }
+
+    @Bean
+    public PrincipalFactory principalFactory() {
+        return userId -> () -> userId;
     }
 
     @Bean

@@ -53,7 +53,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-@SpringBootTest(classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class })
+@SpringBootTest(
+        classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class },
+        properties = "openarch.runtime.mode=legacy")
 public class RepositoryLoginFilterTest {
 
     protected static final String USER = "user";

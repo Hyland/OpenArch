@@ -110,8 +110,18 @@ class RepositoryLoginAutoConfigurationTest {
 
     @Test
     void doesNotConfigureTheLegacyLoginServiceByDefault() {
-        runner.withBean(PrincipalFactory.class, () -> name -> () -> name)
-                .run(context -> assertThat(context).doesNotHaveBean(LoginService.class));
+        String runtimeMode = System.getProperty("openarch.runtime.mode");
+        try {
+            System.clearProperty("openarch.runtime.mode");
+            runner.withBean(PrincipalFactory.class, () -> name -> () -> name)
+                    .run(context -> assertThat(context).doesNotHaveBean(LoginService.class));
+        } finally {
+            if (runtimeMode == null) {
+                System.clearProperty("openarch.runtime.mode");
+            } else {
+                System.setProperty("openarch.runtime.mode", runtimeMode);
+            }
+        }
     }
 
     @Test

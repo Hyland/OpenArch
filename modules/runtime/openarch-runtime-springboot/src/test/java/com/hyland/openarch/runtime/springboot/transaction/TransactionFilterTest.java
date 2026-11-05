@@ -33,11 +33,18 @@ import java.io.IOException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ApplicationAvailabilityBean;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -52,8 +59,26 @@ import jakarta.transaction.Synchronization;
  * The filter is driven directly rather than through {@code MockMvc}, so that the response can be inspected at the
  * exact moments that matter: while the handler is still running, and once the transaction is over.
  */
-@SpringBootTest(classes = OpenArchRuntimeSpringbootAutoConfiguration.class)
+@SpringBootTest(classes = {
+        OpenArchRuntimeSpringbootAutoConfiguration.class,
+        TransactionFilterTest.LoginTestConfiguration.class,
+})
 class TransactionFilterTest {
+
+    @TestConfiguration
+    @Import(ImperativeTransactionAutoConfiguration.class)
+    static class LoginTestConfiguration {
+
+        @Bean
+        PrincipalFactory principalFactory() {
+            return userId -> () -> userId;
+        }
+
+        @Bean
+        ApplicationAvailability applicationAvailability() {
+            return new ApplicationAvailabilityBean();
+        }
+    }
 
     protected static final String BODY = "{\"id\":\"1234\"}";
 
