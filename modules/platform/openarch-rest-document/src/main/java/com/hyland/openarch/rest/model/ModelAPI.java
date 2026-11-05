@@ -128,13 +128,6 @@ public class ModelAPI {
 
     private final Supplier<RepositoryManager> repositories;
 
-    public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper) {
-        this.modelManager = modelManager;
-        this.modelValidator = modelValidator;
-        this.mapper = mapper;
-        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-    }
-
     @Autowired
     public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper,
             ObjectProvider<RepositoryManager> repositories, Environment environment) {

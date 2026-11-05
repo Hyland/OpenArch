@@ -89,13 +89,6 @@ public class QueryAPI {
 
     private final Function<String, CoreSession> sessions;
 
-    public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry) {
-        this.osqm = osqm;
-        this.rqm = rqm;
-        this.namedQueryRegistry = namedQueryRegistry;
-        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
-    }
-
     @Autowired
     public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry,
             ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
