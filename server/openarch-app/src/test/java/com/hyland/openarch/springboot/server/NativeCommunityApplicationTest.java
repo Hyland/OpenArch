@@ -195,11 +195,10 @@ class NativeCommunityApplicationTest {
             assertThat(jar.getManifest().getMainAttributes().getValue("Bundle-ManifestVersion")).isNull();
             assertThat(jar.stream().map(JarEntry::getName).filter(name -> name.startsWith("BOOT-INF/lib/"))
                     .filter(name -> name.matches("BOOT-INF/lib/openarch-runtime-[0-9].*\\.jar")
-                            || name.contains("openarch-runtime-osgi") || name.contains("org.osgi.core")
+                            || name.contains("openarch-runtime-api") || name.contains("openarch-runtime-osgi")
+                            || name.contains("org.osgi.core")
                             || name.matches("BOOT-INF/lib/guice-[0-9].*\\.jar")))
                     .isEmpty();
-            assertThat(jar.stream().map(JarEntry::getName))
-                    .anyMatch(name -> name.startsWith("BOOT-INF/lib/openarch-runtime-api-"));
         }
     }
 
