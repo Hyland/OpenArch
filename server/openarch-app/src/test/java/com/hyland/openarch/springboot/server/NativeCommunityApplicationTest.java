@@ -348,6 +348,7 @@ class NativeCommunityApplicationTest {
     @EnabledIfSystemProperty(named = "native.community.mongodb.server", matches = ".+")
     void nativeCommunityContextStartsAndServesWithoutRuntimeImplementationClasses(@TempDir Path directory)
             throws Exception {
+        assertThat(getClass().getClassLoader().getResource("com/hyland/openarch/osgi/OSGiAdapter.class")).isNull();
         String mongo = System.getProperty("native.community.mongodb.server");
         String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
         String database = "native_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
