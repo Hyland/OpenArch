@@ -9,10 +9,6 @@
   <artifactId>openarch-platform-test</artifactId>
   <name>OpenArch Platform Test Framework</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <!-- compile scope -->
     <dependency>
@@ -54,10 +50,7 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-test</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-security</artifactId>
+      <scope>test</scope>
     </dependency>
 
     <!-- runtime scope -->
@@ -78,4 +71,16 @@
       <artifactId>commons-lang3</artifactId>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
