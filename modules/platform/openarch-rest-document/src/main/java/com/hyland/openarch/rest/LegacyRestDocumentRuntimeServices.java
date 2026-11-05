@@ -33,14 +33,6 @@ public final class LegacyRestDocumentRuntimeServices {
         return CoreInstance.getCoreSession(repository);
     }
 
-    public static String getProperty(String key, String defaultValue) {
-        return Framework.getProperty(key, defaultValue);
-    }
-
-    public static boolean isBooleanPropertyTrue(String key) {
-        return Framework.isBooleanPropertyTrue(key);
-    }
-
     public static boolean isInitialized() {
         return Framework.isInitialized();
     }
