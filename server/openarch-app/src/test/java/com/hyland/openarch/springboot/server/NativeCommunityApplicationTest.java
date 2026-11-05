@@ -371,8 +371,7 @@ class NativeCommunityApplicationTest {
                 "com.hyland.openarch.runtime.api.DefaultServiceProvider",
                 "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
                 "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
-                "com.hyland.openarch.runtime.springboot.OpenArchApplication",
-                "com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper",
+                "com.hyland.openarch.runtime.springboot",
                 "com.hyland.openarch.rest.config.ApplicationContextProvider",
                 "com.hyland.openarch.runtime.model");
                 var legacy = mockStatic(Framework.class);
