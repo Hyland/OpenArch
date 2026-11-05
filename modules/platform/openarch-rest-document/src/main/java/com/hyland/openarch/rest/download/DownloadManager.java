@@ -129,13 +129,6 @@ public class DownloadManager {
 
     private final Set<Path> ownedTemporaryDownloads = ConcurrentHashMap.newKeySet();
 
-    public DownloadManager(HttpServletRequest request) {
-        this(request, LegacyRestDocumentRuntimeServices::getCoreSession,
-                () -> LegacyRestDocumentRuntimeServices.getService(BlobService.class),
-                () -> LegacyRestDocumentRuntimeServices.getService(EventService.class),
-                () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class), null);
-    }
-
     @Autowired
     public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types,
