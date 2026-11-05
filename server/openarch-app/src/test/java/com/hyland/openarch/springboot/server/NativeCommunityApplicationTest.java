@@ -238,19 +238,8 @@ class NativeCommunityApplicationTest {
         var previousTransactionManager = RepositoryContainer.getTransactionManager();
         try (var legacy = mockStatic(Framework.class);
                 var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
-            try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
-                    "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
-                    "com.hyland.openarch.runtime.api.ServiceProvider",
-                    "com.hyland.openarch.runtime.api.DefaultServiceProvider",
-                    "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
-                    "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
-                    "com.hyland.openarch.runtime.springboot.OpenArchApplication",
-                    "com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper",
-                    "com.hyland.openarch.rest.config.ApplicationContextProvider",
-                    "com.hyland.openarch.runtime.model");
-                    var context = new SpringApplicationBuilder(OpenArchApplication.class)
-                            .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
-                            .run(properties.toArray(String[]::new))) {
+            try (var context = new SpringApplicationBuilder(OpenArchApplication.class)
+                    .run(properties.toArray(String[]::new))) {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
@@ -353,5 +342,66 @@ class NativeCommunityApplicationTest {
         assertThat(RepositoryContainer.getTransactionManager()).isSameAs(previousTransactionManager);
         assertThat(Framework.isInitialized()).isFalse();
         assertThat(System.getProperty("nuxeo.mongodb.dbname")).isEqualTo(previousDatabaseProperty);
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "native.community.mongodb.server", matches = ".+")
+    void nativeCommunityContextStartsAndServesWithoutRuntimeImplementationClasses(@TempDir Path directory)
+            throws Exception {
+        String mongo = System.getProperty("native.community.mongodb.server");
+        String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
+        String database = "native_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
+        String prefix = "native-community-filtered-" + UUID.randomUUID();
+        List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
+        var properties = List.of("--server.port=0", "--spring.profiles.active=native",
+                "--spring.quartz.auto-startup=false", "--nuxeo.mongodb.server=" + mongo,
+                "--nuxeo.mongodb.dbname=" + database, "--nuxeo.data.dir=" + directory.resolve("data"),
+                "--nuxeo.tmp.dir=" + directory.resolve("tmp"), "--nuxeo.binarystores.root=" + directory.resolve("blobs"),
+                "--nuxeo.dbs.fulltext.disabled=true", "--opensearch.addressList=" + search,
+                "--opensearch.indexName=" + indexes.get(0), "--opensearch.vocabularies.indexName=" + indexes.get(1),
+                "--opensearch.configuration.indexName=" + indexes.get(2),
+                "--opensearch.embeddings.indexName=" + indexes.get(3), "--info.pages.debug.enabled=false",
+                "--springdoc.api-docs.enabled=false", "--springdoc.swagger-ui.enabled=false",
+                "--metrics.enabled=false", "--hxpr.ace.scheduler.enabled=false",
+                "--hxpr.blob.gc.scheduler.enabled=false", "--hxpr.blob.delete.scheduler.enabled=false",
+                "--nuxeo.transientstore.gc.enabled=false");
+        try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
+                "com.hyland.openarch.runtime.api.ServiceProvider",
+                "com.hyland.openarch.runtime.api.DefaultServiceProvider",
+                "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
+                "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
+                "com.hyland.openarch.runtime.springboot.OpenArchApplication",
+                "com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper",
+                "com.hyland.openarch.rest.config.ApplicationContextProvider",
+                "com.hyland.openarch.runtime.model");
+                var legacy = mockStatic(Framework.class);
+                var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create();
+                var context = new SpringApplicationBuilder(OpenArchApplication.class)
+                        .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
+                        .run(properties.toArray(String[]::new))) {
+            assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
+            assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
+            assertThat(context.containsBean("applicationContextProvider")).isFalse();
+            assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
+            int port = ((WebServerApplicationContext) context).getWebServer().getPort();
+            try (var client = HttpClient.newHttpClient()) {
+                var hello = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/hello"))
+                        .GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertThat(hello.statusCode()).isEqualTo(200);
+                assertThat(hello.body()).contains("Application status is: started");
+            } finally {
+                for (String index : indexes) {
+                    if (admin.indexExists(index)) {
+                        admin.deleteIndex(index, 30);
+                    }
+                }
+                try (var client = MongoClients.create(mongo)) {
+                    client.getDatabase(database).drop();
+                }
+            }
+            legacy.verifyNoInteractions();
+        }
+        assertThat(Framework.isInitialized()).isFalse();
     }
 }
