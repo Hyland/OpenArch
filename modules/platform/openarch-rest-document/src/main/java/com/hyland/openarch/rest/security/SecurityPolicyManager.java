@@ -44,7 +44,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
 import tools.jackson.databind.JsonNode;
@@ -61,11 +60,6 @@ public class SecurityPolicyManager {
 
     private final Supplier<SecurityService> security;
 
-    public SecurityPolicyManager() {
-        security = () -> LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
-    }
-
-    @Autowired
     public SecurityPolicyManager(ObjectProvider<SecurityService> security, Environment environment) {
         this.security = () -> security.getIfAvailable(() -> {
             if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {

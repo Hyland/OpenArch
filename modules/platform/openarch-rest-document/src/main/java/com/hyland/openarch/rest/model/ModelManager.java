@@ -36,7 +36,6 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
 import tools.jackson.databind.JsonNode;
@@ -54,12 +53,6 @@ public class ModelManager {
 
     private final Supplier<ObjectResolverService> objectResolvers;
 
-    public ModelManager() {
-        types = () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class);
-        objectResolvers = () -> LegacyRestDocumentRuntimeServices.getService(ObjectResolverService.class);
-    }
-
-    @Autowired
     public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers,
             Environment environment) {
         this.types = () -> getService(types, TypeService.class, environment);

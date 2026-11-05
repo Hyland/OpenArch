@@ -57,7 +57,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
 import jakarta.validation.Valid;
@@ -81,12 +80,6 @@ public class ExternalUserRelationsSecurityPolicyAPI {
 
     private final Supplier<SecurityService> security;
 
-    public ExternalUserRelationsSecurityPolicyAPI() {
-        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-        security = () -> LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
-    }
-
-    @Autowired
     public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<SecurityService> security, Environment environment) {
         this.repositories = () -> repositories.getIfAvailable(() -> {
