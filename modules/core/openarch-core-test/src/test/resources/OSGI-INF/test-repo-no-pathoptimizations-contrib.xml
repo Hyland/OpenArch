@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.storage.sql.test.repo.override.indexing">
-  <extension target="org.nuxeo.ecm.core.storage.sql.RepositoryService"
-    point="repository">
-    <repository name="test">
-      <pathOptimizations enabled="false"/>
-   </repository>
-  </extension>
-</component>

@@ -1,8 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.blob.test-dummy-blob-provider">
-  <extension target="com.hyland.openarch.ecm.core.blob.BlobService" point="configuration">
-    <blobprovider name="dummy">
-      <class>com.hyland.openarch.ecm.core.DummyBlobProvider</class>
-    </blobprovider>
-  </extension>
-</component>
