@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 
@@ -33,15 +32,16 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
 
 /**
  * Pure unit tests for the runtime behavior of {@link ExternalUserRelationsSecurityPolicy}.
@@ -71,7 +71,14 @@ class ExternalUserRelationsSecurityPolicyBehaviorTest {
 
     private static ExternalUserRelationsSecurityPolicy newPolicy(ExternalUserRelationsSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        return new ExternalUserRelationsSecurityPolicy(REPO, NAME, config, violations);
+        return newPolicy(config, violations, mock(TypeService.class));
+    }
+
+    private static ExternalUserRelationsSecurityPolicy newPolicy(ExternalUserRelationsSecurityPolicyConfig config,
+            List<ValidationViolation> violations, TypeService types) {
+        var services = new SecurityPolicyServices(mock(SecurityService.class), types, mock(ConfigurationService.class),
+                () -> mock(TaskService.class));
+        return new ExternalUserRelationsSecurityPolicy(REPO, NAME, config, violations, services);
     }
 
     /** Parses the persisted config map into a RelationsState and applies it to the policy for the given repository. */
@@ -80,8 +87,8 @@ class ExternalUserRelationsSecurityPolicyBehaviorTest {
         policy.setLocalState(repository, policy.fromConfigMap(repository, config));
     }
 
-    private static void stubMixinFields(MockedStatic<Framework> framework, String... fieldNames) {
-        SecurityPolicyBehaviorTestSupport.stubMixinFields(framework, REPO, MIXIN, fieldNames);
+    private static void stubMixinFields(TypeService types, String... fieldNames) {
+        SecurityPolicyBehaviorTestSupport.stubMixinFields(types, REPO, MIXIN, fieldNames);
     }
 
     private static RepositoryPrincipal principal(String id, Map<String, Object> properties) {
@@ -124,99 +131,93 @@ class ExternalUserRelationsSecurityPolicyBehaviorTest {
 
     @Test
     void hasPermissionDeniesWhenPrincipalHasNoExternalId() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            InternalDocument doc = mock(InternalDocument.class);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        InternalDocument doc = mock(InternalDocument.class);
 
-            // null properties, missing attribute, non-string and blank all resolve to "no external id" -> deny
-            assertFalse(policy.hasPermission(doc, principal("p", null), Set.of(), "Read", Set.of()));
-            assertFalse(policy.hasPermission(doc, principal("p", Map.of()), Set.of(), "Read", Set.of()));
-            assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, 123L)), Set.of(), "Read",
-                    Set.of()));
-            assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, "  ")), Set.of(), "Read",
-                    Set.of()));
-        }
+        // null properties, missing attribute, non-string and blank all resolve to "no external id" -> deny
+        assertFalse(policy.hasPermission(doc, principal("p", null), Set.of(), "Read", Set.of()));
+        assertFalse(policy.hasPermission(doc, principal("p", Map.of()), Set.of(), "Read", Set.of()));
+        assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, 123L)), Set.of(), "Read",
+                Set.of()));
+        assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, "  ")), Set.of(), "Read",
+                Set.of()));
     }
 
     @Test
     void hasPermissionDeniesWhenMixinInvalid() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY, "another");
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            InternalDocument doc = mock(InternalDocument.class);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY, "another");
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        InternalDocument doc = mock(InternalDocument.class);
 
-            assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, "bob")), Set.of(), "Read",
-                    Set.of()));
-        }
+        assertFalse(policy.hasPermission(doc, principal("p", Map.of(USER_ATTRIBUTE, "bob")), Set.of(), "Read",
+                Set.of()));
     }
 
     @Test
     void hasPermissionHandlesDocumentEmployee() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            RepositoryPrincipal bob = principal("p", Map.of(USER_ATTRIBUTE, "bob"));
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        RepositoryPrincipal bob = principal("p", Map.of(USER_ATTRIBUTE, "bob"));
 
-            InternalDocument noEmployee = mock(InternalDocument.class);
-            when(noEmployee.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn(null);
-            assertFalse(policy.hasPermission(noEmployee, bob, Set.of(), "Read", Set.of()));
+        InternalDocument noEmployee = mock(InternalDocument.class);
+        when(noEmployee.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn(null);
+        assertFalse(policy.hasPermission(noEmployee, bob, Set.of(), "Read", Set.of()));
 
-            InternalDocument ownDoc = mock(InternalDocument.class);
-            when(ownDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("bob");
-            assertTrue(policy.hasPermission(ownDoc, bob, Set.of(), "Read", Set.of()));
+        InternalDocument ownDoc = mock(InternalDocument.class);
+        when(ownDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("bob");
+        assertTrue(policy.hasPermission(ownDoc, bob, Set.of(), "Read", Set.of()));
 
-            InternalDocument otherDoc = mock(InternalDocument.class);
-            when(otherDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("alice");
-            assertFalse(policy.hasPermission(otherDoc, bob, Set.of(), "Read", Set.of()));
-        }
+        InternalDocument otherDoc = mock(InternalDocument.class);
+        when(otherDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("alice");
+        assertFalse(policy.hasPermission(otherDoc, bob, Set.of(), "Read", Set.of()));
     }
 
     @Test
     void hasPermissionAllowsWhenRelationExists() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            // alice's HRAdmin is bob -> bob has an HRAdmin relation to alice
-            applyConfig(policy, REPO, Map.of("relations", Map.of("alice", Map.of(HR_ADMIN, List.of("bob"))),
-                    "lastModified", "2024-08-01T12:23:54Z"));
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        // alice's HRAdmin is bob -> bob has an HRAdmin relation to alice
+        applyConfig(policy, REPO, Map.of("relations", Map.of("alice", Map.of(HR_ADMIN, List.of("bob"))),
+                "lastModified", "2024-08-01T12:23:54Z"));
 
-            InternalDocument aliceDoc = mock(InternalDocument.class);
-            when(aliceDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("alice");
+        InternalDocument aliceDoc = mock(InternalDocument.class);
+        when(aliceDoc.getPropertyValue(EMPLOYEE_PROPERTY)).thenReturn("alice");
 
-            assertTrue(policy.hasPermission(aliceDoc, principal("p", Map.of(USER_ATTRIBUTE, "bob")), Set.of(), "Read",
-                    Set.of()));
-        }
+        assertTrue(policy.hasPermission(aliceDoc, principal("p", Map.of(USER_ATTRIBUTE, "bob")), Set.of(), "Read",
+                Set.of()));
     }
 
     @Test
     void getQueryClauseReturnsFalseWhenMixinInvalid() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY, "another");
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            var queryParams = new QueryParameters(principal("p", Map.of(USER_ATTRIBUTE, "bob")), 0, 0);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY, "another");
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        var queryParams = new QueryParameters(principal("p", Map.of(USER_ATTRIBUTE, "bob")), 0, 0);
 
-            assertSame(BooleanLiteral.LIT_FALSE, policy.getQueryClause(queryParams, Set.of()));
-        }
+        assertSame(BooleanLiteral.LIT_FALSE, policy.getQueryClause(queryParams, Set.of()));
     }
 
     @Test
     void getQueryClauseBuildsClauseWithAndWithoutExternalId() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, EMPLOYEE_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            applyConfig(policy, REPO, Map.of("relations", Map.of("alice", Map.of(HR_ADMIN, List.of("bob"))),
-                    "lastModified", "2024-08-01T12:23:54Z"));
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, EMPLOYEE_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        applyConfig(policy, REPO, Map.of("relations", Map.of("alice", Map.of(HR_ADMIN, List.of("bob"))),
+                "lastModified", "2024-08-01T12:23:54Z"));
 
-            Operand withId = policy.getQueryClause(
-                    new QueryParameters(principal("p", Map.of(USER_ATTRIBUTE, "bob")), 0, 0), Set.of());
-            Operand withoutId = policy.getQueryClause(new QueryParameters(principal("p", Map.of()), 0, 0), Set.of());
+        Operand withId = policy.getQueryClause(
+                new QueryParameters(principal("p", Map.of(USER_ATTRIBUTE, "bob")), 0, 0), Set.of());
+        Operand withoutId = policy.getQueryClause(new QueryParameters(principal("p", Map.of()), 0, 0), Set.of());
 
-            assertNotNull(withId);
-            assertNotSame(BooleanLiteral.LIT_FALSE, withId);
-            assertNotNull(withoutId);
-            assertNotSame(BooleanLiteral.LIT_FALSE, withoutId);
-        }
+        assertNotNull(withId);
+        assertNotSame(BooleanLiteral.LIT_FALSE, withId);
+        assertNotNull(withoutId);
+        assertNotSame(BooleanLiteral.LIT_FALSE, withoutId);
     }
 
     @Test

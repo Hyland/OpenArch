@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATOR;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_SECURITY_POLICIES;
@@ -34,16 +33,17 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
 
 /**
  * Pure unit tests for the runtime behavior of {@link SecurityLevelSecurityPolicy}.
@@ -70,12 +70,19 @@ class SecurityLevelSecurityPolicyBehaviorTest {
 
     private static SecurityLevelSecurityPolicy newPolicy(SecurityLevelSecurityPolicyConfig config,
             List<ValidationViolation> violations) {
-        return new SecurityLevelSecurityPolicy(REPO, NAME, config, violations);
+        return newPolicy(config, violations, mock(TypeService.class));
+    }
+
+    private static SecurityLevelSecurityPolicy newPolicy(SecurityLevelSecurityPolicyConfig config,
+            List<ValidationViolation> violations, TypeService types) {
+        var services = new SecurityPolicyServices(mock(SecurityService.class), types, mock(ConfigurationService.class),
+                () -> mock(TaskService.class));
+        return new SecurityLevelSecurityPolicy(REPO, NAME, config, violations, services);
     }
 
     /** Stubs the schema manager so that the policy's mixin exposes the given fields. */
-    private static void stubMixinFields(MockedStatic<Framework> framework, String... fieldNames) {
-        SecurityPolicyBehaviorTestSupport.stubMixinFields(framework, REPO, MIXIN, fieldNames);
+    private static void stubMixinFields(TypeService types, String... fieldNames) {
+        SecurityPolicyBehaviorTestSupport.stubMixinFields(types, REPO, MIXIN, fieldNames);
     }
 
     private static RepositoryPrincipal principal(String id, Map<String, Object> properties, boolean administrator) {
@@ -119,114 +126,103 @@ class SecurityLevelSecurityPolicyBehaviorTest {
 
     @Test
     void emptyContentTypesAndPermissionsProduceViolations() {
-        // empty permissions makes the constructor consult the SecurityService, so it must be available
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(SecurityService.class)).thenReturn(mock(SecurityService.class));
-            List<ValidationViolation> violations = new ArrayList<>();
-            var config = new SecurityLevelSecurityPolicyConfig("project", Set.of(), Set.of(), MIXIN, USER_ATTRIBUTE);
+        List<ValidationViolation> violations = new ArrayList<>();
+        var config = new SecurityLevelSecurityPolicyConfig("project", Set.of(), Set.of(), MIXIN, USER_ATTRIBUTE);
 
-            newPolicy(config, violations);
+        newPolicy(config, violations);
 
-            assertFalse(violations.isEmpty());
-        }
+        assertFalse(violations.isEmpty());
     }
 
     @Test
     void hasPermissionDeniesWhenPrincipalHasNoLevel() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            RepositoryPrincipal principal = principal("alice", Map.of(), false);
-            InternalDocument doc = mock(InternalDocument.class);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        RepositoryPrincipal principal = principal("alice", Map.of(), false);
+        InternalDocument doc = mock(InternalDocument.class);
 
-            assertFalse(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
-        }
+        assertFalse(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
     }
 
     @Test
     void hasPermissionDeniesWhenMixinHasSeveralProperties() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY, "another");
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            RepositoryPrincipal principal = principal("alice", Map.of(USER_ATTRIBUTE, 3L), false);
-            InternalDocument doc = mock(InternalDocument.class);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY, "another");
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        RepositoryPrincipal principal = principal("alice", Map.of(USER_ATTRIBUTE, 3L), false);
+        InternalDocument doc = mock(InternalDocument.class);
 
-            assertFalse(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
-        }
+        assertFalse(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
     }
 
     @Test
     void hasPermissionAllowsWhenDocumentHasNoLevel() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            RepositoryPrincipal principal = principal("alice", Map.of(USER_ATTRIBUTE, 3L), false);
-            InternalDocument doc = mock(InternalDocument.class);
-            when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(null);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        RepositoryPrincipal principal = principal("alice", Map.of(USER_ATTRIBUTE, 3L), false);
+        InternalDocument doc = mock(InternalDocument.class);
+        when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(null);
 
-            assertTrue(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
-        }
+        assertTrue(policy.hasPermission(doc, principal, Set.of(), "Read", Set.of()));
     }
 
     @Test
     void hasPermissionComparesPrincipalAndDocumentLevels() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            InternalDocument doc = mock(InternalDocument.class);
-            when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(2L);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        InternalDocument doc = mock(InternalDocument.class);
+        when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(2L);
 
-            assertTrue(policy.hasPermission(doc, principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), Set.of(), "Read",
-                    Set.of()));
-            assertFalse(policy.hasPermission(doc, principal("bob", Map.of(USER_ATTRIBUTE, 1L), false), Set.of(), "Read",
-                    Set.of()));
-        }
+        assertTrue(policy.hasPermission(doc, principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), Set.of(), "Read",
+                Set.of()));
+        assertFalse(policy.hasPermission(doc, principal("bob", Map.of(USER_ATTRIBUTE, 1L), false), Set.of(), "Read",
+                Set.of()));
     }
 
     @Test
     void hasPermissionReadsLevelFromStringOrNumber() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            InternalDocument doc = mock(InternalDocument.class);
-            when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(2L);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        InternalDocument doc = mock(InternalDocument.class);
+        when(doc.getPropertyValue(LEVEL_PROPERTY)).thenReturn(2L);
 
-            // string attribute value is parsed
-            assertTrue(policy.hasPermission(doc, principal("s", Map.of(USER_ATTRIBUTE, "5"), false), Set.of(), "Read",
-                    Set.of()));
-            // an unsupported attribute type is treated as no level -> deny
-            assertFalse(policy.hasPermission(doc, principal("b", Map.of(USER_ATTRIBUTE, Boolean.TRUE), false), Set.of(),
-                    "Read", Set.of()));
-        }
+        // string attribute value is parsed
+        assertTrue(policy.hasPermission(doc, principal("s", Map.of(USER_ATTRIBUTE, "5"), false), Set.of(), "Read",
+                Set.of()));
+        // an unsupported attribute type is treated as no level -> deny
+        assertFalse(policy.hasPermission(doc, principal("b", Map.of(USER_ATTRIBUTE, Boolean.TRUE), false), Set.of(),
+                "Read", Set.of()));
     }
 
     @Test
     void getQueryClauseReturnsFalseWhenMixinInvalid() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY, "another");
-            var policy = newPolicy(validConfig(), new ArrayList<>());
-            var queryParams = new QueryParameters(principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), 0, 0);
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY, "another");
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
+        var queryParams = new QueryParameters(principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), 0, 0);
 
-            assertSame(BooleanLiteral.LIT_FALSE, policy.getQueryClause(queryParams, Set.of()));
-        }
+        assertSame(BooleanLiteral.LIT_FALSE, policy.getQueryClause(queryParams, Set.of()));
     }
 
     @Test
     void getQueryClauseBuildsClauseWithAndWithoutLevel() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
 
-            Operand withLevel = policy.getQueryClause(
-                    new QueryParameters(principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), 0, 0), Set.of());
-            Operand withoutLevel = policy.getQueryClause(
-                    new QueryParameters(principal("bob", Map.of(), false), 0, 0), Set.of());
+        Operand withLevel = policy.getQueryClause(
+                new QueryParameters(principal("alice", Map.of(USER_ATTRIBUTE, 3L), false), 0, 0), Set.of());
+        Operand withoutLevel = policy.getQueryClause(
+                new QueryParameters(principal("bob", Map.of(), false), 0, 0), Set.of());
 
-            assertNotNull(withLevel);
-            assertNotSame(BooleanLiteral.LIT_FALSE, withLevel);
-            assertNotNull(withoutLevel);
-            assertNotSame(BooleanLiteral.LIT_FALSE, withoutLevel);
-        }
+        assertNotNull(withLevel);
+        assertNotSame(BooleanLiteral.LIT_FALSE, withLevel);
+        assertNotNull(withoutLevel);
+        assertNotSame(BooleanLiteral.LIT_FALSE, withoutLevel);
     }
 
     @Test
@@ -268,12 +264,11 @@ class SecurityLevelSecurityPolicyBehaviorTest {
 
     @Test
     void checkAllowedPropertyUpdateDeniesSecurityProperty() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            stubMixinFields(framework, LEVEL_PROPERTY);
-            var policy = newPolicy(validConfig(), new ArrayList<>());
+        TypeService types = mock(TypeService.class);
+        stubMixinFields(types, LEVEL_PROPERTY);
+        var policy = newPolicy(validConfig(), new ArrayList<>(), types);
 
-            assertThrows(DocumentSecurityException.class, () -> policy.checkAllowedPropertyUpdate(LEVEL_PROPERTY));
-            policy.checkAllowedPropertyUpdate("unrelated"); // must not throw
-        }
+        assertThrows(DocumentSecurityException.class, () -> policy.checkAllowedPropertyUpdate(LEVEL_PROPERTY));
+        policy.checkAllowedPropertyUpdate("unrelated"); // must not throw
     }
 }

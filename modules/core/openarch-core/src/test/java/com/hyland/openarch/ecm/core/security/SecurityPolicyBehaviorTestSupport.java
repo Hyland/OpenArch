@@ -21,13 +21,11 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.Schema;
-import com.hyland.openarch.runtime.api.Framework;
 
 /** Shared Mockito helpers for the security-policy behavior tests. */
 final class SecurityPolicyBehaviorTestSupport {
@@ -36,9 +34,7 @@ final class SecurityPolicyBehaviorTestSupport {
     }
 
     /** Stubs the schema manager so that {@code mixinName} in {@code repository} exposes the given fields. */
-    static void stubMixinFields(MockedStatic<Framework> framework, String repository, String mixinName,
-            String... fieldNames) {
-        TypeService typeService = mock(TypeService.class);
+    static void stubMixinFields(TypeService types, String repository, String mixinName, String... fieldNames) {
         SchemaManager schemaManager = mock(SchemaManager.class);
         CompositeType mixin = mock(CompositeType.class);
         Schema schema = mock(Schema.class);
@@ -48,8 +44,7 @@ final class SecurityPolicyBehaviorTestSupport {
             when(field.getName()).thenReturn(fieldName);
             fields.add(field);
         }
-        framework.when(() -> Framework.getService(TypeService.class)).thenReturn(typeService);
-        when(typeService.getSchemaManager(repository)).thenReturn(schemaManager);
+        when(types.getSchemaManager(repository)).thenReturn(schemaManager);
         when(schemaManager.getMixin(mixinName)).thenReturn(mixin);
         when(mixin.getSchemas()).thenReturn(List.of(schema));
         when(schema.getFields()).thenReturn(fields);
