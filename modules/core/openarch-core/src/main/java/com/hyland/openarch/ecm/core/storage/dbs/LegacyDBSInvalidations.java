@@ -15,9 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
 
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.ClusterService;
-
 /** Provides the Framework service lookup for legacy-created invalidations. */
 final class LegacyDBSInvalidations {
 
@@ -25,7 +22,6 @@ final class LegacyDBSInvalidations {
     }
 
     static void setClusterProperties(DBSInvalidations invalidations) {
-        ClusterService clusterService = Framework.getService(ClusterService.class);
-        invalidations.setClusterProperties(clusterService);
+        invalidations.setClusterProperties(LegacyDBSRuntimeServices.cluster());
     }
 }

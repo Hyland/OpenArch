@@ -15,13 +15,10 @@
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
 
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.ClusterService;
-
 /** Provides the Framework service lookup for repository instances created by the legacy component runtime. */
 public class LegacyDBSCachingRepository extends DBSCachingRepository {
 
     public LegacyDBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
-        super(repository, descriptor, null, () -> Framework.getService(ClusterService.class));
+        super(repository, descriptor, null, LegacyDBSRuntimeServices::cluster);
     }
 }

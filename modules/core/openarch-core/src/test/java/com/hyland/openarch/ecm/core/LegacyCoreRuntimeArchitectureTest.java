@@ -40,4 +40,16 @@ class LegacyCoreRuntimeArchitectureTest {
             }
         }
     }
+
+    @Test
+    void dbsRuntimeAccessIsCentralized() throws Exception {
+        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs");
+        try (var files = Files.walk(sourceRoot)) {
+            for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    assertThat(file.getFileName().toString()).isEqualTo("LegacyDBSRuntimeServices.java");
+                }
+            }
+        }
+    }
 }

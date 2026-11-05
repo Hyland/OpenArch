@@ -30,6 +30,7 @@ import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /** Provides Framework services for legacy-owned DBS repositories and sessions. */
 public final class LegacyDBSRuntimeServices {
@@ -47,6 +48,10 @@ public final class LegacyDBSRuntimeServices {
 
     public static DBSRepositoryService repositoryService() {
         return Framework.getService(DBSRepositoryService.class);
+    }
+
+    public static ClusterService cluster() {
+        return Framework.getService(ClusterService.class);
     }
 
     public static void registerRepository(Repository repository) {
