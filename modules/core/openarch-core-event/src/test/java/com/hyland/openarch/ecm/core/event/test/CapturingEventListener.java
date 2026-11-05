@@ -30,7 +30,6 @@ import com.hyland.openarch.ecm.core.event.EventContext;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * {@link EventListener} to use in tests in order to programmatically add this listener to event bus and catch desired
@@ -40,8 +39,8 @@ import com.hyland.openarch.runtime.api.Framework;
  *
  * <pre>
  * {@code
- *     try (CapturingEventListener listener = new CapturingEventListener("event")) {
- *         Framework.getService(EventService.class).fireEvent(event);
+ *     try (CapturingEventListener listener = new CapturingEventListener(events, "event")) {
+ *         events.fireEvent(event);
  *         assertTrue(listener.hasBeenFired("event");
  *     }
  * }
@@ -61,12 +60,9 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
     private final EventService eventService;
 
     /**
+     * @param eventService event service that owns the listener registration
      * @param events The events to catch, leave empty to catch them all
      */
-    public CapturingEventListener(String... events) {
-        this(Framework.getService(EventService.class), events);
-    }
-
     public CapturingEventListener(EventService eventService, String... events) {
         this.name = DEFAULT_NAME;
         this.className = getClass().getName();
