@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,7 +35,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.rest.upload.ChunkInfo;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadStatus;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 
 /**
  * Default upload handler: common code.
@@ -43,24 +43,24 @@ public class DefaultUploadHandler implements UploadHandler {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultUploadHandler.class);
 
-    private final TransientStoreService stores;
+    private final Supplier<TransientStoreService> stores;
 
     private final Path temporaryDirectory;
 
-    public DefaultUploadHandler() {
-        stores = null;
-        temporaryDirectory = null;
+    public DefaultUploadHandler(TransientStoreService stores, Path temporaryDirectory) throws IOException {
+        var service = Objects.requireNonNull(stores);
+        this.stores = () -> service;
+        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
     }
 
-    public DefaultUploadHandler(TransientStoreService stores, Path temporaryDirectory) throws IOException {
+    protected DefaultUploadHandler(Supplier<TransientStoreService> stores, Path temporaryDirectory) {
         this.stores = Objects.requireNonNull(stores);
-        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
+        this.temporaryDirectory = temporaryDirectory;
     }
 
     @Override
     public TransientStore getTransientStore() {
-        var service = stores == null ? LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class) : stores;
-        return service.getStore(TRANSIENT_STORE_NAME);
+        return Objects.requireNonNull(stores.get()).getStore(TRANSIENT_STORE_NAME);
     }
 
     protected String getCurrentUser() {

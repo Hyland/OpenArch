@@ -17,7 +17,9 @@ package com.hyland.openarch.rest.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,12 +44,15 @@ import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.handler.LegacyDefaultUploadHandler;
+import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -139,6 +144,23 @@ class NativeUploadStoreConfigurationTest {
             assertThat(context).doesNotHaveBean("uploadTransientStoreDefinition")
                     .doesNotHaveBean("uploadTransientBlobProvider");
         });
+    }
+
+    @Test
+    void legacyUploadHandlerResolvesItsStoreThroughTheCompatibilityAdapter(@TempDir Path directory) throws Exception {
+        var stores = mock(TransientStoreService.class);
+        var store = mock(TransientStore.class);
+        when(stores.getStore("uploadTransientStore")).thenReturn(store);
+        try (var legacy = mockStatic(LegacyRestDocumentRuntimeServices.class)) {
+            legacy.when(() -> LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class))
+                    .thenReturn(stores);
+            var serviceProvider = new StaticListableBeanFactory().getBeanProvider(TransientStoreService.class);
+            var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
+                    new MockEnvironment().withProperty("openarch.runtime.mode", "legacy"));
+            assertThat(handler).isInstanceOf(LegacyDefaultUploadHandler.class);
+            assertThat(handler.getTransientStore()).isSameAs(store);
+            legacy.verify(() -> LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class));
+        }
     }
 
     private ApplicationContextRunner runner(Path directory) {

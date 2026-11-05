@@ -42,4 +42,11 @@ class LegacyRestDocumentRuntimeArchitectureTest {
             assertThat(violations).isEmpty();
         }
     }
+
+    @Test
+    void defaultUploadHandlerDoesNotResolveServicesFromTheLegacyRuntime() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/rest/upload/handler/DefaultUploadHandler.java"));
+        assertThat(source).doesNotContain("LegacyRestDocumentRuntimeServices");
+    }
 }
