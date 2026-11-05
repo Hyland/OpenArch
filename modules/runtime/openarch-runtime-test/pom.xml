@@ -48,6 +48,7 @@
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-management</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
