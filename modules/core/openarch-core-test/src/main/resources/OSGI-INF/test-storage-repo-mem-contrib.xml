@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.test.repository">
-  <extension target="com.hyland.openarch.ecm.core.storage.mem.MemRepositoryService" point="repository">
-    <repository name="test" label="Mem Repository">
-      <fulltext disabled="${nuxeo.test.fulltext.disabled}">
-      </fulltext>
-    </repository>
-  </extension>
-</component>

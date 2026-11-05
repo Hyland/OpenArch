@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.test.blobstore">
-  <require>com.hyland.openarch.ecm.core.test.blobmanager</require>
-  <extension target="com.hyland.openarch.ecm.core.blob.BlobService" point="configuration">
-    <blobprovider name="test">
-      <class>com.hyland.openarch.ecm.core.blob.LocalBlobProvider</class>
-    </blobprovider>
-  </extension>
-</component>
