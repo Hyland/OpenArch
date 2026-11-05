@@ -35,10 +35,6 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-rest-common</artifactId>
     </dependency>
     <dependency>

@@ -21,8 +21,6 @@ import java.security.Principal;
  * Authenticate the given username against the given password.
  * <p>
  * This service should be exposed by a user manager framework implementation.
- *
- * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
 public interface Authenticator {
 
@@ -44,5 +42,4 @@ public interface Authenticator {
      * @return true is valid, false otherwise
      */
     boolean checkUsernamePassword(String name, String password);
-
 }
