@@ -30,11 +30,7 @@ class BlobDeleteScheduledJobTest {
     void runDeletesBlobsWhenServiceAvailable() {
         BlobService blobService = mock(BlobService.class);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-
-            new BlobDeleteScheduledJob(blobService).run();
-        }
+        new BlobDeleteScheduledJob(blobService).run();
 
         verify(blobService).deleteBlobsMarkedForDeletion();
     }
