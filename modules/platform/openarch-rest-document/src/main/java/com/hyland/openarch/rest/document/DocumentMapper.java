@@ -151,7 +151,7 @@ public class DocumentMapper {
         this.users = Objects.requireNonNull(users);
         this.events = Objects.requireNonNull(events);
         this.cleaners = Objects.requireNonNull(cleaners);
-        this.environment = environment;
+        this.environment = Objects.requireNonNull(environment);
     }
 
     UploadHandlerCleaner getCleaner() {
@@ -638,19 +638,12 @@ public class DocumentMapper {
 
     private void fireEventforUploadUsage(Blob blob) {
         UploadEvent uploadEvent = new UploadEvent(blob.getLength(), blob.getMimeType());
-        if (events == null) {
-            uploadEvent.fire();
-        } else {
-            uploadEvent.fire(getService(events, EventService.class));
-        }
+        uploadEvent.fire(getService(events, EventService.class));
     }
 
     private <T> T getService(ObjectProvider<T> services, Class<T> serviceType) {
-        if (services == null) {
-            return LegacyRestDocumentRuntimeServices.getService(serviceType);
-        }
         return services.getIfAvailable(() -> {
-            if (environment == null || RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return LegacyRestDocumentRuntimeServices.getService(serviceType);
             }
             throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
