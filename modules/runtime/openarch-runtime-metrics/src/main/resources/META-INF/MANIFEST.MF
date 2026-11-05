@@ -1,5 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 1
-Bundle-Name: OpenArch Runtime Metrics
-Bundle-SymbolicName: com.hyland.openarch.runtime.metrics;singleton:=true
-Repository-Component: OSGI-INF/runtime-metrics-service.xml

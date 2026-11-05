@@ -22,25 +22,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeList;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XEnable;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-
 import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricAttribute;
 import io.dropwizard.metrics5.MetricFilter;
 import io.dropwizard.metrics5.MetricName;
 
-@XObject("configuration")
-@XRegistry(compatWarnOnMerge = true)
 public class MetricsConfigurationDescriptor implements MetricFilter {
 
     protected static final String ALL_METRICS = "ALL";
 
-    @XEnable
-    @XNode(value = XEnable.ENABLE, fallback = "@enabled")
     protected boolean isEnabled = true;
 
     public MetricsConfigurationDescriptor() {
@@ -55,7 +45,6 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         filter.deniedExpansions = List.copyOf(deniedExpansions);
     }
 
-    @XObject(value = "instrument")
     public static class InstrumentDescriptor {
 
         public InstrumentDescriptor() {
@@ -66,10 +55,8 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
             isEnabled = enabled;
         }
 
-        @XNode("@name")
         protected String name;
 
-        @XNode("@enabled")
         protected boolean isEnabled = true;
 
         public String getId() {
@@ -81,19 +68,14 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         }
     }
 
-    @XNodeList(value = "instrument", type = ArrayList.class, componentType = InstrumentDescriptor.class)
     protected List<InstrumentDescriptor> instruments = new ArrayList<>();
 
-    @XObject(value = "filter")
     public static class FilterDescriptor {
 
-        @XNodeList(value = "allow/prefix", type = ArrayList.class, componentType = String.class)
         protected List<String> allowedPrefix = new ArrayList<>();
 
-        @XNodeList(value = "deny/prefix", type = ArrayList.class, componentType = String.class)
         protected List<String> deniedPrefix = new ArrayList<>();
 
-        @XNodeList(value = "deny/expansion", type = ArrayList.class, componentType = String.class)
         protected List<String> deniedExpansions = new ArrayList<>();
 
         public List<String> getAllowedPrefix() {
@@ -114,7 +96,6 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         }
     }
 
-    @XNode(value = "filter")
     protected FilterDescriptor filter = new FilterDescriptor();
 
     public static String expandName(MetricName metric) {

@@ -24,13 +24,14 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor.InstrumentDescriptor;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
@@ -42,10 +43,28 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 class NativeMetricsServiceTest {
 
     @Test
+    void productionUsesSpringConfigurationWithoutComponentRuntimeArtifacts() throws Exception {
+        var sourceRoot = Path.of("src/main/java");
+        try (var files = Files.walk(sourceRoot)) {
+            for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                assertThat(Files.readString(file)).as("Component runtime reference in %s", file)
+                        .doesNotContain("Framework", "DefaultComponent", "XRegistry", "XNode");
+            }
+        }
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        var componentResources = Path.of("src/main/resources/OSGI-INF");
+        if (Files.exists(componentResources)) {
+            try (var files = Files.walk(componentResources)) {
+                assertThat(files.noneMatch(Files::isRegularFile)).isTrue();
+            }
+        }
+    }
+
+    @Test
     void nativeContextsOwnIndependentInstanceCountersWithoutRuntimeOrSharedRegistry() {
         var runner = new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class));
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner.run(first -> {
                 assertThat(first).hasNotFailed();
                 var registry = first.getBean(MetricRegistry.class);
@@ -58,7 +77,6 @@ class NativeMetricsServiceTest {
                 });
                 assertThat(registry.counter(MetricName.build("nuxeo.instance-up")).getCount()).isEqualTo(1);
             });
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }

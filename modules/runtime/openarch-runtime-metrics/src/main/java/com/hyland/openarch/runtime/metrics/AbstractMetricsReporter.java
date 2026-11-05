@@ -33,7 +33,6 @@ import java.util.function.Function;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * @since 11.1
@@ -69,10 +68,6 @@ public abstract class AbstractMetricsReporter implements MetricsReporter {
     protected long pollInterval;
 
     private final Function<String, String> properties;
-
-    protected AbstractMetricsReporter() {
-        this(Framework::getProperty);
-    }
 
     protected AbstractMetricsReporter(Function<String, String> properties) {
         this.properties = Objects.requireNonNull(properties);
