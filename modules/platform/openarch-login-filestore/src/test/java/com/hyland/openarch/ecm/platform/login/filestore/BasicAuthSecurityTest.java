@@ -31,7 +31,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersPro
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
 
 class NativeFileStoreLoginTest {

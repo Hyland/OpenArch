@@ -48,8 +48,8 @@ import org.springframework.web.context.WebApplicationContext;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.transaction.TransactionFilter;
 import com.hyland.openarch.rest.document.test.multipart.MockMultiPartFilePart;
 
 import jakarta.ws.rs.core.Response.Status.Family;

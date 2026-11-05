@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2026 Hyland (https://www.hyland.com/) and others.
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,20 +17,20 @@ package com.hyland.openarch.runtime.springboot.auth;
 
 import javax.security.auth.login.LoginException;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
-/** Provides legacy login operations for hybrid request authentication. */
+/** Compatibility alias; use {@link com.hyland.openarch.web.auth.LegacyRepositoryLoginRuntimeServices}. */
+@Deprecated
 public final class LegacyRepositoryLoginRuntimeServices {
 
     private LegacyRepositoryLoginRuntimeServices() {
     }
 
     public static boolean isInitialized() {
-        return Framework.isInitialized();
+        return com.hyland.openarch.web.auth.LegacyRepositoryLoginRuntimeServices.isInitialized();
     }
 
     public static LoginContext loginUser(String userId) throws LoginException {
-        return Framework.loginUser(userId);
+        return com.hyland.openarch.web.auth.LegacyRepositoryLoginRuntimeServices.loginUser(userId);
     }
 }

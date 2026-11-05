@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.auth;
+package com.hyland.openarch.web.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -26,7 +26,7 @@ class LegacyRepositoryLoginRuntimeArchitectureTest {
 
     @Test
     void filterDelegatesAllFrameworkCallsToLegacyAdapter() throws Exception {
-        String source = Files.readString(Path.of("src/main/java/com/hyland/openarch/runtime/springboot/auth/RepositoryLoginFilter.java"));
+        String source = Files.readString(Path.of("src/main/java/com/hyland/openarch/web/auth/RepositoryLoginFilter.java"));
         assertThat(source).doesNotContain("Framework.", "import com.hyland.openarch.runtime.api.Framework");
         assertThat(source).doesNotContain("SpringSecurityHelper");
     }

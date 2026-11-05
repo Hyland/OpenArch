@@ -30,8 +30,8 @@ import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAu
 import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.transaction.TransactionFilter;
 
 @TestConfiguration(proxyBeanMethods = false)
 @EnableAspectJAutoProxy(proxyTargetClass = true)

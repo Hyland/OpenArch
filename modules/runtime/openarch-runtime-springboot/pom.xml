@@ -84,6 +84,10 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-osgi</artifactId>
     </dependency>
     <dependency>

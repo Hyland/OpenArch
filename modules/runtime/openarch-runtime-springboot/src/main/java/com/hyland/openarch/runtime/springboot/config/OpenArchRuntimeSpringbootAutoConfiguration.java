@@ -17,8 +17,8 @@ package com.hyland.openarch.runtime.springboot.config;
 
 import com.hyland.openarch.runtime.springboot.actuator.OpenArchInfoContributor;
 import com.hyland.openarch.runtime.springboot.actuator.OpenArchApplicationHealthIndicator;
-import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.transaction.TransactionFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
@@ -35,8 +35,8 @@ import org.springframework.boot.health.contributor.Health;
  * <p>
  * Beans are registered explicitly via {@link Import} instead of {@code @ComponentScan}: auto-configuration classes must
  * never enable component scanning (see the Spring Boot reference, "Locating Auto-configuration Candidates"). Every new
- * {@code @Component} / {@code @Configuration} added under {@code com.hyland.openarch.runtime.springboot} must be listed here to be
- * picked up by the application.
+ * {@code @Component} / {@code @Configuration} added to this feature must be listed here to be picked up by the
+ * application.
  */
 @AutoConfiguration
 @EnableAspectJAutoProxy
