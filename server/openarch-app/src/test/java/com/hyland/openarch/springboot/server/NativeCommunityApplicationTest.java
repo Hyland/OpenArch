@@ -45,7 +45,9 @@ import org.bson.Document;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerFactory;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.core.io.DefaultResourceLoader;
 
 import com.mongodb.client.MongoClients;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
@@ -236,7 +238,19 @@ class NativeCommunityApplicationTest {
         var previousTransactionManager = RepositoryContainer.getTransactionManager();
         try (var legacy = mockStatic(Framework.class);
                 var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
-            try (var context = new SpringApplicationBuilder(OpenArchApplication.class).run(properties.toArray(String[]::new))) {
+            try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                    "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
+                    "com.hyland.openarch.runtime.api.ServiceProvider",
+                    "com.hyland.openarch.runtime.api.DefaultServiceProvider",
+                    "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
+                    "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
+                    "com.hyland.openarch.runtime.springboot.OpenArchApplication",
+                    "com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper",
+                    "com.hyland.openarch.rest.config.ApplicationContextProvider",
+                    "com.hyland.openarch.runtime.model");
+                    var context = new SpringApplicationBuilder(OpenArchApplication.class)
+                            .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
+                            .run(properties.toArray(String[]::new))) {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
                 assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
