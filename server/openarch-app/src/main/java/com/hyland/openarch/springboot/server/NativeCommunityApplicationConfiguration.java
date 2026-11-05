@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.platform.login.filestore.FileStoreUserManagerAuto
 import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
-import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.quartz.config.NativeMongoQuartzAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
@@ -49,8 +48,8 @@ import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, DefaultMongoDBRepositoriesAutoConfiguration.class,
         DefaultLocalBlobProviderAutoConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
-        UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class,
-        TaskServiceAutoConfiguration.class, DefaultTaskProcessorsAutoConfiguration.class,
+        UserManagerLoginAutoConfiguration.class, TaskServiceAutoConfiguration.class,
+        DefaultTaskProcessorsAutoConfiguration.class,
         CoreTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
         VocabularyAutoConfiguration.class,
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
