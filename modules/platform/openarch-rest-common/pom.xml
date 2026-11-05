@@ -47,11 +47,6 @@
 
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-platform-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-login-filestore</artifactId>
       <scope>test</scope>
     </dependency>
@@ -59,6 +54,11 @@
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-login-filestore</artifactId>
       <type>test-jar</type>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-platform-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -74,17 +74,7 @@
     <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-opensearch</artifactId>
-      <scope>test</scope>
       <type>test-jar</type>
-    </dependency>
-    <dependency>
-      <groupId>net.java.dev.jna</groupId>
-      <artifactId>jna</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>jakarta.json</groupId>
-      <artifactId>jakarta.json-api</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
