@@ -20,25 +20,21 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.repository.RepositoryService;
 
 /**
  * Unit tests for the blob-provider resolution logic of {@link DocumentBlobServiceImpl}.
  */
 class DocumentBlobServiceImplTest {
-
-    private final DocumentBlobServiceImpl service = new LegacyDocumentBlobServiceImpl();
 
     @Test
     void readBlobReturnsNullWhenKeyIsNull() throws IOException {
@@ -46,7 +42,7 @@ class DocumentBlobServiceImplTest {
         InternalDocument doc = mock(InternalDocument.class);
         when(doc.getRepositoryName()).thenReturn("repo");
 
-        assertNull(service.readBlob(blobInfo, doc, "file"));
+        assertNull(service(null, null).readBlob(blobInfo, doc, "file"));
     }
 
     @Test
@@ -57,15 +53,10 @@ class DocumentBlobServiceImplTest {
         when(doc.getRepositoryName()).thenReturn("repo");
         BlobDispatcher dispatcher = mock(BlobDispatcher.class);
         when(dispatcher.getBlobProvider("repo")).thenReturn("p");
-        service.blobDispatcher = dispatcher;
+        BlobService blobService = mock(BlobService.class);
+        when(blobService.getBlobProvider("p")).thenReturn(null);
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            BlobService blobService = mock(BlobService.class);
-            fw.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-            when(blobService.getBlobProvider("p")).thenReturn(null);
-
-            assertThrows(RepositoryException.class, () -> service.readBlob(blobInfo, doc, "file"));
-        }
+        assertThrows(RepositoryException.class, () -> service(blobService, dispatcher).readBlob(blobInfo, doc, "file"));
     }
 
     @Test
@@ -76,43 +67,43 @@ class DocumentBlobServiceImplTest {
         when(doc.getRepositoryName()).thenReturn("repo");
         Blob blob = mock(Blob.class);
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            BlobService blobService = mock(BlobService.class);
-            fw.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-            BlobProvider blobProvider = mock(BlobProvider.class);
-            when(blobService.getBlobProvider("p")).thenReturn(blobProvider);
-            when(blobProvider.readBlob(any(BlobInfoContext.class))).thenReturn(blob);
+        BlobService blobService = mock(BlobService.class);
+        BlobProvider blobProvider = mock(BlobProvider.class);
+        when(blobService.getBlobProvider("p")).thenReturn(blobProvider);
+        when(blobProvider.readBlob(any(BlobInfoContext.class))).thenReturn(blob);
 
-            assertSame(blob, service.readBlob(blobInfo, doc, "file"));
-        }
+        assertSame(blob, service(blobService, null).readBlob(blobInfo, doc, "file"));
     }
 
     @Test
     void getDocumentBlobProviderReturnsProviderWhenDocumentAware() {
         Blob blob = mock(Blob.class);
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            BlobService blobService = mock(BlobService.class);
-            fw.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-            // a provider that is also document-aware
-            BlobProvider documentBlobProvider = mock(BlobProvider.class,
-                    withSettings().extraInterfaces(DocumentBlobProvider.class));
-            when(blobService.getBlobProvider(blob)).thenReturn(documentBlobProvider);
+        BlobService blobService = mock(BlobService.class);
+        // a provider that is also document-aware
+        BlobProvider documentBlobProvider = mock(BlobProvider.class,
+                withSettings().extraInterfaces(DocumentBlobProvider.class));
+        when(blobService.getBlobProvider(blob)).thenReturn(documentBlobProvider);
 
-            assertSame(documentBlobProvider, service.getDocumentBlobProvider(blob));
-        }
+        assertSame(documentBlobProvider, service(blobService, null).getDocumentBlobProvider(blob));
     }
 
     @Test
     void getDocumentBlobProviderReturnsNullForPlainProvider() {
         Blob blob = mock(Blob.class);
 
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            BlobService blobService = mock(BlobService.class);
-            fw.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-            when(blobService.getBlobProvider(blob)).thenReturn(mock(BlobProvider.class));
+        BlobService blobService = mock(BlobService.class);
+        when(blobService.getBlobProvider(blob)).thenReturn(mock(BlobProvider.class));
 
-            assertNull(service.getDocumentBlobProvider(blob));
-        }
+        assertNull(service(blobService, null).getDocumentBlobProvider(blob));
+    }
+
+    private static DocumentBlobServiceImpl service(BlobService blobService, BlobDispatcher dispatcher) {
+        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(
+                blobService == null ? mock(BlobService.class) : blobService,
+                dispatcher == null ? mock(BlobDispatcher.class) : dispatcher,
+                () -> mock(RepositoryService.class));
+        service.start();
+        return service;
     }
 }
