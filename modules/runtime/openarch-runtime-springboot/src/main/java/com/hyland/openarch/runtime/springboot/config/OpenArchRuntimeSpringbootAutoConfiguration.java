@@ -25,7 +25,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -42,7 +41,6 @@ import org.springframework.boot.health.contributor.Health;
 @AutoConfiguration
 @EnableAspectJAutoProxy
 @EnableRetry
-@EnableConfigurationProperties(RuntimeModeProperties.class)
 @Import({
         OpenArchApplicationConfiguration.class,
         Resilience4jDropwizardMetricsConfiguration.class,

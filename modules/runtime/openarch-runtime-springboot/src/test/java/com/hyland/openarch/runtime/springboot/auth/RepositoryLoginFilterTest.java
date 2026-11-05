@@ -22,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,10 +39,10 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
-import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -133,7 +134,7 @@ public class RepositoryLoginFilterTest {
     @Test
     void nativeModeDoesNotFallBackToFrameworkWhenLoginServiceIsUnavailable() throws Exception {
         RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class),
-                new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
@@ -148,6 +149,16 @@ public class RepositoryLoginFilterTest {
     }
 
     @Test
+    void rejectsUnknownRuntimeModeInsteadOfUsingLegacyFallback() {
+        RepositoryLoginFilter filter = new RepositoryLoginFilter(mock(ObjectProvider.class),
+                new MockEnvironment().withProperty("openarch.runtime.mode", "unknown"));
+
+        assertThatThrownBy(() -> filter.doFilterInternal(mock(HttpServletRequest.class), mock(HttpServletResponse.class),
+                mock(FilterChain.class))).isInstanceOf(IllegalStateException.class)
+                        .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+    }
+
+    @Test
     void nativeModeUsesTheInjectedLoginService() throws Exception {
         ObjectProvider<LoginService> loginServices = mock(ObjectProvider.class);
         LoginService loginService = mock(LoginService.class);
@@ -155,7 +166,7 @@ public class RepositoryLoginFilterTest {
         when(loginServices.getIfAvailable()).thenReturn(loginService);
         when(loginService.loginUser(USER)).thenReturn(loginContext);
         RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices,
-                new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
         HttpServletRequest request = mock(HttpServletRequest.class);

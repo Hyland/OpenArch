@@ -18,6 +18,7 @@ package com.hyland.openarch.runtime.springboot.auth;
 import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
 
 import java.io.IOException;
+import java.util.Locale;
 
 import javax.security.auth.login.LoginException;
 
@@ -25,11 +26,11 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
-import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -59,21 +60,17 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
 
     private final ObjectProvider<LoginService> loginServices;
 
-    private final RuntimeModeProperties runtimeMode;
+    private final Environment environment;
 
     public RepositoryLoginFilter() {
         loginServices = null;
-        runtimeMode = null;
-    }
-
-    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
-        this(loginServices, null);
+        environment = null;
     }
 
     @Autowired
-    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices, RuntimeModeProperties runtimeMode) {
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices, Environment environment) {
         this.loginServices = loginServices;
-        this.runtimeMode = runtimeMode;
+        this.environment = environment;
     }
 
     private LoginService getLoginService() {
@@ -101,7 +98,15 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     }
 
     private boolean isLegacyMode() {
-        return runtimeMode == null || runtimeMode.mode() == RuntimeModeProperties.Mode.LEGACY;
+        if (environment == null) {
+            return true;
+        }
+        String mode = environment.getProperty("openarch.runtime.mode", "native");
+        return switch (mode.toLowerCase(Locale.ROOT)) {
+            case "legacy" -> true;
+            case "native" -> false;
+            default -> throw new IllegalStateException("openarch.runtime.mode must be 'native' or 'legacy'");
+        };
     }
 
     protected void doFilterWithLogin(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)

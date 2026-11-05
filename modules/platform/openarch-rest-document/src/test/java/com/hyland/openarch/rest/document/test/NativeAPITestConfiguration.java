@@ -31,12 +31,10 @@ import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 
 @TestConfiguration(proxyBeanMethods = false)
 @EnableAspectJAutoProxy(proxyTargetClass = true)
-@EnableConfigurationProperties(RuntimeModeProperties.class)
 @Import({ UserManagerMockTestConfiguration.class, ObjectMapperConfiguration.class,
         RepositoryExceptionController.class, RolesAllowedInterceptor.class,
         RepositoryLoginFilter.class, TransactionFilter.class })

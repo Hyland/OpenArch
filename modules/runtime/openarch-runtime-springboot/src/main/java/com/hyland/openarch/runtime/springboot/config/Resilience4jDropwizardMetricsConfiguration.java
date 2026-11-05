@@ -20,6 +20,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.core.env.Environment;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -32,8 +33,12 @@ class Resilience4jDropwizardMetricsConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(MetricRegistry.class)
-    MetricRegistry dropwizardMetricRegistry(RuntimeModeProperties properties) {
-        return properties.mode() == RuntimeModeProperties.Mode.NATIVE ? new MetricRegistry()
+    MetricRegistry dropwizardMetricRegistry(Environment environment) {
+        String mode = environment.getProperty("openarch.runtime.mode", "native");
+        if (!"native".equalsIgnoreCase(mode) && !"legacy".equalsIgnoreCase(mode)) {
+            throw new IllegalStateException("openarch.runtime.mode must be 'native' or 'legacy'");
+        }
+        return "native".equalsIgnoreCase(mode) ? new MetricRegistry()
                 : SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
     }
 

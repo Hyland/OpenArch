@@ -41,7 +41,6 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
-import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 
 class NativeFileStoreLoginTest {
 
@@ -49,7 +48,6 @@ class NativeFileStoreLoginTest {
             AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
                     UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
             .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class)
-            .withBean(RuntimeModeProperties.class, () -> new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE))
             .withPropertyValues("openarch.runtime.mode=native");
 
     @Test
