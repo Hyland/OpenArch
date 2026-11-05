@@ -65,6 +65,16 @@ class NativeRuntimeModeTest {
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
+    @Test
+    void nativeModeContextDoesNotRequireFrameworkImplementationClass() {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader(Framework.class))
+                .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+                .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
     @Configuration(proxyBeanMethods = false)
     @EnableConfigurationProperties(RuntimeModeProperties.class)
     static class RuntimeModeConfiguration {
