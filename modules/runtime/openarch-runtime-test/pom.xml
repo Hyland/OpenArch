@@ -61,12 +61,6 @@
     </dependency>
 
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-osgi</artifactId>
-      <type>test-jar</type>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.skyscreamer</groupId>
       <artifactId>jsonassert</artifactId>
       <scope>test</scope>
