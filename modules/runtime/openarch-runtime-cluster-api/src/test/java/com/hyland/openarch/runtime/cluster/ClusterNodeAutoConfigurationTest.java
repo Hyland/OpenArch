@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.cluster;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
@@ -24,8 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.FilteredClassLoader;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 
 class ClusterNodeAutoConfigurationTest {
@@ -43,7 +44,20 @@ class ClusterNodeAutoConfigurationTest {
             var called = new AtomicBoolean();
             service.runAtomically("key", Duration.ofSeconds(1), Duration.ofMillis(1), () -> called.set(true));
             assertThat(called).isTrue();
-            assertThat(Framework.isInitialized()).isFalse();
+        });
+    }
+
+    @Test
+    void startsWithoutFrameworkOnTheContextClassLoader() {
+        runner.withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.runtime.api")).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(ClusterService.class);
+            assertThatExceptionOfType(ClassNotFoundException.class)
+                    .isThrownBy(() -> context.getClassLoader().loadClass("com.hyland.openarch.runtime.api.Framework"));
+            ClusterService service = context.getBean(ClusterService.class);
+            assertThat(service.isEnabled()).isFalse();
+            var called = new AtomicBoolean();
+            service.runAtomically("key", Duration.ofSeconds(1), Duration.ofMillis(1), () -> called.set(true));
+            assertThat(called).isTrue();
         });
     }
 
