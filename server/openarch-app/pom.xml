@@ -138,6 +138,10 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-vocabularies</artifactId>
     </dependency>
 

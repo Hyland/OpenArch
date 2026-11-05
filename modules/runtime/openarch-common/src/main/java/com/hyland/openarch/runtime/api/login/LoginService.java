@@ -19,9 +19,6 @@ import java.security.Principal;
 
 import javax.security.auth.login.LoginException;
 
-/**
- * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
- */
 public interface LoginService {
 
     String SYSTEM_USERNAME = "system";
@@ -58,5 +55,4 @@ public interface LoginService {
      * @param principal the principal
      */
     LoginContext loginPrincipal(Principal principal);
-
 }

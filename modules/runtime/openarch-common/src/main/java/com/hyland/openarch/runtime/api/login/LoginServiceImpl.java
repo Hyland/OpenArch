@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.hyland.openarch.runtime.api.login;
 
 import java.security.Principal;
@@ -82,7 +81,5 @@ public class LoginServiceImpl implements LoginService {
         public int hashCode() {
             return userId == null ? 0 : userId.hashCode();
         }
-
     }
-
 }

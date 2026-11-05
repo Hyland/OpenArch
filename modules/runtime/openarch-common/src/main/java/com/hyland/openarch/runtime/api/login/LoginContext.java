@@ -100,5 +100,4 @@ public class LoginContext implements AutoCloseable {
     public static Principal getCurrentPrincipal() {
         return PRINCIPAL_STACK.get().peekLast();
     }
-
 }

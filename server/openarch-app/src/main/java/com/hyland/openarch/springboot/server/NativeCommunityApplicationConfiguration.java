@@ -18,6 +18,7 @@ package com.hyland.openarch.springboot.server;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
@@ -43,10 +44,13 @@ import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfigu
 import com.hyland.openarch.runtime.mongodb.quartz.config.NativeMongoQuartzAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
+import com.hyland.openarch.web.auth.RepositoryLoginFilter;
+import com.hyland.openarch.web.transaction.TransactionFilter;
 
 /** Explicit native community distribution assembly; no manifest/component discovery is performed. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+@Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, DefaultMongoDBRepositoriesAutoConfiguration.class,
         DefaultLocalBlobProviderAutoConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
         UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class, TaskServiceAutoConfiguration.class,

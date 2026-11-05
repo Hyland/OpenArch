@@ -36,5 +36,4 @@ public class RuntimeServiceException extends RuntimeException {
     public RuntimeServiceException(Throwable cause) {
         super(cause);
     }
-
 }
