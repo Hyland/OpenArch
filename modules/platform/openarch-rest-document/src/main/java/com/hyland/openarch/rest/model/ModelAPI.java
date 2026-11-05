@@ -76,6 +76,7 @@ import com.hyland.openarch.rest.swagger.annotation.ParameterValidateOnly;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
 import com.hyland.openarch.runtime.RuntimeServiceException;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AliasFor;
@@ -135,7 +136,7 @@ public class ModelAPI {
         this.modelValidator = modelValidator;
         this.mapper = mapper;
         this.repositories = () -> repositories.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
             }
             throw new IllegalStateException("RepositoryManager bean is required in native mode");

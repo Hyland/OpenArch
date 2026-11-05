@@ -36,6 +36,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.user.GroupDTO;
 import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
@@ -57,7 +58,7 @@ public class ACEMapper {
 
     private UserManager getUserManager() {
         return users.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
             }
             throw new IllegalStateException("UserManager bean is required in native mode");

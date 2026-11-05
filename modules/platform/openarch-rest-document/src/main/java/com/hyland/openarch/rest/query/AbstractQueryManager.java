@@ -57,6 +57,7 @@ import com.hyland.openarch.rest.query.spec.QueryAssembler;
 import com.hyland.openarch.rest.query.spec.QueryAssembler.AssembledQuery;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 
 
 public abstract class AbstractQueryManager implements QueryManager {
@@ -118,7 +119,7 @@ public abstract class AbstractQueryManager implements QueryManager {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     protected String findRepositoryId(String repositoryId) {

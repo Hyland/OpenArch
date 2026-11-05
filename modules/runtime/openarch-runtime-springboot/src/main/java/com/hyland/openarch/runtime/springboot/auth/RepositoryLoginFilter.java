@@ -18,10 +18,10 @@ package com.hyland.openarch.runtime.springboot.auth;
 import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
 
 import java.io.IOException;
-import java.util.Locale;
 
 import javax.security.auth.login.LoginException;
 
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -98,15 +98,7 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     }
 
     private boolean isLegacyMode() {
-        if (environment == null) {
-            return true;
-        }
-        String mode = environment.getProperty("openarch.runtime.mode", "native");
-        return switch (mode.toLowerCase(Locale.ROOT)) {
-            case "legacy" -> true;
-            case "native" -> false;
-            default -> throw new IllegalStateException("openarch.runtime.mode must be 'native' or 'legacy'");
-        };
+        return environment == null || RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     protected void doFilterWithLogin(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)

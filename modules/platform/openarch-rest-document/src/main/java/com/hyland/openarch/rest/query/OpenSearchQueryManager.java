@@ -77,6 +77,7 @@ import com.hyland.openarch.rest.query.io.SearchAfterToken;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 import org.opensearch.client.opensearch.core.search.Hit;
@@ -147,7 +148,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private static MetricRegistry getMetrics(ObjectProvider<MetricRegistry> metrics, Environment environment) {
         return metrics.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
             }
             throw new IllegalStateException("MetricRegistry bean is required in native mode");

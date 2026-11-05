@@ -39,6 +39,7 @@ import java.util.function.Function;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -108,7 +109,7 @@ public class QueryAPI {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     protected CoreSession getCoreSession(String repoId) {

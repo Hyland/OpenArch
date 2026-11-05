@@ -62,6 +62,7 @@ import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -126,7 +127,7 @@ public class DocumentManager {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     private DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,

@@ -38,6 +38,7 @@ import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -105,7 +106,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        boolean legacyMode = !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
         this.security = () -> getService(security, SecurityService.class, legacyMode);
         this.repositoryServices = () -> getService(repositoryServices, RepositoryService.class, legacyMode);
         this.users = () -> getService(users, UserManager.class, legacyMode);

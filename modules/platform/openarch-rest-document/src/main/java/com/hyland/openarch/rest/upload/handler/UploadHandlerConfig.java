@@ -32,6 +32,7 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
+import com.hyland.openarch.common.RuntimeMode;
 
 /**
  * Configuration for {@link UploadHandler} bean injection.
@@ -58,7 +59,7 @@ public class UploadHandlerConfig {
         if (service != null) {
             return new DefaultUploadHandler(service, temporaryDirectory);
         }
-        if ("native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+        if (!RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
             throw new IllegalStateException("TransientStoreService bean is required in native mode");
         }
         return new LegacyDefaultUploadHandler();

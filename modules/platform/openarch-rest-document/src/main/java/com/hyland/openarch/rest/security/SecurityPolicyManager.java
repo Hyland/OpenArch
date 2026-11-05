@@ -40,6 +40,7 @@ import com.hyland.openarch.ecm.core.security.SecurityService.PoliciesWithVersion
 import com.hyland.openarch.ecm.core.security.config.AbstractSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -62,7 +63,7 @@ public class SecurityPolicyManager {
 
     public SecurityPolicyManager(ObjectProvider<SecurityService> security, Environment environment) {
         this.security = () -> security.getIfAvailable(() -> {
-            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
                 return LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
             }
             throw new IllegalStateException("SecurityService bean is required in native mode");

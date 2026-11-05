@@ -76,6 +76,7 @@ import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.utils.Headers;
 import com.hyland.openarch.rest.utils.Versions;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
+import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -157,7 +158,7 @@ public class DownloadManager {
     }
 
     private static boolean isLegacyMode(Environment environment) {
-        return !"native".equals(environment.getProperty("openarch.runtime.mode", "native"));
+        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,
