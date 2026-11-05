@@ -32,7 +32,8 @@ import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfigu
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
-import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+import com.hyland.openarch.runtime.springboot.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -61,7 +62,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * (alice / secret via test-users.yml).
  */
 @SpringBootTest(classes = {
-        BasicAuthSecurityTest.TestApp.class }, properties = "openarch.users.file=classpath:test-users.yml")
+        BasicAuthSecurityTest.TestApp.class }, properties = {
+                "openarch.runtime.mode=native", "openarch.users.file=classpath:test-users.yml" })
 class BasicAuthSecurityTest {
 
     @Autowired
@@ -146,9 +148,9 @@ class BasicAuthSecurityTest {
 
     @SpringBootConfiguration
     @EnableWebMvc
-    @EnableConfigurationProperties(FileStoreUsersProperties.class)
+    @EnableConfigurationProperties({ FileStoreUsersProperties.class, RuntimeModeProperties.class })
     @Import({ FileStoreSecurityConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
-            UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class, RepositoryLoginFilter.class })
+            UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class, RepositoryLoginFilter.class })
     static class TestApp {
 
         @Bean
