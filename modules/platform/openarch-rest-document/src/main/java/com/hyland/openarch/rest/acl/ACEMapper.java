@@ -38,7 +38,6 @@ import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 
 /**
@@ -51,23 +50,14 @@ public class ACEMapper {
 
     private final Environment environment;
 
-    public ACEMapper() {
-        users = null;
-        environment = null;
-    }
-
-    @Autowired
     public ACEMapper(ObjectProvider<UserManager> users, Environment environment) {
         this.users = Objects.requireNonNull(users);
-        this.environment = environment;
+        this.environment = Objects.requireNonNull(environment);
     }
 
     private UserManager getUserManager() {
-        if (users == null) {
-            return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
-        }
         return users.getIfAvailable(() -> {
-            if (environment == null || !"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
+            if (!"native".equals(environment.getProperty("openarch.runtime.mode", "native"))) {
                 return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
             }
             throw new IllegalStateException("UserManager bean is required in native mode");
