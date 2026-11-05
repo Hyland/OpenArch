@@ -35,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
@@ -124,6 +125,23 @@ class MongoDBKeyValueStoreInjectionTest {
                                       });
         assertThat(provider.get().coll).isNull();
         verify(mongoService, never()).getClient();
+    }
+
+    @Test
+    void nativeConfigurationUsesMongoDBForTheDefaultStore() {
+        when(mongoService.getDatabase()).thenReturn(database);
+        when(database.getCollection("kv.default")).thenReturn(collection);
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
+                        MongoDBKeyValueAutoConfiguration.class))
+                .withBean(MongoDBConnectionService.class, () -> mongoService)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var service = context.getBean(KeyValueService.class);
+                    assertThat(service.getKeyValueStore("default")).isInstanceOf(MongoDBKeyValueStore.class);
+                    verify(collection).createIndex(eq(new Document("ttl", 1.0)), any(IndexOptions.class));
+                    assertThat(Framework.isInitialized()).isFalse();
+                });
     }
 
     @Test

@@ -27,6 +27,7 @@ import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreSchedulesAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
 import com.hyland.openarch.ecm.core.management.jtajca.config.NativeCoreManagementAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration;
@@ -60,6 +61,7 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
         NativeSearchIndexingAutoConfiguration.class, NativeMongoQuartzAutoConfiguration.class,
+        MongoDBKeyValueAutoConfiguration.class,
         SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class,
         NativeUploadStoreAutoConfiguration.class, PubSubAutoConfiguration.class, CacheServiceAutoConfiguration.class })
