@@ -49,4 +49,11 @@ class LegacyRestDocumentRuntimeArchitectureTest {
                 "src/main/java/com/hyland/openarch/rest/upload/handler/DefaultUploadHandler.java"));
         assertThat(source).doesNotContain("LegacyRestDocumentRuntimeServices");
     }
+
+    @Test
+    void externalUriPolicyUsesInjectedProperties() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/rest/upload/UploadExternalUriClient.java"));
+        assertThat(source).doesNotContain("LegacyRestDocumentRuntimeServices");
+    }
 }

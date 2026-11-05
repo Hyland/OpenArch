@@ -36,7 +36,6 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.entity.ContentType;
 import org.apache.http.impl.client.CloseableHttpClient;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,13 +60,8 @@ public class UploadExternalUriClient {
 
     private final Function<String, String> properties;
 
-    public UploadExternalUriClient(CloseableHttpClient httpClient) {
-        this.httpClient = httpClient;
-        properties = null;
-    }
-
     public UploadExternalUriClient(CloseableHttpClient httpClient, Function<String, String> properties) {
-        this.httpClient = httpClient;
+        this.httpClient = Objects.requireNonNull(httpClient);
         this.properties = Objects.requireNonNull(properties);
     }
 
@@ -107,12 +101,9 @@ public class UploadExternalUriClient {
     }
 
     public boolean isValidURI(URI uri) {
-        boolean isUriSchemeInsecureAllowed = properties == null
-                ? LegacyRestDocumentRuntimeServices.isBooleanPropertyTrue(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY)
-                : Boolean.parseBoolean(properties.apply(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY));
-        String hosts = properties == null
-                ? LegacyRestDocumentRuntimeServices.getProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "*")
-                : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY), "*");
+        boolean isUriSchemeInsecureAllowed = Boolean.parseBoolean(
+                properties.apply(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY));
+        String hosts = Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY), "*");
         List<String> uriAllowedHostList = Arrays.asList(hosts.split(","));
         return (isUriInAllowedHostList(uriAllowedHostList, uri)
                 && (uri.getScheme().equalsIgnoreCase(SCHEME_HTTPS) || isUriSchemeInsecureAllowed));
@@ -153,14 +144,8 @@ public class UploadExternalUriClient {
     }
 
     private List<String> getAllowedHeaders() {
-        if (properties == null && !LegacyRestDocumentRuntimeServices.isInitialized()) {
-            return List.of();
-        }
-        String headers = properties == null
-                ? LegacyRestDocumentRuntimeServices.getProperty(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY,
-                        DEFAULT_ALLOWED_HEADERS)
-                : Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY),
-                        DEFAULT_ALLOWED_HEADERS);
+        String headers = Objects.requireNonNullElse(properties.apply(UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY),
+                DEFAULT_ALLOWED_HEADERS);
         return Arrays.stream(headers.split(","))
                 .map(String::trim)
                 .filter(header -> !header.isEmpty())

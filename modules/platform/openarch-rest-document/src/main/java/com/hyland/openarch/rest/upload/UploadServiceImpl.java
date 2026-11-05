@@ -79,7 +79,7 @@ public class UploadServiceImpl implements UploadService {
 
     public UploadServiceImpl(Environment environment) {
         temporaryDirectory = null;
-        properties = null;
+        properties = environment::getProperty;
         httpClient = createHttpClient(environment);
     }
 
@@ -132,8 +132,7 @@ public class UploadServiceImpl implements UploadService {
         String encoding;
         Blob blob;
         if (CONTENT_TYPE_URI_LIST.equals(mediaType)) {
-            UploadExternalUriClient externalUriManager = properties == null ? new UploadExternalUriClient(httpClient)
-                    : new UploadExternalUriClient(httpClient, properties);
+            UploadExternalUriClient externalUriManager = new UploadExternalUriClient(httpClient, properties);
             UriWithHeaders uriWithHeaders;
             try {
                 uriWithHeaders = UriWithHeaders.of(input);
