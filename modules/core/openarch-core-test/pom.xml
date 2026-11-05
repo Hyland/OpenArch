@@ -10,10 +10,6 @@
   <artifactId>openarch-core-test</artifactId>
   <name>OpenArch Core Test Framework</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
 
     <dependency>
@@ -180,6 +176,9 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
         <executions>
           <execution>
             <configuration>
