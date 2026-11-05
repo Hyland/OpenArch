@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle and document-enricher registry adapter. */
 public class DocumentEnrichmentServiceComponent extends DefaultComponent {
 
-    private final DocumentEnrichmentComponent service = new LegacyDocumentEnrichmentComponent();
+    private final LegacyDocumentEnrichmentComponent service = new LegacyDocumentEnrichmentComponent();
 
     @Override
     public void start() {

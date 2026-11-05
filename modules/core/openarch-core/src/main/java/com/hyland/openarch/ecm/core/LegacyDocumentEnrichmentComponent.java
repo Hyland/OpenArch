@@ -18,20 +18,40 @@ package com.hyland.openarch.ecm.core;
 import java.util.List;
 
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
+import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
+import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides document enricher contributions for the legacy XML component. */
-public class LegacyDocumentEnrichmentComponent extends DocumentEnrichmentComponent {
+public class LegacyDocumentEnrichmentComponent implements DocumentEnrichmentService {
 
-    @Override
-    protected List<DocumentEnricher> getConfiguredEnrichers() {
+    private static final String XP_ENRICHERS = "enrichers";
+
+    private volatile DocumentEnrichmentComponent delegate = new DocumentEnrichmentComponent(List.of());
+
+    public void start() {
         DocumentEnricherRegistry registry = Framework.getRuntime().getComponentManager()
                 .<DocumentEnricherRegistry> getExtensionPointRegistry(
                         "com.hyland.openarch.ecm.core.DocumentEnrichmentService", XP_ENRICHERS)
                 .orElseThrow(() -> new IllegalStateException("No document enricher registry"));
-        return registry.<DocumentEnricherDescriptor> getContributionValues()
+        var enrichers = registry.<DocumentEnricherDescriptor> getContributionValues()
                 .stream()
                 .map(DocumentEnricherDescriptor::getEnricher)
                 .toList();
+        delegate = new DocumentEnrichmentComponent(enrichers);
+    }
+
+    public void stop() {
+        delegate = new DocumentEnrichmentComponent(List.of());
+    }
+
+    @Override
+    public void enrichOnCreate(DocumentEnrichmentContext context) {
+        delegate.enrichOnCreate(context);
+    }
+
+    @Override
+    public void enrichOnUpdate(DocumentEnrichmentContext context) {
+        delegate.enrichOnUpdate(context);
     }
 }

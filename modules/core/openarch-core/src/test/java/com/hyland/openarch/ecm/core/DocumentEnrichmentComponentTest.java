@@ -37,7 +37,6 @@ public class DocumentEnrichmentComponentTest {
         var enricherB = mock(DocumentEnricher.class);
         var context = mock(DocumentEnrichmentContext.class);
         var component = new DocumentEnrichmentComponent(List.of(enricherA, enricherB));
-        component.start();
 
         component.enrichOnCreate(context);
 
@@ -53,7 +52,6 @@ public class DocumentEnrichmentComponentTest {
         var enricherB = mock(DocumentEnricher.class);
         var context = mock(DocumentEnrichmentContext.class);
         var component = new DocumentEnrichmentComponent(List.of(enricherA, enricherB));
-        component.start();
 
         component.enrichOnUpdate(context);
 

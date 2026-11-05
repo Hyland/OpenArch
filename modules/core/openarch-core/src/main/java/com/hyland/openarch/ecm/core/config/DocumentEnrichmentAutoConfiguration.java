@@ -27,7 +27,7 @@ import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 @AutoConfiguration
 public class DocumentEnrichmentAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean(DocumentEnrichmentService.class)
     public DocumentEnrichmentComponent documentEnrichmentService(ObjectProvider<DocumentEnricher> enrichers) {
         return new DocumentEnrichmentComponent(enrichers.orderedStream().toList());

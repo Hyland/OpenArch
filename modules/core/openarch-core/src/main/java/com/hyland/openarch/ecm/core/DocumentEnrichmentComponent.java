@@ -17,46 +17,17 @@ package com.hyland.openarch.ecm.core;
 
 import java.util.List;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 
-/**
- * Invokes ordered {@link DocumentEnricher} hooks within the caller's transaction. Native contexts inject the hooks;
- * the no-argument construction path retains legacy registry access.
- */
+/** Invokes the configured ordered {@link DocumentEnricher} hooks within the caller's transaction. */
 public class DocumentEnrichmentComponent implements DocumentEnrichmentService {
 
-    private static final Logger log = LogManager.getLogger(DocumentEnrichmentComponent.class);
-
-    protected static final String XP_ENRICHERS = "enrichers";
-
-    @SuppressWarnings("java:S3077") // Using volatile to guard the reference; the list is always immutable.
-    private volatile List<DocumentEnricher> enrichers = List.of();
-
-    private final List<DocumentEnricher> configuredEnrichers;
-
-    public DocumentEnrichmentComponent() {
-        configuredEnrichers = null;
-    }
+    private final List<DocumentEnricher> enrichers;
 
     public DocumentEnrichmentComponent(List<DocumentEnricher> enrichers) {
-        configuredEnrichers = List.copyOf(enrichers);
-    }
-
-    public void start() {
-        enrichers = getConfiguredEnrichers();
-        log.debug("Registered {} document enricher(s)", enrichers.size());
-    }
-
-    protected List<DocumentEnricher> getConfiguredEnrichers() {
-        return java.util.Objects.requireNonNull(configuredEnrichers, "Document enrichers are not configured");
-    }
-
-    public void stop() {
-        enrichers = List.of();
+        this.enrichers = List.copyOf(enrichers);
     }
 
     @Override
