@@ -95,18 +95,6 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
 
     private final Function<String, CoreSession> sessions;
 
-    public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager, ACLMapper aclMapper, PermissionsMapper permissionsMapper) {
-        super(documentManager);
-        this.permissionsManager = permissionsManager;
-        this.aclMapper = aclMapper;
-        this.permissionsMapper = permissionsMapper;
-        security = () -> LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
-        repositoryServices = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryService.class);
-        users = () -> LegacyRestDocumentRuntimeServices.getService(UserManager.class);
-        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
-    }
-
     @Autowired
     public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager,
             ACLMapper aclMapper, PermissionsMapper permissionsMapper, ObjectProvider<SecurityService> security,
