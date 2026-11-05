@@ -25,7 +25,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 
-import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
+import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMockTestConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;

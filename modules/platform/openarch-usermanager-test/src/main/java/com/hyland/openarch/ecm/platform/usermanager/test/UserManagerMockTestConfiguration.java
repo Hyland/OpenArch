@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.ecm.platform.test;
+package com.hyland.openarch.ecm.platform.usermanager.test;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import org.springframework.boot.test.context.TestConfiguration;

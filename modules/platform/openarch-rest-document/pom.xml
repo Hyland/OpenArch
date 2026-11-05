@@ -153,7 +153,8 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-platform-test</artifactId>
+      <artifactId>openarch-usermanager-test</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>

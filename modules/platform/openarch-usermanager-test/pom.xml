@@ -11,6 +11,18 @@
   <name>OpenArch UserManager Test Framework</name>
 
   <dependencies>
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-lang3</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-test</artifactId>
+    </dependency>
     <!-- compile scope: needed by main sources (AbstractUserManagerResolverTestCase) -->
     <dependency>
       <groupId>com.hyland.openarch</groupId>

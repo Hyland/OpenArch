@@ -62,7 +62,7 @@ import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.InvalidObjectViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.TypeRecursionViolation;
-import com.hyland.openarch.ecm.platform.test.UserManagerMockTestConfiguration;
+import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMockTestConfiguration;
 import com.hyland.openarch.rest.user.NativeIdentityAPITest;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.skyscreamer.jsonassert.JSONAssert;

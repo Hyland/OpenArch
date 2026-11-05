@@ -52,7 +52,7 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.platform.test.UserManagerMock;
+import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMock;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 import com.hyland.openarch.rest.acl.ACLMapper;
