@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 class LegacyVocabularyRuntimeArchitectureTest {
 
     @Test
-    void frameworkAndCoreInstanceAccessIsConfinedToLegacyAdapter() throws Exception {
+    void runtimeAndGlobalSpringContextAccessIsConfinedToLegacyAdapter() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -33,7 +33,8 @@ class LegacyVocabularyRuntimeArchitectureTest {
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);
-                            return source.contains("Framework.") || source.contains("CoreInstance.");
+                            return source.contains("Framework.") || source.contains("CoreInstance.")
+                                    || source.contains("ApplicationContextHelper.");
                         } catch (java.io.IOException e) {
                             throw new java.io.UncheckedIOException(e);
                         }

@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 
 /** Provides runtime-backed access for legacy vocabulary callers. */
 public final class LegacyVocabularyRuntimeServices {
@@ -33,5 +34,9 @@ public final class LegacyVocabularyRuntimeServices {
 
     public static <T> T doPrivileged(Supplier<T> operation) {
         return Framework.doPrivileged(operation);
+    }
+
+    public static VocabularyService getVocabularyService() {
+        return ApplicationContextHelper.getApplicationContext().getBean(VocabularyService.class);
     }
 }

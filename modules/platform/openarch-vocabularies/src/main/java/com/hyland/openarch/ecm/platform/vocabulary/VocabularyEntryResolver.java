@@ -30,7 +30,6 @@ import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyNotFoundE
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 
 /**
  * This {@link ObjectResolver} allows to manage integrity for fields containing references to vocabulary's entry.
@@ -72,7 +71,7 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
     private final Supplier<LoginService> logins;
 
     public VocabularyEntryResolver() {
-        services = () -> ApplicationContextHelper.getApplicationContext().getBean(VocabularyService.class);
+        services = LegacyVocabularyRuntimeServices::getVocabularyService;
         logins = null;
     }
 

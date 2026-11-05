@@ -40,14 +40,18 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.springboot.auth.RepositoryLoginFilter;
+import com.hyland.openarch.runtime.springboot.config.NativeLoginAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.RepositoryLoginAutoConfiguration;
+import com.hyland.openarch.runtime.springboot.config.RuntimeModeProperties;
 
 class NativeFileStoreLoginTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
-                    UserManagerLoginAutoConfiguration.class, RepositoryLoginAutoConfiguration.class))
-            .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class);
+                    UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class,
+                    RepositoryLoginAutoConfiguration.class))
+            .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class)
+            .withBean(RuntimeModeProperties.class, () -> new RuntimeModeProperties(RuntimeModeProperties.Mode.NATIVE));
 
     @Test
     void bridgesAuthenticatedRequestsThroughTheActualFileStoreWithoutLegacyLookups() {
