@@ -42,13 +42,24 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.EmbeddingChunkTextFetcher;
 import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.model.LocationModel;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.rest.embedding.EmbeddingRestDTO;
+import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
+import io.dropwizard.metrics5.MetricRegistry;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -74,7 +85,7 @@ class TestOpenSearchQueryManager {
 
     @BeforeEach
     void setUp() {
-        manager = new OpenSearchQueryManager(null, null, null, null);
+        manager = newManager(null);
     }
 
     @Test
@@ -187,7 +198,7 @@ class TestOpenSearchQueryManager {
         @SuppressWarnings("unchecked")
         ObjectProvider<EmbeddingChunkTextFetcher> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(fetcher);
-        manager = new OpenSearchQueryManager(null, null, null, provider);
+        manager = newManager(provider);
 
         Hit<DocumentDTO> hitA = mockHit("a-1", "doc-a", null, SYSEMB_RESIDENCY_ON_PREM, "sys-a");
         Hit<DocumentDTO> hitB = mockHit("b-1", "doc-b", null, SYSEMB_RESIDENCY_ON_PREM, "sys-b");
@@ -241,6 +252,18 @@ class TestOpenSearchQueryManager {
         @SuppressWarnings("unchecked")
         ObjectProvider<EmbeddingChunkTextFetcher> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(fetcher);
-        return new OpenSearchQueryManager(null, null, null, provider);
+        return newManager(provider);
+    }
+
+    private static OpenSearchQueryManager newManager(ObjectProvider<EmbeddingChunkTextFetcher> fetchers) {
+        var services = new StaticListableBeanFactory();
+        services.addBean("metricRegistry", new MetricRegistry());
+        var chunkTextFetchers = fetchers == null ? services.getBeanProvider(EmbeddingChunkTextFetcher.class) : fetchers;
+        return new OpenSearchQueryManager(null, mock(NamedQueryRegistry.class), null, chunkTextFetchers,
+                services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(RepositoryManager.class),
+                services.getBeanProvider(TypeService.class), services.getBeanProvider(EventService.class),
+                services.getBeanProvider(OpenSearchService.class), services.getBeanProvider(TaskService.class),
+                services.getBeanProvider(MetricRegistry.class), services.getBeanProvider(SecurityService.class),
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
     }
 }

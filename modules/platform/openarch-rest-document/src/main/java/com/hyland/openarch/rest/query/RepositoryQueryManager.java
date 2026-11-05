@@ -58,11 +58,6 @@ public class RepositoryQueryManager extends AbstractQueryManager {
 
     protected static final String NXQL_VERSION_BY_VERSION = "SELECT * FROM SysContent WHERE sys_parentId = '%s' AND sysver_version = %d";
 
-    protected RepositoryQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
-            DocumentMapper translator) {
-        super(queryConfig, namedQueryRegistry, translator);
-    }
-
     @Autowired
     public RepositoryQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,

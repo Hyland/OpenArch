@@ -77,17 +77,6 @@ public abstract class AbstractQueryManager implements QueryManager {
     private final Function<String, CoreSession> sessions;
 
     protected AbstractQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
-            DocumentMapper translator) {
-        this.queryConfig = queryConfig;
-        this.namedQueryRegistry = namedQueryRegistry;
-        this.translator = translator;
-        events = () -> LegacyRestDocumentRuntimeServices.getService(EventService.class);
-        types = () -> LegacyRestDocumentRuntimeServices.getService(TypeService.class);
-        repositories = () -> LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-        sessions = LegacyRestDocumentRuntimeServices::getCoreSession;
-    }
-
-    protected AbstractQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
             ObjectProvider<EventService> events, Environment environment) {
