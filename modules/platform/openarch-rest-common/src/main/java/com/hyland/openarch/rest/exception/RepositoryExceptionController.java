@@ -81,10 +81,6 @@ public class RepositoryExceptionController {
 
     private final Supplier<UserManager> users;
 
-    public RepositoryExceptionController() {
-        users = () -> LegacyRestCommonRuntimeServices.getService(UserManager.class);
-    }
-
     @Autowired
     public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
         this.users = () -> users.getIfAvailable(() -> {

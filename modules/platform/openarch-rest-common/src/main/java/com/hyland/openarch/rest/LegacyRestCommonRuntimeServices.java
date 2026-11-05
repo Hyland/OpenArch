@@ -27,15 +27,4 @@ public final class LegacyRestCommonRuntimeServices {
         return Framework.getService(serviceType);
     }
 
-    public static boolean isInitialized() {
-        return Framework.isInitialized();
-    }
-
-    public static boolean isDevModeSet() {
-        return Framework.isDevModeSet();
-    }
-
-    public static String devSystemProperty() {
-        return Framework.DEV_SYSTEM_PROP;
-    }
 }

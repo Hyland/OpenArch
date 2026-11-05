@@ -54,10 +54,6 @@ public class GroupAPI {
 
     private final Supplier<UserManager> users;
 
-    public GroupAPI() {
-        users = () -> LegacyRestCommonRuntimeServices.getService(UserManager.class);
-    }
-
     @Autowired
     public GroupAPI(ObjectProvider<UserManager> users, Environment environment) {
         boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));

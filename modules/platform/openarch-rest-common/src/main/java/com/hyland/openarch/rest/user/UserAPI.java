@@ -59,10 +59,6 @@ public class UserAPI {
 
     private final Supplier<UserManager> users;
 
-    public UserAPI() {
-        users = () -> LegacyRestCommonRuntimeServices.getService(UserManager.class);
-    }
-
     @Autowired
     public UserAPI(ObjectProvider<UserManager> users, Environment environment) {
         boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
