@@ -35,8 +35,7 @@ class NativeCacheArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     var name = file.getFileName().toString();
-                    assertThat(name.startsWith("Legacy") || name.equals("CacheServiceComponent.java"))
-                            .as("Framework access in %s", file).isTrue();
+                    assertThat(name.startsWith("Legacy")).as("Framework access in %s", file).isTrue();
                 }
             }
         }
