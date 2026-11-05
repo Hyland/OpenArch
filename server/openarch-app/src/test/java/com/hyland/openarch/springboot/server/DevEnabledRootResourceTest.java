@@ -23,7 +23,7 @@ import static org.hamcrest.Matchers.is;
 
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.springboot.actuator.ApplicationInfo;
+import com.hyland.openarch.springboot.server.ServerApplicationInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
@@ -32,7 +32,7 @@ import org.springframework.test.context.TestPropertySource;
 public class DevEnabledRootResourceTest extends AbstractRestAssuredTest {
 
     @Autowired
-    ApplicationInfo applicationInfo;
+    ServerApplicationInfo applicationInfo;
 
     @Test
     public void testIndexPage() {

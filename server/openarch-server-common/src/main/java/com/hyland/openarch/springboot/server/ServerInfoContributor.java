@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2024-2026 Hyland (https://www.hyland.com/).
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,20 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.actuator;
+package com.hyland.openarch.springboot.server;
 
 import org.springframework.boot.actuate.info.Info.Builder;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.actuate.info.InfoContributor;
-import org.springframework.stereotype.Component;
 
-@Component
-@EnableConfigurationProperties(ApplicationInfo.class)
-public class OpenArchInfoContributor implements InfoContributor {
+public class ServerInfoContributor implements InfoContributor {
 
-    private final ApplicationInfo applicationInfo;
+    private final ServerApplicationInfo applicationInfo;
 
-    public OpenArchInfoContributor(ApplicationInfo applicationInfo) {
+    public ServerInfoContributor(ServerApplicationInfo applicationInfo) {
         this.applicationInfo = applicationInfo;
     }
 
@@ -37,5 +33,4 @@ public class OpenArchInfoContributor implements InfoContributor {
         builder.withDetail("productVersion", applicationInfo.productVersion());
         builder.withDetail("springVersion", applicationInfo.springVersion());
     }
-
 }

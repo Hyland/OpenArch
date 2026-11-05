@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
-import com.hyland.openarch.runtime.springboot.actuator.OpenArchInfoContributor;
 import com.hyland.openarch.runtime.springboot.actuator.OpenArchApplicationHealthIndicator;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -46,7 +45,6 @@ import org.springframework.boot.health.contributor.Health;
         Resilience4jDropwizardMetricsConfiguration.class,
         TransactionFilter.class,
         RepositoryLoginFilter.class,
-        OpenArchInfoContributor.class,
         OpenArchApplicationHealthIndicator.class,
 })
 public class OpenArchRuntimeSpringbootAutoConfiguration {

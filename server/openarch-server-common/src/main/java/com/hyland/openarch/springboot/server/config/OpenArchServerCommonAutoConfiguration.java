@@ -24,6 +24,7 @@ import com.hyland.openarch.springboot.server.GreetingResourceController;
 import com.hyland.openarch.springboot.server.LegacyRuntimeStartupListener;
 import com.hyland.openarch.springboot.server.RootResourceController;
 import com.hyland.openarch.springboot.server.ServerApplicationInfo;
+import com.hyland.openarch.springboot.server.ServerInfoContributor;
 import com.hyland.openarch.springboot.server.VersionController;
 
 /**
@@ -43,6 +44,7 @@ import com.hyland.openarch.springboot.server.VersionController;
         VersionController.class,
         GreetingResourceController.class,
         RootResourceController.class,
+        ServerInfoContributor.class,
         CorsPolicyConfiguration.class,
         OpenApiConfiguration.class,
 })
