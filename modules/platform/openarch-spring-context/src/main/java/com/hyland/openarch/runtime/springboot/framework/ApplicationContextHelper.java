@@ -17,6 +17,9 @@ package com.hyland.openarch.runtime.springboot.framework;
 
 import org.springframework.context.ApplicationContext;
 
+/**
+ * Compatibility access to the application context for legacy callers. Native code should use constructor injection.
+ */
 public class ApplicationContextHelper {
 
     private static ApplicationContext applicationContext;
