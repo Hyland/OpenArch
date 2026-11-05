@@ -104,13 +104,6 @@ public class DocumentManager {
 
     private final Supplier<EventService> events;
 
-    public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
-            UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService) {
-        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService,
-                LegacyRestDocumentRuntimeServices::getCoreSession,
-                () -> LegacyRestDocumentRuntimeServices.getService(EventService.class));
-    }
-
     @Autowired
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
