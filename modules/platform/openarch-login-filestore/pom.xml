@@ -23,6 +23,10 @@
       <artifactId>openarch-runtime-springboot</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-common</artifactId>
+    </dependency>
+    <dependency>
       <groupId>tools.jackson.dataformat</groupId>
       <artifactId>jackson-dataformat-yaml</artifactId>
     </dependency>

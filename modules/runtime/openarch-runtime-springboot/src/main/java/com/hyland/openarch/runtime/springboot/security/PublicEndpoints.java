@@ -17,38 +17,30 @@ package com.hyland.openarch.runtime.springboot.security;
 
 import java.util.List;
 
-/**
- * Common public endpoint paths that are permitted without authentication across all security configurations.
- */
+/** @deprecated Use {@link com.hyland.openarch.common.security.PublicEndpoints}. */
+@Deprecated(forRemoval = true)
 public final class PublicEndpoints {
 
-    public static final String ROOT = "/";
+    public static final String ROOT = com.hyland.openarch.common.security.PublicEndpoints.ROOT;
 
-    public static final String HELLO = "/hello";
+    public static final String HELLO = com.hyland.openarch.common.security.PublicEndpoints.HELLO;
 
-    public static final String VERSION = "/v";
+    public static final String VERSION = com.hyland.openarch.common.security.PublicEndpoints.VERSION;
 
-    public static final String SLO = "/slo";
+    public static final String SLO = com.hyland.openarch.common.security.PublicEndpoints.SLO;
 
-    public static final String ACTUATOR_INFO = "/actuator/info";
+    public static final String ACTUATOR_INFO = com.hyland.openarch.common.security.PublicEndpoints.ACTUATOR_INFO;
 
-    public static final String ACTUATOR_HEALTH = "/actuator/health/**";
+    public static final String ACTUATOR_HEALTH = com.hyland.openarch.common.security.PublicEndpoints.ACTUATOR_HEALTH;
 
-    public static final String SWAGGER_UI = "/swagger-ui/**";
+    public static final String SWAGGER_UI = com.hyland.openarch.common.security.PublicEndpoints.SWAGGER_UI;
 
-    public static final String API_DOCS = "/v3/api-docs/**";
+    public static final String API_DOCS = com.hyland.openarch.common.security.PublicEndpoints.API_DOCS;
 
-    public static final String API_DOCS_YAML = "/v3/api-docs.yaml";
+    public static final String API_DOCS_YAML = com.hyland.openarch.common.security.PublicEndpoints.API_DOCS_YAML;
 
-    /**
-     * Immutable list of all default public GET paths. Pass directly to
-     * {@code requestMatchers(HttpMethod.GET, PublicEndpoints.ALL.toArray(String[]::new)).permitAll()} to permit
-     * the standard set of unauthenticated endpoints in one call.
-     */
-    public static final List<String> ALL = List.of(ROOT, HELLO, VERSION, SLO, ACTUATOR_INFO, ACTUATOR_HEALTH,
-            SWAGGER_UI, API_DOCS, API_DOCS_YAML);
+    public static final List<String> ALL = com.hyland.openarch.common.security.PublicEndpoints.ALL;
 
     private PublicEndpoints() {
-        // Constants class
     }
 }
