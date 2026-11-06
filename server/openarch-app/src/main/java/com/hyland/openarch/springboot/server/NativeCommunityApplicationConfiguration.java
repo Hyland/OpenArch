@@ -18,16 +18,12 @@ package com.hyland.openarch.springboot.server;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
-import com.hyland.openarch.web.auth.RepositoryLoginFilter;
-import com.hyland.openarch.web.transaction.TransactionFilter;
 
 /** Explicit native community distribution assembly; no manifest/component discovery is performed. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
-@Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration(NativeCoreServicesAutoConfiguration.class)
 public class NativeCommunityApplicationConfiguration {
 }
