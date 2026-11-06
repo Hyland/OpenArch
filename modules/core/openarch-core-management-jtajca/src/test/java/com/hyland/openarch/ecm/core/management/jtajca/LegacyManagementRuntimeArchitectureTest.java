@@ -42,4 +42,12 @@ class LegacyManagementRuntimeArchitectureTest {
                 .contains("Require-Bundle: com.hyland.openarch.ecm.core;visibility:=reexport");
         assertThat(Path.of("src/main/resources/OSGI-INF/default-monitor-component.xml")).doesNotExist();
     }
+
+    @Test
+    void nativeManagementContextsDoNotMockFramework() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/core/management/jtajca/NativeCoreManagementTest.java"));
+        assertThat(source).doesNotContain("mockStatic(Framework.class)")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+    }
 }

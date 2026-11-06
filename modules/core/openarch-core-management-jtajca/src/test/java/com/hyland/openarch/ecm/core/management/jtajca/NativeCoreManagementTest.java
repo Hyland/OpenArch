@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,7 +69,7 @@ class NativeCoreManagementTest {
         var transactionName = new ObjectName(TransactionMonitor.NAME);
         var poolName = Defaults.instance.objectName(ConnectionPoolMonitor.class, "repository/native");
         var registry = new MetricRegistry();
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner(server).withBean(MetricRegistry.class, () -> registry).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBean(MBeanServer.class)).isSameAs(server);
@@ -110,7 +111,6 @@ class NativeCoreManagementTest {
             assertThat(registry.getGauges()).doesNotContainKey(MetricName.build("nuxeo.repositories.sessions"));
             assertThat(registry.getGauges().keySet()).noneSatisfy(name ->
                     assertThat(name.getKey()).startsWith("nuxeo.repositories.repository.connection."));
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }
@@ -154,8 +154,10 @@ class NativeCoreManagementTest {
     }
 
     private ApplicationContextRunner runner(MBeanServer server) {
-        return new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                NativeRepositoryTestConfiguration.class, Storage.class)
+        return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                        Storage.class)
                 .withConfiguration(AutoConfigurations.of(NativeCoreManagementAutoConfiguration.class))
                 .withBean("mbeanServer", MBeanServer.class, () -> server).withPropertyValues("spring.jmx.enabled=true");
     }
