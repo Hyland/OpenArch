@@ -33,14 +33,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.Path;
-import com.hyland.openarch.common.xmap.registry.Registry;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.RecoverableClientException;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventBundleImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -92,17 +90,11 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
 
     private final EventListenerList configuredListeners;
 
-    private final Long shutdownTimeoutMillis;
+    private final long shutdownTimeoutMillis;
 
     private final AtomicBoolean closed = new AtomicBoolean();
 
     private volatile boolean running;
-
-    public EventServiceImpl() {
-        configuredListeners = null;
-        shutdownTimeoutMillis = null;
-        postCommitExec = new PostCommitEventExecutor();
-    }
 
     public EventServiceImpl(EventListenerList listeners, PostCommitEventExecutor executor, long shutdownTimeoutMillis) {
         if (shutdownTimeoutMillis < 0) {
@@ -138,34 +130,24 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
      */
     public synchronized void stop() {
         running = false;
-        long timeout;
-        if (shutdownTimeoutMillis == null) {
-            String value = LegacyEventRuntimeServices.property("com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis");
-            timeout = value == null ? DEFAULT_SHUTDOWN_TIMEOUT : Long.parseLong(value);
-        } else {
-            timeout = shutdownTimeoutMillis;
-        }
         try {
-            shutdown(timeout);
+            shutdown(getShutdownTimeoutMillis());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException(e);
         }
     }
 
+    protected long getShutdownTimeoutMillis() {
+        return shutdownTimeoutMillis;
+    }
+
     public boolean isRunning() {
         return running;
     }
 
-    protected <T extends Registry> T getRegistry(String extensionPoint) {
-        return LegacyEventRuntimeServices.extensionRegistry(NAME, extensionPoint);
-
-    }
-
     public void init() {
-        listenerDescriptors = configuredListeners == null
-                ? this.<EventListenerRegistry> getRegistry(EVENT_LISTENER_XP).getListeners()
-                : configuredListeners;
+        listenerDescriptors = configuredListeners;
     }
 
     public void shutdown(long timeoutMillis) throws InterruptedException {

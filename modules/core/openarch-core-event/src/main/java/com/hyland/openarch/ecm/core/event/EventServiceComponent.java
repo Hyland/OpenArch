@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle adapter; stop/restart retains the executor until final deactivation. */
 public class EventServiceComponent extends DefaultComponent {
 
-    private final EventServiceImpl service = new EventServiceImpl();
+    private final EventServiceImpl service = new LegacyEventServiceImpl();
 
     @Override
     public int getApplicationStartedOrder() {
