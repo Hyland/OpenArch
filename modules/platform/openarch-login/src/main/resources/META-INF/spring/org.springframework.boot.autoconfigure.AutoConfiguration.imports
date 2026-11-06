@@ -1,0 +1,2 @@
+com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration
+com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration

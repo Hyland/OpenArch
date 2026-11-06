@@ -77,7 +77,8 @@ class NativeCommunityApplicationTest {
         var source = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/springboot/server/NativeCommunityApplicationConfiguration.java"));
         assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
-                "PubSubAutoConfiguration.class");
+                "PubSubAutoConfiguration.class", "NativeLoginAutoConfiguration.class",
+                "UserManagerLoginAutoConfiguration.class");
     }
 
     @Test

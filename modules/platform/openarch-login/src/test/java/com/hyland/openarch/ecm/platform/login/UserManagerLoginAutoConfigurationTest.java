@@ -91,4 +91,11 @@ class UserManagerLoginAutoConfigurationTest {
             assertThat(context.getBean(PrincipalFactory.class)).isSameAs(supplied);
         });
     }
+
+    @Test
+    void doesNotConfigureNativePrincipalFactoryInLegacyMode() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(UserManager.class, () -> mock(UserManager.class))
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(PrincipalFactory.class));
+    }
 }

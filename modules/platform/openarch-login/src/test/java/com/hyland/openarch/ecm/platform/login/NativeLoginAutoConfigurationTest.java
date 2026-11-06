@@ -17,12 +17,16 @@ package com.hyland.openarch.ecm.platform.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -35,6 +39,14 @@ class NativeLoginAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
             .withPropertyValues("openarch.runtime.mode=native")
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
+
+    @Test
+    void registersLoginAutoConfigurationsFromTheOwningModule() throws Exception {
+        var imports = Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
+        assertThat(imports).contains(NativeLoginAutoConfiguration.class.getName(),
+                UserManagerLoginAutoConfiguration.class.getName());
+    }
 
     @Test
     void createsScopedLoginServiceWithoutRuntimeImplementation() {
