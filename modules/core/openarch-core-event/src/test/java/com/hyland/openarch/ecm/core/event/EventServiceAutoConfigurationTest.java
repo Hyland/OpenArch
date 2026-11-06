@@ -39,6 +39,7 @@ import jakarta.transaction.TransactionManager;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
@@ -95,6 +96,17 @@ class EventServiceAutoConfigurationTest {
         assertThat(owner.get().isRunning()).isFalse();
         assertThatThrownBy(owner.get()::start).isInstanceOf(IllegalStateException.class)
                                             .hasMessage("Event service is closed");
+    }
+
+    @Test
+    void nativeEventServiceBootsWithoutTheRuntimeApiPackage() {
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(EventService.class);
+                    var service = context.getBean(EventServiceImpl.class);
+                    service.fireEvent(inlineEvent("runtime-api-free"));
+                    assertThat(service.isRunning()).isTrue();
+                });
     }
 
     @Test
