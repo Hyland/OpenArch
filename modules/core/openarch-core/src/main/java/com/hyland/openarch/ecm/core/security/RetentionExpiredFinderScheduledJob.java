@@ -41,11 +41,6 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
 
     private final RepositoryManager repositories;
 
-    protected RetentionExpiredFinderScheduledJob() {
-        tasks = null;
-        repositories = null;
-    }
-
     public RetentionExpiredFinderScheduledJob(TaskService tasks, RepositoryManager repositories) {
         this.tasks = Objects.requireNonNull(tasks);
         this.repositories = Objects.requireNonNull(repositories);
