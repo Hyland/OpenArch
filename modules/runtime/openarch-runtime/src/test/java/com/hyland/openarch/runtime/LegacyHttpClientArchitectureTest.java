@@ -15,19 +15,39 @@
  */
 package com.hyland.openarch.runtime;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyHttpClientArchitectureTest {
 
+    private static final Set<String> LEGACY_ADAPTERS = Set.of("LegacyRuntimeHttpClientProperties.java");
+
     @Test
     void frameworkPropertyAccessIsConfinedToLegacyAdapter() throws Exception {
-        var source = Files.readString(
-                Path.of("src/main/java/com/hyland/openarch/runtime/httpclient/HttpClientHelper.java"));
-        assertFalse(source.contains("Framework."), "HttpClientHelper must use its named legacy property adapter");
+        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/runtime/httpclient");
+        try (var files = Files.walk(sourceRoot)) {
+            var violations = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> {
+                        try {
+                            return containsFrameworkAccess(Files.readString(path));
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })
+                    .filter(path -> !LEGACY_ADAPTERS.contains(path.getFileName().toString()))
+                    .toList();
+            assertTrue(violations.isEmpty(), "Unexpected Framework access in HTTP client package: " + violations);
+        }
+    }
+
+    private static boolean containsFrameworkAccess(String source) {
+        return source.contains("com.hyland.openarch.runtime.api.Framework") || source.contains("Framework.");
     }
 }
