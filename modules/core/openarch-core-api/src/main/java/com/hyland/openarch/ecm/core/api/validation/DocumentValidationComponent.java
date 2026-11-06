@@ -17,10 +17,10 @@ package com.hyland.openarch.ecm.core.api.validation;
 
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-/** Legacy lifecycle and activation-registry adapter. */
+/** Legacy lifecycle adapter. */
 public class DocumentValidationComponent extends DefaultComponent {
 
-    private final DocumentValidationServiceImpl service = new DocumentValidationServiceImpl();
+    private final LegacyDocumentValidationService service = new LegacyDocumentValidationService();
 
     @Override
     public void start() {

@@ -27,7 +27,7 @@ import com.hyland.openarch.ecm.core.api.validation.ValidationActivation;
 @AutoConfiguration
 public class DocumentValidationAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean(DocumentValidationService.class)
     public DocumentValidationServiceImpl documentValidationService(ObjectProvider<ValidationActivation> activations) {
         return new DocumentValidationServiceImpl(activations.stream().toList());

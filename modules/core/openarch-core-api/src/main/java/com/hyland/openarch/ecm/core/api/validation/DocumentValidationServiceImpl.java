@@ -23,12 +23,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.ecm.core.api.BaseValuesVisitor;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.ValuesVisitor;
 import com.hyland.openarch.ecm.core.api.validation.ConstraintViolation.PathNode;
 import com.hyland.openarch.ecm.core.schema.types.Field;
@@ -37,15 +34,7 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 
 public class DocumentValidationServiceImpl implements DocumentValidationService {
 
-    protected static final String XP = "activations";
-
-    private Map<String, Boolean> validationActivations;
-
-    private final Map<String, Boolean> configuredActivations;
-
-    public DocumentValidationServiceImpl() {
-        configuredActivations = null;
-    }
+    private final Map<String, Boolean> validationActivations;
 
     public DocumentValidationServiceImpl(Collection<ValidationActivation> activations) {
         var byContext = new HashMap<String, Boolean>();
@@ -54,25 +43,7 @@ public class DocumentValidationServiceImpl implements DocumentValidationService 
                 throw new IllegalArgumentException("Duplicate validation context: " + activation.context());
             }
         }
-        configuredActivations = Collections.unmodifiableMap(byContext);
-    }
-
-    public void start() {
-        if (configuredActivations != null) {
-            validationActivations = configuredActivations;
-            return;
-        }
-        MapRegistry registry = LegacyCoreApiRuntimeServices.extensionPointRegistry(
-                                               "com.hyland.openarch.ecm.core.api.DocumentValidationService", XP)
-                                       .orElseThrow(() -> new IllegalStateException("No validation activation registry"));
-        validationActivations = registry.<DocumentValidationDescriptor> getContributionValues()
-                                    .stream()
-                                    .collect(Collectors.toMap(DocumentValidationDescriptor::getContext,
-                                            DocumentValidationDescriptor::isActivated));
-    }
-
-    public void stop() {
-        validationActivations = null;
+        validationActivations = Collections.unmodifiableMap(byContext);
     }
 
     @Override
