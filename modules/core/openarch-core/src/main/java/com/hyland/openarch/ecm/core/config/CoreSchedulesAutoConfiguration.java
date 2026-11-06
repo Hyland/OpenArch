@@ -34,6 +34,7 @@ import com.hyland.openarch.ecm.core.security.UpdateACEStatusScheduledJob;
 import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class CoreSchedulesAutoConfiguration {
 
     @Bean

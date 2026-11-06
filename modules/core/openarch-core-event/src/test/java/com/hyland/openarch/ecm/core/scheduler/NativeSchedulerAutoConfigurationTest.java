@@ -246,6 +246,12 @@ class NativeSchedulerAutoConfigurationTest {
     }
 
     @Test
+    void nativeSchedulerIsNotSelectedInLegacyMode() {
+        runner().withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(SchedulerService.class));
+    }
+
+    @Test
     void disabledAutoStartupLeavesTheOwnedResourceInStandbyUntilExplicitStart() {
         runner().withPropertyValues("spring.quartz.auto-startup=false").run(context -> {
             assertThat(context).hasNotFailed();

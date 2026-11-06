@@ -79,7 +79,8 @@ class NativeCommunityApplicationTest {
         assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
                 "PubSubAutoConfiguration.class", "NativeLoginAutoConfiguration.class",
                 "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
-                "TaskServiceAutoConfiguration.class");
+                "TaskServiceAutoConfiguration.class", "SchedulerAutoConfiguration.class",
+                "CoreSchedulesAutoConfiguration.class");
     }
 
     @Test

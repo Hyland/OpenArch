@@ -135,6 +135,12 @@ class CoreSchedulesAutoConfigurationTest {
                 });
     }
 
+    @Test
+    void nativeSchedulesAreNotSelectedInLegacyMode() {
+        runner().withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ScheduleDefinition.class));
+    }
+
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))

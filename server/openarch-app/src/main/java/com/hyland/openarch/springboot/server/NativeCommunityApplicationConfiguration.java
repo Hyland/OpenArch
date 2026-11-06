@@ -22,13 +22,11 @@ import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreSchedulesAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
 import com.hyland.openarch.ecm.core.management.jtajca.config.NativeCoreManagementAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
-import com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
@@ -51,7 +49,6 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
         NativeSearchIndexingAutoConfiguration.class, NativeMongoQuartzAutoConfiguration.class,
         MongoDBKeyValueAutoConfiguration.class,
-        SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }
