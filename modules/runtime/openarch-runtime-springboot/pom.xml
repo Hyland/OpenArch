@@ -9,10 +9,6 @@
   <artifactId>openarch-runtime-springboot</artifactId>
   <name>OpenArch Runtime SpringBoot</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
