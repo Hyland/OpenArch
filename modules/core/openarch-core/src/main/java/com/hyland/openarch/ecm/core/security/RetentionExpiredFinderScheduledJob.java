@@ -32,7 +32,7 @@ import com.hyland.openarch.async.tasks.message.ScrollerTask;
  *
  * @since 11.1
  */
-public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
+public final class RetentionExpiredFinderScheduledJob implements ScheduledJob {
 
     public static final String QUERY = "SELECT * FROM SysContent, SysRelation"
             + " WHERE sysgov_retainUntil < TIMESTAMP '%s'";
@@ -48,26 +48,15 @@ public class RetentionExpiredFinderScheduledJob implements ScheduledJob {
 
     @Override
     public void run() {
-        TaskService service = getTaskService();
-        var names = getRepositoryNames();
-
         Instant now = Instant.now();
         String nxql = String.format(QUERY, now);
 
-        for (String repositoryName : names) {
+        for (String repositoryName : repositories.getRepositoryNames()) {
             // Force the timestamp to be null as it is not related to a cache invalidation
             ScrollerTask task = new ScrollerTask.Builder(BATCH_RETENTION_EXPIRED_TASK_NAME, nxql, repositoryName,
                     SecurityConstants.SYSTEM_USERNAME).withTimestamp(null).build();
-            service.submitTask(task);
+            tasks.submitTask(task);
         }
-    }
-
-    protected TaskService getTaskService() {
-        return Objects.requireNonNull(tasks, "Task service is not configured");
-    }
-
-    protected Iterable<String> getRepositoryNames() {
-        return Objects.requireNonNull(repositories, "Repository manager is not configured").getRepositoryNames();
     }
 
 }
