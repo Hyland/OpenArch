@@ -17,11 +17,10 @@ package com.hyland.openarch.ecm.core.event.raiser;
 
 import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 
-/** Provides the legacy sender lookup for the XML document-updated event raiser. */
+/** Provides lazy legacy sender lookup for the XML document-updated event raiser. */
 public class LegacyDocumentUpdatedEventRaiser extends DocumentUpdatedEventRaiser {
 
-    @Override
-    protected DocumentEventSenderService getLegacySender() {
-        return LegacyEventRuntimeServices.sender();
+    public LegacyDocumentUpdatedEventRaiser() {
+        super(LegacyEventRuntimeServices::sender);
     }
 }

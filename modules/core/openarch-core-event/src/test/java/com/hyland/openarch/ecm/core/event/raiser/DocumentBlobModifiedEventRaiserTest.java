@@ -22,6 +22,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import java.io.Serializable;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_BLOB_MODIFIED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DocumentBlobModifiedEventRaiserTest {
 
@@ -76,5 +78,18 @@ class DocumentBlobModifiedEventRaiserTest {
         raiser.raise(context);
 
         verify(sender, never()).sendDocumentEvents(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void senderSupplierIsNotResolvedWithoutSession() {
+        var resolutions = new AtomicInteger();
+        var lazyRaiser = new DocumentBlobModifiedEventRaiser(() -> {
+            resolutions.incrementAndGet();
+            return sender;
+        });
+
+        lazyRaiser.raise(new DocumentEventRaiserContext(null, null, null, null, null, null, null, null));
+
+        assertEquals(0, resolutions.get());
     }
 }
