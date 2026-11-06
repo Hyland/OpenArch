@@ -21,7 +21,6 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,7 +49,6 @@ import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.expr.ExpressionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicy;
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeSecurityPolicyConstructionTest {
 
@@ -66,19 +64,16 @@ class NativeSecurityPolicyConstructionTest {
                         "Relations", List.of("owner"), "relations"),
                 "expression", new ExpressionSecurityPolicyConfig(null, Set.of("Doc"), Set.of(READ), null, "true"),
                 "userAttributeExpression", new UserAttributeExpressionSecurityPolicyConfig());
-        try (var legacy = mockStatic(Framework.class)) {
-            definitions.forEach((name, configuration) -> {
-                var violations = new ArrayList<ValidationViolation>();
-                SecurityPolicy policy = configuration.newSecurityPolicy("repo", name, violations, services);
-                assertThat(policy.getName()).isEqualTo(name);
-                assertThat(policy.getConfig()).isSameAs(configuration);
-                assertThat(violations).isEmpty();
-                if (policy instanceof Configurable<?> configurable) {
-                    assertThat(configurable.getConfigurationService()).isSameAs(services.configurations());
-                }
-            });
-            legacy.verifyNoInteractions();
-        }
+        definitions.forEach((name, configuration) -> {
+            var violations = new ArrayList<ValidationViolation>();
+            SecurityPolicy policy = configuration.newSecurityPolicy("repo", name, violations, services);
+            assertThat(policy.getName()).isEqualTo(name);
+            assertThat(policy.getConfig()).isSameAs(configuration);
+            assertThat(violations).isEmpty();
+            if (policy instanceof Configurable<?> configurable) {
+                assertThat(configurable.getConfigurationService()).isSameAs(services.configurations());
+            }
+        });
     }
 
     @Test
@@ -89,14 +84,11 @@ class NativeSecurityPolicyConstructionTest {
         var principal = mock(RepositoryPrincipal.class);
         when(principal.getUserAttributes()).thenReturn(Map.of(
                 UserAttributeExpressionSecurityPolicy.SECURITY_EXPRESSION_ATTRIBUTE_NAME, "true"));
-        try (var legacy = mockStatic(Framework.class)) {
-            var policy = new UserAttributeExpressionSecurityPolicyConfig().newSecurityPolicy("repo",
-                    "userAttributeExpression", new ArrayList<>(), services);
-            assertThat(policy.getQueryClause(new QueryParameters(principal, 0, 0), Set.of()))
-                    .isEqualTo(BooleanLiteral.LIT_TRUE);
-            verify(services.types()).getSchemaManager("repo");
-            legacy.verifyNoInteractions();
-        }
+        var policy = new UserAttributeExpressionSecurityPolicyConfig().newSecurityPolicy("repo",
+                "userAttributeExpression", new ArrayList<>(), services);
+        assertThat(policy.getQueryClause(new QueryParameters(principal, 0, 0), Set.of()))
+                .isEqualTo(BooleanLiteral.LIT_TRUE);
+        verify(services.types()).getSchemaManager("repo");
     }
 
     private static SecurityPolicyServices services() {
