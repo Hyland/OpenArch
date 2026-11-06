@@ -36,7 +36,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -47,7 +46,6 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * Filter that logs in the authorized user while doing processing.
  */
-@Component
 // Explicit order so the request-scoped TransactionFilter can sit just inside this filter, i.e. the transaction
 // commits while the user is still logged in.
 @Order(Ordered.LOWEST_PRECEDENCE - 20)

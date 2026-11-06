@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -43,5 +45,19 @@ class NativeWebFiltersAutoConfigurationTest {
                 .run(context -> assertThat(context).hasNotFailed()
                         .doesNotHaveBean(RepositoryLoginFilter.class)
                         .doesNotHaveBean(TransactionFilter.class));
+    }
+
+    @Test
+    void doesNotRegisterFiltersThroughComponentScanning() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(WebComponentScanConfiguration.class)
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean(RepositoryLoginFilter.class)
+                        .doesNotHaveBean(TransactionFilter.class));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ComponentScan(basePackageClasses = { RepositoryLoginFilter.class, TransactionFilter.class })
+    static class WebComponentScanConfiguration {
     }
 }
