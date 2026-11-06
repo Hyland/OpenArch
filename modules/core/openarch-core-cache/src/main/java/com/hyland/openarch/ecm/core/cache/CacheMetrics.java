@@ -18,15 +18,12 @@ package com.hyland.openarch.ecm.core.cache;
 import java.util.HashSet;
 import java.util.Set;
 
-import com.hyland.openarch.runtime.metrics.MetricsService;
-
 import io.dropwizard.metrics5.Counter;
 import io.dropwizard.metrics5.Gauge;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.RatioGauge;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 
 public class CacheMetrics extends CacheWrapper {
 
@@ -88,8 +85,7 @@ public class CacheMetrics extends CacheWrapper {
 
     @Override
     public void start() {
-        registry = suppliedRegistry == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
-                : suppliedRegistry;
+        registry = suppliedRegistry == null ? LegacyCacheRuntimeServices.metrics() : suppliedRegistry;
         super.start();
         read = counter(readName);
         readHit = counter(readHitName);

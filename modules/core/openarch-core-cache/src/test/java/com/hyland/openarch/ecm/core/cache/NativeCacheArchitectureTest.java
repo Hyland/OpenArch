@@ -38,7 +38,9 @@ class NativeCacheArchitectureTest {
             "TransientStoreServiceComponent.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
+                    + "import\\s+io\\.dropwizard\\.metrics5\\.SharedMetricRegistries;|"
+                    + "Framework\\.|SharedMetricRegistries\\.)");
 
     private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"

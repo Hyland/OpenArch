@@ -20,10 +20,18 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.model.Component;
+import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
+
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /** Provides runtime access for the legacy cache component. */
 public final class LegacyCacheRuntimeServices {
+
+    private static class Metrics {
+        private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    }
 
     private LegacyCacheRuntimeServices() {
     }
@@ -41,6 +49,10 @@ public final class LegacyCacheRuntimeServices {
 
     public static PubSubService getPubSubService() {
         return Framework.getService(PubSubService.class);
+    }
+
+    public static MetricRegistry metrics() {
+        return Metrics.REGISTRY;
     }
 
     public static int getApplicationStartedOrder(int defaultOrder) {
