@@ -15,9 +15,9 @@
  */
 package com.hyland.openarch.runtime.trackers.concurrent;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
+import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
 import com.hyland.openarch.runtime.trackers.files.FileEventTracker;
 
 /**
@@ -66,7 +66,7 @@ public abstract class ThreadEvent extends Event {
     public abstract void handle(ThreadEventHandler handler);
 
     public void send() {
-        Framework.getService(EventService.class).sendEvent(this);
+        LegacyRuntimeEventServices.send(this);
     }
 
     public static ThreadEvent onEnter(Object source, boolean isLongRunning) {
@@ -78,10 +78,10 @@ public abstract class ThreadEvent extends Event {
     }
 
     public static void listen(ThreadEventListener aListener) {
-        Framework.getService(EventService.class).addListener(ThreadEvent.class.getName(), aListener);
+        LegacyRuntimeEventServices.addListener(ThreadEvent.class.getName(), aListener);
     }
 
     public static void ignore(ThreadEventListener aListener) {
-        Framework.getService(EventService.class).removeListener(ThreadEvent.class.getName(), aListener);
+        LegacyRuntimeEventServices.removeListener(ThreadEvent.class.getName(), aListener);
     }
 }

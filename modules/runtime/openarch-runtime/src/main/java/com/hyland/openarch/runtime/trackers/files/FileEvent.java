@@ -17,9 +17,9 @@ package com.hyland.openarch.runtime.trackers.files;
 
 import java.io.File;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
+import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
 
 /**
  * Runtime events about transient files which should be deleted once the runtime leave the thread (
@@ -58,15 +58,15 @@ public class FileEvent extends Event {
     }
 
     public static void listen(FileEventListener aListener) {
-        Framework.getService(EventService.class).addListener(FileEvent.class.getName(), aListener);
+        LegacyRuntimeEventServices.addListener(FileEvent.class.getName(), aListener);
     }
 
     public static void ignore(FileEventListener aListener) {
-        Framework.getService(EventService.class).removeListener(FileEvent.class.getName(), aListener);
+        LegacyRuntimeEventServices.removeListener(FileEvent.class.getName(), aListener);
     }
 
     public void send() {
-        Framework.getService(EventService.class).sendEvent(this);
+        LegacyRuntimeEventServices.send(this);
     }
 
     public void handle(FileEventHandler handler) {

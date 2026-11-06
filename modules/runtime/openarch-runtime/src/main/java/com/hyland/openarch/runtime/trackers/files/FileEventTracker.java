@@ -28,9 +28,9 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.xmap.annotation.XObject;
 import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 import com.hyland.openarch.runtime.services.event.EventService;
+import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
 import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventHandler;
 import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventListener;
 
@@ -175,7 +175,7 @@ public class FileEventTracker extends DefaultComponent {
 
     @Override
     public void deactivate() {
-        if (Framework.getService(EventService.class) != null) {
+        if (LegacyRuntimeEventServices.eventService() != null) {
             if (threadsListener.isInstalled()) {
                 threadsListener.uninstall();
             }
