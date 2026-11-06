@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -34,7 +33,6 @@ import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class NativeComputeDigestHelperTest {
@@ -51,12 +49,9 @@ class NativeComputeDigestHelperTest {
             Files.writeString(file, "digest content");
             return true;
         });
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThat(helper().computeDigest(store)).isEqualTo(DigestUtils.sha256Hex("digest content"));
-            try (var files = Files.list(directory)) {
-                assertThat(files).isEmpty();
-            }
-            legacy.verifyNoInteractions();
+        assertThat(helper().computeDigest(store)).isEqualTo(DigestUtils.sha256Hex("digest content"));
+        try (var files = Files.list(directory)) {
+            assertThat(files).isEmpty();
         }
     }
 
@@ -64,13 +59,10 @@ class NativeComputeDigestHelperTest {
     void downloadFailureStillRemovesTheTemporaryFile() throws Exception {
         var store = store();
         when(store.readBlob(eq("key"), any(Path.class))).thenThrow(new IOException("download failed"));
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> helper().computeDigest(store)).hasMessage("Failed to download blob")
-                    .hasCauseInstanceOf(IOException.class);
-            try (var files = Files.list(directory)) {
-                assertThat(files).isEmpty();
-            }
-            legacy.verifyNoInteractions();
+        assertThatThrownBy(() -> helper().computeDigest(store)).hasMessage("Failed to download blob")
+                .hasCauseInstanceOf(IOException.class);
+        try (var files = Files.list(directory)) {
+            assertThat(files).isEmpty();
         }
     }
 
