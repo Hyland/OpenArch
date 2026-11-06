@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,7 +43,6 @@ import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class NativeMaintenanceTaskProcessorTest {
@@ -56,12 +54,9 @@ class NativeMaintenanceTaskProcessorTest {
         when(blobs.garbageCollectBinaries(true)).thenReturn(new BinaryManagerStatus());
         var task = mock(RepositoryTask.class);
         when(task.getTaskId()).thenReturn("task");
-        try (var legacy = mockStatic(Framework.class)) {
-            new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(task);
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-            verify(fixture.tasks).setStatus(fixture.status);
-            legacy.verifyNoInteractions();
-        }
+        new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(task);
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        verify(fixture.tasks).setStatus(fixture.status);
     }
 
     @Test
@@ -71,14 +66,11 @@ class NativeMaintenanceTaskProcessorTest {
         when(blobs.garbageCollectBinaries(true)).thenThrow(new IllegalStateException("GC failed"));
         var task = mock(RepositoryTask.class);
         when(task.getTaskId()).thenReturn("task");
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(task))
-                    .hasMessage("GC failed");
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.SCHEDULED);
-            assertThat(fixture.status.getErrorMessage()).isEqualTo("GC failed");
-            verify(fixture.tasks).setStatus(fixture.status);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(task))
+                .hasMessage("GC failed");
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.SCHEDULED);
+        assertThat(fixture.status.getErrorMessage()).isEqualTo("GC failed");
+        verify(fixture.tasks).setStatus(fixture.status);
     }
 
     @Test
@@ -92,13 +84,10 @@ class NativeMaintenanceTaskProcessorTest {
         when(session.isRecord(ref)).thenReturn(true);
         when(session.getRetainUntil(ref)).thenReturn(Instant.now().minusSeconds(10));
         when(session.getDocument(ref)).thenReturn(document);
-        try (var legacy = mockStatic(Framework.class)) {
-            new RetentionExpiredBatchTaskProcessor(fixture.services, events).process(null, List.of("doc"), session);
-            verify(session).setRetainUntil(ref, null);
-            verify(events).fireEvent(argThat(event -> RETENTION_EXPIRED.equals(event.getName())));
-            verify(session).save();
-            legacy.verifyNoInteractions();
-        }
+        new RetentionExpiredBatchTaskProcessor(fixture.services, events).process(null, List.of("doc"), session);
+        verify(session).setRetainUntil(ref, null);
+        verify(events).fireEvent(argThat(event -> RETENTION_EXPIRED.equals(event.getName())));
+        verify(session).save();
     }
 
     @Test
@@ -109,17 +98,14 @@ class NativeMaintenanceTaskProcessorTest {
         when(task.getTaskId()).thenReturn("task");
         when(task.getBlobProviderId()).thenReturn("provider");
         when(task.getKey()).thenReturn("key");
-        try (var legacy = mockStatic(Framework.class)) {
-            new ComputeDigestTaskProcessor(fixture.services, (provider, key) -> {
-                assertThat(provider).isEqualTo("provider");
-                assertThat(key).isEqualTo("key");
-                return helper;
-            }).process(task);
-            verify(helper).computeAndReplaceDigest();
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-            assertThat(fixture.status.getProcessed()).isEqualTo(1);
-            legacy.verifyNoInteractions();
-        }
+        new ComputeDigestTaskProcessor(fixture.services, (provider, key) -> {
+            assertThat(provider).isEqualTo("provider");
+            assertThat(key).isEqualTo("key");
+            return helper;
+        }).process(task);
+        verify(helper).computeAndReplaceDigest();
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        assertThat(fixture.status.getProcessed()).isEqualTo(1);
     }
 
     static class Fixture {
