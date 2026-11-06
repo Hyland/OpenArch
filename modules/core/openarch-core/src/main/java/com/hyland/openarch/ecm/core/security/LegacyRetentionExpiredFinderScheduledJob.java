@@ -16,8 +16,6 @@
 package com.hyland.openarch.ecm.core.security;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
-import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides Framework dependencies for legacy retention-expiry schedule construction. */
 public class LegacyRetentionExpiredFinderScheduledJob extends RetentionExpiredFinderScheduledJob {
@@ -27,11 +25,11 @@ public class LegacyRetentionExpiredFinderScheduledJob extends RetentionExpiredFi
 
     @Override
     protected TaskService getTaskService() {
-        return Framework.getService(TaskService.class);
+        return LegacySecurityServices.tasks();
     }
 
     @Override
     protected Iterable<String> getRepositoryNames() {
-        return Framework.getService(RepositoryService.class).getRepositoryNames();
+        return LegacySecurityServices.repositoryNames();
     }
 }
