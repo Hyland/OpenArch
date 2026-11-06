@@ -86,4 +86,11 @@ class ClusterNodeAutoConfigurationTest {
             assertThat(context.getBean(ClusterService.class)).isSameAs(supplied);
         });
     }
+
+    @Test
+    void doesNotCreateNativeNodeInLegacyMode() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(ClusterService.class);
+        });
+    }
 }

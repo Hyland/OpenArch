@@ -92,4 +92,11 @@ class LegacyClusterApiRuntimeArchitectureTest {
         assertThat(descriptor).contains("LegacyBasicClusterServiceComponent")
                 .doesNotContain("implementation class=\"com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent\"");
     }
+
+    @Test
+    void nativeClusterServiceIsDiscoverableThroughSpringBoot() throws Exception {
+        var imports = Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
+        assertThat(imports).contains("com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration");
+    }
 }

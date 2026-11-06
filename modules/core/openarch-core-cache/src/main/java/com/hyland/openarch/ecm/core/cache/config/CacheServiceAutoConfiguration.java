@@ -30,7 +30,6 @@ import com.hyland.openarch.ecm.core.cache.CacheDescriptor;
 import com.hyland.openarch.ecm.core.cache.CacheService;
 import com.hyland.openarch.ecm.core.cache.CacheServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
@@ -38,8 +37,7 @@ import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 import io.dropwizard.metrics5.MetricRegistry;
 
 /** Explicit native cache assembly, preserving the module's existing default cache properties. */
-@AutoConfiguration(after = {
-        ClusterNodeAutoConfiguration.class, MetricsRegistryAutoConfiguration.class, PubSubAutoConfiguration.class })
+@AutoConfiguration(after = { MetricsRegistryAutoConfiguration.class, PubSubAutoConfiguration.class })
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(CacheProperties.class)
 public class CacheServiceAutoConfiguration {

@@ -17,6 +17,7 @@ package com.hyland.openarch.runtime.cluster.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
@@ -25,6 +26,7 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /** Explicit native community node assembly; distributed coordination remains an enterprise implementation. */
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(ClusterNodeProperties.class)
 public class ClusterNodeAutoConfiguration {
 
