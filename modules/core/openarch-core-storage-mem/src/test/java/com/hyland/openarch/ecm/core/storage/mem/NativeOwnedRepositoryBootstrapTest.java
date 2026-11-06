@@ -36,6 +36,8 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.core.io.DefaultResourceLoader;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -105,10 +107,21 @@ class NativeOwnedRepositoryBootstrapTest {
             throws Exception {
         assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
-        try (var legacy = mockStatic(Framework.class);
-                var context = new SpringApplicationBuilder(Application.class).web(WebApplicationType.NONE)
-                        .registerShutdownHook(false).run()) {
-            assertThat(context.containsBean("bootstrapModel")).isTrue();
+            try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                    "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
+                    "com.hyland.openarch.runtime.api.ServiceProvider",
+                    "com.hyland.openarch.runtime.api.DefaultServiceProvider",
+                    "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
+                    "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
+                    "com.hyland.openarch.runtime.springboot", "com.hyland.openarch.runtime.model");
+                    var legacy = mockStatic(Framework.class);
+                    var context = new SpringApplicationBuilder(Application.class)
+                            .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
+                            .web(WebApplicationType.NONE)
+                            .registerShutdownHook(false).run()) {
+                assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
+                assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
+                assertThat(context.containsBean("bootstrapModel")).isTrue();
             assertThat(context.containsBean("imperativeTransactionFacility")).isTrue();
             assertThat(context.containsBean("existingImperativeTransactionManager")).isFalse();
             try (var login = context.getBean(LoginService.class).loginSystem()) {
