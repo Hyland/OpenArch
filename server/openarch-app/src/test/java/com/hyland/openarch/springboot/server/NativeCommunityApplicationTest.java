@@ -81,7 +81,8 @@ class NativeCommunityApplicationTest {
                 "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
                 "TaskServiceAutoConfiguration.class", "SchedulerAutoConfiguration.class",
                 "CoreSchedulesAutoConfiguration.class", "NativeCoreManagementAutoConfiguration.class",
-                "NativeMongoQuartzAutoConfiguration.class");
+                "NativeMongoQuartzAutoConfiguration.class", "NativeOpenSearchAutoConfiguration.class",
+                "DefaultOpenSearchIndexesAutoConfiguration.class", "NativeSearchIndexingAutoConfiguration.class");
     }
 
     @Test

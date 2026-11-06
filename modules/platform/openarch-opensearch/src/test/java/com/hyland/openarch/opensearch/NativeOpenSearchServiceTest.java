@@ -50,15 +50,30 @@ import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
+import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
+import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeOpenSearchServiceTest {
+
+    @Test
+    void nativeSearchContributionsAreNotSelectedInLegacyMode() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(
+                NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+                DefaultOpenSearchIndexesAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean(OpenSearchService.class)
+                        .doesNotHaveBean(OpenSearchInlineListener.class)
+                        .doesNotHaveBean(OpenSearchIndexConfig.class));
+    }
 
     @Test
     @EnabledIfSystemProperty(named = "native.opensearch.endpoint", matches = ".+")
