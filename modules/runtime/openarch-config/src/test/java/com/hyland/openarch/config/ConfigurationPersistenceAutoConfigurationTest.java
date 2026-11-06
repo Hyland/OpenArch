@@ -24,6 +24,8 @@ import static org.mockito.Mockito.mock;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
@@ -31,6 +33,12 @@ import org.springframework.core.env.MapPropertySource;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 
 class ConfigurationPersistenceAutoConfigurationTest {
+
+    @Test
+    void nativePersistenceIsRegisteredAsABootAutoConfiguration() {
+        var candidates = ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()).getCandidates();
+        assertTrue(candidates.contains(ConfigurationPersistenceAutoConfiguration.class.getName()));
+    }
 
     @Test
     void nativeConfigurationPersistenceDoesNotRequireTheRuntimeApiPackage() {
