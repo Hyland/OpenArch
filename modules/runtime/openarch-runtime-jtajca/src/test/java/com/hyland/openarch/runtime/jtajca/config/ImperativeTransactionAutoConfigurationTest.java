@@ -52,8 +52,8 @@ class ImperativeTransactionAutoConfigurationTest {
             AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class));
 
     @Test
-    void nativeFacilityStartsWithoutFrameworkImplementation() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+    void nativeFacilityStartsWithoutRuntimeApi() {
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(TransactionManager.class);
