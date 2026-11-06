@@ -40,4 +40,12 @@ class LegacyMongoDBRepositoryRuntimeArchitectureTest {
             }
         }
     }
+
+    @Test
+    void nativeFulltextConfigurationTestDoesNotUseFrameworkDirectly() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/core/storage/mongodb/NativeFulltextBlobProviderConfigurationTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework",
+                "mockStatic(Framework.class)", "Framework.getService");
+    }
 }

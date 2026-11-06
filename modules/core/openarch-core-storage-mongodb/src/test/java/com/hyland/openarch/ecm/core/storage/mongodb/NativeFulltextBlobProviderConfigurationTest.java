@@ -23,17 +23,17 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
-
 class NativeFulltextBlobProviderConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(FulltextBlobProviderAutoConfiguration.class));
 
     @Test
@@ -45,21 +45,18 @@ class NativeFulltextBlobProviderConfigurationTest {
     @Test
     void usesSelectedDefaultFactoryAndOriginalLocalPathAndKeyProperties() {
         var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class), Map.of());
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
-                    .withPropertyValues("nuxeo.vcs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=/tmp/native-blobs",
-                            "nuxeo.core.binarymanager_key=example-test-key")
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        var definition = context.getBean("fulltextBlobProvider", BlobProviderConfiguration.class);
-                        assertThat(definition.factory()).isSameAs(defaults.factory());
-                        assertThat(definition.properties()).containsEntry("path", "/tmp/native-blobs/fulltext")
-                                .containsEntry("key", "example-test-key");
-                        assertThat(context.getBean("fulltextBlobDispatchRule", BlobDispatcherRule.class))
-                                .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext"));
-                    });
-            legacy.verifyNoInteractions();
-        }
+        runner.withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
+                .withPropertyValues("nuxeo.vcs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=/tmp/native-blobs",
+                        "nuxeo.core.binarymanager_key=example-test-key")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var definition = context.getBean("fulltextBlobProvider", BlobProviderConfiguration.class);
+                    assertThat(definition.factory()).isSameAs(defaults.factory());
+                    assertThat(definition.properties()).containsEntry("path", "/tmp/native-blobs/fulltext")
+                            .containsEntry("key", "example-test-key");
+                    assertThat(context.getBean("fulltextBlobDispatchRule", BlobDispatcherRule.class))
+                            .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext"));
+                });
     }
 
     @Test
