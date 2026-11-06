@@ -19,11 +19,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class NativeCacheArchitectureTest {
+
+    private static final Set<String> LEGACY_ADAPTERS = Set.of(
+            "LegacyCacheRuntimeServices.java",
+            "LegacyTransientStorageComponent.java",
+            "LegacyTransientStorageGCScheduledJob.java",
+            "LegacyTransientStorageGCTaskProcessor.java",
+            "LegacyKeyValueBlobTransientStore.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
@@ -35,7 +43,7 @@ class NativeCacheArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     var name = file.getFileName().toString();
-                    assertThat(name.startsWith("Legacy")).as("Framework access in %s", file).isTrue();
+                    assertThat(LEGACY_ADAPTERS).as("Framework access in %s", file).contains(name);
                 }
             }
         }
