@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle and document-enricher registry adapter. */
-public class DocumentEnrichmentServiceComponent extends DefaultComponent {
+public class LegacyDocumentEnrichmentServiceComponent extends DefaultComponent {
 
     private final LegacyDocumentEnrichmentComponent service = new LegacyDocumentEnrichmentComponent();
 

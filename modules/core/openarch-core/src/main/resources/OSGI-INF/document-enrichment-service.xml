@@ -6,7 +6,7 @@
     stamping and within the same transaction.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.DocumentEnrichmentServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.LegacyDocumentEnrichmentServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.api.DocumentEnrichmentService" />

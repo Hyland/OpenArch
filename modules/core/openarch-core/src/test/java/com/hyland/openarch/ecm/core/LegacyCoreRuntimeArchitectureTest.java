@@ -52,7 +52,7 @@ class LegacyCoreRuntimeArchitectureTest {
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyCoreSessionServiceComponent.java",
             "LegacyDocumentBlobServiceComponent.java",
-            "DocumentEnrichmentServiceComponent.java",
+            "LegacyDocumentEnrichmentServiceComponent.java",
             "LegacySecurityServiceComponent.java",
             "LegacyTrashServiceComponent.java",
             "DBSRepositoryService.java",
@@ -104,6 +104,12 @@ class LegacyCoreRuntimeArchitectureTest {
     void securityXmlTargetsTheNamedCompatibilityComponent() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/SecurityService.xml"));
         assertThat(descriptor).contains("com.hyland.openarch.ecm.core.security.LegacySecurityServiceComponent");
+    }
+
+    @Test
+    void documentEnrichmentXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/document-enrichment-service.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.LegacyDocumentEnrichmentServiceComponent");
     }
 
     @Test
