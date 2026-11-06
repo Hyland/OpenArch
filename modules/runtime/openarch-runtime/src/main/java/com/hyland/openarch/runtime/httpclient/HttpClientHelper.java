@@ -53,7 +53,7 @@ public final class HttpClientHelper {
     }
 
     private static HttpClientBuilder custom(boolean retryResponses) {
-        return new RepositoryRetryHandler(false, HttpClientHelper::frameworkProperty)
+        return new RepositoryRetryHandler(false, LegacyRuntimeHttpClientProperties::getProperty)
                 .configure(HttpClients.custom(), retryResponses);
     }
 
@@ -62,7 +62,8 @@ public final class HttpClientHelper {
      * Use only when duplicate request effects are acceptable, such as issuing an additional IDP token.
      */
     public static HttpClientBuilder customWithNonIdempotentResponseRetries() {
-        return new RepositoryRetryHandler(true, HttpClientHelper::frameworkProperty).configure(HttpClients.custom());
+        return new RepositoryRetryHandler(true, LegacyRuntimeHttpClientProperties::getProperty)
+                .configure(HttpClients.custom());
     }
 
     /**
@@ -72,12 +73,7 @@ public final class HttpClientHelper {
         return new RepositoryRetryHandler(true, propertiesOrFramework(properties)).configure(HttpClients.custom());
     }
 
-    private static String frameworkProperty(String name) {
-        return com.hyland.openarch.runtime.api.Framework.isInitialized()
-                ? com.hyland.openarch.runtime.api.Framework.getProperty(name) : null;
-    }
-
     private static Function<String, String> propertiesOrFramework(Function<String, String> properties) {
-        return properties == null ? HttpClientHelper::frameworkProperty : properties;
+        return properties == null ? LegacyRuntimeHttpClientProperties::getProperty : properties;
     }
 }
