@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
@@ -27,6 +28,7 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
 @AutoConfiguration(before = SchemaAutoConfiguration.class)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class VocabularyAutoConfiguration {
 
     @Bean

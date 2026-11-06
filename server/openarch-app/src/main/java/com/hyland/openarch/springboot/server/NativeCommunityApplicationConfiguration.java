@@ -35,7 +35,6 @@ import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBReposit
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration;
-import com.hyland.openarch.ecm.platform.vocabulary.VocabularyAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.FileStoreUserManagerAutoConfiguration;
@@ -57,7 +56,6 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
         UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class, TaskServiceAutoConfiguration.class,
         DefaultTaskProcessorsAutoConfiguration.class,
         CoreTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
-        VocabularyAutoConfiguration.class,
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         NativeOpenSearchAutoConfiguration.class, DefaultOpenSearchIndexesAutoConfiguration.class,
         NativeSearchIndexingAutoConfiguration.class, NativeMongoQuartzAutoConfiguration.class,
