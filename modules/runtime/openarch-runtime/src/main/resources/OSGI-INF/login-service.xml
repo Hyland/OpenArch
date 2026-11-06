@@ -6,7 +6,7 @@
   @author Bogdan Stefanescu (bs@nuxeo.com)
   </documentation>
 
-  <implementation class="com.hyland.openarch.runtime.api.login.LoginServiceComponent"/>
+  <implementation class="com.hyland.openarch.runtime.api.login.LegacyLoginServiceComponent"/>
 
   <service>
     <provide interface="com.hyland.openarch.runtime.api.login.LoginService" />

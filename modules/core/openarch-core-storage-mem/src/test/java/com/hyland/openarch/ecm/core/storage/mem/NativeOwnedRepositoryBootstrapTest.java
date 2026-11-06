@@ -111,7 +111,7 @@ class NativeOwnedRepositoryBootstrapTest {
                     "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
                     "com.hyland.openarch.runtime.api.ServiceProvider",
                     "com.hyland.openarch.runtime.api.DefaultServiceProvider",
-                    "com.hyland.openarch.runtime.api.login.LoginServiceComponent",
+                    "com.hyland.openarch.runtime.api.login.LegacyLoginServiceComponent",
                     "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
                     "com.hyland.openarch.runtime.springboot", "com.hyland.openarch.runtime.model");
                     var legacy = mockStatic(Framework.class);

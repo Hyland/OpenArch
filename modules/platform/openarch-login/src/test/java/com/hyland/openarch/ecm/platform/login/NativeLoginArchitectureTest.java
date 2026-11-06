@@ -31,7 +31,7 @@ class NativeLoginArchitectureTest {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LoginServiceComponent.java"))
+                    .filter(path -> !path.endsWith("LegacyLoginServiceComponent.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);

@@ -21,9 +21,9 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy principal-factory registration adapter. */
-public class LoginServiceComponent extends DefaultComponent {
+public class LegacyLoginServiceComponent extends DefaultComponent {
 
-    private static final Logger log = LogManager.getLogger(LoginServiceComponent.class);
+    private static final Logger log = LogManager.getLogger(LegacyLoginServiceComponent.class);
 
     private LoginServiceImpl service = new LoginServiceImpl();
 
