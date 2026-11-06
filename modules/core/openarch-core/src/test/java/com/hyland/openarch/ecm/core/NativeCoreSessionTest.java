@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -147,23 +148,22 @@ class NativeCoreSessionTest {
                 new Repository("repo", "Repository", true, false, null, new PoolConfiguration())));
         manager.start();
         when(fixture.repositories.getActiveSessionsCount()).thenReturn(7);
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreSessionServiceAutoConfiguration.class))
-                    .withBean(RepositoryManager.class, () -> manager)
-                    .withBean(RepositoryService.class, () -> fixture.repositories)
-                    .withBean(SecurityService.class, () -> fixture.security)
-                    .withBean(DocumentEnrichmentService.class, () -> fixture.enrichment)
-                    .withBean(EventService.class, () -> fixture.events)
-                    .withBean(TrashService.class, () -> fixture.trash)
-                    .withBean(MetricRegistry.class, () -> fixture.metrics).run(context -> {
-                        var service = context.getBean(CoreSessionService.class);
-                        var session = service.createCoreSession(null, fixture.principal);
-                        assertThat(session.getRepositoryName()).isEqualTo("repo");
-                        assertThat(session.getSchemaManager()).isSameAs(fixture.schema);
-                        assertThat(service.getNumberOfOpenCoreSessions()).isEqualTo(7);
-                    });
-            legacy.verifyNoInteractions();
-        }
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .withConfiguration(AutoConfigurations.of(CoreSessionServiceAutoConfiguration.class))
+                .withBean(RepositoryManager.class, () -> manager)
+                .withBean(RepositoryService.class, () -> fixture.repositories)
+                .withBean(SecurityService.class, () -> fixture.security)
+                .withBean(DocumentEnrichmentService.class, () -> fixture.enrichment)
+                .withBean(EventService.class, () -> fixture.events)
+                .withBean(TrashService.class, () -> fixture.trash)
+                .withBean(MetricRegistry.class, () -> fixture.metrics).run(context -> {
+                    var service = context.getBean(CoreSessionService.class);
+                    var session = service.createCoreSession(null, fixture.principal);
+                    assertThat(session.getRepositoryName()).isEqualTo("repo");
+                    assertThat(session.getSchemaManager()).isSameAs(fixture.schema);
+                    assertThat(service.getNumberOfOpenCoreSessions()).isEqualTo(7);
+                });
     }
 
     static class Fixture {
