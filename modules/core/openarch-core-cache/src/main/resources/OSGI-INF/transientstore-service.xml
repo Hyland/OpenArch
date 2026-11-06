@@ -9,7 +9,7 @@
     Provide a way to manage TransientStores where temporary data can be stored by key.
    </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.transientstore.LegacyTransientStoreServiceComponent" />
 
   <extension-point name="store">
 

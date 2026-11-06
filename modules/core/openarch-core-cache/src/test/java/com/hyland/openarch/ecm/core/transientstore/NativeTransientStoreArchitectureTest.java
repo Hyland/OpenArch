@@ -37,7 +37,7 @@ class NativeTransientStoreArchitectureTest {
         var config = Files.readString(Path.of("src/main/resources/OSGI-INF/transientstore-config.xml"));
         var schedules = Files.readString(Path.of("src/main/resources/OSGI-INF/transientstore-service.xml"));
         assertThat(config).contains("LegacyKeyValueBlobTransientStore", "LegacyTransientStorageGCTaskProcessor");
-        assertThat(schedules).contains("LegacyTransientStorageGCScheduledJob");
+        assertThat(schedules).contains("LegacyTransientStoreServiceComponent", "LegacyTransientStorageGCScheduledJob");
     }
 
     @Test

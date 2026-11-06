@@ -17,8 +17,8 @@ package com.hyland.openarch.ecm.core.transientstore;
 
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-/** Legacy lifecycle and store-registry adapter. */
-public class TransientStoreServiceComponent extends DefaultComponent {
+/** Bridges legacy store and schedule contributions to the transient-store service. */
+public class LegacyTransientStoreServiceComponent extends DefaultComponent {
 
     private final TransientStorageComponent service = new LegacyTransientStorageComponent();
 
