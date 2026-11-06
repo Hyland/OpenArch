@@ -19,7 +19,7 @@ import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy registry/lifecycle adapter, retaining the pre-stop quiescence barrier. */
-public class TaskServiceComponent extends DefaultComponent implements ComponentManager.Listener {
+public class LegacyTaskServiceComponent extends DefaultComponent implements ComponentManager.Listener {
 
     private final TaskServiceImpl service = new TaskServiceImpl();
 

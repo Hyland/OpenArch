@@ -49,7 +49,7 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToTaskServiceComponent() throws Exception {
+    void componentRuntimeInheritanceIsConfinedToLegacyTaskServiceComponent() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -60,7 +60,7 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("TaskServiceComponent.java"))
+                    .filter(path -> !path.endsWith("LegacyTaskServiceComponent.java"))
                     .toList();
             assertTrue(violations.isEmpty(),
                     () -> "Unexpected component runtime inheritance: " + violations);
