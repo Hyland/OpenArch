@@ -48,7 +48,7 @@ class LegacyMongoDBRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToConnectionComponent() throws Exception {
+    void componentRuntimeInheritanceIsConfinedToLegacyConnectionComponent() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -59,9 +59,15 @@ class LegacyMongoDBRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("MongoDBConnectionComponent.java"))
+                    .filter(path -> !path.endsWith("LegacyMongoDBConnectionComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void legacyXmlTargetsTheNamedConnectionComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/mongodb-service.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.runtime.mongodb.LegacyMongoDBConnectionComponent");
     }
 }

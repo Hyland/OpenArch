@@ -21,7 +21,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /**
  * Legacy lifecycle adapter. Native contexts construct {@link MongoDBComponent} directly.
  */
-public class MongoDBConnectionComponent extends DefaultComponent {
+public class LegacyMongoDBConnectionComponent extends DefaultComponent {
 
     private final MongoDBComponent service = new MongoDBComponent();
 

@@ -41,7 +41,7 @@ import com.mongodb.client.MongoDatabase;
 
 /**
  * Owns a MongoDB client and its transaction-bound sessions. The historical class name is retained during migration;
- * legacy component registration is handled by {@link MongoDBConnectionComponent}.
+ * legacy component registration is handled by {@link LegacyMongoDBConnectionComponent}.
  *
  * @since 9.1
  */

@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <component name="com.hyland.openarch.runtime.mongodb.MongoDBComponent">
 
-  <implementation class="com.hyland.openarch.runtime.mongodb.MongoDBConnectionComponent" />
+  <implementation class="com.hyland.openarch.runtime.mongodb.LegacyMongoDBConnectionComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.runtime.mongodb.MongoDBConnectionService" />
