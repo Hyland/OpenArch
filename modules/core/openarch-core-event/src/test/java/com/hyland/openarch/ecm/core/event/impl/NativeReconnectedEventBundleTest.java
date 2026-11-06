@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +32,6 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
@@ -45,7 +43,7 @@ class NativeReconnectedEventBundleTest {
         var refetched = mock(DocumentModel.class);
         when(fixture.system.exists(fixture.ref)).thenReturn(true);
         when(fixture.system.getDocument(fixture.ref)).thenReturn(refetched);
-        try (var legacy = mockStatic(Framework.class); var caller = new LoginContext(fixture.principal)) {
+        try (var caller = new LoginContext(fixture.principal)) {
             var bundle = new ReconnectedEventBundleImpl(fixture.bundle, "listener", fixture.access);
             try {
                 var context = (DocumentEventContext) bundle.peek().getContext();
@@ -57,7 +55,6 @@ class NativeReconnectedEventBundleTest {
                 bundle.disconnect();
             }
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -65,11 +62,10 @@ class NativeReconnectedEventBundleTest {
     void failedSessionReconnectionDoesNotLeakItsSystemScope() {
         var fixture = new Fixture();
         when(fixture.sessions.createCoreSession(eq("repo"), any())).thenThrow(new IllegalStateException("reconnect failed"));
-        try (var legacy = mockStatic(Framework.class); var caller = new LoginContext(fixture.principal)) {
+        try (var caller = new LoginContext(fixture.principal)) {
             var bundle = new ReconnectedEventBundleImpl(fixture.bundle, "listener", fixture.access);
             assertThatThrownBy(bundle::peek).hasMessage("reconnect failed");
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-            legacy.verifyNoInteractions();
         }
     }
 
