@@ -100,6 +100,13 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
+    void nativeTransientStoreIsNotSelectedInLegacyMode() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(TransientStoreService.class);
+        });
+    }
+
+    @Test
     void snapshotsDefinitionsAndPreservesNamedInheritanceAndAuthorizationDefaults() {
         var state = new ProviderState();
         var descriptor = new TransientStoreConfig("default", null, 4, 64, 12, 2,

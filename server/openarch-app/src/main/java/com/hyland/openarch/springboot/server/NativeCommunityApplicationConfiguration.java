@@ -22,7 +22,6 @@ import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
-import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -32,7 +31,7 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class,
-        TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
+        TransientStoreTasksAutoConfiguration.class,
         MongoDBKeyValueAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }

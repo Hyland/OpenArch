@@ -21,6 +21,7 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
@@ -33,8 +34,10 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
-/** Explicit native store assembly; scheduling and GC task registration remain separate application concerns. */
-@AutoConfiguration(after = BlobServiceAutoConfiguration.class)
+/** Native transient-store service assembly; scheduling and GC task registration remain separate concerns. */
+@AutoConfiguration(after = BlobServiceAutoConfiguration.class,
+        afterName = "com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration")
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(TransientStoreProperties.class)
 public class TransientStoreAutoConfiguration {
 
