@@ -37,11 +37,6 @@ public class UpdateACEStatusScheduledJob implements ScheduledJob {
 
     private final RepositoryManager repositories;
 
-    protected UpdateACEStatusScheduledJob() {
-        tasks = null;
-        repositories = null;
-    }
-
     public UpdateACEStatusScheduledJob(TaskService tasks, RepositoryManager repositories) {
         this.tasks = Objects.requireNonNull(tasks);
         this.repositories = Objects.requireNonNull(repositories);
@@ -49,20 +44,10 @@ public class UpdateACEStatusScheduledJob implements ScheduledJob {
 
     @Override
     public void run() {
-        TaskService taskService = getTaskService();
-        RepositoryManager manager = getRepositoryManager();
-        manager.getRepositoryNames().forEach(repoId -> {
+        repositories.getRepositoryNames().forEach(repoId -> {
             // Force the timestamp to null as it is not related to a cache invalidation
-            taskService.submitTask(new RepositoryTask(UPDATE_ACE_STATUS_TASK_NAME, repoId, SYSTEM_USERNAME));
+            tasks.submitTask(new RepositoryTask(UPDATE_ACE_STATUS_TASK_NAME, repoId, SYSTEM_USERNAME));
         });
-    }
-
-    protected TaskService getTaskService() {
-        return Objects.requireNonNull(tasks, "Task service is not configured");
-    }
-
-    protected RepositoryManager getRepositoryManager() {
-        return Objects.requireNonNull(repositories, "Repository manager is not configured");
     }
 
 }

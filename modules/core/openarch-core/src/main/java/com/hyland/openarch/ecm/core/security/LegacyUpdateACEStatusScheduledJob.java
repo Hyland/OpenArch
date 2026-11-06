@@ -17,20 +17,18 @@ package com.hyland.openarch.ecm.core.security;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
 
 /** Provides Framework dependencies for the legacy ACE-status schedule. */
-public class LegacyUpdateACEStatusScheduledJob extends UpdateACEStatusScheduledJob {
+public class LegacyUpdateACEStatusScheduledJob implements ScheduledJob {
 
     public LegacyUpdateACEStatusScheduledJob() {
     }
 
     @Override
-    protected TaskService getTaskService() {
-        return LegacySecurityServices.tasks();
-    }
-
-    @Override
-    protected RepositoryManager getRepositoryManager() {
-        return LegacySecurityServices.repositoryManager();
+    public void run() {
+        TaskService tasks = LegacySecurityServices.tasks();
+        RepositoryManager repositories = LegacySecurityServices.repositoryManager();
+        new UpdateACEStatusScheduledJob(tasks, repositories).run();
     }
 }
