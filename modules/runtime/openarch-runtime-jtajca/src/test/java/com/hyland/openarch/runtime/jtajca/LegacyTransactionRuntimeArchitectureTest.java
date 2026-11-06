@@ -66,7 +66,7 @@ class LegacyTransactionRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToJtaActivator() throws Exception {
+    void componentRuntimeInheritanceIsConfinedToLegacyJtaActivator() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -77,9 +77,15 @@ class LegacyTransactionRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("JtaActivator.java"))
+                    .filter(path -> !path.endsWith("LegacyJtaActivator.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void jtaActivatorXmlTargetsTheNamedLegacyComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/JtaActivator.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.runtime.jtajca.LegacyJtaActivator");
     }
 }

@@ -22,7 +22,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
  *
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
-public class JtaActivator extends DefaultComponent {
+public class LegacyJtaActivator extends DefaultComponent {
 
     public static final String AUTO_ACTIVATION = "null";
 

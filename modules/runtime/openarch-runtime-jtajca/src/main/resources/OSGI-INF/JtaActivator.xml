@@ -9,6 +9,6 @@
   @author Bogdan Stefanescu (bs@nuxeo.com)
   </documentation>
 
-  <implementation class="com.hyland.openarch.runtime.jtajca.JtaActivator"/>
+  <implementation class="com.hyland.openarch.runtime.jtajca.LegacyJtaActivator"/>
 
 </component>

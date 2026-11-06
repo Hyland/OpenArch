@@ -42,7 +42,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
-import com.hyland.openarch.runtime.jtajca.JtaActivator;
+import com.hyland.openarch.runtime.jtajca.LegacyJtaActivator;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -112,7 +112,7 @@ class ImperativeTransactionAutoConfigurationTest {
 
     @Test
     void borrowedLegacyInstallationIsNotUninstalledByANativeContext() {
-        var legacyOwner = new JtaActivator();
+        var legacyOwner = new LegacyJtaActivator();
         try (var legacyProperties = mockStatic(Framework.class)) {
             legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
                     RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
@@ -133,7 +133,7 @@ class ImperativeTransactionAutoConfigurationTest {
     @Test
     void closingANativeLeaseDoesNotClearAnExternalReplacement() {
         var lease = ImperativeTransactionFacility.open(300);
-        var external = new JtaActivator();
+        var external = new LegacyJtaActivator();
         external.deactivate();
         try {
             try (var legacyProperties = mockStatic(Framework.class)) {
