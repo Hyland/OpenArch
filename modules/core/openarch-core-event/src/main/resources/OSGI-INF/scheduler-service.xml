@@ -11,7 +11,7 @@
     <provide interface="com.hyland.openarch.ecm.core.scheduler.SchedulerService" />
   </service>
 
-  <implementation class="com.hyland.openarch.ecm.core.scheduler.SchedulerServiceImpl" />
+  <implementation class="com.hyland.openarch.ecm.core.scheduler.LegacySchedulerServiceComponent" />
 
   <extension-point name="schedule">
 

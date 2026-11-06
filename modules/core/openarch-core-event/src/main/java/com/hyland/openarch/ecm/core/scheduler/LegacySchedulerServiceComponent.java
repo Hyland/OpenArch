@@ -61,9 +61,9 @@ import org.quartz.impl.matchers.GroupMatcher;
  * Due to the fact that all jobs are removed when service starts on a node it may be a short period with no schedules in
  * quartz table even other node is running.
  */
-public class SchedulerServiceImpl extends DefaultComponent implements SchedulerService, ComponentManager.Listener {
+public class LegacySchedulerServiceComponent extends DefaultComponent implements SchedulerService, ComponentManager.Listener {
 
-    private static final Logger log = LogManager.getLogger(SchedulerServiceImpl.class);
+    private static final Logger log = LogManager.getLogger(LegacySchedulerServiceComponent.class);
 
     /** @since 11.1 */
     public static final String CLUSTER_START_DURATION_PROP = SchedulerService.CLUSTER_START_DURATION_PROP;
