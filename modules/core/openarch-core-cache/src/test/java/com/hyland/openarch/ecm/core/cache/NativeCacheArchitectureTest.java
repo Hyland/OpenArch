@@ -34,7 +34,7 @@ class NativeCacheArchitectureTest {
             "LegacyKeyValueBlobTransientStore.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "CacheServiceComponent.java",
+            "LegacyCacheServiceComponent.java",
             "LegacyTransientStoreServiceComponent.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(

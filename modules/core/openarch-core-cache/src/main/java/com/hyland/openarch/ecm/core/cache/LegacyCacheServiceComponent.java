@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.cache;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle, registry, and repository-relative startup ordering adapter. */
-public class CacheServiceComponent extends DefaultComponent {
+public class LegacyCacheServiceComponent extends DefaultComponent {
 
     private final CacheServiceImpl service = new CacheServiceImpl(LegacyCacheRuntimeServices::getCacheRegistry,
             LegacyCacheRuntimeServices::getClusterService, LegacyCacheRuntimeServices::getPubSubService, null);
