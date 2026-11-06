@@ -38,8 +38,6 @@ import io.dropwizard.metrics5.Gauge;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
-import com.hyland.openarch.runtime.api.Framework;
-
 class NativeDBSCachingRepositoryTest {
 
     @Test
@@ -49,7 +47,7 @@ class NativeDBSCachingRepositoryTest {
         when(other.getName()).thenReturn("other");
         when(other.getServices()).thenReturn(fixture.services);
         var registry = fixture.services.metrics();
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             var first = new DBSCachingRepository(fixture.repository, descriptor());
             Set<MetricName> firstNames = Set.copyOf(registry.getMetrics().keySet());
             var second = new DBSCachingRepository(other, descriptor());
@@ -61,7 +59,6 @@ class NativeDBSCachingRepositoryTest {
             assertThat(registry.getMetrics().keySet()).containsExactlyInAnyOrderElementsOf(secondNames);
             second.shutdown();
             assertThat(registry.getMetrics()).isEmpty();
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }
@@ -73,14 +70,11 @@ class NativeDBSCachingRepositoryTest {
                              .append(MetricName.build("size"));
         Gauge<Long> foreign = () -> 42L;
         fixture.services.metrics().register(name, foreign);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new DBSCachingRepository(fixture.repository, descriptor()))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThat(fixture.services.metrics().getMetrics()).hasSize(1);
-            assertThat(fixture.services.metrics().getMetrics().get(name)).isSameAs(foreign);
-            verify(fixture.repository).shutdown();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new DBSCachingRepository(fixture.repository, descriptor()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(fixture.services.metrics().getMetrics()).hasSize(1);
+        assertThat(fixture.services.metrics().getMetrics().get(name)).isSameAs(foreign);
+        verify(fixture.repository).shutdown();
     }
 
     @Test
@@ -90,14 +84,11 @@ class NativeDBSCachingRepositoryTest {
         when(fixture.services.cluster().getNodeId()).thenReturn("node");
         var invalidator = mock(DBSClusterInvalidator.class);
         doThrow(new IllegalStateException("subscription failed")).when(invalidator).initialize("node", "repo");
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator))
-                    .hasMessage("subscription failed");
-            verify(invalidator).close();
-            verify(fixture.repository).shutdown();
-            assertThat(fixture.services.metrics().getMetrics()).isEmpty();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator))
+                .hasMessage("subscription failed");
+        verify(invalidator).close();
+        verify(fixture.repository).shutdown();
+        assertThat(fixture.services.metrics().getMetrics()).isEmpty();
     }
 
     @Test
@@ -115,17 +106,14 @@ class NativeDBSCachingRepositoryTest {
             }
             return null;
         }).when(invalidator).sendInvalidations(any());
-        try (var legacy = mockStatic(Framework.class)) {
-            var repository = new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator);
-            var connection = repository.getConnection();
-            connection.deleteStates(Set.of("doc"));
-            connection.commit();
-            assertThat(sentWithNode).isTrue();
-            connection.close();
-            repository.shutdown();
-            verify(invalidator).close();
-            legacy.verifyNoInteractions();
-        }
+        var repository = new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator);
+        var connection = repository.getConnection();
+        connection.deleteStates(Set.of("doc"));
+        connection.commit();
+        assertThat(sentWithNode).isTrue();
+        connection.close();
+        repository.shutdown();
+        verify(invalidator).close();
     }
 
     @Test
@@ -135,14 +123,11 @@ class NativeDBSCachingRepositoryTest {
         when(fixture.services.cluster().getNodeId()).thenReturn("node");
         var descriptor = descriptor();
         descriptor.clusterInvalidatorClass = DBSPubSubInvalidator.class;
-        try (var legacy = mockStatic(Framework.class)) {
-            var repository = new DBSCachingRepository(fixture.repository, descriptor);
-            ArgumentCaptor<BiConsumer<String, String>> subscriber = ArgumentCaptor.captor();
-            verify(fixture.pubSub).registerSubscriber(eq("dbs:repo"), subscriber.capture());
-            repository.shutdown();
-            verify(fixture.pubSub).unregisterSubscriber("dbs:repo", subscriber.getValue());
-            legacy.verifyNoInteractions();
-        }
+        var repository = new DBSCachingRepository(fixture.repository, descriptor);
+        ArgumentCaptor<BiConsumer<String, String>> subscriber = ArgumentCaptor.captor();
+        verify(fixture.pubSub).registerSubscriber(eq("dbs:repo"), subscriber.capture());
+        repository.shutdown();
+        verify(fixture.pubSub).unregisterSubscriber("dbs:repo", subscriber.getValue());
     }
 
     @Test
@@ -152,17 +137,14 @@ class NativeDBSCachingRepositoryTest {
         var invalidator = mock(DBSClusterInvalidator.class);
         doThrow(new IllegalStateException("invalidator close failed")).when(invalidator).close();
         doThrow(new IllegalStateException("backend close failed")).when(fixture.repository).shutdown();
-        try (var legacy = mockStatic(Framework.class)) {
-            var repository = new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator);
-            assertThatThrownBy(repository::shutdown).hasMessage("invalidator close failed")
-                    .satisfies(error -> assertThat(error.getSuppressed()).extracting(Throwable::getMessage)
-                            .containsExactly("backend close failed"));
-            assertThat(fixture.services.metrics().getMetrics()).isEmpty();
-            repository.shutdown();
-            verify(invalidator).close();
-            verify(fixture.repository).shutdown();
-            legacy.verifyNoInteractions();
-        }
+        var repository = new DBSCachingRepository(fixture.repository, descriptor(), () -> invalidator);
+        assertThatThrownBy(repository::shutdown).hasMessage("invalidator close failed")
+                .satisfies(error -> assertThat(error.getSuppressed()).extracting(Throwable::getMessage)
+                        .containsExactly("backend close failed"));
+        assertThat(fixture.services.metrics().getMetrics()).isEmpty();
+        repository.shutdown();
+        verify(invalidator).close();
+        verify(fixture.repository).shutdown();
     }
 
     private static DBSRepositoryDescriptor descriptor() {
