@@ -22,7 +22,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import java.time.Duration;
 import java.time.ZoneId;
@@ -49,6 +48,7 @@ import org.quartz.SchedulerFactory;
 import org.quartz.TriggerKey;
 import org.quartz.impl.StdSchedulerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.SmartLifecycle;
@@ -96,88 +96,79 @@ class NativeSchedulerAutoConfigurationTest {
                         latch.countDown();
                     };
                 }, Map.of("parameter", "value"));
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(ScheduleDefinition.class, () -> definition).run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(SchedulerService.class);
-                var service = context.getBean(QuartzSchedulerService.class);
-                var scheduler = context.getBean(Scheduler.class);
-                owned.set(scheduler);
-                assertThat(service.hasApplicationStarted()).isTrue();
-                assertThat(context.getBean(SchedulerFactoryBean.class).isAutoStartup()).isFalse();
-                assertThat(scheduler.getMetaData().getThreadPoolSize()).isEqualTo(1);
-                var key = new JobKey("native-job", "nuxeo");
-                var detail = scheduler.getJobDetail(key);
-                assertThat(detail.getJobDataMap().getString("parameter")).isEqualTo("value");
-                assertThat(detail.getJobClass()).isEqualTo(ScheduledJobRunner.class);
-                var trigger = (CronTrigger) scheduler.getTrigger(new TriggerKey("native-job", "nuxeo"));
-                assertThat(trigger.getTimeZone().getID()).isEqualTo("Europe/Paris");
-                scheduler.triggerJob(key);
-                assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThat(transactional).isTrue();
-                assertThat(principal).hasValue("scheduled-user");
-                assertThat(factories).hasValue(1);
-            });
-            assertThat(owned.get().isShutdown()).isTrue();
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(ScheduleDefinition.class, () -> definition).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(SchedulerService.class);
+            var service = context.getBean(QuartzSchedulerService.class);
+            var scheduler = context.getBean(Scheduler.class);
+            owned.set(scheduler);
+            assertThat(service.hasApplicationStarted()).isTrue();
+            assertThat(context.getBean(SchedulerFactoryBean.class).isAutoStartup()).isFalse();
+            assertThat(scheduler.getMetaData().getThreadPoolSize()).isEqualTo(1);
+            var key = new JobKey("native-job", "nuxeo");
+            var detail = scheduler.getJobDetail(key);
+            assertThat(detail.getJobDataMap().getString("parameter")).isEqualTo("value");
+            assertThat(detail.getJobClass()).isEqualTo(ScheduledJobRunner.class);
+            var trigger = (CronTrigger) scheduler.getTrigger(new TriggerKey("native-job", "nuxeo"));
+            assertThat(trigger.getTimeZone().getID()).isEqualTo("Europe/Paris");
+            scheduler.triggerJob(key);
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(transactional).isTrue();
+            assertThat(principal).hasValue("scheduled-user");
+            assertThat(factories).hasValue(1);
+        });
+        assertThat(owned.get().isShutdown()).isTrue();
     }
 
     @Test
     void separateContextsCanOwnEqualNamedSchedulersAndRestartOnlyTheirOwnJobs() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().run(first -> runner().run(second -> {
-                assertThat(first).hasNotFailed();
-                assertThat(second).hasNotFailed();
-                var firstScheduler = first.getBean(Scheduler.class);
-                var secondScheduler = second.getBean(Scheduler.class);
-                assertThat(firstScheduler).isNotSameAs(secondScheduler);
-                assertThat(firstScheduler.getSchedulerName()).isEqualTo(secondScheduler.getSchedulerName());
-                var fired = new CountDownLatch(1);
-                var foreign = JobBuilder.newJob(ForeignJob.class)
-                        .withIdentity("foreign", "external").storeDurably()
-                        .usingJobData(new JobDataMap(Map.of("fired", fired))).build();
-                firstScheduler.addJob(foreign, false);
-                var service = first.getBean(QuartzSchedulerService.class);
-                service.stop();
-                assertThat(service.hasApplicationStarted()).isFalse();
-                assertThat(firstScheduler.isInStandbyMode()).isTrue();
-                assertThat(secondScheduler.isInStandbyMode()).isFalse();
-                service.start();
-                assertThat(service.hasApplicationStarted()).isTrue();
-                assertThat(firstScheduler.checkExists(foreign.getKey())).isTrue();
-                assertThat(secondScheduler.checkExists(foreign.getKey())).isFalse();
-                firstScheduler.triggerJob(foreign.getKey());
-                assertThat(fired.await(10, TimeUnit.SECONDS)).isTrue();
-            }));
-            legacy.verifyNoInteractions();
-        }
+        runner().run(first -> runner().run(second -> {
+            assertThat(first).hasNotFailed();
+            assertThat(second).hasNotFailed();
+            var firstScheduler = first.getBean(Scheduler.class);
+            var secondScheduler = second.getBean(Scheduler.class);
+            assertThat(firstScheduler).isNotSameAs(secondScheduler);
+            assertThat(firstScheduler.getSchedulerName()).isEqualTo(secondScheduler.getSchedulerName());
+            var fired = new CountDownLatch(1);
+            var foreign = JobBuilder.newJob(ForeignJob.class)
+                    .withIdentity("foreign", "external").storeDurably()
+                    .usingJobData(new JobDataMap(Map.of("fired", fired))).build();
+            firstScheduler.addJob(foreign, false);
+            var service = first.getBean(QuartzSchedulerService.class);
+            service.stop();
+            assertThat(service.hasApplicationStarted()).isFalse();
+            assertThat(firstScheduler.isInStandbyMode()).isTrue();
+            assertThat(secondScheduler.isInStandbyMode()).isFalse();
+            service.start();
+            assertThat(service.hasApplicationStarted()).isTrue();
+            assertThat(firstScheduler.checkExists(foreign.getKey())).isTrue();
+            assertThat(secondScheduler.checkExists(foreign.getKey())).isFalse();
+            firstScheduler.triggerJob(foreign.getKey());
+            assertThat(fired.await(10, TimeUnit.SECONDS)).isTrue();
+        }));
     }
 
     @Test
     void rejectsDuplicateDefinitionsAndClosesTheInitializedFactoryOnStartupFailure() throws Exception {
         var definition = new ScheduleDefinition("duplicate", "0 0 0 1 1 ? 2099", () -> () -> { });
         var owned = new AtomicReference<Scheduler>();
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean("first", ScheduleDefinition.class, () -> definition)
-                    .withBean("second", ScheduleDefinition.class, () -> definition)
-                    .withBean(BeanPostProcessor.class, () -> new BeanPostProcessor() {
-                                @Override
-                                public Object postProcessAfterInitialization(Object bean, String name) {
-                                    if (bean instanceof SchedulerFactoryBean factory) {
-                                        owned.set(factory.getScheduler());
-                                    }
-                                    return bean;
-                                }
-                            }).run(context -> {
-                                assertThat(context).hasFailed();
-                                assertThat(context.getStartupFailure()).rootCause()
-                                        .isInstanceOf(IllegalArgumentException.class)
-                                        .hasMessage("Duplicate schedule: duplicate");
-                            });
-            assertThat(owned.get()).isNotNull();
-            assertThat(owned.get().isShutdown()).isTrue();
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean("first", ScheduleDefinition.class, () -> definition)
+                .withBean("second", ScheduleDefinition.class, () -> definition)
+                .withBean(BeanPostProcessor.class, () -> new BeanPostProcessor() {
+                    @Override
+                    public Object postProcessAfterInitialization(Object bean, String name) {
+                        if (bean instanceof SchedulerFactoryBean factory) {
+                            owned.set(factory.getScheduler());
+                        }
+                        return bean;
+                    }
+                }).run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).rootCause()
+                            .isInstanceOf(IllegalArgumentException.class)
+                            .hasMessage("Duplicate schedule: duplicate");
+                });
+        assertThat(owned.get()).isNotNull();
+        assertThat(owned.get().isShutdown()).isTrue();
     }
 
     @Test
@@ -227,9 +218,8 @@ class NativeSchedulerAutoConfigurationTest {
                 return Integer.MAX_VALUE - 50;
             }
         };
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(cluster).withBean("consumer", SmartLifecycle.class, () -> consumer)
-                    .withBean(BeanPostProcessor.class, () -> new BeanPostProcessor() {
+        runner(cluster).withBean("consumer", SmartLifecycle.class, () -> consumer)
+                .withBean(BeanPostProcessor.class, () -> new BeanPostProcessor() {
                         @Override
                         public Object postProcessAfterInitialization(Object bean, String name) {
                             if (bean instanceof SchedulerFactoryBean factory) {
@@ -237,17 +227,17 @@ class NativeSchedulerAutoConfigurationTest {
                             }
                             return bean;
                         }
-                    }).run(context -> assertThat(context).hasNotFailed());
-            assertThat(startupOrdered).isTrue();
-            assertThat(shutdownOrdered).isTrue();
-            assertThat(owned.get().isShutdown()).isTrue();
-            legacy.verifyNoInteractions();
-        }
+                }).run(context -> assertThat(context).hasNotFailed());
+        assertThat(startupOrdered).isTrue();
+        assertThat(shutdownOrdered).isTrue();
+        assertThat(owned.get().isShutdown()).isTrue();
     }
 
     @Test
     void explicitSchedulerServiceReplacesTheEntireNativeAssembly() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(SchedulerService.class, () -> mock(SchedulerService.class)).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(SchedulerService.class);
                     assertThat(context).doesNotHaveBean(SchedulerFactoryBean.class);
@@ -257,19 +247,16 @@ class NativeSchedulerAutoConfigurationTest {
 
     @Test
     void disabledAutoStartupLeavesTheOwnedResourceInStandbyUntilExplicitStart() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withPropertyValues("spring.quartz.auto-startup=false").run(context -> {
-                assertThat(context).hasNotFailed();
-                var service = context.getBean(QuartzSchedulerService.class);
-                var scheduler = context.getBean(Scheduler.class);
-                assertThat(service.hasApplicationStarted()).isFalse();
-                assertThat(scheduler.isInStandbyMode()).isTrue();
-                service.start();
-                assertThat(service.hasApplicationStarted()).isTrue();
-                assertThat(scheduler.isInStandbyMode()).isFalse();
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner().withPropertyValues("spring.quartz.auto-startup=false").run(context -> {
+            assertThat(context).hasNotFailed();
+            var service = context.getBean(QuartzSchedulerService.class);
+            var scheduler = context.getBean(Scheduler.class);
+            assertThat(service.hasApplicationStarted()).isFalse();
+            assertThat(scheduler.isInStandbyMode()).isTrue();
+            service.start();
+            assertThat(service.hasApplicationStarted()).isTrue();
+            assertThat(scheduler.isInStandbyMode()).isFalse();
+        });
     }
 
     @Test
@@ -281,16 +268,13 @@ class NativeSchedulerAutoConfigurationTest {
         properties.setProperty("org.quartz.threadPool.threadCount", "1");
         properties.setProperty("org.quartz.scheduler.skipUpdateCheck", "true");
         factory.setQuartzProperties(properties);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(SchedulerFactoryBean.class, () -> factory).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.containsBean("nativeSchedulerFactory")).isFalse();
-                assertThat(context.getBean(SchedulerFactoryBean.class)).isSameAs(factory);
-                assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("CustomNativeQuartz");
-                assertThat(context.getBean(QuartzSchedulerService.class).hasApplicationStarted()).isTrue();
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(SchedulerFactoryBean.class, () -> factory).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.containsBean("nativeSchedulerFactory")).isFalse();
+            assertThat(context.getBean(SchedulerFactoryBean.class)).isSameAs(factory);
+            assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("CustomNativeQuartz");
+            assertThat(context.getBean(QuartzSchedulerService.class).hasApplicationStarted()).isTrue();
+        });
     }
 
     @Test
@@ -301,13 +285,10 @@ class NativeSchedulerAutoConfigurationTest {
         properties.setProperty("org.quartz.scheduler.skipUpdateCheck", "true");
         var schedulerFactory = new StdSchedulerFactory();
         schedulerFactory.initialize(properties);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(SchedulerFactory.class, () -> schedulerFactory).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("ProvidedFactoryQuartz");
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(SchedulerFactory.class, () -> schedulerFactory).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("ProvidedFactoryQuartz");
+        });
     }
 
     @Test
@@ -320,12 +301,9 @@ class NativeSchedulerAutoConfigurationTest {
                 .runAtomically(anyString(), any(Duration.class), any(Duration.class), any(Runnable.class));
         doThrow(cleanupFailure).when(scheduler).standby();
         var service = new QuartzSchedulerService(scheduler, cluster, Duration.ofMinutes(1), List.of(), true);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(service::start).isSameAs(failure)
-                    .satisfies(error -> assertThat(error.getSuppressed()).containsExactly(cleanupFailure));
-            assertThat(service.hasApplicationStarted()).isFalse();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(service::start).isSameAs(failure)
+                .satisfies(error -> assertThat(error.getSuppressed()).containsExactly(cleanupFailure));
+        assertThat(service.hasApplicationStarted()).isFalse();
     }
 
     private ApplicationContextRunner runner() {
@@ -344,6 +322,7 @@ class NativeSchedulerAutoConfigurationTest {
             throw new AssertionError("Unexpected repository lookup");
         }, () -> logins);
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(ClusterService.class, () -> cluster)
                 .withBean(CoreSessionAccess.class, () -> sessions)

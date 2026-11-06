@@ -34,7 +34,6 @@ import org.quartz.JobBuilder;
 import org.quartz.JobExecutionContext;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -51,7 +50,7 @@ class NativeScheduledJobRunnerTest {
                     .isSameAs(ScheduledJobRunner.class.getClassLoader());
             return null;
         }).when(fixture.job).run();
-        try (var legacy = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(eq(1800), any(Runnable.class)))
                     .thenAnswer(invocation -> {
                         Runnable work = invocation.getArgument(1);
@@ -64,7 +63,6 @@ class NativeScheduledJobRunnerTest {
             verify(fixture.login).close();
             transactions.verify(() -> TransactionHelper.runInTransaction(eq(1800), any(Runnable.class)));
             assertThat(Thread.currentThread().getContextClassLoader()).isSameAs(caller);
-            legacy.verifyNoInteractions();
         } finally {
             Thread.currentThread().setContextClassLoader(original);
         }
@@ -78,7 +76,7 @@ class NativeScheduledJobRunnerTest {
             throw failure;
         }).when(fixture.job).run();
         ClassLoader caller = Thread.currentThread().getContextClassLoader();
-        try (var legacy = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(eq(1800), any(Runnable.class)))
                     .thenAnswer(invocation -> {
                         Runnable work = invocation.getArgument(1);
@@ -88,7 +86,6 @@ class NativeScheduledJobRunnerTest {
             assertThatThrownBy(() -> fixture.runner.execute(fixture.context)).isSameAs(failure);
             verify(fixture.login).close();
             assertThat(Thread.currentThread().getContextClassLoader()).isSameAs(caller);
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -96,12 +93,11 @@ class NativeScheduledJobRunnerTest {
     void doesNotStartWorkBeforeTheOwningSchedulerHasStarted() throws Exception {
         var fixture = new Fixture();
         when(fixture.scheduler.hasApplicationStarted()).thenReturn(false);
-        try (var legacy = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             fixture.runner.execute(fixture.context);
             verifyNoInteractions(fixture.sessions, fixture.job, fixture.login);
             verify(fixture.context, never()).getJobDetail();
             transactions.verifyNoInteractions();
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -109,7 +105,7 @@ class NativeScheduledJobRunnerTest {
     void loginFailureNeverFallsBackToExecutingWithoutAPrincipal() throws Exception {
         var fixture = new Fixture();
         when(fixture.sessions.loginUserOrSystem("scheduled-user")).thenThrow(new LoginException("denied"));
-        try (var legacy = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(eq(1800), any(Runnable.class)))
                     .thenAnswer(invocation -> {
                         Runnable work = invocation.getArgument(1);
@@ -118,7 +114,6 @@ class NativeScheduledJobRunnerTest {
                     });
             fixture.runner.execute(fixture.context);
             verifyNoInteractions(fixture.job);
-            legacy.verifyNoInteractions();
         }
     }
 

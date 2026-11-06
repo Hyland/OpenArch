@@ -69,4 +69,16 @@ class LegacyEventRuntimeArchitectureTest {
             }
         }
     }
+
+    @Test
+    void nativeSchedulerContextsHideFrameworkInsteadOfMockingIt() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/core/scheduler/NativeSchedulerAutoConfigurationTest.java"));
+        assertThat(source).doesNotContain("mockStatic(Framework.class)")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+        var runner = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/core/scheduler/NativeScheduledJobRunnerTest.java"));
+        assertThat(runner).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService");
+    }
 }
