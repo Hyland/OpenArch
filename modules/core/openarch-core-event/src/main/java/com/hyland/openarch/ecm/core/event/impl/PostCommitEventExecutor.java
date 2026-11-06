@@ -38,7 +38,6 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.ReconnectedEventBundle;
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.opencensus.common.Scope;
@@ -69,9 +68,9 @@ public class PostCommitEventExecutor {
 
     public static final int DEFAULT_TIMEOUT_TEST_MS = 60000; // 1 min
 
-    private Integer defaultTimeoutMs;
+    private final int defaultTimeoutMs;
 
-    private final Long configuredBulkTimeoutMillis;
+    private final long configuredBulkTimeoutMillis;
 
     private final Supplier<CoreSessionAccess> sessions;
 
@@ -85,20 +84,16 @@ public class PostCommitEventExecutor {
 
     protected volatile ExecutorService executor;
 
-    public PostCommitEventExecutor() {
-        this(null, null, null);
-    }
-
     public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis) {
-        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis), null);
+        this(null, timeoutMillis, bulkTimeoutMillis);
     }
 
     public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
-        this(Integer.valueOf(timeoutMillis), Long.valueOf(bulkTimeoutMillis), Objects.requireNonNull(sessions));
+        this(Objects.requireNonNull(sessions), timeoutMillis, bulkTimeoutMillis);
     }
 
-    private PostCommitEventExecutor(Integer timeoutMillis, Long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
-        if ((timeoutMillis != null && timeoutMillis < 0) || (bulkTimeoutMillis != null && bulkTimeoutMillis < 0)) {
+    private PostCommitEventExecutor(Supplier<CoreSessionAccess> sessions, int timeoutMillis, long bulkTimeoutMillis) {
+        if (timeoutMillis < 0 || bulkTimeoutMillis < 0) {
             throw new IllegalArgumentException("Event execution timeouts must not be negative");
         }
         defaultTimeoutMs = timeoutMillis;
@@ -130,16 +125,11 @@ public class PostCommitEventExecutor {
     }
 
     protected int getDefaultTimeoutMs() {
-        if (defaultTimeoutMs == null) {
-            if (LegacyEventRuntimeServices.property(TIMEOUT_MS_PROP) != null) {
-                defaultTimeoutMs = Integer.parseInt(LegacyEventRuntimeServices.property(TIMEOUT_MS_PROP));
-            } else if (LegacyEventRuntimeServices.isTestModeSet()) {
-                defaultTimeoutMs = DEFAULT_TIMEOUT_TEST_MS;
-            } else {
-                defaultTimeoutMs = DEFAULT_TIMEOUT_MS;
-            }
-        }
         return defaultTimeoutMs;
+    }
+
+    protected long getBulkTimeoutMillis() {
+        return configuredBulkTimeoutMillis;
     }
 
     public synchronized void shutdown(long timeoutMillis) throws InterruptedException {
@@ -159,14 +149,7 @@ public class PostCommitEventExecutor {
     }
 
     public void runBulk(List<EventListenerDescriptor> listeners, EventBundle event) {
-        long timeoutMillis;
-        if (configuredBulkTimeoutMillis == null) {
-            String timeoutSeconds = LegacyEventRuntimeServices.property(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
-            timeoutMillis = Long.parseLong(timeoutSeconds) * 1000;
-        } else {
-            timeoutMillis = configuredBulkTimeoutMillis;
-        }
-        run(listeners, event, timeoutMillis, true);
+        run(listeners, event, getBulkTimeoutMillis(), true);
     }
 
     public void run(List<EventListenerDescriptor> listeners, EventBundle bundle, long timeoutMillis, boolean bulk) {

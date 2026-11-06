@@ -32,10 +32,16 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacyTrashBatchTaskProcessor.java",
             "LegacyDocumentEventSenderService.java",
             "LegacyDocumentEventRaiserService.java",
-            "LegacyEventServiceImpl.java");
+            "LegacyEventServiceImpl.java",
+            "LegacyPostCommitEventExecutor.java",
+            "EventListenerRegistry.java",
+            "GenericEvent.java",
+            "ReconnectedEventBundleImpl.java",
+            "LegacyDocumentUpdatedEventRaiser.java",
+            "LegacyDocumentBlobModifiedEventRaiser.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.)");
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.|LegacyEventRuntimeServices\\.)");
 
     @Test
     void runtimeAccessIsConfinedToLegacyAdapters() throws Exception {
