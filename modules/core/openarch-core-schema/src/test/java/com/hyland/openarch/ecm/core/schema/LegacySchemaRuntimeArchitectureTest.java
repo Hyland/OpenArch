@@ -35,7 +35,7 @@ class LegacySchemaRuntimeArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Framework access in %s", file)
-                            .startsWith("Legacy");
+                            .isEqualTo("LegacySchemaRuntimeServices.java");
                 }
             }
         }

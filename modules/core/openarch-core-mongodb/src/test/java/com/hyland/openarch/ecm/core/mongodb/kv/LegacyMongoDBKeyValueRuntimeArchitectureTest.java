@@ -35,7 +35,7 @@ class LegacyMongoDBKeyValueRuntimeArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Runtime access in %s", file)
-                            .startsWith("Legacy");
+                            .isEqualTo("LegacyMongoDBKeyValueRuntimeServices.java");
                 }
             }
         }
