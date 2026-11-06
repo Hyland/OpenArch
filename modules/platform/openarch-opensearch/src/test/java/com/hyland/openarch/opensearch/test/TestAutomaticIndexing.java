@@ -49,11 +49,12 @@ import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
+import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.api.trash.TrashService;
-import com.hyland.openarch.ecm.core.security.LegacyRetentionExpiredFinderScheduledJob;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
@@ -91,6 +92,9 @@ public class TestAutomaticIndexing extends NativeRepositoryTest {
 
     @Autowired
     protected TaskService asyncTasksService;
+
+    @Autowired
+    protected RepositoryManager repositories;
 
     @Autowired
     protected SecurityService security;
@@ -725,7 +729,7 @@ public class TestAutomaticIndexing extends NativeRepositoryTest {
         // wait 2s to pass retention expiration date
         Thread.sleep(2_000);
         // trigger manually instead of waiting for scheduler
-        new LegacyRetentionExpiredFinderScheduledJob().run();
+        new RetentionExpiredFinderScheduledJob(asyncTasksService, repositories).run();
         // wait for all bulk commands to be executed
         assertTrue(asyncTasksService.awaitCompletion(Duration.ofSeconds(60)), "Bulk action didn't finish");
 
