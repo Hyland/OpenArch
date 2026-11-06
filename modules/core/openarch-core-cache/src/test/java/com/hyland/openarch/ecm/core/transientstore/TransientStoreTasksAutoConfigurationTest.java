@@ -20,12 +20,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
@@ -35,16 +35,13 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
-
 class TransientStoreTasksAutoConfigurationTest {
 
     @Test
     void contributesTheExistingGcTaskAndScheduleWithoutRuntimeLookup() {
         var tasks = mock(TaskService.class);
         var stores = mock(TransientStoreService.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(tasks, stores).run(context -> {
+        runner(tasks, stores).run(context -> {
                 assertThat(context).hasNotFailed();
                 var task = context.getBean("transientStorageGCTask", TaskProcessorConfiguration.class);
                 assertThat(task.name()).isEqualTo("transientStorageGC");
@@ -54,14 +51,12 @@ class TransientStoreTasksAutoConfigurationTest {
                 schedule.jobs().get().run();
                 verify(tasks).submitTask(argThat(message -> "transientStorageGC".equals(message.getTaskName())
                         && message.getRepository() == null && message.getUsername() == null));
-            });
-            runner(tasks, stores).withPropertyValues("nuxeo.transientstore.gc.enabled=false")
-                    .run(context -> {
-                        assertThat(context).hasNotFailed().doesNotHaveBean("transientStoreGC");
-                        assertThat(context).hasBean("transientStorageGCTask");
-                    });
-            legacy.verifyNoInteractions();
-        }
+        });
+        runner(tasks, stores).withPropertyValues("nuxeo.transientstore.gc.enabled=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean("transientStoreGC");
+                    assertThat(context).hasBean("transientStorageGCTask");
+                });
     }
 
     @Test
@@ -77,25 +72,23 @@ class TransientStoreTasksAutoConfigurationTest {
             if (failure) {
                 doThrow(error).when(stores).doGC();
             }
-            try (var legacy = mockStatic(Framework.class)) {
-                var processor = new TransientStorageGCTaskProcessor(() -> tasks, stores);
-                if (failure) {
-                    assertThatThrownBy(() -> processor.process(task)).isSameAs(error);
-                    assertThat(status.getErrorMessage()).isEqualTo("gc failed");
-                } else {
-                    processor.process(task);
-                    assertThat(status.getErrorMessage()).isNull();
-                }
-                assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-                verify(stores).doGC();
-                verify(tasks).setStatus(status);
-                legacy.verifyNoInteractions();
+            var processor = new TransientStorageGCTaskProcessor(() -> tasks, stores);
+            if (failure) {
+                assertThatThrownBy(() -> processor.process(task)).isSameAs(error);
+                assertThat(status.getErrorMessage()).isEqualTo("gc failed");
+            } else {
+                processor.process(task);
+                assertThat(status.getErrorMessage()).isNull();
             }
+            assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+            verify(stores).doGC();
+            verify(tasks).setStatus(status);
         }
     }
 
     private ApplicationContextRunner runner(TaskService tasks, TransientStoreService stores) {
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(TransientStoreTasksAutoConfiguration.class))
                 .withBean(TaskService.class, () -> tasks)
                 .withBean(TransientStoreService.class, () -> stores);

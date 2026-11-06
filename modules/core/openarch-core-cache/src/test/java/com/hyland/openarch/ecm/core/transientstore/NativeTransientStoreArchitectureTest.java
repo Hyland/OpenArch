@@ -39,4 +39,13 @@ class NativeTransientStoreArchitectureTest {
         assertThat(config).contains("LegacyKeyValueBlobTransientStore", "LegacyTransientStorageGCTaskProcessor");
         assertThat(schedules).contains("LegacyTransientStorageGCScheduledJob");
     }
+
+    @Test
+    void nativeTaskTestsHideFrameworkInsteadOfMockingIt() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/core/transientstore/TransientStoreTasksAutoConfigurationTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+    }
 }
