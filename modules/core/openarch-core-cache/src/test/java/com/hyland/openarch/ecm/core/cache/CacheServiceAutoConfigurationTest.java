@@ -17,6 +17,8 @@ package com.hyland.openarch.ecm.core.cache;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -44,6 +46,13 @@ class CacheServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ClusterNodeAutoConfiguration.class, MetricsRegistryAutoConfiguration.class,
                     PubSubAutoConfiguration.class, CacheServiceAutoConfiguration.class));
+
+    @Test
+    void autoConfigurationIsRegisteredByItsModule() throws Exception {
+        var imports = Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
+        assertThat(imports).contains(CacheServiceAutoConfiguration.class.getName());
+    }
 
     @Test
     void bindsExistingDefaultsAndCopiesThemForProgrammaticCaches() {
@@ -78,6 +87,13 @@ class CacheServiceAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(CacheService.class).getCache("default-cache")).isNotNull();
                 });
+    }
+
+    @Test
+    void legacyModeLeavesCacheOwnershipToTheComponentRuntime() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(CacheService.class);
+        });
     }
 
     @Test

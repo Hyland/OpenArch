@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreSchedulesAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
@@ -62,6 +61,6 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
         MongoDBKeyValueAutoConfiguration.class,
         SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class,
-        NativeUploadStoreAutoConfiguration.class, PubSubAutoConfiguration.class, CacheServiceAutoConfiguration.class })
+        NativeUploadStoreAutoConfiguration.class, PubSubAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }
