@@ -100,6 +100,12 @@ class DefaultMongoDBRepositoriesTest {
     }
 
     @Test
+    void defaultRepositoriesAreNotSelectedInLegacyMode() {
+        metadata.withPropertyValues("openarch.runtime.mode=legacy").run(context -> assertThat(context)
+                .hasNotFailed().doesNotHaveBean(Repository.class));
+    }
+
+    @Test
     void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced() {
         var custom = new Repository();
         metadata.withBean("defaultRepository", Repository.class, () -> custom)

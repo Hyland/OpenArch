@@ -1,0 +1,2 @@
+com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration
+com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration

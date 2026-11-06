@@ -85,7 +85,8 @@ class NativeCommunityApplicationTest {
                 "DocumentEventTasksAutoConfiguration.class",
                 "CoreSchedulesAutoConfiguration.class", "NativeCoreManagementAutoConfiguration.class",
                 "NativeMongoQuartzAutoConfiguration.class", "NativeOpenSearchAutoConfiguration.class",
-                "DefaultOpenSearchIndexesAutoConfiguration.class", "NativeSearchIndexingAutoConfiguration.class");
+                "DefaultOpenSearchIndexesAutoConfiguration.class", "NativeSearchIndexingAutoConfiguration.class",
+                "DefaultMongoDBRepositoriesAutoConfiguration.class", "FulltextBlobProviderAutoConfiguration.class");
     }
 
     @Test
