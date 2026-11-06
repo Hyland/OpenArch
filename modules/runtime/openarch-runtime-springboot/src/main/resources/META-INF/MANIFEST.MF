@@ -1,3 +1,0 @@
-Manifest-Version: 1.0
-Bundle-Name: OpenArch Runtime SpringBoot Bootstrap
-Bundle-SymbolicName: com.hyland.openarch.runtime.springboot;singleton:=true

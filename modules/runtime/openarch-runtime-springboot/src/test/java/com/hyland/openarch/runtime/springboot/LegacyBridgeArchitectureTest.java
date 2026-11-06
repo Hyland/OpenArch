@@ -62,6 +62,11 @@ class LegacyBridgeArchitectureTest {
                 .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
     }
 
+    @Test
+    void springBootBridgeDoesNotPublishOsgiBundleMetadata() {
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+    }
+
     private static void assertAccessConfinedTo(Set<String> allowedFiles, String... patterns) throws IOException {
         try (var files = Files.walk(Path.of("src/main/java"))) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
