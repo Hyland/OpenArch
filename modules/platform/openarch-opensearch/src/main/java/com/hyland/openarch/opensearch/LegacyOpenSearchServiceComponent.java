@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Temporary legacy index/parser contribution access and runtime-start ordering. */
-public class OpenSearchServiceComponent extends DefaultComponent implements ComponentManager.Listener {
+public class LegacyOpenSearchServiceComponent extends DefaultComponent implements ComponentManager.Listener {
 
     private final OpenSearchServiceImpl service = new OpenSearchServiceImpl(
             () -> this.<MapRegistry>getExtensionPointRegistry("openSearchIndex").getContributions(),

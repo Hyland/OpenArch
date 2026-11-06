@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <component name="com.hyland.openarch.opensearch.OpenSearchService">
   <require>com.hyland.openarch.ecm.core.repository.RepositoryServiceComponent</require>
-  <implementation class="com.hyland.openarch.opensearch.OpenSearchServiceComponent" />
+  <implementation class="com.hyland.openarch.opensearch.LegacyOpenSearchServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.opensearch.api.OpenSearchService" />

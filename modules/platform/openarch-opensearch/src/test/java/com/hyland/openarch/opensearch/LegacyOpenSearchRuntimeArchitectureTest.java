@@ -67,7 +67,7 @@ class LegacyOpenSearchRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToOpenSearchComponent() throws Exception {
+    void componentRuntimeInheritanceIsConfinedToLegacyOpenSearchComponent() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -78,9 +78,15 @@ class LegacyOpenSearchRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("OpenSearchServiceComponent.java"))
+                    .filter(path -> !path.endsWith("LegacyOpenSearchServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void serviceXmlTargetsTheNamedLegacyComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/opensearch-service.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.opensearch.LegacyOpenSearchServiceComponent");
     }
 }
