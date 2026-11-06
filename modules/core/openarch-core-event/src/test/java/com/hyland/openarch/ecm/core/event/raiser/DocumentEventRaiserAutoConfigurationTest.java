@@ -28,6 +28,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,12 +43,13 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
-import com.hyland.openarch.runtime.api.Framework;
 
 class DocumentEventRaiserAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(EventServiceAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class));
+            AutoConfigurations.of(EventServiceAutoConfiguration.class, DocumentEventRaiserAutoConfiguration.class))
+            .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                    "com.hyland.openarch.runtime.api", "com.hyland.openarch.runtime.model"));
 
     @Test
     void assemblesDefaultContributionsAndSendsThroughTheNativeEventService() {
@@ -58,7 +60,6 @@ class DocumentEventRaiserAutoConfigurationTest {
             assertThat(state.events.getFirst().getContext().getProperty("kind")).isEqualTo("property");
             assertThat(state.events.getLast().getContext().getProperty("kind")).isEqualTo("blob");
             assertThat(state.events).extracting(Event::getTime).doesNotContainNull();
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
