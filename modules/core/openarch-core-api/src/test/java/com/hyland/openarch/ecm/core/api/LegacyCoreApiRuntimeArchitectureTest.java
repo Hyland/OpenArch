@@ -32,7 +32,7 @@ class LegacyCoreApiRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "BlobServiceComponent.java",
-            "RepositoryManagerComponent.java",
+            "LegacyRepositoryManagerComponent.java",
             "LegacyDocumentValidationComponent.java");
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
@@ -66,6 +66,13 @@ class LegacyCoreApiRuntimeArchitectureTest {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/DocumentValidationService.xml"));
         assertThat(descriptor)
                 .contains("com.hyland.openarch.ecm.core.api.validation.LegacyDocumentValidationComponent");
+    }
+
+    @Test
+    void repositoryManagerXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/RepositoryManager.xml"));
+        assertThat(descriptor)
+                .contains("com.hyland.openarch.ecm.core.api.repository.LegacyRepositoryManagerComponent");
     }
 
     @Test

@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.api.repository;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle adapter; repository metadata must be available before backend registration. */
-public class RepositoryManagerComponent extends DefaultComponent {
+public class LegacyRepositoryManagerComponent extends DefaultComponent {
 
     private final RepositoryManagerImpl service = new RepositoryManagerImpl();
 

@@ -4,7 +4,7 @@
     Manages repositories.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.api.repository.RepositoryManagerComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.api.repository.LegacyRepositoryManagerComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.api.repository.RepositoryManager" />
