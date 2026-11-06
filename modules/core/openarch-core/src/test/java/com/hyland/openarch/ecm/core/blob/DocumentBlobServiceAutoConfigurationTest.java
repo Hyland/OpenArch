@@ -37,7 +37,7 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 class DocumentBlobServiceAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(
                     AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
 

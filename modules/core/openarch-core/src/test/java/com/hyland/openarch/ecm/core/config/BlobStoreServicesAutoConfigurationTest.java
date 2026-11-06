@@ -43,7 +43,7 @@ class BlobStoreServicesAutoConfigurationTest {
         var blobs = mock(BlobService.class);
         var temporary = directory.resolve("temporary");
         new ApplicationContextRunner()
-                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                     .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                             BlobStoreServicesAutoConfiguration.class))
                     .withBean(TaskService.class, () -> tasks)

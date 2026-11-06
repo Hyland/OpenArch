@@ -34,7 +34,7 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 class NativeBlobDispatcherConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))
             .withBean(BlobService.class, () -> mock(BlobService.class))
             .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class));
