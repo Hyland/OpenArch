@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy service-registration adapter. */
 public class DocumentEventSenderServiceComponent extends DefaultComponent {
 
-    private final DocumentEventSenderComponent service = new DocumentEventSenderComponent();
+    private final DocumentEventSenderService service = new LegacyDocumentEventSenderService();
 
     @Override
     public <T> T getAdapter(Class<T> adapter) {

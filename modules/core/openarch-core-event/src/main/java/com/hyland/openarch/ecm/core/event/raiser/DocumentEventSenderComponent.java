@@ -22,7 +22,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
 
@@ -46,11 +45,6 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
 
     private final Function<String, CoreSession> systemSessions;
 
-    public DocumentEventSenderComponent() {
-        eventService = null;
-        systemSessions = LegacyEventRuntimeServices::systemSession;
-    }
-
     /** The resolver returns an existing scoped system session; this service does not close it. */
     public DocumentEventSenderComponent(EventService eventService, Function<String, CoreSession> systemSessions) {
         this.eventService = Objects.requireNonNull(eventService);
@@ -65,7 +59,6 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
         }
         // send a core event for each document in the list
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService service = eventService == null ? LegacyEventRuntimeServices.events() : eventService;
         CoreSession coreSession = systemSessions.apply(repositoryName);
         for (String id : ids) {
             DocumentModel doc;
@@ -84,7 +77,7 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
                 }
             }
             Event event = new EventImpl(eventName, context, Event.FLAG_NONE, time);
-            service.fireEvent(event);
+            eventService.fireEvent(event);
         }
     }
 }
