@@ -33,8 +33,16 @@ class NativeCacheArchitectureTest {
             "LegacyTransientStorageGCTaskProcessor.java",
             "LegacyKeyValueBlobTransientStore.java");
 
+    private static final Set<String> LEGACY_COMPONENTS = Set.of(
+            "CacheServiceComponent.java",
+            "TransientStoreServiceComponent.java");
+
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void frameworkAccessIsConfinedToLegacyCacheAdapters() throws Exception {
@@ -44,6 +52,10 @@ class NativeCacheArchitectureTest {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     var name = file.getFileName().toString();
                     assertThat(LEGACY_ADAPTERS).as("Framework access in %s", file).contains(name);
+                }
+                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    var name = file.getFileName().toString();
+                    assertThat(LEGACY_COMPONENTS).as("Component runtime access in %s", file).contains(name);
                 }
             }
         }
