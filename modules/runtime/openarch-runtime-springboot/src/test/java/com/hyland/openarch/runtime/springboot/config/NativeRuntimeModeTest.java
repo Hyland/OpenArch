@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
+import com.hyland.openarch.runtime.metrics.MetricsService;
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.runtime.api.Framework;
@@ -95,6 +98,35 @@ class NativeRuntimeModeTest {
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void nativeModeUsesContextOwnedMetricRegistry() {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
+            applicationContextRunner().withUserConfiguration(Resilience4jDropwizardMetricsConfiguration.class)
+                    .withPropertyValues("openarch.runtime.mode=native")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(MetricRegistry.class)).isNotNull();
+                    });
+            shared.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void legacyModeReusesSharedMetricRegistry() {
+        MetricRegistry sharedRegistry = new MetricRegistry();
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
+            shared.when(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
+                    .thenReturn(sharedRegistry);
+            applicationContextRunner().withUserConfiguration(Resilience4jDropwizardMetricsConfiguration.class)
+                    .withPropertyValues("openarch.runtime.mode=legacy")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBean(MetricRegistry.class)).isSameAs(sharedRegistry);
+                    });
+            shared.verify(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()));
+        }
     }
 
     private static ApplicationContextRunner applicationContextRunner() {
