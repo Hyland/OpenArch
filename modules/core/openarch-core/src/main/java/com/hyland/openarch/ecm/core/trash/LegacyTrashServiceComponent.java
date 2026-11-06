@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.trash;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy service-registration adapter. */
-public class TrashServiceComponent extends DefaultComponent {
+public class LegacyTrashServiceComponent extends DefaultComponent {
 
     private final TrashServiceImpl service = new LegacyTrashServiceImpl();
 

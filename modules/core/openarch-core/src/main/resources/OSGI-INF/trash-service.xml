@@ -5,7 +5,7 @@
     <provide interface="com.hyland.openarch.ecm.core.api.trash.TrashService" />
   </service>
 
-  <implementation class="com.hyland.openarch.ecm.core.trash.TrashServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.trash.LegacyTrashServiceComponent" />
 
   <documentation>
     The trash service is responsible for deleting, purging and undeleting documents.

@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.blob;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle and dispatcher-registry adapter. */
-public class DocumentBlobServiceComponent extends DefaultComponent {
+public class LegacyDocumentBlobServiceComponent extends DefaultComponent {
 
     private final DocumentBlobServiceImpl service = new LegacyDocumentBlobServiceImpl();
 

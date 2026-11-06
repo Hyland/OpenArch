@@ -5,7 +5,7 @@
     Document Blob Manager, dispatching blobs and for methods associated to Documents or repositories.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.blob.DocumentBlobServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.blob.LegacyDocumentBlobServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.blob.DocumentBlobService" />

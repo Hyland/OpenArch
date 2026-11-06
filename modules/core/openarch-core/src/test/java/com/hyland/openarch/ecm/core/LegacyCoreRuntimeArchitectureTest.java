@@ -51,10 +51,10 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyCoreSessionServiceComponent.java",
-            "DocumentBlobServiceComponent.java",
+            "LegacyDocumentBlobServiceComponent.java",
             "DocumentEnrichmentServiceComponent.java",
             "SecurityServiceComponent.java",
-            "TrashServiceComponent.java",
+            "LegacyTrashServiceComponent.java",
             "DBSRepositoryService.java",
             "RepositoryServiceComponent.java");
 
@@ -89,6 +89,15 @@ class LegacyCoreRuntimeArchitectureTest {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"));
         assertThat(descriptor)
                 .contains("com.hyland.openarch.ecm.core.api.LegacyCoreSessionServiceComponent");
+    }
+
+    @Test
+    void coreXmlTargetsNamedBlobAndTrashCompatibilityComponents() throws Exception {
+        var blobDescriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/documentblob-service.xml"));
+        assertThat(blobDescriptor)
+                .contains("com.hyland.openarch.ecm.core.blob.LegacyDocumentBlobServiceComponent");
+        var trashDescriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/trash-service.xml"));
+        assertThat(trashDescriptor).contains("com.hyland.openarch.ecm.core.trash.LegacyTrashServiceComponent");
     }
 
     @Test
