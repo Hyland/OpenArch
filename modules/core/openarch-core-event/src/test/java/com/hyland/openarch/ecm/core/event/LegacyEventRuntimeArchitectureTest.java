@@ -41,7 +41,7 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacyDocumentBlobModifiedEventRaiser.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "EventServiceComponent.java",
+            "LegacyEventServiceComponent.java",
             "DocumentEventSenderServiceComponent.java",
             "DocumentEventRaiserServiceComponent.java",
             "SchedulerServiceImpl.java");
@@ -67,7 +67,14 @@ class LegacyEventRuntimeArchitectureTest {
                             .isIn(LEGACY_COMPONENTS);
                 }
             }
+
         }
+    }
+
+    @Test
+    void eventServiceXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/EventService.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.event.LegacyEventServiceComponent");
     }
 
     @Test

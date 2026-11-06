@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.event;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle adapter; stop/restart retains the executor until final deactivation. */
-public class EventServiceComponent extends DefaultComponent {
+public class LegacyEventServiceComponent extends DefaultComponent {
 
     private final EventServiceImpl service = new LegacyEventServiceImpl();
 

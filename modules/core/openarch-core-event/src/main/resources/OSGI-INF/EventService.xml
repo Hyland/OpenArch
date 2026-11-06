@@ -4,7 +4,7 @@
     Event service
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.event.EventServiceComponent"/>
+  <implementation class="com.hyland.openarch.ecm.core.event.LegacyEventServiceComponent"/>
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.event.EventService"/>
