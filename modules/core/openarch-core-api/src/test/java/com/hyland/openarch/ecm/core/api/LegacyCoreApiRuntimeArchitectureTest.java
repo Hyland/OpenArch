@@ -30,10 +30,19 @@ class LegacyCoreApiRuntimeArchitectureTest {
             "LegacyCoreApiRuntimeServices.java",
             "LegacyBlobRuntimeServices.java");
 
+    private static final Set<String> LEGACY_COMPONENTS = Set.of(
+            "BlobServiceComponent.java",
+            "RepositoryManagerComponent.java",
+            "DocumentValidationComponent.java");
+
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
                     + "import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.ecm\\.core\\.api\\.CoreInstance;|"
                     + "Framework\\.|CoreInstance\\.)");
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void frameworkAccessIsConfinedToTheLegacyRuntimeAdapter() throws Exception {
@@ -43,6 +52,10 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Legacy runtime access in %s", file)
                             .isIn(LEGACY_ADAPTERS);
+                }
+                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    assertThat(file.getFileName().toString()).as("Component runtime access in %s", file)
+                            .isIn(LEGACY_COMPONENTS);
                 }
             }
         }
