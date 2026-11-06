@@ -21,7 +21,7 @@ import com.hyland.openarch.runtime.RuntimeServiceException;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle and XML provider-selection adapter. */
-public class PubSubServiceComponent extends DefaultComponent {
+public class LegacyPubSubServiceComponent extends DefaultComponent {
 
     private final PubSubServiceImpl service = new PubSubServiceImpl(this::createProvider);
 

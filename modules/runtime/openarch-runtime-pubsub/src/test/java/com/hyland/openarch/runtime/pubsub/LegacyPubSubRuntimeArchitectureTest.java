@@ -36,10 +36,16 @@ class LegacyPubSubRuntimeArchitectureTest {
         try (var files = Files.walk(Path.of("src/main/java/com/hyland/openarch/runtime/pubsub"))) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
                     .filter(LegacyPubSubRuntimeArchitectureTest::hasComponentRuntimeAccess)
-                    .filter(path -> !path.endsWith("PubSubServiceComponent.java"))
+            .filter(path -> !path.endsWith("LegacyPubSubServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void legacyXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/pubsub-service.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.runtime.pubsub.LegacyPubSubServiceComponent");
     }
 
     @Test
