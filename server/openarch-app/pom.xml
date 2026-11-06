@@ -221,10 +221,6 @@
                   <artifactId>openarch-runtime-osgi</artifactId>
                 </exclude>
                 <exclude>
-                  <groupId>com.hyland.openarch</groupId>
-                  <artifactId>openarch-runtime-api</artifactId>
-                </exclude>
-                <exclude>
                   <groupId>org.osgi</groupId>
                   <artifactId>org.osgi.core</artifactId>
                 </exclude>
