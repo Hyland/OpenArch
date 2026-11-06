@@ -10,10 +10,6 @@
   <artifactId>openarch-core-binarymanager-common</artifactId>
   <name>OpenArch Core BinaryManager Common</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
