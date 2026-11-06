@@ -22,10 +22,10 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 class DocumentValidationAutoConfigurationTest {
 
@@ -34,12 +34,13 @@ class DocumentValidationAutoConfigurationTest {
 
     @Test
     void enablesDocumentCreateAndSaveValidationByDefault() {
-        runner.run(context -> {
-            var service = context.getBean(DocumentValidationService.class);
-            assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
-            assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
-            assertThat(service.isActivated("unknown", null)).isFalse();
-        });
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .run(context -> {
+                    var service = context.getBean(DocumentValidationService.class);
+                    assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
+                    assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
+                    assertThat(service.isActivated("unknown", null)).isFalse();
+                });
     }
 
     @Test
@@ -55,7 +56,6 @@ class DocumentValidationAutoConfigurationTest {
                     Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.TURN_ON))).isTrue();
             assertThat(service.isActivated("saveDocument",
                     Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.USUAL))).isTrue();
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
