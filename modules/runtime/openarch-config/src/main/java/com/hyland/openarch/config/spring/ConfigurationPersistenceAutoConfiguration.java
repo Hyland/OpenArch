@@ -17,6 +17,7 @@ package com.hyland.openarch.config.spring;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.config.ConfigurationService;
@@ -24,6 +25,7 @@ import com.hyland.openarch.config.ConfigurationServiceImpl;
 
 /** Explicit native assembly of repository configuration persistence, distinct from deployment property binding. */
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class ConfigurationPersistenceAutoConfiguration {
 
     @Bean
