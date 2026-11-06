@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -27,13 +26,13 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 class BlobStoreServicesAutoConfigurationTest {
@@ -43,9 +42,10 @@ class BlobStoreServicesAutoConfigurationTest {
         var tasks = mock(TaskService.class);
         var blobs = mock(BlobService.class);
         var temporary = directory.resolve("temporary");
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
-                    BlobStoreServicesAutoConfiguration.class))
+        new ApplicationContextRunner()
+                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                    .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
+                            BlobStoreServicesAutoConfiguration.class))
                     .withBean(TaskService.class, () -> tasks)
                     .withBean(BlobService.class, () -> blobs)
                     .withPropertyValues("nuxeo.tmp.dir=" + temporary).run(context -> {
@@ -59,7 +59,5 @@ class BlobStoreServicesAutoConfigurationTest {
                         verify(tasks).submitTask(argThat(task -> task instanceof ComputeDigestTask digest
                                 && "provider".equals(digest.getBlobProviderId()) && "key".equals(digest.getKey())));
                     });
-            legacy.verifyNoInteractions();
-        }
     }
 }

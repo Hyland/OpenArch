@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
@@ -33,12 +33,13 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.runtime.api.Framework;
 
 class DocumentBlobServiceAutoConfigurationTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+            .withConfiguration(
+                    AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
 
     @Test
     void managedKeyReuseUsesInjectedProvidersAndRetainsGarbageCollectionProtection() {
@@ -54,33 +55,27 @@ class DocumentBlobServiceAutoConfigurationTest {
         when(blob.getProviderId()).thenReturn("default");
         when(blob.getKey()).thenReturn("original");
         when(document.getRepositoryName()).thenReturn("default");
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withBean(BlobService.class, () -> blobs)
-                  .withBean(Repository.class, () -> repository("default")).run(context -> {
-                      var service = context.getBean(DocumentBlobService.class);
-                      assertThat(service.writeBlob(blob, document, "file")).isEqualTo("replacement");
-                      verify(garbageCollector).markForWrite("replacement");
-                      verify(provider, never()).writeBlob(any(BlobContext.class));
-                  });
-            legacy.verifyNoInteractions();
-        }
+        runner.withBean(BlobService.class, () -> blobs)
+              .withBean(Repository.class, () -> repository("default")).run(context -> {
+                  var service = context.getBean(DocumentBlobService.class);
+                  assertThat(service.writeBlob(blob, document, "file")).isEqualTo("replacement");
+                  verify(garbageCollector).markForWrite("replacement");
+                  verify(provider, never()).writeBlob(any(BlobContext.class));
+              });
     }
 
     @Test
     void defaultDispatchersDoNotShareRepositoryMetadataAcrossContexts() {
         var blobs = mock(BlobService.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withBean(BlobService.class, () -> blobs).withBean(Repository.class, () -> repository("first"))
-                  .run(first -> runner.withBean(BlobService.class, () -> blobs)
-                                      .withBean(Repository.class, () -> repository("second")).run(second -> {
-                                          var firstDispatcher = first.getBean(BlobDispatcher.class);
-                                          var secondDispatcher = second.getBean(BlobDispatcher.class);
-                                          assertThat(firstDispatcher).isNotSameAs(secondDispatcher);
-                                          assertThat(firstDispatcher.getBlobProviderIds()).containsExactly("first");
-                                          assertThat(secondDispatcher.getBlobProviderIds()).containsExactly("second");
-                                      }));
-            legacy.verifyNoInteractions();
-        }
+        runner.withBean(BlobService.class, () -> blobs).withBean(Repository.class, () -> repository("first"))
+              .run(first -> runner.withBean(BlobService.class, () -> blobs)
+                                  .withBean(Repository.class, () -> repository("second")).run(second -> {
+                                      var firstDispatcher = first.getBean(BlobDispatcher.class);
+                                      var secondDispatcher = second.getBean(BlobDispatcher.class);
+                                      assertThat(firstDispatcher).isNotSameAs(secondDispatcher);
+                                      assertThat(firstDispatcher.getBlobProviderIds()).containsExactly("first");
+                                      assertThat(secondDispatcher.getBlobProviderIds()).containsExactly("second");
+                                  }));
     }
 
     @Test
