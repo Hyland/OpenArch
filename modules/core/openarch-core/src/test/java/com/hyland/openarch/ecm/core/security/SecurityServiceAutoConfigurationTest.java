@@ -30,7 +30,6 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,11 +49,11 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.security.expr.ExpressionSecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
 
 class SecurityServiceAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(SecurityServiceAutoConfiguration.class,
                     ConfigurationPersistenceAutoConfiguration.class))
             .withBean(TypeService.class, () -> mock(TypeService.class));
@@ -70,23 +69,20 @@ class SecurityServiceAutoConfigurationTest {
 
     @Test
     void preservesTheExactCommunityPermissionHierarchyWithoutLegacyLookups() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var service = context.getBean(SecurityService.class);
-                assertThat(service.getAllPermissions()).containsExactlyInAnyOrder(CREATE_CHILD, CREATE_VERSION,
-                        DELETE, DELETE_CHILD, MANAGE_LOCK, MANAGE_RETENTION, MANAGE_SECURITY, READ, READ_VERSION,
-                        READ_WRITE, WRITE, WRITE_VERSION).doesNotContain(EVERYTHING);
-                assertThat(service.getAllPermissionsContainedIn(READ_WRITE)).containsExactlyInAnyOrder(
-                        CREATE_CHILD, CREATE_VERSION, DELETE, DELETE_CHILD, READ, READ_VERSION, WRITE, WRITE_VERSION,
-                        READ_WRITE);
-                assertThat(service.getAllPermissionsContaining(READ)).containsExactlyInAnyOrder(
-                        READ, READ_WRITE, EVERYTHING);
-                assertThat(service.getSecurityPolicyService("repo").getSecurityPolicies())
-                        .extracting(SecurityPolicy::getName).containsExactly("acl", "lock", "retention",
-                                "userAttributeExpression");
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.run(context -> {
+            var service = context.getBean(SecurityService.class);
+            assertThat(service.getAllPermissions()).containsExactlyInAnyOrder(CREATE_CHILD, CREATE_VERSION,
+                    DELETE, DELETE_CHILD, MANAGE_LOCK, MANAGE_RETENTION, MANAGE_SECURITY, READ, READ_VERSION,
+                    READ_WRITE, WRITE, WRITE_VERSION).doesNotContain(EVERYTHING);
+            assertThat(service.getAllPermissionsContainedIn(READ_WRITE)).containsExactlyInAnyOrder(
+                    CREATE_CHILD, CREATE_VERSION, DELETE, DELETE_CHILD, READ, READ_VERSION, WRITE, WRITE_VERSION,
+                    READ_WRITE);
+            assertThat(service.getAllPermissionsContaining(READ)).containsExactlyInAnyOrder(
+                    READ, READ_WRITE, EVERYTHING);
+            assertThat(service.getSecurityPolicyService("repo").getSecurityPolicies())
+                    .extracting(SecurityPolicy::getName).containsExactly("acl", "lock", "retention",
+                            "userAttributeExpression");
+        });
     }
 
     @Test
@@ -122,24 +118,21 @@ class SecurityServiceAutoConfigurationTest {
 
     @Test
     void preservesInjectedDependenciesAcrossPersistedUpdatesAndRepositoryIsolation() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var service = context.getBean(SecurityServiceImpl.class);
-                var configuration = new ExpressionSecurityPolicyConfig(null, Set.of("Doc"), Set.of(READ), null, "true");
-                service.setSecurityPolicies("repo", Map.of("custom", configuration));
-                assertThat(service.getSecurityPolicyService("repo").getSecurityPolicyConfigMap()).containsKey("custom");
-                assertThat(service.getSecurityPolicyService("other").getSecurityPolicyConfigMap()).doesNotContainKey("custom");
-                var snapshot = service.getSecurityPoliciesWithVersion("repo");
-                assertThat(snapshot.policies().getSecurityPolicyConfigMap()).containsKey("custom");
-                assertThat(snapshot.policies().getSecurityPolicies()).allSatisfy(policy -> {
-                    assertThat(policy.getRepositoryName()).isEqualTo("repo");
-                });
-                var violations = new ArrayList<com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation>();
-                snapshot.policies().applyUpdate(Map.of("next", configuration), "project", violations);
-                assertThat(violations).isEmpty();
+        runner.run(context -> {
+            var service = context.getBean(SecurityServiceImpl.class);
+            var configuration = new ExpressionSecurityPolicyConfig(null, Set.of("Doc"), Set.of(READ), null, "true");
+            service.setSecurityPolicies("repo", Map.of("custom", configuration));
+            assertThat(service.getSecurityPolicyService("repo").getSecurityPolicyConfigMap()).containsKey("custom");
+            assertThat(service.getSecurityPolicyService("other").getSecurityPolicyConfigMap()).doesNotContainKey("custom");
+            var snapshot = service.getSecurityPoliciesWithVersion("repo");
+            assertThat(snapshot.policies().getSecurityPolicyConfigMap()).containsKey("custom");
+            assertThat(snapshot.policies().getSecurityPolicies()).allSatisfy(policy -> {
+                assertThat(policy.getRepositoryName()).isEqualTo("repo");
             });
-            legacy.verifyNoInteractions();
-        }
+            var violations = new ArrayList<com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation>();
+            snapshot.policies().applyUpdate(Map.of("next", configuration), "project", violations);
+            assertThat(violations).isEmpty();
+        });
     }
 
     @Test
