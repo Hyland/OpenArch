@@ -18,7 +18,9 @@ package com.hyland.openarch.ecm.core.mongodb.kv.config;
 import java.util.Map;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
@@ -27,8 +29,10 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 
-/** Native MongoDB-backed default key/value store. Legacy XML registration remains for hybrid applications. */
+/** Native MongoDB-backed default key/value store. */
 @AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+@ConditionalOnBean(MongoDBConnectionService.class)
 public class MongoDBKeyValueAutoConfiguration {
 
     @Bean
