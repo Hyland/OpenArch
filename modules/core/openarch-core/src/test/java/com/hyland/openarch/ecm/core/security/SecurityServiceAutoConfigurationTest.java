@@ -39,6 +39,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.config.Configurable;
@@ -57,6 +58,15 @@ class SecurityServiceAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(SecurityServiceAutoConfiguration.class,
                     ConfigurationPersistenceAutoConfiguration.class))
             .withBean(TypeService.class, () -> mock(TypeService.class));
+
+    @Test
+    void nativeSecurityServiceBootsWithoutTheRuntimeApiPackage() {
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(SecurityService.class);
+                    assertThat(context.getBean(SecurityService.class).getAllPermissions()).contains(READ, WRITE);
+                });
+    }
 
     @Test
     void preservesTheExactCommunityPermissionHierarchyWithoutLegacyLookups() {
