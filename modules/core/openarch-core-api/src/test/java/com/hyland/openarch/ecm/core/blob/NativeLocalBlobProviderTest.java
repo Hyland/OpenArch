@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -37,7 +37,6 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -49,26 +48,23 @@ class NativeLocalBlobProviderTest {
     @Test
     void persistsBytesAndReopensTheExistingLayoutWithoutRuntimeOrEnvironmentLookup() {
         var key = new AtomicReference<String>();
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().run(context -> {
-                assertThat(context).hasNotFailed();
-                var provider = (LocalBlobProvider) context.getBean(BlobService.class).getBlobProvider("default");
-                key.set(provider.writeBlob(new StringBlob("persisted local blob")));
-                assertThat(key.get()).isEqualTo(DigestUtils.sha256Hex("persisted local blob"));
-                assertThat(read(provider, key.get()).getString()).isEqualTo("persisted local blob");
-                assertThat(provider.getStorageDir()).isEqualTo(directory.resolve("binaries/data"));
-            });
-            runner().run(context -> {
-                assertThat(context).hasNotFailed();
-                var provider = (LocalBlobProvider) context.getBean(BlobService.class).getBlobProvider("default");
-                var blob = read(provider, key.get());
-                assertThat(blob.getString()).isEqualTo("persisted local blob");
-                assertThat(blob.getFile()).isFile();
-                assertThat(provider.writeBlob(blob)).isEqualTo(key.get());
-            });
-            assertThat(directory.resolve("binaries/config.xml")).isRegularFile();
-            legacy.verifyNoInteractions();
-        }
+        runner().run(context -> {
+            assertThat(context).hasNotFailed();
+            var provider = (LocalBlobProvider) context.getBean(BlobService.class).getBlobProvider("default");
+            key.set(provider.writeBlob(new StringBlob("persisted local blob")));
+            assertThat(key.get()).isEqualTo(DigestUtils.sha256Hex("persisted local blob"));
+            assertThat(read(provider, key.get()).getString()).isEqualTo("persisted local blob");
+            assertThat(provider.getStorageDir()).isEqualTo(directory.resolve("binaries/data"));
+        });
+        runner().run(context -> {
+            assertThat(context).hasNotFailed();
+            var provider = (LocalBlobProvider) context.getBean(BlobService.class).getBlobProvider("default");
+            var blob = read(provider, key.get());
+            assertThat(blob.getString()).isEqualTo("persisted local blob");
+            assertThat(blob.getFile()).isFile();
+            assertThat(provider.writeBlob(blob)).isEqualTo(key.get());
+        });
+        assertThat(directory.resolve("binaries/config.xml")).isRegularFile();
     }
 
     @Test
@@ -78,34 +74,28 @@ class NativeLocalBlobProviderTest {
         descriptor.digest = "SHA-256";
         descriptor.depth = 3;
         descriptor.write(base.resolve("config.xml").toFile());
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().run(context -> {
-                assertThat(context).hasNotFailed();
-                var service = context.getBean(BlobService.class);
-                var provider = (LocalBlobProvider) service.getBlobProvider("default");
-                var other = (LocalBlobProvider) service.getBlobProviderWithNamespace("other", "default");
-                var key = provider.writeBlob(new StringBlob("layout"));
-                var file = read(provider, key).getFile().toPath();
-                assertThat(provider.getStorageDir().relativize(file).toString())
-                        .isEqualTo(Path.of(key.substring(0, 2), key.substring(2, 4), key.substring(4, 6), key).toString());
-                assertThat(other.getStorageDir()).isEqualTo(directory.resolve("binaries_other/data"));
-                assertThat(other.writeBlob(read(provider, key))).isEqualTo(key);
-                assertThat(read(other, key).getString()).isEqualTo("layout");
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner().run(context -> {
+            assertThat(context).hasNotFailed();
+            var service = context.getBean(BlobService.class);
+            var provider = (LocalBlobProvider) service.getBlobProvider("default");
+            var other = (LocalBlobProvider) service.getBlobProviderWithNamespace("other", "default");
+            var key = provider.writeBlob(new StringBlob("layout"));
+            var file = read(provider, key).getFile().toPath();
+            assertThat(provider.getStorageDir().relativize(file).toString())
+                    .isEqualTo(Path.of(key.substring(0, 2), key.substring(2, 4), key.substring(4, 6), key).toString());
+            assertThat(other.getStorageDir()).isEqualTo(directory.resolve("binaries_other/data"));
+            assertThat(other.writeBlob(read(provider, key))).isEqualTo(key);
+            assertThat(read(other, key).getString()).isEqualTo("layout");
+        });
     }
 
     @Test
     void resolvesRelativeAndAbsoluteProviderPathsAgainstTheExplicitDirectory() throws Exception {
-        try (var legacy = mockStatic(Framework.class)) {
-            var relative = new LocalBlobStoreConfiguration(Map.of("path", "unused/../relative"), directory);
-            assertThat(relative.storageDir).isEqualTo(directory.resolve("relative/data"));
-            var absolute = new LocalBlobStoreConfiguration(Map.of("path", directory.resolve("absolute").toString()),
-                    directory.resolve("not-used"));
-            assertThat(absolute.storageDir).isEqualTo(directory.resolve("absolute/data"));
-            legacy.verifyNoInteractions();
-        }
+        var relative = new LocalBlobStoreConfiguration(Map.of("path", "unused/../relative"), directory);
+        assertThat(relative.storageDir).isEqualTo(directory.resolve("relative/data"));
+        var absolute = new LocalBlobStoreConfiguration(Map.of("path", directory.resolve("absolute").toString()),
+                directory.resolve("not-used"));
+        assertThat(absolute.storageDir).isEqualTo(directory.resolve("absolute/data"));
     }
 
     private static SimpleManagedBlob read(LocalBlobProvider provider, String key) throws Exception {
@@ -117,6 +107,7 @@ class NativeLocalBlobProviderTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         DefaultLocalBlobProviderAutoConfiguration.class, BlobServiceAutoConfiguration.class))
                 .withUserConfiguration(Assembly.class)

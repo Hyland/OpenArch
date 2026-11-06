@@ -69,4 +69,18 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 "mockStatic(Framework.class)", "Framework.getService")
                 .contains("context.setClassLoader(new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\"))");
     }
+
+    @Test
+    void nativeBlobProviderTestsDoNotMockFramework() throws Exception {
+        for (var name : Set.of("NativeLocalBlobProviderTest.java", "NativeFilesystemBlobProviderTest.java",
+                "NativeInMemoryBlobProviderTest.java")) {
+            var source = Files.readString(Path.of("src/test/java/com/hyland/openarch/ecm/core/blob", name));
+            assertThat(source).as(name).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                    "mockStatic(Framework.class)", "Framework.getService");
+            if (!name.equals("NativeFilesystemBlobProviderTest.java")) {
+                assertThat(source).as(name)
+                        .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+            }
+        }
+    }
 }
