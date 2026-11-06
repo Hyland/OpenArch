@@ -78,7 +78,8 @@ class NativeCommunityApplicationTest {
                 "src/main/java/com/hyland/openarch/springboot/server/NativeCommunityApplicationConfiguration.java"));
         assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
                 "PubSubAutoConfiguration.class", "NativeLoginAutoConfiguration.class",
-                "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class");
+                "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
+                "TaskServiceAutoConfiguration.class");
     }
 
     @Test
