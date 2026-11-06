@@ -17,10 +17,10 @@ package com.hyland.openarch.ecm.core.event.raiser;
 
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-/** Legacy lifecycle and raiser-registry adapter. */
+/** Legacy lifecycle adapter. */
 public class DocumentEventRaiserServiceComponent extends DefaultComponent {
 
-    private final DocumentEventRaiserComponent service = new DocumentEventRaiserComponent();
+    private final LegacyDocumentEventRaiserService service = new LegacyDocumentEventRaiserService();
 
     @Override
     public void start() {

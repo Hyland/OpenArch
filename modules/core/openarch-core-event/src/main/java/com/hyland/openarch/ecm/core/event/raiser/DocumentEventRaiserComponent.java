@@ -18,10 +18,9 @@ package com.hyland.openarch.ecm.core.event.raiser;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 
 /**
- * Dispatches document modifications to injected or legacy-contributed raisers.
+ * Dispatches document modifications to injected raisers.
  * <p>
  * It acts as a central hub responsible for raising different kinds of document events (for example
  * {@code DOCUMENT_UPDATED} or {@code DOCUMENT_BLOB_MODIFIED}). Distributions contribute a
@@ -31,16 +30,11 @@ import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 public class DocumentEventRaiserComponent implements DocumentEventRaiserService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentEventRaiserComponent.class);
-    protected static final String XP_RAISERS = "raisers";
-    /** Contributed raisers, resolved at {@link #start()}. */
+    /** Configured raisers, activated at {@link #start()}. */
     @SuppressWarnings("java:S3077") // The list reference is guarded; entries are populated on start.
     private volatile List<DocumentEventRaiser> raisers = List.of();
 
     private final List<DocumentEventRaiser> configuredRaisers;
-
-    public DocumentEventRaiserComponent() {
-        configuredRaisers = null;
-    }
 
     public DocumentEventRaiserComponent(List<DocumentEventRaiser> raisers) {
         configuredRaisers = List.copyOf(raisers);
@@ -51,24 +45,10 @@ public class DocumentEventRaiserComponent implements DocumentEventRaiserService 
     // ------------------------------------------------------------------
 
     /**
-     * Initializes the injected raisers, or resolves legacy descriptors on the compatibility path.
+     * Initializes the configured raisers.
      */
     public void start() {
-        if (configuredRaisers != null) {
-            raisers = configuredRaisers;
-        } else {
-            DocumentEventRaiserRegistry registry;
-            try {
-                registry = LegacyEventRuntimeServices.extensionRegistry(
-                        "com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService", XP_RAISERS);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalStateException("No document event raiser registry", e);
-            }
-            raisers = registry.<DocumentEventRaiserDescriptor> getContributionValues()
-                      .stream()
-                      .map(DocumentEventRaiserDescriptor::getRaiser)
-                      .toList();
-        }
+        raisers = configuredRaisers;
         log.debug("Registered {} document event raiser(s)", raisers.size());
     }
 

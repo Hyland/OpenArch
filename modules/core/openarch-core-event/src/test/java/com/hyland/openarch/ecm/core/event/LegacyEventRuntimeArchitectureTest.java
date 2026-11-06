@@ -30,7 +30,8 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacyEventRuntimeServices.java",
             "LegacySchedulerRuntimeServices.java",
             "LegacyTrashBatchTaskProcessor.java",
-            "LegacyDocumentEventSenderService.java");
+            "LegacyDocumentEventSenderService.java",
+            "LegacyDocumentEventRaiserService.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.)");

@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.event.raiser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -43,13 +42,7 @@ class DocumentEventRaiserComponentTest {
 
     @BeforeEach
     void setUp() {
-        component = new DocumentEventRaiserComponent();
-    }
-
-    private void setRaisers(List<DocumentEventRaiser> raisers) throws Exception {
-        Field field = DocumentEventRaiserComponent.class.getDeclaredField("raisers");
-        field.setAccessible(true);
-        field.set(component, raisers);
+        component = new DocumentEventRaiserComponent(List.of());
     }
 
     private DocumentEventRaiserContext newContext() {
@@ -57,10 +50,11 @@ class DocumentEventRaiserComponentTest {
     }
 
     @Test
-    void raiseEventDelegatesToAllRaisers() throws Exception {
+    void raiseEventDelegatesToAllRaisers() {
         RecordingRaiser updated = new RecordingRaiser();
         RecordingRaiser blob = new RecordingRaiser();
-        setRaisers(List.of(updated, blob));
+        component = new DocumentEventRaiserComponent(List.of(updated, blob));
+        component.start();
 
         DocumentEventRaiserContext context = newContext();
         component.raiseEvent(context);
