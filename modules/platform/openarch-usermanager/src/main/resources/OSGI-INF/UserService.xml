@@ -5,7 +5,7 @@
     A service to interact with the list of users and groups of the platform.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.platform.usermanager.UserService" />
+  <implementation class="com.hyland.openarch.ecm.platform.usermanager.LegacyUserServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.platform.usermanager.UserManager" />

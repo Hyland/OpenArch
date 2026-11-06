@@ -20,7 +20,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-public class UserService extends DefaultComponent {
+public class LegacyUserServiceComponent extends DefaultComponent {
 
     protected static final String XP = "userManager";
 

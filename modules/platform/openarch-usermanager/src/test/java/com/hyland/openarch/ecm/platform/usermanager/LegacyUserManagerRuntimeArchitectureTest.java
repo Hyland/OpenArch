@@ -48,7 +48,7 @@ class LegacyUserManagerRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToUserService() throws Exception {
+    void componentRuntimeInheritanceIsConfinedToLegacyUserServiceComponent() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -59,9 +59,15 @@ class LegacyUserManagerRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("UserService.java"))
+                    .filter(path -> !path.endsWith("LegacyUserServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void userServiceXmlTargetsTheNamedLegacyComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/UserService.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.ecm.platform.usermanager.LegacyUserServiceComponent");
     }
 }
