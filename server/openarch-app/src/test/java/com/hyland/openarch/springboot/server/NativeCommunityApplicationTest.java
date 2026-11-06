@@ -80,7 +80,7 @@ class NativeCommunityApplicationTest {
                 "PubSubAutoConfiguration.class", "NativeLoginAutoConfiguration.class",
                 "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
                 "TaskServiceAutoConfiguration.class", "SchedulerAutoConfiguration.class",
-                "CoreSchedulesAutoConfiguration.class");
+                "CoreSchedulesAutoConfiguration.class", "NativeCoreManagementAutoConfiguration.class");
     }
 
     @Test
