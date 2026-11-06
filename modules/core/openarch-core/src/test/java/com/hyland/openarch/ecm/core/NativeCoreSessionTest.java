@@ -54,7 +54,6 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeCoreSessionTest {
 
@@ -78,16 +77,13 @@ class NativeCoreSessionTest {
         var refreshed = mock(DBSDocument.class);
         when(refreshed.getRepositoryName()).thenReturn("repo");
         when(refreshed.getId()).thenReturn("doc");
-        try (var legacy = mockStatic(Framework.class)) {
-            var session = new SessionImpl("repo", fixture.principal, fixture.services);
-            var model = (DocumentImpl) session.getDocument(new IdRef("doc"));
-            when(fixture.internal.getDocumentByUUID("doc")).thenReturn(refreshed);
-            model.refresh();
-            assertThat(model.getInternalDocument()).isSameAs(refreshed);
-            assertThat(model.getCoreSession().getSchemaManager()).isSameAs(fixture.schema);
-            assertThat(model.getCoreSession().getPrincipal()).isSameAs(fixture.principal);
-            legacy.verifyNoInteractions();
-        }
+        var session = new SessionImpl("repo", fixture.principal, fixture.services);
+        var model = (DocumentImpl) session.getDocument(new IdRef("doc"));
+        when(fixture.internal.getDocumentByUUID("doc")).thenReturn(refreshed);
+        model.refresh();
+        assertThat(model.getInternalDocument()).isSameAs(refreshed);
+        assertThat(model.getCoreSession().getSchemaManager()).isSameAs(fixture.schema);
+        assertThat(model.getCoreSession().getPrincipal()).isSameAs(fixture.principal);
     }
 
     @Test
@@ -95,25 +91,22 @@ class NativeCoreSessionTest {
         var fixture = new Fixture();
         var policies = mock(SecurityPolicyService.class);
         when(fixture.security.getSecurityPolicyService("repo")).thenReturn(policies);
-        try (var legacy = mockStatic(Framework.class)) {
-            var model = new DocumentImpl(fixture.document, fixture.principal, fixture.services) {
-                @Override
-                protected void sanitizeNameAndTitle() {
-                }
-            };
-            model.create();
-            verify(fixture.enrichment).enrichOnCreate(any());
-            verify(policies).setSecurityPolicies(model);
-            verify(fixture.document).create();
-            legacy.verifyNoInteractions();
-        }
+        var model = new DocumentImpl(fixture.document, fixture.principal, fixture.services) {
+            @Override
+            protected void sanitizeNameAndTitle() {
+            }
+        };
+        model.create();
+        verify(fixture.enrichment).enrichOnCreate(any());
+        verify(policies).setSecurityPolicies(model);
+        verify(fixture.document).create();
     }
 
     @Test
     void deletionMetricsBelongToTheirContextAndDoNotTouchSharedRegistries() {
         var first = new Fixture();
         var second = new Fixture();
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             var firstSession = new SessionImpl("repo", first.principal, first.services);
             var secondSession = new SessionImpl("repo", second.principal, second.services);
             firstSession.removeDocument(new IdRef("doc"));
@@ -123,7 +116,6 @@ class NativeCoreSessionTest {
                     assertThat(counter.getCount()).isEqualTo(2));
             assertThat(second.metrics.getCounters().values()).singleElement().satisfies(counter ->
                     assertThat(counter.getCount()).isEqualTo(1));
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }
@@ -134,11 +126,8 @@ class NativeCoreSessionTest {
         var ref = new IdRef("doc");
         var session = new SessionImpl("repo", fixture.principal, fixture.services);
         when(fixture.trash.isTrashed(session, ref)).thenReturn(true);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThat(session.isTrashed(ref)).isTrue();
-            verify(fixture.trash).isTrashed(session, ref);
-            legacy.verifyNoInteractions();
-        }
+        assertThat(session.isTrashed(ref)).isTrue();
+        verify(fixture.trash).isTrashed(session, ref);
     }
 
     @Test

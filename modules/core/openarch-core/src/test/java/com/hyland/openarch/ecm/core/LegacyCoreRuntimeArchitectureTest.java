@@ -101,4 +101,11 @@ class LegacyCoreRuntimeArchitectureTest {
         var source = Path.of("src/main/java/com/hyland/openarch/ecm/core/repository/RepositoryService.java");
         assertThat(Files.readString(source)).doesNotContain("RepositoryInitializationHandler");
     }
+
+    @Test
+    void nativeCoreSessionTestsDoNotUseFrameworkDirectly() throws Exception {
+        var source = Files.readString(Path.of("src/test/java/com/hyland/openarch/ecm/core/NativeCoreSessionTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService");
+    }
 }
