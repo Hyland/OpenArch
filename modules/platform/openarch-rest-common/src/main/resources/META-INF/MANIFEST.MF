@@ -1,3 +1,0 @@
-Manifest-Version: 1.0
-Bundle-Name: ReST Common
-Bundle-SymbolicName: com.hyland.openarch.rest.common;singleton:=true

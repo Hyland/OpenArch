@@ -41,4 +41,9 @@ class LegacyRestCommonRuntimeArchitectureTest {
             assertThat(violations).isEmpty();
         }
     }
+
+    @Test
+    void migratedRestSupportDoesNotRetainBundleMetadata() {
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+    }
 }
