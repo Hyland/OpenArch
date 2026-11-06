@@ -50,7 +50,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyDocumentEnrichmentComponent.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "CoreSessionServiceComponent.java",
+            "LegacyCoreSessionServiceComponent.java",
             "DocumentBlobServiceComponent.java",
             "DocumentEnrichmentServiceComponent.java",
             "SecurityServiceComponent.java",
@@ -82,6 +82,13 @@ class LegacyCoreRuntimeArchitectureTest {
                 }
             }
         }
+    }
+
+    @Test
+    void coreSessionXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"));
+        assertThat(descriptor)
+                .contains("com.hyland.openarch.ecm.core.api.LegacyCoreSessionServiceComponent");
     }
 
     @Test

@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.api;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy service-registration adapter. */
-public class CoreSessionServiceComponent extends DefaultComponent {
+public class LegacyCoreSessionServiceComponent extends DefaultComponent {
 
     private final CoreSessionServiceImpl service = new CoreSessionServiceImpl();
 
