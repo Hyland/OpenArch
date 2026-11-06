@@ -40,8 +40,18 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacyDocumentUpdatedEventRaiser.java",
             "LegacyDocumentBlobModifiedEventRaiser.java");
 
+    private static final Set<String> LEGACY_COMPONENTS = Set.of(
+            "EventServiceComponent.java",
+            "DocumentEventSenderServiceComponent.java",
+            "DocumentEventRaiserServiceComponent.java",
+            "SchedulerServiceImpl.java");
+
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.|LegacyEventRuntimeServices\\.)");
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void runtimeAccessIsConfinedToLegacyAdapters() throws Exception {
@@ -51,6 +61,10 @@ class LegacyEventRuntimeArchitectureTest {
                 if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Runtime access in %s", file)
                             .isIn(LEGACY_ADAPTERS);
+                }
+                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    assertThat(file.getFileName().toString()).as("Component runtime access in %s", file)
+                            .isIn(LEGACY_COMPONENTS);
                 }
             }
         }
