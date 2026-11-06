@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,17 @@ class PubSubAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(PubSubAutoConfiguration.class));
+
+    @Test
+    void registersNativeAutoConfigurationAndLeavesLegacyModeToRuntime() throws Exception {
+        var imports = Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
+        assertThat(imports).contains(PubSubAutoConfiguration.class.getName());
+
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(PubSubService.class);
+        });
+    }
 
     @Test
     void ownsTheProviderExactlyOnceAndRejectsUseAfterClose() {

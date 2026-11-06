@@ -76,7 +76,8 @@ class NativeCommunityApplicationTest {
     void nativeApplicationDoesNotManuallyImportModuleDiscoverableAutoConfigurations() throws Exception {
         var source = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/springboot/server/NativeCommunityApplicationConfiguration.java"));
-        assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class");
+        assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
+                "PubSubAutoConfiguration.class");
     }
 
     @Test

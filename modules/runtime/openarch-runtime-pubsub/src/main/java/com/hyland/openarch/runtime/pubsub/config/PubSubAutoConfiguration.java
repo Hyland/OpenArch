@@ -17,6 +17,7 @@ package com.hyland.openarch.runtime.pubsub.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.runtime.pubsub.MemPubSubProvider;
@@ -26,6 +27,7 @@ import com.hyland.openarch.runtime.pubsub.PubSubServiceImpl;
 
 /** Explicit native publish/subscribe assembly, with a replaceable provider factory and one lifecycle owner. */
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class PubSubAutoConfiguration {
 
     @Bean

@@ -41,7 +41,6 @@ import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.quartz.config.NativeMongoQuartzAutoConfiguration;
-import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -61,6 +60,6 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
         MongoDBKeyValueAutoConfiguration.class,
         SchedulerAutoConfiguration.class, CoreSchedulesAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class, NativeCoreManagementAutoConfiguration.class,
-        NativeUploadStoreAutoConfiguration.class, PubSubAutoConfiguration.class })
+        NativeUploadStoreAutoConfiguration.class })
 public class NativeCommunityApplicationConfiguration {
 }
