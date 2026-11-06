@@ -30,9 +30,17 @@ class LegacySchemaRuntimeArchitectureTest {
             "LegacySchemaRuntimeServices.java",
             "LegacyTypeServiceImpl.java");
 
+    private static final Set<String> LEGACY_COMPONENTS = Set.of(
+            "TypeServiceComponent.java",
+            "LegacyObjectResolverServiceComponent.java");
+
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
                     + "Framework\\.|LegacySchemaRuntimeServices\\.)");
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void frameworkAccessIsConfinedToLegacyAdapters() throws Exception {
@@ -42,6 +50,10 @@ class LegacySchemaRuntimeArchitectureTest {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Framework access in %s", file)
                             .isIn(LEGACY_ADAPTERS);
+                }
+                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
+                    assertThat(file.getFileName().toString()).as("Component runtime access in %s", file)
+                            .isIn(LEGACY_COMPONENTS);
                 }
             }
         }

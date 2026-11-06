@@ -22,25 +22,28 @@ import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
- * Simple Map base implementation.
+ * Legacy resolver construction semantics, independent of component registration.
  *
  * @since 7.1
  */
-public class ObjectResolverServiceImpl extends DefaultComponent implements ObjectResolverService {
+public class ObjectResolverServiceImpl implements ObjectResolverService {
 
     private static final Logger log = LogManager.getLogger(ObjectResolverServiceImpl.class);
-    private static final String XP = "resolvers";
+
+    private final Map<String, Class<? extends ObjectResolver>> resolverClasses;
+
+    public ObjectResolverServiceImpl(Map<String, Class<? extends ObjectResolver>> resolverClasses) {
+        this.resolverClasses = Map.copyOf(resolverClasses);
+    }
 
     @Override
     public ObjectResolver getResolver(String type, Map<String, String> parameters) {
-        ObjectResolverDescriptor desc = this.<ObjectResolverDescriptor> getRegistryContribution(XP, type).orElse(null);
-        if (desc == null) {
+        if (type == null) {
             return null;
         }
-        Class<? extends ObjectResolver> resolverClass = desc.getResolver();
+        Class<? extends ObjectResolver> resolverClass = resolverClasses.get(type);
         if (resolverClass == null) {
             return null;
         }
