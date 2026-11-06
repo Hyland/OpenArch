@@ -19,14 +19,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacySchemaRuntimeArchitectureTest {
 
+    private static final Set<String> LEGACY_ADAPTERS = Set.of(
+            "LegacySchemaRuntimeServices.java",
+            "LegacyTypeServiceImpl.java");
+
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
+                    + "Framework\\.|LegacySchemaRuntimeServices\\.)");
 
     @Test
     void frameworkAccessIsConfinedToLegacyAdapters() throws Exception {
@@ -35,7 +41,7 @@ class LegacySchemaRuntimeArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Framework access in %s", file)
-                            .isEqualTo("LegacySchemaRuntimeServices.java");
+                            .isIn(LEGACY_ADAPTERS);
                 }
             }
         }

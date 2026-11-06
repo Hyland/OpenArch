@@ -66,16 +66,6 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
 
     private final ObjectResolverService objectResolvers;
 
-    /** Legacy construction path; native contexts supply model resources and service dependencies explicitly. */
-    public TypeServiceImpl() {
-        bootstrapModel = () -> {
-            ModelRegistry registry = LegacySchemaRuntimeServices.modelRegistry();
-            return ModelComposer.compose(ContentModelDTO.empty(), registry.getModels());
-        };
-        configurationServices = LegacySchemaRuntimeServices::configuration;
-        objectResolvers = null;
-    }
-
     public TypeServiceImpl(List<ContentModelResource> resources, ConfigurationService configurationService,
             ObjectResolverService objectResolvers) {
         List<ContentModelResource> modelResources = List.copyOf(resources);
@@ -83,6 +73,13 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
         this.objectResolvers = Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
         bootstrapModel = () -> ModelComposer.compose(ContentModelDTO.empty(), modelResources, objectResolvers);
         configurationServices = () -> configurationService;
+    }
+
+    TypeServiceImpl(Supplier<SchemaManagerBase> bootstrapModel,
+            Supplier<ConfigurationService> configurationServices, ObjectResolverService objectResolvers) {
+        this.bootstrapModel = Objects.requireNonNull(bootstrapModel);
+        this.configurationServices = Objects.requireNonNull(configurationServices);
+        this.objectResolvers = objectResolvers;
     }
 
     @Override

@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Legacy lifecycle adapter for the type service and its XML model registry. */
 public class TypeServiceComponent extends DefaultComponent {
 
-    private final TypeServiceImpl service = new TypeServiceImpl();
+    private final TypeServiceImpl service = new LegacyTypeServiceImpl();
 
     @Override
     public int getApplicationStartedOrder() {
