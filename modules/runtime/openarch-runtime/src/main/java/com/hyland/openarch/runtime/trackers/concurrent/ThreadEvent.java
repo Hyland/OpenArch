@@ -18,11 +18,11 @@ package com.hyland.openarch.runtime.trackers.concurrent;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
-import com.hyland.openarch.runtime.trackers.files.FileEventTracker;
+import com.hyland.openarch.runtime.trackers.files.LegacyFileEventTracker;
 
 /**
  * Runtime events that be fired once a thread is about to enter in the OpenArch runtime or leave it. Could be used for
- * cleaning resource such as the {@link FileEventTracker}. Producers should use the static
+ * cleaning resource such as the {@link LegacyFileEventTracker}. Producers should use the static
  * {@link ThreadEvent#onEnter(Object, boolean)} and {@link ThreadEvent#onLeave(Object)} factory methods and fire events
  * by invoking the event's {@link ThreadEvent#send()} method. Consumers should implements the {@link ThreadEventHandler}
  * interface and register it in the {@link EventService} using the {@link ThreadEventListener} wrapper.

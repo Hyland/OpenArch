@@ -42,9 +42,9 @@ import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventListener;
  * @since 6.0
  * @see ThreadEventHandler
  */
-public class FileEventTracker extends DefaultComponent {
+public class LegacyFileEventTracker extends DefaultComponent {
 
-    protected static final Logger log = LogManager.getLogger(FileEventTracker.class);
+    protected static final Logger log = LogManager.getLogger(LegacyFileEventTracker.class);
 
     protected static final String XP = "configs";
 

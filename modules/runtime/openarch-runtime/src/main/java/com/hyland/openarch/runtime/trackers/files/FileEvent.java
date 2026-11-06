@@ -23,7 +23,7 @@ import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
 
 /**
  * Runtime events about transient files which should be deleted once the runtime leave the thread (
- * {@link FileEventTracker}).
+ * {@link LegacyFileEventTracker}).
  * <p>
  * Producers should use the static {@link FileEvent#onFile(Object, File, Object)} factory method and fire events by
  * invoking the event's {@link FileEvent#send()} method:
