@@ -1,1 +1,2 @@
 com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration
+com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration

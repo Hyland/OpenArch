@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
@@ -36,7 +35,7 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, DefaultMongoDBRepositoriesAutoConfiguration.class,
-        DefaultLocalBlobProviderAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
+        DefaultLocalBlobProviderAutoConfiguration.class,
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
         MongoDBKeyValueAutoConfiguration.class,
         FulltextBlobProviderAutoConfiguration.class })
