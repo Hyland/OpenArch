@@ -19,7 +19,7 @@ import com.hyland.openarch.runtime.model.ComponentStartOrders;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy permission registry and lifecycle adapter. */
-public class SecurityServiceComponent extends DefaultComponent {
+public class LegacySecurityServiceComponent extends DefaultComponent {
 
     private final SecurityServiceImpl service = new LegacySecurityServiceImpl();
 

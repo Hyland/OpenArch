@@ -2,7 +2,7 @@
 
 <component name="com.hyland.openarch.ecm.core.security.SecurityService">
 
-  <implementation class="com.hyland.openarch.ecm.core.security.SecurityServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.security.LegacySecurityServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.security.SecurityService" />
