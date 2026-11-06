@@ -16,6 +16,10 @@
 package com.hyland.openarch.config;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -28,11 +32,25 @@ class ConfigurationPersistenceAutoConfigurationTest {
     @Test
     void nativeConfigurationPersistenceDoesNotRequireTheRuntimeApiPackage() {
         var context = new AnnotationConfigApplicationContext();
-        context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
-        context.register(ConfigurationPersistenceAutoConfiguration.class);
-        context.refresh();
         try (context) {
+            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
+            context.register(ConfigurationPersistenceAutoConfiguration.class);
+            context.refresh();
             assertNotNull(context.getBean(ConfigurationService.class));
+        }
+    }
+
+    @Test
+    void backsOffWhenTheApplicationProvidesAConfigurationService() {
+        var context = new AnnotationConfigApplicationContext();
+        var configurationService = mock(ConfigurationService.class);
+        try (context) {
+            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
+            context.registerBean(ConfigurationService.class, () -> configurationService);
+            context.register(ConfigurationPersistenceAutoConfiguration.class);
+            context.refresh();
+            assertSame(configurationService, context.getBean(ConfigurationService.class));
+            assertTrue(context.getBeansOfType(ConfigurationServiceImpl.class).isEmpty());
         }
     }
 }
