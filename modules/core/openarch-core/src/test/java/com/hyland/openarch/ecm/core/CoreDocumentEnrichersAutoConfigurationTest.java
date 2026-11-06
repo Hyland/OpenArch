@@ -27,7 +27,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +37,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
@@ -49,8 +49,6 @@ import com.hyland.openarch.ecm.core.config.CoreDocumentEnrichersAutoConfiguratio
 import com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
-import com.hyland.openarch.runtime.api.Framework;
-
 class CoreDocumentEnrichersAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
@@ -63,27 +61,31 @@ class CoreDocumentEnrichersAutoConfigurationTest {
         var modified = created.plusSeconds(5);
         var first = new SystemPrincipal("first-actor");
         var second = new SystemPrincipal("second-actor");
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                assertThat(context).hasNotFailed();
-                var service = context.getBean(DocumentEnrichmentService.class);
-                service.enrichOnCreate(new DocumentEnrichmentContext(first, created, fixture.document, Map.of()));
-                assertThat(fixture.values).containsEntry(SYS_CREATED, created).containsEntry(SYS_CREATOR, "first-actor")
-                        .containsEntry(SYS_MODIFIED, created).containsEntry(SYS_LAST_CONTRIBUTOR, "first-actor")
-                        .containsEntry(SYS_CONTRIBUTORS, List.of("first-actor")).containsEntry(SYSEMB_CHUNKS_VERSION, 1L);
-                service.enrichOnUpdate(new DocumentEnrichmentContext(second, modified, fixture.document,
-                        Map.of(SYSEMB_CHUNKS, "updated-chunks")));
-                assertThat(fixture.values).containsEntry(SYS_CREATED, created).containsEntry(SYS_CREATOR, "first-actor")
-                        .containsEntry(SYS_MODIFIED, modified).containsEntry(SYS_LAST_CONTRIBUTOR, "second-actor")
-                        .containsEntry(SYS_CONTRIBUTORS, List.of("first-actor", "second-actor"))
-                        .containsEntry(SYSEMB_CHUNKS_VERSION, 2L);
-                verify(fixture.document).addUpdateCondition(UpdateCondition.hxql(SYSEMB_CHUNKS_VERSION + " = 1"), second);
-                service.enrichOnUpdate(new DocumentEnrichmentContext(second, modified, fixture.document, Map.of()));
-                assertThat(fixture.values.get(SYS_CONTRIBUTORS)).isEqualTo(List.of("first-actor", "second-actor"));
-                assertThat(fixture.values.get(SYSEMB_CHUNKS_VERSION)).isEqualTo(2L);
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var service = context.getBean(DocumentEnrichmentService.class);
+                    service.enrichOnCreate(new DocumentEnrichmentContext(first, created, fixture.document, Map.of()));
+                    assertThat(fixture.values).containsEntry(SYS_CREATED, created)
+                            .containsEntry(SYS_CREATOR, "first-actor")
+                            .containsEntry(SYS_MODIFIED, created)
+                            .containsEntry(SYS_LAST_CONTRIBUTOR, "first-actor")
+                            .containsEntry(SYS_CONTRIBUTORS, List.of("first-actor"))
+                            .containsEntry(SYSEMB_CHUNKS_VERSION, 1L);
+                    service.enrichOnUpdate(new DocumentEnrichmentContext(second, modified, fixture.document,
+                            Map.of(SYSEMB_CHUNKS, "updated-chunks")));
+                    assertThat(fixture.values).containsEntry(SYS_CREATED, created)
+                            .containsEntry(SYS_CREATOR, "first-actor")
+                            .containsEntry(SYS_MODIFIED, modified)
+                            .containsEntry(SYS_LAST_CONTRIBUTOR, "second-actor")
+                            .containsEntry(SYS_CONTRIBUTORS, List.of("first-actor", "second-actor"))
+                            .containsEntry(SYSEMB_CHUNKS_VERSION, 2L);
+                    verify(fixture.document)
+                            .addUpdateCondition(UpdateCondition.hxql(SYSEMB_CHUNKS_VERSION + " = 1"), second);
+                    service.enrichOnUpdate(new DocumentEnrichmentContext(second, modified, fixture.document, Map.of()));
+                    assertThat(fixture.values.get(SYS_CONTRIBUTORS)).isEqualTo(List.of("first-actor", "second-actor"));
+                    assertThat(fixture.values.get(SYSEMB_CHUNKS_VERSION)).isEqualTo(2L);
+                });
     }
 
     @Test
