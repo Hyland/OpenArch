@@ -19,11 +19,35 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyCoreRuntimeArchitectureTest {
+
+    private static final Set<String> LEGACY_ADAPTERS = Set.of(
+            "LegacyCoreSessionServices.java",
+            "LegacyBlobGarbageCollectorScheduledJob.java",
+            "LegacySecurityServiceImpl.java",
+            "LegacyBlobGarbageCollectorTaskProcessor.java",
+            "LegacyTrashServiceImpl.java",
+            "LegacySecurityServices.java",
+            "LegacyComputeDigestHelper.java",
+            "LegacyRepositoryService.java",
+            "LegacyBlobDeleteScheduledJob.java",
+            "LegacyUpdateACEStatusTaskProcessor.java",
+            "LegacyDocumentBlobServiceImpl.java",
+            "LegacyDefaultBlobDispatcher.java",
+            "LegacyRetentionExpiredBatchTaskProcessor.java",
+            "LegacyAsyncDigestListener.java",
+            "LegacyFulltextExtractionSupport.java",
+            "LegacyDocumentModelResolver.java",
+            "LegacyDBSRuntimeServices.java",
+            "LegacyComputeDigestTaskProcessor.java",
+            "LegacyDeltaConfiguration.java",
+            "LegacyCleanupOrphansTaskProcessor.java",
+            "LegacyDocumentEnrichmentComponent.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.)");
@@ -35,7 +59,7 @@ class LegacyCoreRuntimeArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Runtime access in %s", file)
-                            .startsWith("Legacy");
+                            .isIn(LEGACY_ADAPTERS);
                 }
             }
         }
