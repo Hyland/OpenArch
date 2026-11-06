@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
@@ -82,6 +83,20 @@ class SchemaAutoConfigurationTest {
                   assertThat(Framework.isInitialized()).isFalse();
               });
         assertThat(service.get().getDefaultSchemaManager()).isNull();
+    }
+
+    @Test
+    void nativeSchemaAssemblyDoesNotRequireTheRuntimeApiPackage() throws Exception {
+        var model = resource(directory.resolve("runtime-api-free.json"), """
+                {"primaryTypes":{"SysContent":{}},"mixinTypes":{"RuntimeApiFree":{}}}
+                """, "runtime-api-free", false, 0);
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+              .withBean(ContentModelResource.class, () -> model)
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(TypeService.class).getDefaultSchemaManager()
+                          .getMixin("RuntimeApiFree")).isNotNull();
+              });
     }
 
     @Test
