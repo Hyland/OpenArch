@@ -1,2 +1,3 @@
 com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration
 com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration
+com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration

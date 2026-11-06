@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.transientstore.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -25,13 +26,16 @@ import org.springframework.context.annotation.Scope;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCTaskProcessor;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 
-@AutoConfiguration
+@AutoConfiguration(after = { TransientStoreAutoConfiguration.class, TaskServiceAutoConfiguration.class })
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+@ConditionalOnBean({ TaskService.class, TransientStoreService.class })
 public class TransientStoreTasksAutoConfiguration {
 
     @Bean

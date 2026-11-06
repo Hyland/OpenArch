@@ -60,6 +60,15 @@ class TransientStoreTasksAutoConfigurationTest {
     }
 
     @Test
+    void nativeGcTaskAndScheduleAreNotSelectedInLegacyMode() {
+        runner(mock(TaskService.class), mock(TransientStoreService.class))
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean("transientStorageGCTask")
+                        .doesNotHaveBean("transientStoreGC"));
+    }
+
+    @Test
     void gcProcessorPreservesCompletionAndFailureStatusThroughInjectedServices() {
         for (boolean failure : new boolean[] { false, true }) {
             var tasks = mock(TaskService.class);
