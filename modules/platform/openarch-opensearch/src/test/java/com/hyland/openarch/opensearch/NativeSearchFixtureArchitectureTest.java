@@ -57,5 +57,10 @@ class NativeSearchFixtureArchitectureTest {
                 "src/test/java/com/hyland/openarch/opensearch/client/NativeOpenSearchTransportTest.java"));
         assertThat(transport).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
                 "mockStatic(Framework.class)", "Framework.getService");
+        var propagation = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/opensearch/test/TestDisableAutoIndexingEventPropagation.java"));
+        assertThat(propagation).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
     }
 }

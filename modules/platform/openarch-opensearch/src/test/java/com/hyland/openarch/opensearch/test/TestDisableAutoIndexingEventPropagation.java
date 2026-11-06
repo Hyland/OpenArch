@@ -19,7 +19,6 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.opensearch.OpenSearchConstants.DISABLE_AUTO_INDEXING;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -29,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -38,7 +38,6 @@ import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -54,14 +53,16 @@ class TestDisableAutoIndexingEventPropagation {
                         event.getContext().setProperty(DISABLE_AUTO_INDEXING, true);
                     }
                 });
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+        new ApplicationContextRunner()
+                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                    .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                     NativeRepositoryTestConfiguration.class)
                     .withPropertyValues("nuxeo.test.core=mem")
                     .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
                     .withBean(OpenSearchService.class, () -> search)
                     .withBean("disableAutoIndexingListener", EventListenerDescriptor.class, () -> disableIndexer)
                     .run(context -> {
+                        org.assertj.core.api.Assertions.assertThat(context).hasNotFailed();
                         TransactionHelper.runInTransaction(() -> {
                             var session = context.getBean(CoreSessionAccess.class).getSystemSession("test");
                             var skipped = session.createDocumentModel("/", "skipped", "SysFile");
@@ -85,8 +86,6 @@ class TestDisableAutoIndexingEventPropagation {
                         org.assertj.core.api.Assertions.assertThat(commands.getValue()).hasSize(1);
                         org.assertj.core.api.Assertions.assertThat(commands.getValue().getFirst().getTargetDocumentId())
                                 .isEqualTo(indexedId.get());
-                        legacy.verifyNoInteractions();
                     });
-        }
     }
 }
