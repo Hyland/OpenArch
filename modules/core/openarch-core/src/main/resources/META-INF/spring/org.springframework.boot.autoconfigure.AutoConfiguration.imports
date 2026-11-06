@@ -1,2 +1,3 @@
 com.hyland.openarch.ecm.core.config.OpenArchCoreAutoConfiguration
 com.hyland.openarch.ecm.core.config.CoreSchedulesAutoConfiguration
+com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration

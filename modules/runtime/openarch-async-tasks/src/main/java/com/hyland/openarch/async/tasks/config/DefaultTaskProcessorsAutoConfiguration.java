@@ -18,6 +18,7 @@ package com.hyland.openarch.async.tasks.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
@@ -32,6 +33,7 @@ import com.hyland.openarch.async.tasks.scroller.BatchingScrollerTaskProcessor;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class DefaultTaskProcessorsAutoConfiguration {
 
     @Bean

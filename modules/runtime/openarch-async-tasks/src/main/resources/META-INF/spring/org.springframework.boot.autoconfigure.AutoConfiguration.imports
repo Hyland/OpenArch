@@ -1,1 +1,2 @@
 com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration
+com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration
