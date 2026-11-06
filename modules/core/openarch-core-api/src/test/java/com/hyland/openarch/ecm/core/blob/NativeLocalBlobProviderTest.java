@@ -155,4 +155,13 @@ class NativeLocalBlobProviderTest {
                     assertThat(directory.resolve("binaries")).doesNotExist();
                 });
     }
+
+    @Test
+    void nativeLocalProviderIsNotSelectedInLegacyMode() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(DefaultLocalBlobProviderAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed()
+                        .doesNotHaveBean("defaultBlobProvider"));
+    }
 }
