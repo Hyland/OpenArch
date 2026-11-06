@@ -15,12 +15,17 @@
  */
 package com.hyland.openarch.runtime.cluster;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
+import com.hyland.openarch.runtime.idempotency.KeyValueStoreIdempotencyHandler;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Provides Framework access for legacy cluster and idempotency construction. */
 public final class LegacyClusterApiRuntimeServices {
+
+    private static final AtomicReference<IdempotencyHandler> IDEMPOTENCY_HANDLER = new AtomicReference<>();
 
     private LegacyClusterApiRuntimeServices() {
     }
@@ -38,6 +43,8 @@ public final class LegacyClusterApiRuntimeServices {
     }
 
     public static IdempotencyHandler idempotencyHandler() {
-        return IdempotencyHandler.instance();
+        return IDEMPOTENCY_HANDLER.updateAndGet(current -> current != null ? current
+                : new KeyValueStoreIdempotencyHandler(keyValueService(), IdempotencyHandler.DEFAULT_STORE_NAME,
+                        IdempotencyHandler.DEFAULT_IDEMPOTENCY_NAMESPACE, IdempotencyHandler.DEFAULT_TTL));
     }
 }

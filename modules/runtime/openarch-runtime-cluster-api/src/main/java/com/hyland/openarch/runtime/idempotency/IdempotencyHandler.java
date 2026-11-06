@@ -16,11 +16,9 @@
 package com.hyland.openarch.runtime.idempotency;
 
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 import com.hyland.openarch.runtime.cluster.LegacyClusterApiRuntimeServices;
-import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /**
  * Handles idempotent operation execution by caching results based on an idempotency key.
@@ -48,26 +46,15 @@ public interface IdempotencyHandler {
     /** Runtime property holding the environment identifier used as tenant segment of a key. */
     String ENVIRONMENT_PROP = "environment.identifier";
 
-    /** Reference caching the lazily resolved shared default handler. */
-    AtomicReference<IdempotencyHandler> INSTANCE_REF = new AtomicReference<>();
-
     /**
      * Returns the shared default handler, backed by the default key-value store, namespace and TTL.
-     * <p>
-     * Resolution is lazy on purpose: callers typically hold this handler from a component that can
-     * itself be instantiated before the runtime owning {@link KeyValueService} is available
-     * (e.g. a Spring {@code @Component} created while the Spring context starts up, or an OSGi
-     * {@code DefaultComponent} created before its {@code start()} runs). The handler is therefore
-     * resolved on first call rather than at class initialization, and cached from then on. The
-     * construction is cheap and side-effect-free, so under rare contention it may run more than
-     * once, but only one resulting instance is ever published and returned to all callers.
+     * This compatibility accessor delegates to the legacy runtime adapter; native Spring callers
+     * should inject the context-owned {@link IdempotencyHandler} bean instead.
      *
      * @return the shared default idempotency handler
      */
     static IdempotencyHandler instance() {
-        return INSTANCE_REF.updateAndGet(current -> current != null ? current
-                : new KeyValueStoreIdempotencyHandler(LegacyClusterApiRuntimeServices.keyValueService(), DEFAULT_STORE_NAME,
-                        DEFAULT_IDEMPOTENCY_NAMESPACE, DEFAULT_TTL));
+        return LegacyClusterApiRuntimeServices.idempotencyHandler();
     }
 
     /**
