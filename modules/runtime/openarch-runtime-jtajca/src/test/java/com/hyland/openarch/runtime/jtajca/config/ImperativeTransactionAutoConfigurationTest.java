@@ -36,6 +36,7 @@ import jakarta.transaction.SystemException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -49,6 +50,16 @@ class ImperativeTransactionAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class));
+
+    @Test
+    void nativeFacilityStartsWithoutFrameworkImplementation() {
+        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(TransactionManager.class);
+                    TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
+                });
+    }
 
     @Test
     void ownsTheExistingHelperFacilityWithoutRuntimePropertyAcquisitionAndCommitsRealXaResources() {
