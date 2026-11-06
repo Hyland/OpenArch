@@ -35,6 +35,8 @@ class LegacyBridgeArchitectureTest {
             "OpenArchApplication.java",
             "SpringBootFrameworkLoader.java");
 
+    private static final Set<String> METRICS_ADAPTERS = Set.of("LegacyMetricsRuntimeServices.java");
+
     @Test
     void frameworkAccessIsConfinedToLegacyBridgeAdapters() throws IOException {
         assertAccessConfinedTo(FRAMEWORK_ADAPTERS, "Framework\\.", "CoreInstance\\.");
@@ -43,6 +45,12 @@ class LegacyBridgeArchitectureTest {
     @Test
     void osgiTypesAreConfinedToLegacyBootstrapAdapters() throws IOException {
         assertAccessConfinedTo(OSGI_ADAPTERS, "org\\.osgi\\.", "OSGiRuntimeService");
+    }
+
+    @Test
+    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws IOException {
+        assertAccessConfinedTo(METRICS_ADAPTERS, "import\\s+io\\.dropwizard\\.metrics5\\.SharedMetricRegistries;",
+                "SharedMetricRegistries\\.getOrCreate");
     }
 
     private static void assertAccessConfinedTo(Set<String> allowedFiles, String... patterns) throws IOException {
