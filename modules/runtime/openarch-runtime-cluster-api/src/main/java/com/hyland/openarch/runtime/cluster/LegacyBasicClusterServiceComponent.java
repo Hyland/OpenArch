@@ -20,7 +20,7 @@ import com.hyland.openarch.runtime.model.DefaultComponent;
 /** Bridges legacy component lifecycle to the plain basic cluster service. */
 public class LegacyBasicClusterServiceComponent extends DefaultComponent {
 
-    private final BasicClusterService service = new BasicClusterService();
+    private BasicClusterService service;
 
     @Override
     public int getApplicationStartedOrder() {
@@ -29,11 +29,14 @@ public class LegacyBasicClusterServiceComponent extends DefaultComponent {
 
     @Override
     public void start() {
+        var enabled = LegacyClusterApiRuntimeServices.isBooleanPropertyTrue(ClusterService.CLUSTERING_ENABLED_OLD_PROP);
+        var nodeId = LegacyClusterApiRuntimeServices.getProperty(ClusterService.NODE_ID_OLD_PROP);
+        service = new BasicClusterService(enabled, nodeId);
         service.start();
     }
 
     @Override
     public <T> T getAdapter(Class<T> adapter) {
-        return adapter.isInstance(service) ? adapter.cast(service) : null;
+        return service != null && adapter.isInstance(service) ? adapter.cast(service) : null;
     }
 }

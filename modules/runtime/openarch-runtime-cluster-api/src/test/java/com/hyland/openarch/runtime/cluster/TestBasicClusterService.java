@@ -90,8 +90,9 @@ public class TestBasicClusterService {
             legacy.when(() -> Framework.isBooleanPropertyTrue("repository.clustering.enabled")).thenReturn(true);
             legacy.when(() -> Framework.getProperty("repository.clustering.id")).thenReturn(" legacy-node ");
 
-            var service = new BasicClusterService();
-            service.start();
+            var component = new LegacyBasicClusterServiceComponent();
+            component.start();
+            var service = component.getAdapter(ClusterService.class);
 
             assertTrue(service.isEnabled());
             assertEquals("legacy-node", service.getNodeId());

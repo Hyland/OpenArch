@@ -39,10 +39,6 @@ public class BasicClusterService implements ClusterService {
 
     private final NodeConfiguration nativeConfiguration;
 
-    public BasicClusterService() {
-        nativeConfiguration = null;
-    }
-
     public BasicClusterService(boolean enabled, String nodeId) {
         nativeConfiguration = new NodeConfiguration(enabled, nodeId);
     }
@@ -52,26 +48,10 @@ public class BasicClusterService implements ClusterService {
     }
 
     public void start() {
-        if (nativeConfiguration != null) {
-            setupNode(nativeConfiguration.enabled(), nativeConfiguration.nodeId());
-        } else {
-            setupFromLegacyProperties();
-        }
+        setupNode(nativeConfiguration.enabled(), nativeConfiguration.nodeId());
     }
 
-    protected void setupFromLegacyProperties() {
-        setupNode(isLegacyClusteringEnabled(), getLegacyNodeId());
-    }
-
-    protected boolean isLegacyClusteringEnabled() {
-        return LegacyClusterApiRuntimeServices.isBooleanPropertyTrue(CLUSTERING_ENABLED_OLD_PROP);
-    }
-
-    protected String getLegacyNodeId() {
-        return LegacyClusterApiRuntimeServices.getProperty(NODE_ID_OLD_PROP);
-    }
-
-    private void setupNode(boolean enabled, String id) {
+    protected void setupNode(boolean enabled, String id) {
         this.enabled = enabled;
         if (isNotBlank(id)) {
             nodeId = id.trim();
