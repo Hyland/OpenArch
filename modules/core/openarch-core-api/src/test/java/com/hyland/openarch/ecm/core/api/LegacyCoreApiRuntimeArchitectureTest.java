@@ -19,11 +19,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyCoreApiRuntimeArchitectureTest {
+
+    private static final Set<String> LEGACY_ADAPTERS = Set.of(
+            "LegacyCoreApiRuntimeServices.java",
+            "LegacyBlobRuntimeServices.java");
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -37,7 +42,7 @@ class LegacyCoreApiRuntimeArchitectureTest {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                     assertThat(file.getFileName().toString()).as("Legacy runtime access in %s", file)
-                            .startsWith("Legacy");
+                            .isIn(LEGACY_ADAPTERS);
                 }
             }
         }
