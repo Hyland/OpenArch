@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.security;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.runtime.api.Framework;
 
@@ -46,9 +45,5 @@ public final class LegacySecurityServices {
 
     public static RepositoryManager repositoryManager() {
         return Framework.getService(RepositoryManager.class);
-    }
-
-    public static Iterable<String> repositoryNames() {
-        return Framework.getService(RepositoryService.class).getRepositoryNames();
     }
 }
