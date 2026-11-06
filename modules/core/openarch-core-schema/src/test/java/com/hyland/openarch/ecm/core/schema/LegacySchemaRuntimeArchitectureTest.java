@@ -31,7 +31,7 @@ class LegacySchemaRuntimeArchitectureTest {
             "LegacyTypeServiceImpl.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "TypeServiceComponent.java",
+            "LegacyTypeServiceComponent.java",
             "LegacyObjectResolverServiceComponent.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
@@ -56,6 +56,13 @@ class LegacySchemaRuntimeArchitectureTest {
                             .isIn(LEGACY_COMPONENTS);
                 }
             }
+
         }
+    }
+
+    @Test
+    void schemaXmlTargetsTheNamedTypeServiceComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/SchemaService.xml"));
+        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.schema.LegacyTypeServiceComponent");
     }
 }

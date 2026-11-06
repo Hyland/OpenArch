@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.schema;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle adapter for the type service and its XML model registry. */
-public class TypeServiceComponent extends DefaultComponent {
+public class LegacyTypeServiceComponent extends DefaultComponent {
 
     private final TypeServiceImpl service = new LegacyTypeServiceImpl();
 
