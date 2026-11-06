@@ -42,8 +42,8 @@ class LegacyEventRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyEventServiceComponent.java",
-            "DocumentEventSenderServiceComponent.java",
-            "DocumentEventRaiserServiceComponent.java",
+            "LegacyDocumentEventSenderServiceComponent.java",
+            "LegacyDocumentEventRaiserServiceComponent.java",
             "SchedulerServiceImpl.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
@@ -75,6 +75,16 @@ class LegacyEventRuntimeArchitectureTest {
     void eventServiceXmlTargetsTheNamedCompatibilityComponent() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/EventService.xml"));
         assertThat(descriptor).contains("com.hyland.openarch.ecm.core.event.LegacyEventServiceComponent");
+    }
+
+    @Test
+    void documentEventXmlTargetsNamedCompatibilityComponents() throws Exception {
+        var sender = Files.readString(Path.of("src/main/resources/OSGI-INF/document-event-sender-service.xml"));
+        assertThat(sender)
+                .contains("com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventSenderServiceComponent");
+        var raiser = Files.readString(Path.of("src/main/resources/OSGI-INF/document-event-raiser-service.xml"));
+        assertThat(raiser)
+                .contains("com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventRaiserServiceComponent");
     }
 
     @Test

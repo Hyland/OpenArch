@@ -8,7 +8,7 @@
     dispatches to the raiser that supports that event.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserServiceComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventRaiserServiceComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserService" />
