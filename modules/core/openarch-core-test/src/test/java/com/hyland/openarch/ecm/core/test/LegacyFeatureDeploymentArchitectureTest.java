@@ -32,7 +32,8 @@ class LegacyFeatureDeploymentArchitectureTest {
                     + "|@(?>Deploys?|Feature|Features)(?:\\s*\\(|\\b)"
                     + "|@ExtendWith\\s*\\(\\s*FeaturesExtension\\.class\\b)");
 
-    private static final Pattern FRAMEWORK_SERVICE_LOOKUP = Pattern.compile("Framework\\s*\\.\\s*getService\\s*\\(");
+    private static final Pattern LEGACY_SERVICE_LOOKUP = Pattern.compile(
+            "(?:Framework\\s*\\.\\s*getService|CoreInstance\\s*\\.\\s*(?:get\\w*|doPrivileged))\\s*\\(");
 
     @Test
     void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
@@ -67,7 +68,7 @@ class LegacyFeatureDeploymentArchitectureTest {
                 for (Path file : files.filter(path -> path.toString().endsWith(".java"))
                         .filter(LegacyFeatureDeploymentArchitectureTest::isJavaMainSource)
                         .toList()) {
-                    if (FRAMEWORK_SERVICE_LOOKUP.matcher(Files.readString(file)).find()
+                    if (LEGACY_SERVICE_LOOKUP.matcher(Files.readString(file)).find()
                             && !isLegacyAdapterOrRuntimeInfrastructure(repository.relativize(file))) {
                         violations.add(repository.relativize(file).toString());
                     }
@@ -75,7 +76,7 @@ class LegacyFeatureDeploymentArchitectureTest {
             }
         }
 
-        assertThat(violations).as("Framework service lookup belongs in a named Legacy adapter or runtime infrastructure")
+        assertThat(violations).as("Framework/CoreInstance service lookup belongs in a named Legacy adapter or runtime infrastructure")
                 .isEmpty();
     }
 
