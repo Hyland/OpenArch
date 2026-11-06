@@ -5,7 +5,7 @@
     Service providing a way to validates document according to constraints described in schemas.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.api.validation.DocumentValidationComponent" />
+  <implementation class="com.hyland.openarch.ecm.core.api.validation.LegacyDocumentValidationComponent" />
 
   <service>
     <provide interface="com.hyland.openarch.ecm.core.api.validation.DocumentValidationService" />
