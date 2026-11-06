@@ -59,10 +59,16 @@ class LegacyConfigRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("ConfigurationServiceComponent.java"))
+                    .filter(path -> !path.endsWith("LegacyConfigurationServiceComponent.java"))
                     .toList();
             assertTrue(violations.isEmpty(),
                     () -> "Unexpected component runtime inheritance: " + violations);
         }
+    }
+
+    @Test
+    void legacyXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/configuration-service.xml"));
+        assertTrue(descriptor.contains("com.hyland.openarch.config.LegacyConfigurationServiceComponent"));
     }
 }

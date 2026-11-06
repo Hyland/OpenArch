@@ -18,7 +18,7 @@ package com.hyland.openarch.config;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle adapter for configuration persistence. */
-public class ConfigurationServiceComponent extends DefaultComponent {
+public class LegacyConfigurationServiceComponent extends DefaultComponent {
 
     private final ConfigurationServiceImpl service = new ConfigurationServiceImpl();
 
