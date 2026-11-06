@@ -1,0 +1,79 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+
+class LegacyFeatureDeploymentArchitectureTest {
+
+    private static final Pattern LEGACY_TEST_RUNTIME = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.test\\.runner\\.(?:Deploys?|Feature|Features|FeaturesExtension);"
+                    + "|@(?>Deploys?|Feature|Features)(?:\\s*\\(|\\b)"
+                    + "|@ExtendWith\\s*\\(\\s*FeaturesExtension\\.class\\b)");
+
+    @Test
+    void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
+        Path repository = findRepositoryRoot();
+        Path runtimeEngineTests = repository.resolve("community/modules/runtime/openarch-runtime-test");
+        List<String> violations = new ArrayList<>();
+
+        for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"))) {
+            try (var files = Files.walk(modules)) {
+                for (Path file : files.filter(path -> path.toString().endsWith(".java"))
+                        .filter(LegacyFeatureDeploymentArchitectureTest::isJavaTestSource)
+                        .filter(path -> !path.startsWith(runtimeEngineTests))
+                        .toList()) {
+                    if (LEGACY_TEST_RUNTIME.matcher(Files.readString(file)).find()) {
+                        violations.add(repository.relativize(file).toString());
+                    }
+                }
+            }
+        }
+
+        assertThat(violations).as("Tests outside the legacy runtime engine must use native Spring/JUnit fixtures")
+                .isEmpty();
+    }
+
+    private static Path findRepositoryRoot() {
+        Path candidate = Path.of("").toAbsolutePath();
+        while (candidate != null) {
+            if (Files.isRegularFile(candidate.resolve("community/pom.xml"))
+                    && Files.isDirectory(candidate.resolve("modules"))) {
+                return candidate;
+            }
+            candidate = candidate.getParent();
+        }
+        throw new IllegalStateException("Cannot locate repository root from " + Path.of("").toAbsolutePath());
+    }
+
+    private static boolean isJavaTestSource(Path path) {
+        for (int index = 0; index <= path.getNameCount() - 4; index++) {
+            if (path.getName(index).toString().equals("src") && path.getName(index + 1).toString().equals("test")
+                    && path.getName(index + 2).toString().equals("java")) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
