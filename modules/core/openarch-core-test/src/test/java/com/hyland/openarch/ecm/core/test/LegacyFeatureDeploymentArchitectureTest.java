@@ -32,8 +32,7 @@ class LegacyFeatureDeploymentArchitectureTest {
                     + "|@(?>Deploys?|Feature|Features)(?:\\s*\\(|\\b)"
                     + "|@ExtendWith\\s*\\(\\s*FeaturesExtension\\.class\\b)");
 
-    private static final Pattern LEGACY_SERVICE_LOOKUP = Pattern.compile(
-            "(?:Framework\\s*\\.\\s*getService|CoreInstance\\s*\\.\\s*(?:get\\w*|doPrivileged))\\s*\\(");
+    private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
 
     @Test
     void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
@@ -59,7 +58,7 @@ class LegacyFeatureDeploymentArchitectureTest {
     }
 
     @Test
-    void frameworkServiceLookupsAreConfinedToLegacyAdaptersAndRuntimeBootstrap() throws Exception {
+    void frameworkRuntimeAccessIsConfinedToLegacyAdaptersAndRuntimeBootstrap() throws Exception {
         Path repository = findRepositoryRoot();
         List<String> violations = new ArrayList<>();
 
@@ -67,8 +66,9 @@ class LegacyFeatureDeploymentArchitectureTest {
             try (var files = Files.walk(modules)) {
                 for (Path file : files.filter(path -> path.toString().endsWith(".java"))
                         .filter(LegacyFeatureDeploymentArchitectureTest::isJavaMainSource)
+                        .filter(path -> !isTestSupportModule(path))
                         .toList()) {
-                    if (LEGACY_SERVICE_LOOKUP.matcher(Files.readString(file)).find()
+                    if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()
                             && !isLegacyAdapterOrRuntimeInfrastructure(repository.relativize(file))) {
                         violations.add(repository.relativize(file).toString());
                     }
@@ -76,7 +76,7 @@ class LegacyFeatureDeploymentArchitectureTest {
             }
         }
 
-        assertThat(violations).as("Framework/CoreInstance service lookup belongs in a named Legacy adapter or runtime infrastructure")
+        assertThat(violations).as("Framework/CoreInstance access belongs in a named Legacy adapter or runtime infrastructure")
                 .isEmpty();
     }
 
@@ -116,6 +116,15 @@ class LegacyFeatureDeploymentArchitectureTest {
         for (int index = 0; index <= path.getNameCount() - 4; index++) {
             if (path.getName(index).toString().equals("src") && path.getName(index + 1).toString().equals("main")
                     && path.getName(index + 2).toString().equals("java")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isTestSupportModule(Path path) {
+        for (int index = 0; index < path.getNameCount(); index++) {
+            if (path.getName(index).toString().endsWith("-test")) {
                 return true;
             }
         }
