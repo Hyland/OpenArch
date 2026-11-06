@@ -95,4 +95,10 @@ class LegacyCoreRuntimeArchitectureTest {
             }
         }
     }
+
+    @Test
+    void nativeRepositoryServiceDoesNotDependOnLegacyInitializationHandler() throws Exception {
+        var source = Path.of("src/main/java/com/hyland/openarch/ecm/core/repository/RepositoryService.java");
+        assertThat(Files.readString(source)).doesNotContain("RepositoryInitializationHandler");
+    }
 }
