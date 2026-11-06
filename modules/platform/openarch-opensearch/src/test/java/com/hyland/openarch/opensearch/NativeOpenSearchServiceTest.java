@@ -17,7 +17,6 @@ package com.hyland.openarch.opensearch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,7 +54,6 @@ import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -69,10 +68,11 @@ class NativeOpenSearchServiceTest {
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         var tasks = mock(TaskService.class);
         when(tasks.awaitCompletion(any(), any(String[].class))).thenReturn(true);
-        try (var legacy = mockStatic(Framework.class);
-                var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
+        try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {
-                new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                new ApplicationContextRunner()
+                        .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                        .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                         NativeRepositoryTestConfiguration.class, Storage.class)
                         .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class,
                                 DefaultOpenSearchIndexesAutoConfiguration.class))
@@ -132,7 +132,6 @@ class NativeOpenSearchServiceTest {
                     }
                 }
             }
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -141,15 +140,14 @@ class NativeOpenSearchServiceTest {
         var client = mock(OpenSearchClient.class);
         when(client.waitForYellowStatus(any(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenThrow(new IllegalStateException("search unavailable"));
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                    NativeRepositoryTestConfiguration.class, Storage.class)
+        new ApplicationContextRunner()
+                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                    .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                            Storage.class)
                     .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class))
                     .withBean("openSearchClientFactory", Supplier.class, () -> (Supplier<OpenSearchClient>) () -> client)
                     .run(context -> assertThat(context).hasFailed());
-            verify(client).close();
-            legacy.verifyNoInteractions();
-        }
+        verify(client).close();
     }
 
     @Configuration(proxyBeanMethods = false)

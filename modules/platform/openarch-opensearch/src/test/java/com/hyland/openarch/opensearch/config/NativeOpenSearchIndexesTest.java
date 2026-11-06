@@ -16,7 +16,6 @@
 package com.hyland.openarch.opensearch.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,9 +23,8 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -47,40 +45,39 @@ class NativeOpenSearchIndexesTest {
     void defaultsPreserveFourXmlDefinitionsAndResourcesAndApplyScopedOverrides(@TempDir Path directory) throws Exception {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
                 "{\"index.mapping.total_fields.limit\":\"${native.fieldLimit:=1200}\"}");
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
-                    .withPropertyValues("nuxeo.config.dir=" + directory, "opensearch.indexName=native",
-                            "opensearch.indexNumberOfShards=2", "opensearch.vocabularies.indexNumberOfShards=3",
-                            "opensearch.configuration.indexNumberOfShards=4", "opensearch.embeddings.indexNumberOfShards=5",
-                            "opensearch.indexNumberOfReplicas=1", "native.fieldLimit=1700",
-                            "opensearch.vocabularies.writeAlias=vocabularies-write",
-                            "opensearch.manageAlias.enabled=true").run(context -> {
-                                assertThat(context).hasNotFailed();
-                                assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
-                                var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
-                                assertThat(documents.getName()).isEqualTo("native");
-                                assertThat(documents.getRepositoryName()).isEqualTo("default");
-                                assertThat(documents.getIncludes()).containsExactly("sys_*");
-                                assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
-                                assertThat(documents.manageAlias()).isTrue();
-                                assertThat(documents.writeIndexOrAlias()).isEqualTo("native-write");
-                                var mapper = new ObjectMapper();
-                                assertThat(mapper.readTree(documents.getSettings()).get("number_of_shards").asInt())
-                                        .isEqualTo(2);
-                                assertThat(mapper.readTree(documents.getSettings()).get("number_of_replicas").asInt())
-                                        .isEqualTo(1);
-                                assertThat(documents.getDynamicSettings()).contains("1700").doesNotContain("${");
-                                var vocabularies = context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class);
-                                assertThat(vocabularies.getNumberOfShards()).isEqualTo(3);
-                                assertThat(vocabularies.writeIndexOrAlias()).isEqualTo("vocabularies-write");
-                                assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
-                                        .getNumberOfShards()).isEqualTo(4);
-                                var embeddings = context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class);
-                                assertThat(embeddings.isEmbeddingsIndex()).isTrue();
-                                assertThat(embeddings.getNumberOfShards()).isEqualTo(5);
-                                assertThat(embeddings.getMapping()).doesNotContain("${");
-                            });
-            legacy.verifyNoInteractions();
-        }
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
+                .withPropertyValues("nuxeo.config.dir=" + directory, "opensearch.indexName=native",
+                        "opensearch.indexNumberOfShards=2", "opensearch.vocabularies.indexNumberOfShards=3",
+                        "opensearch.configuration.indexNumberOfShards=4", "opensearch.embeddings.indexNumberOfShards=5",
+                        "opensearch.indexNumberOfReplicas=1", "native.fieldLimit=1700",
+                        "opensearch.vocabularies.writeAlias=vocabularies-write",
+                        "opensearch.manageAlias.enabled=true").run(context -> {
+                            assertThat(context).hasNotFailed();
+                            assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
+                            var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
+                            assertThat(documents.getName()).isEqualTo("native");
+                            assertThat(documents.getRepositoryName()).isEqualTo("default");
+                            assertThat(documents.getIncludes()).containsExactly("sys_*");
+                            assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
+                            assertThat(documents.manageAlias()).isTrue();
+                            assertThat(documents.writeIndexOrAlias()).isEqualTo("native-write");
+                            var mapper = new ObjectMapper();
+                            assertThat(mapper.readTree(documents.getSettings()).get("number_of_shards").asInt())
+                                    .isEqualTo(2);
+                            assertThat(mapper.readTree(documents.getSettings()).get("number_of_replicas").asInt())
+                                    .isEqualTo(1);
+                            assertThat(documents.getDynamicSettings()).contains("1700").doesNotContain("${");
+                            var vocabularies = context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class);
+                            assertThat(vocabularies.getNumberOfShards()).isEqualTo(3);
+                            assertThat(vocabularies.writeIndexOrAlias()).isEqualTo("vocabularies-write");
+                            assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
+                                    .getNumberOfShards()).isEqualTo(4);
+                            var embeddings = context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class);
+                            assertThat(embeddings.isEmbeddingsIndex()).isTrue();
+                            assertThat(embeddings.getNumberOfShards()).isEqualTo(5);
+                            assertThat(embeddings.getMapping()).doesNotContain("${");
+                        });
     }
 }
