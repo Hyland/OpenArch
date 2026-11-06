@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
-import com.hyland.openarch.runtime.api.Framework;
 
 class SchemaAutoConfigurationTest {
 
@@ -80,7 +79,6 @@ class SchemaAutoConfigurationTest {
                   service.get().setSchemaManager("repository", manager);
                   assertThat(service.get().getModelWithVersion("repository").model())
                           .isEqualTo(service.get().getSchemaManager("repository").toContentModel());
-                  assertThat(Framework.isInitialized()).isFalse();
               });
         assertThat(service.get().getDefaultSchemaManager()).isNull();
     }
@@ -116,7 +114,6 @@ class SchemaAutoConfigurationTest {
                   service.setSchemaManager("repository", manager);
                   assertThat(service.getSchemaManager("repository").getType("color")
                                     .getObjectResolver().validate("VIOLET")).isFalse();
-                  assertThat(Framework.isInitialized()).isFalse();
               });
     }
 

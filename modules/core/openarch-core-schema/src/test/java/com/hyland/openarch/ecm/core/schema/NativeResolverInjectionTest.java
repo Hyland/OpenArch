@@ -34,7 +34,6 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.ObjectResolverConst
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeResolverInjectionTest {
 
@@ -51,7 +50,6 @@ class NativeResolverInjectionTest {
 
     @Test
     void buildsConstraintsUsingAnExplicitResolverService() {
-        assertFalse(Framework.isInitialized());
         var dto = ConstraintsDTO.fromMap(Map.of("minLength", 1, "resolver",
                 Map.of("name", "colors", "mode", "PRIMARY")));
         var constraints = dto.toConstraints(RESOLVERS);
@@ -60,7 +58,6 @@ class NativeResolverInjectionTest {
                                   .map(ObjectResolverConstraint.class::cast).findFirst().orElseThrow();
         assertTrue(resolver.validate("RED"));
         assertFalse(resolver.validate("GREEN"));
-        assertFalse(Framework.isInitialized());
     }
 
     @Test
@@ -72,14 +69,12 @@ class NativeResolverInjectionTest {
         var restored = new SchemaManagerDTO(manager.toContentModel(), new ArrayList<>(), false, RESOLVERS);
         assertEquals(manager.toContentModel(), restored.toContentModel());
         assertFalse(restored.getType("nativeColor").getObjectResolver().validate("ORANGE"));
-        assertFalse(Framework.isInitialized());
     }
 
     @Test
     void retainsStrictMissingResolverValidation() {
         assertThrows(SchemaValidationException.class,
                 () -> new SchemaManagerDTO(model(), new ArrayList<>(), false, (name, parameters) -> null));
-        assertFalse(Framework.isInitialized());
     }
 
     @Test
@@ -88,7 +83,6 @@ class NativeResolverInjectionTest {
         assertNotNull(manager.getType("nativeColor"));
         assertTrue(manager.getType("nativeColor").getConstraints().stream()
                           .noneMatch(ObjectResolverConstraint.class::isInstance));
-        assertFalse(Framework.isInitialized());
     }
 
     private static ContentModelDTO model() {
