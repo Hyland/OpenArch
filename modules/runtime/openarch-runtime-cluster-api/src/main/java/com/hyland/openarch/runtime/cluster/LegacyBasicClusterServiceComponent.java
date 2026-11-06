@@ -17,8 +17,8 @@ package com.hyland.openarch.runtime.cluster;
 
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-/** Legacy lifecycle and node-configuration registry adapter. */
-public class BasicClusterServiceComponent extends DefaultComponent {
+/** Bridges legacy component lifecycle to the plain basic cluster service. */
+public class LegacyBasicClusterServiceComponent extends DefaultComponent {
 
     private final BasicClusterService service = new BasicClusterService();
 

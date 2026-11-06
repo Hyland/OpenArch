@@ -10,6 +10,6 @@
     <provide interface="com.hyland.openarch.runtime.cluster.ClusterService" />
   </service>
 
-  <implementation class="com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent" />
+  <implementation class="com.hyland.openarch.runtime.cluster.LegacyBasicClusterServiceComponent" />
 
 </component>

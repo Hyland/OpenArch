@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 
 class LegacyClusterApiRuntimeArchitectureTest {
 
-    private static final Set<String> LEGACY_COMPONENTS = Set.of("BasicClusterServiceComponent.java");
+    private static final Set<String> LEGACY_COMPONENTS = Set.of("LegacyBasicClusterServiceComponent.java");
 
     private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
@@ -84,5 +84,12 @@ class LegacyClusterApiRuntimeArchitectureTest {
                     .toList();
             assertThat(violations).isEmpty();
         }
+    }
+
+    @Test
+    void legacyClusterDescriptorUsesTheNamedLifecycleAdapter() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/cluster-service.xml"));
+        assertThat(descriptor).contains("LegacyBasicClusterServiceComponent")
+                .doesNotContain("implementation class=\"com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent\"");
     }
 }
