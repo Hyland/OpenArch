@@ -56,7 +56,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacySecurityServiceComponent.java",
             "LegacyTrashServiceComponent.java",
             "DBSRepositoryService.java",
-            "RepositoryServiceComponent.java");
+            "LegacyRepositoryServiceComponent.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -110,6 +110,14 @@ class LegacyCoreRuntimeArchitectureTest {
     void documentEnrichmentXmlTargetsTheNamedCompatibilityComponent() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/document-enrichment-service.xml"));
         assertThat(descriptor).contains("com.hyland.openarch.ecm.core.LegacyDocumentEnrichmentServiceComponent");
+    }
+
+    @Test
+    void repositoryXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/RepositoryService.xml"));
+        assertThat(descriptor)
+                .contains("<component name=\"com.hyland.openarch.ecm.core.repository.RepositoryServiceComponent\">",
+                        "com.hyland.openarch.ecm.core.repository.LegacyRepositoryServiceComponent");
     }
 
     @Test
