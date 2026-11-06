@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.blob;
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /** Legacy lifecycle and provider-registry adapter. */
-public class BlobServiceComponent extends DefaultComponent {
+public class LegacyBlobServiceComponent extends DefaultComponent {
 
     private final BlobServiceImpl service = new BlobServiceImpl();
 
