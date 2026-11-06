@@ -25,7 +25,7 @@ public class LegacyBlobDeleteScheduledJob implements ScheduledJob {
     public void run() {
         BlobService blobs = Framework.getService(BlobService.class);
         if (blobs != null) {
-            blobs.deleteBlobsMarkedForDeletion();
+            new BlobDeleteScheduledJob(blobs).run();
         }
     }
 }

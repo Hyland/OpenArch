@@ -43,4 +43,16 @@ class BlobDeleteScheduledJobTest {
             assertDoesNotThrow(() -> new LegacyBlobDeleteScheduledJob().run());
         }
     }
+
+    @Test
+    void legacyAdapterDelegatesToNativeJobWhenServiceAvailable() {
+        BlobService blobService = mock(BlobService.class);
+        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
+            framework.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
+
+            new LegacyBlobDeleteScheduledJob().run();
+
+            verify(blobService).deleteBlobsMarkedForDeletion();
+        }
+    }
 }
