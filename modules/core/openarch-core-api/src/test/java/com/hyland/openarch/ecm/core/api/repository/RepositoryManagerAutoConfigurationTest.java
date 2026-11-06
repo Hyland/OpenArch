@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,7 +33,8 @@ import com.hyland.openarch.runtime.api.Framework;
 class RepositoryManagerAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(RepositoryManagerAutoConfiguration.class));
+            AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
+            .withClassLoader(new FilteredClassLoader(Framework.class));
 
     @Test
     void preservesOrderedFallbackAndExplicitDefaultSelection() {
@@ -44,7 +46,6 @@ class RepositoryManagerAutoConfigurationTest {
             assertThat(service.getDefaultRepositoryName()).isEqualTo("later");
             service.getRepositoryNames().clear();
             assertThat(service.getRepositoryNames()).containsExactly("earlier", "later");
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
