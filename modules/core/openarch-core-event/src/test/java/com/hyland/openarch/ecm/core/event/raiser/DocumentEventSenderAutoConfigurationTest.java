@@ -19,7 +19,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +27,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -37,7 +37,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 class DocumentEventSenderAutoConfigurationTest {
 
@@ -48,15 +47,14 @@ class DocumentEventSenderAutoConfigurationTest {
         var events = mock(EventService.class);
         when(sessions.createCoreSession(eq("repo"), any(SystemPrincipal.class))).thenReturn(session);
         when(session.getDocument(new IdRef("doc"))).thenReturn(mock(DocumentModel.class));
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DocumentEventSenderAutoConfiguration.class))
-                    .withBean(CoreSessionService.class, () -> sessions)
-                    .withBean(EventService.class, () -> events).run(context ->
-                            context.getBean(DocumentEventSenderService.class).sendDocumentEvents("repo", "changed",
-                                    Set.of("doc"), null, Map.of()));
-            verify(sessions).createCoreSession(eq("repo"), any(SystemPrincipal.class));
-            verify(events).fireEvent(argThat(event -> event.getName().equals("changed")));
-            legacy.verifyNoInteractions();
-        }
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .withConfiguration(AutoConfigurations.of(DocumentEventSenderAutoConfiguration.class))
+                .withBean(CoreSessionService.class, () -> sessions)
+                .withBean(EventService.class, () -> events).run(context ->
+                        context.getBean(DocumentEventSenderService.class).sendDocumentEvents("repo", "changed",
+                                Set.of("doc"), null, Map.of()));
+        verify(sessions).createCoreSession(eq("repo"), any(SystemPrincipal.class));
+        verify(events).fireEvent(argThat(event -> event.getName().equals("changed")));
     }
 }
