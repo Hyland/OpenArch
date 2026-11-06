@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -58,7 +59,7 @@ class NativeCoreSessionTest {
 
     @Test
     void legacyDeletionCountersAreSharedPerRepository() {
-        String repositoryName = "legacy-session-metrics-test";
+        String repositoryName = "legacy-session-metrics-test-" + UUID.randomUUID();
 
         var first = LegacyCoreSessionServices.deletionCounter(repositoryName);
         var second = LegacyCoreSessionServices.deletionCounter(repositoryName);
