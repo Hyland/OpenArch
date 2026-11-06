@@ -33,9 +33,20 @@ class DocumentValidationAutoConfigurationTest {
             AutoConfigurations.of(DocumentValidationAutoConfiguration.class));
 
     @Test
+    void enablesDocumentCreateAndSaveValidationByDefault() {
+        runner.run(context -> {
+            var service = context.getBean(DocumentValidationService.class);
+            assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
+            assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
+            assertThat(service.isActivated("unknown", null)).isFalse();
+        });
+    }
+
+    @Test
     void retainsContextDefaultsAndPerCallForcing() {
         runner.withBean(ValidationActivation.class, () -> new ValidationActivation("saveDocument", true)).run(context -> {
             var service = context.getBean(DocumentValidationService.class);
+            assertThat(service.isActivated("createDocument", null)).isTrue();
             assertThat(service.isActivated("saveDocument", null)).isTrue();
             assertThat(service.isActivated("unknown", null)).isFalse();
             assertThat(service.isActivated("saveDocument",
@@ -46,6 +57,20 @@ class DocumentValidationAutoConfigurationTest {
                     Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.USUAL))).isTrue();
             assertThat(Framework.isInitialized()).isFalse();
         });
+    }
+
+    @Test
+    void allowsExplicitOverridesOfDefaultContextsAndAdditionalActivations() {
+        runner.withBean("disableCreateValidation", ValidationActivation.class,
+                        () -> new ValidationActivation("createDocument", false))
+              .withBean("enableCustomValidation", ValidationActivation.class,
+                        () -> new ValidationActivation("customDocument", true))
+              .run(context -> {
+                  var service = context.getBean(DocumentValidationService.class);
+                  assertThat(service.isActivated("createDocument", null)).isFalse();
+                  assertThat(service.isActivated("saveDocument", null)).isTrue();
+                  assertThat(service.isActivated("customDocument", null)).isTrue();
+              });
     }
 
     @Test

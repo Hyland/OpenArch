@@ -15,6 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.api.validation.config;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -30,6 +35,23 @@ public class DocumentValidationAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(DocumentValidationService.class)
     public DocumentValidationServiceImpl documentValidationService(ObjectProvider<ValidationActivation> activations) {
-        return new DocumentValidationServiceImpl(activations.stream().toList());
+        return new DocumentValidationServiceImpl(activationsWithDefaults(activations.stream().toList()));
+    }
+
+    static List<ValidationActivation> activationsWithDefaults(List<ValidationActivation> contributions) {
+        var merged = new LinkedHashMap<String, ValidationActivation>();
+        merged.put(DocumentValidationService.CTX_CREATEDOC,
+                new ValidationActivation(DocumentValidationService.CTX_CREATEDOC, true));
+        merged.put(DocumentValidationService.CTX_SAVEDOC,
+                new ValidationActivation(DocumentValidationService.CTX_SAVEDOC, true));
+
+        Set<String> contributedContexts = new HashSet<>();
+        for (ValidationActivation activation : contributions) {
+            if (!contributedContexts.add(activation.context())) {
+                throw new IllegalArgumentException("Duplicate validation context: " + activation.context());
+            }
+            merged.put(activation.context(), activation);
+        }
+        return List.copyOf(merged.values());
     }
 }
