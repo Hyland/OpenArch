@@ -16,6 +16,10 @@
 package com.hyland.openarch.runtime.jtajca;
 
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.metrics.MetricsService;
+
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /** Provides property lookup for the legacy transaction-manager bootstrap. */
 public final class LegacyTransactionRuntimeServices {
@@ -25,5 +29,9 @@ public final class LegacyTransactionRuntimeServices {
 
     public static String getProperty(String name, String defaultValue) {
         return Framework.getProperty(name, defaultValue);
+    }
+
+    public static MetricRegistry getMetricRegistry() {
+        return SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
     }
 }
