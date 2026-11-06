@@ -19,10 +19,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyMongoDBRuntimeArchitectureTest {
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
@@ -37,6 +42,24 @@ class LegacyMongoDBRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
+                    .toList();
+            assertThat(violations).isEmpty();
+        }
+    }
+
+    @Test
+    void componentRuntimeInheritanceIsConfinedToConnectionComponent() throws Exception {
+        var sourceRoot = Path.of("src/main/java");
+        try (var files = Files.walk(sourceRoot)) {
+            var violations = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> {
+                        try {
+                            return COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(path)).find();
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    .filter(path -> !path.endsWith("MongoDBConnectionComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }

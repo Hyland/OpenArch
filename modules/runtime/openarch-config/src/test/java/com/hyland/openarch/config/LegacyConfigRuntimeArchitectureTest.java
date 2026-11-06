@@ -19,10 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyConfigRuntimeArchitectureTest {
+
+    private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
+            "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
+                    + "extends\\s+DefaultComponent)");
 
     @Test
     void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
@@ -39,6 +44,25 @@ class LegacyConfigRuntimeArchitectureTest {
                     })
                     .toList();
             assertTrue(violations.isEmpty(), () -> "Unexpected runtime references: " + violations);
+        }
+    }
+
+    @Test
+    void componentRuntimeInheritanceIsConfinedToConfigurationComponent() throws Exception {
+        var sourceRoot = Path.of("src/main/java");
+        try (var files = Files.walk(sourceRoot)) {
+            var violations = files.filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> {
+                        try {
+                            return COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(path)).find();
+                        } catch (java.io.IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    })
+                    .filter(path -> !path.endsWith("ConfigurationServiceComponent.java"))
+                    .toList();
+            assertTrue(violations.isEmpty(),
+                    () -> "Unexpected component runtime inheritance: " + violations);
         }
     }
 }
