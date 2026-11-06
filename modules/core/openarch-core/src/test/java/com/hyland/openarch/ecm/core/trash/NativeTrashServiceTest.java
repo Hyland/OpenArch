@@ -26,7 +26,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -44,7 +43,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
@@ -54,7 +52,7 @@ class NativeTrashServiceTest {
     void preservesPrivilegedWritesEventsAndDescendantSubmissionWithoutLegacyLookups() {
         var fixture = new Fixture();
         when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
-        try (var legacy = mockStatic(Framework.class); var caller = new LoginContext(fixture.principal)) {
+        try (var caller = new LoginContext(fixture.principal)) {
             fixture.service.trashDocuments(List.of(fixture.document));
             verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, true);
             verify(fixture.events).fireEvent(argThat(event ->
@@ -63,7 +61,6 @@ class NativeTrashServiceTest {
                     task instanceof ScrollerTask scroller && BATCH_TRASH_TASK_NAME.equals(scroller.getBulkTaskName())));
             verify(fixture.session).save();
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-            legacy.verifyNoInteractions();
         }
         assertThat(LoginContext.getCurrentPrincipal()).isNull();
     }
@@ -73,23 +70,21 @@ class NativeTrashServiceTest {
         var fixture = new Fixture();
         doThrow(new IllegalStateException("write failed")).when(fixture.systemDocument)
                                                         .setPropertyValue(SYS_IS_TRASHED, true);
-        try (var legacy = mockStatic(Framework.class); var caller = new LoginContext(fixture.principal)) {
+        try (var caller = new LoginContext(fixture.principal)) {
             assertThatThrownBy(() -> fixture.service.trashDocuments(List.of(fixture.document)))
                     .isInstanceOf(IllegalStateException.class).hasMessage("write failed");
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-            legacy.verifyNoInteractions();
         }
     }
 
     @Test
     void untrashUsesTheSameInjectedSystemSessionPath() {
         var fixture = new Fixture();
-        try (var legacy = mockStatic(Framework.class); var caller = new LoginContext(fixture.principal)) {
+        try (var caller = new LoginContext(fixture.principal)) {
             fixture.service.untrashDocuments(List.of(fixture.document));
             verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, false);
             verify(fixture.session).save();
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-            legacy.verifyNoInteractions();
         }
     }
 

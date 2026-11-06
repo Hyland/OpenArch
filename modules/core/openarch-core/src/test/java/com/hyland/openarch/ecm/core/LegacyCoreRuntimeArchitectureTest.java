@@ -140,4 +140,12 @@ class LegacyCoreRuntimeArchitectureTest {
         assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
                 "mockStatic(Framework.class)", "Framework.getService");
     }
+
+    @Test
+    void nativeTrashServiceTestsDoNotMockFramework() throws Exception {
+        var source = Files.readString(
+                Path.of("src/test/java/com/hyland/openarch/ecm/core/trash/NativeTrashServiceTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService");
+    }
 }
