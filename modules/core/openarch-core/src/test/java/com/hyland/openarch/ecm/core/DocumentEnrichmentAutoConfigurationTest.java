@@ -24,6 +24,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,12 +34,13 @@ import com.hyland.openarch.ecm.core.api.DocumentEnricher;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentContext;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
 import com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 class DocumentEnrichmentAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(DocumentEnrichmentAutoConfiguration.class));
+            AutoConfigurations.of(DocumentEnrichmentAutoConfiguration.class))
+            .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                    "com.hyland.openarch.runtime.api", "com.hyland.openarch.runtime.model"));
 
     @Test
     void invokesHandlersInSpringOrder() {
@@ -49,7 +51,6 @@ class DocumentEnrichmentAutoConfigurationTest {
             service.enrichOnCreate(input);
             service.enrichOnUpdate(input);
             assertThat(state.events).containsExactly("earlier:create", "later:create", "earlier:update", "later:update");
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
@@ -70,7 +71,6 @@ class DocumentEnrichmentAutoConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasSingleBean(DocumentEnrichmentService.class);
             context.getBean(DocumentEnrichmentService.class).enrichOnCreate(mock(DocumentEnrichmentContext.class));
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
