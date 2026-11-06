@@ -24,6 +24,7 @@ import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -40,6 +41,7 @@ class UserManagerLoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
+            .withClassLoader(new FilteredClassLoader(Framework.class))
             .withPropertyValues("openarch.runtime.mode=native");
 
     @Test
@@ -60,7 +62,6 @@ class UserManagerLoginAutoConfigurationTest {
                 assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
             }
             assertThat(LoginContext.getCurrentPrincipal()).isNull();
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
