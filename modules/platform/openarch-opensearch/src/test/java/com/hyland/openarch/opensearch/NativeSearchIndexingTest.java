@@ -17,7 +17,6 @@ package com.hyland.openarch.opensearch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.clearInvocations;
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -57,15 +57,16 @@ import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeSearchIndexingTest {
 
     private ApplicationContextRunner runner() {
-        return new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                NativeRepositoryTestConfiguration.class, NativeOpenSearchServiceTest.Storage.class)
+        return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                        NativeOpenSearchServiceTest.Storage.class)
                 .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class));
     }
 
@@ -73,9 +74,8 @@ class NativeSearchIndexingTest {
     void afterCommitBuffersRemainSeparateAcrossContextsAndRollbackDropsCommands() {
         var first = mock(OpenSearchService.class);
         var second = mock(OpenSearchService.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(OpenSearchService.class, () -> first).run(left ->
-                    runner().withBean(OpenSearchService.class, () -> second).run(right -> {
+        runner().withBean(OpenSearchService.class, () -> first).run(left ->
+                runner().withBean(OpenSearchService.class, () -> second).run(right -> {
                         assertThat(left).hasNotFailed();
                         assertThat(right).hasNotFailed();
                         TransactionHelper.runInTransaction(() -> {
@@ -103,9 +103,7 @@ class NativeSearchIndexingTest {
                         });
                         verify(first, never()).runIndexingWorker(anyList());
                         verify(second, never()).runIndexingWorker(anyList());
-                    }));
-            legacy.verifyNoInteractions();
-        }
+                }));
     }
 
     @Test
@@ -114,8 +112,7 @@ class NativeSearchIndexingTest {
         String endpoint = System.getProperty("native.opensearch.endpoint");
         String prefix = "native-autoindex-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
-        try (var legacy = mockStatic(Framework.class);
-                var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
+        try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {
                 runner().withUserConfiguration(GuardedWorkers.class)
                         .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class,
@@ -170,7 +167,6 @@ class NativeSearchIndexingTest {
                     }
                 }
             }
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -206,9 +202,8 @@ class NativeSearchIndexingTest {
 
                                 @Override
                                 public void process(T task) {
-                                    try (var legacy = mockStatic(Framework.class)) {
+                                    try {
                                         processor.process(task);
-                                        legacy.verifyNoInteractions();
                                     } catch (RuntimeException | Error failure) {
                                         guard.failure.compareAndSet(null, failure);
                                         throw failure;

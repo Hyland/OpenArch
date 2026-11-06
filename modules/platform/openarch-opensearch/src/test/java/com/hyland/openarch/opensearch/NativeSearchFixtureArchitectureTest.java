@@ -45,4 +45,17 @@ class NativeSearchFixtureArchitectureTest {
         }
         assertThat(root.resolve("resources/META-INF/MANIFEST.MF")).doesNotExist();
     }
+
+    @Test
+    void nativeSearchTestsDoNotMockFramework() throws Exception {
+        var indexing = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/opensearch/NativeSearchIndexingTest.java"));
+        assertThat(indexing).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+        var transport = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/opensearch/client/NativeOpenSearchTransportTest.java"));
+        assertThat(transport).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService");
+    }
 }

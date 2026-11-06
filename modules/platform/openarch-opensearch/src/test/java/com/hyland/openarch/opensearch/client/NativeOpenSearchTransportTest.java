@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 
 import com.sun.net.httpserver.HttpServer;
 import com.hyland.openarch.common.resilience.Resilience4jRegistries;
-import com.hyland.openarch.runtime.api.Framework;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.opensearch.client.opensearch._types.HealthStatus;
@@ -58,7 +57,7 @@ class NativeOpenSearchTransportTest {
                 "opensearch.restClient.retry.maxAttempts", "1",
                 "opensearch.restClient.circuitBreaker.minimumNumberOfCalls", "1",
                 "opensearch.restClient.circuitBreaker.slidingWindowSize", "2"));
-        try (var legacy = mockStatic(Framework.class); var globals = mockStatic(Resilience4jRegistries.class);
+        try (var globals = mockStatic(Resilience4jRegistries.class);
                 var first = new OpenSearchRestClientFactory(properties::get).create()) {
             properties.put("opensearch.restClient.retry.maxAttempts", "2");
             try (var second = new OpenSearchRestClientFactory(properties::get).create()) {
@@ -81,7 +80,6 @@ class NativeOpenSearchTransportTest {
                 assertThat(second.getHealthStatus(new String[0])).isEqualTo(HealthStatus.Green);
                 assertThat(right.circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
             }
-            legacy.verifyNoInteractions();
             globals.verifyNoInteractions();
         } finally {
             server.stop(0);
