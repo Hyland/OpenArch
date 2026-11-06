@@ -34,7 +34,8 @@ hxpr-async-tasks-aws → openarch-runtime-idempotency → hxpr-runtime-kv
 ### Basic Example
 
 ```java
-// Shared default handler, lazily resolved against the default store, namespace and TTL
+// Native Spring applications should inject the context-owned IdempotencyHandler bean.
+// The static accessor is retained only for legacy runtime callers:
 IdempotencyHandler handler = IdempotencyHandler.instance();
 
 // Or, for a dedicated store / namespace / TTL
@@ -69,10 +70,11 @@ Retry → Idempotency → Circuit Breaker
 
 ## Configuration
 
-`IdempotencyHandler.instance()` uses the defaults declared on `IdempotencyHandler`
-(`DEFAULT_STORE_NAME`, `DEFAULT_IDEMPOTENCY_NAMESPACE`, `DEFAULT_TTL`); a call site needing
-other values constructs a `KeyValueStoreIdempotencyHandler` itself. There is no global feature toggle. The only externally
-configurable property today is the tenant id used when building idempotency keys, in
+The legacy `IdempotencyHandler.instance()` accessor uses the defaults declared on `IdempotencyHandler`
+(`DEFAULT_STORE_NAME`, `DEFAULT_IDEMPOTENCY_NAMESPACE`, `DEFAULT_TTL`) and is backed by the named
+`LegacyClusterApiRuntimeServices` adapter. Native Spring applications should inject the context-owned handler bean;
+a call site needing other values can construct a `KeyValueStoreIdempotencyHandler` with an explicit
+`KeyValueService`. There is no global feature toggle. The only externally configurable property today is the tenant id used when building idempotency keys, in
 `application.properties`:
 
 ```properties
@@ -94,7 +96,7 @@ Tests verify:
 
 ## Implementation Notes
 
-- **Plain Java construction** (not Spring beans) for OSGi compatibility; `IdempotencyHandler.instance()` resolves lazily so it works before the runtime owning `KeyValueService` has started
+- **Native construction** uses the Spring auto-configuration; the static accessor and its lazily cached handler exist only for OSGi compatibility
 - **Thread-safe** via KeyValueService's underlying implementation
 - **Failure is cached** - Exceptions are also recorded and replayed on duplicate requests
 - **Serializable results** - Results must implement `Serializable` for KV store persistence
