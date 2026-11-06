@@ -40,7 +40,6 @@ import static com.hyland.openarch.ecm.core.event.impl.DocumentEventContext.REQUE
 import io.dropwizard.metrics5.Counter;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.opencensus.trace.AttributeValue;
 import io.opencensus.trace.Span;
 import io.opencensus.trace.Tracing;
@@ -99,7 +98,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 
 public class SessionImpl implements CoreSession {
 
@@ -108,7 +106,6 @@ public class SessionImpl implements CoreSession {
     private static final Comparator<? super InternalDocument> PATH_COMPARATOR = new PathComparator();
 
     private static class LegacyMetrics {
-        private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
         private static final Map<String, Counter> DELETE_DOC_COUNT = new ConcurrentHashMap<>();
     }
 
@@ -163,7 +160,7 @@ public class SessionImpl implements CoreSession {
         if (deleteDocumentCount == null) {
             if (services == null) {
                 deleteDocumentCount = LegacyMetrics.DELETE_DOC_COUNT.computeIfAbsent(repositoryName,
-                        r -> deletionCounter(LegacyMetrics.REGISTRY, r));
+                        r -> deletionCounter(LegacyCoreSessionServices.metrics(), r));
             } else {
                 deleteDocumentCount = deletionCounter(services.metrics(), repositoryName);
             }

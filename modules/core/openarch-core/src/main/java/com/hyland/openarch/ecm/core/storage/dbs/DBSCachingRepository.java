@@ -33,7 +33,6 @@ import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -42,7 +41,6 @@ import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.Metric;
 import io.dropwizard.metrics5.MetricSet;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /**
  * The DBS Cache layer used to cache some method call of real repository
@@ -105,7 +103,7 @@ public class DBSCachingRepository implements DBSRepository {
         this.invalidatorFactory = invalidatorFactory;
         this.legacyClusterService = legacyClusterService;
         var services = repository.getServices();
-        registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName()) : services.metrics();
+        registry = services == null ? LegacyDBSRuntimeServices.metrics() : services.metrics();
         try {
             clusterService = services == null ? getLegacyClusterService() : services.cluster();
             if (supportsTransactions()) {

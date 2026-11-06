@@ -21,11 +21,23 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.metrics.MetricsService;
+
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 /** Provides Framework services for legacy session and document facades. */
 public final class LegacyCoreSessionServices {
 
+    private static class Metrics {
+        private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+    }
+
     private LegacyCoreSessionServices() {
+    }
+
+    public static MetricRegistry metrics() {
+        return Metrics.REGISTRY;
     }
 
     public static RepositoryService repositories() {

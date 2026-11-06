@@ -32,8 +32,16 @@ import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
+
 /** Provides Framework services for legacy-owned DBS repositories and sessions. */
 public final class LegacyDBSRuntimeServices {
+
+    private static class Metrics {
+        private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(
+                com.hyland.openarch.runtime.metrics.MetricsService.class.getName());
+    }
 
     private LegacyDBSRuntimeServices() {
     }
@@ -96,6 +104,10 @@ public final class LegacyDBSRuntimeServices {
 
     public static String property(String name, String defaultValue) {
         return Framework.getProperty(name, defaultValue);
+    }
+
+    public static MetricRegistry metrics() {
+        return Metrics.REGISTRY;
     }
 
     public static MapRegistry extensionRegistry(String component, String point) {

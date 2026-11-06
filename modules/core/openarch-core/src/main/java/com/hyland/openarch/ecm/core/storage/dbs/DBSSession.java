@@ -58,7 +58,6 @@ import static com.hyland.openarch.ecm.core.storage.dbs.DBSSession.ChildrenSelect
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
-import io.dropwizard.metrics5.SharedMetricRegistries;
 import io.dropwizard.metrics5.Timer;
 
 import java.text.Normalizer;
@@ -139,7 +138,6 @@ import com.hyland.openarch.expr.ExprPredicates;
 import com.hyland.openarch.ecm.core.storage.QueryOptimizer;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.StateHelper;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -194,8 +192,7 @@ public class DBSSession implements InternalSession {
     public DBSSession(DBSRepository repository) {
         this.repository = repository;
         services = repository.getServices();
-        registry = services == null ? SharedMetricRegistries.getOrCreate(MetricsService.class.getName())
-                : services.metrics();
+        registry = services == null ? LegacyDBSRuntimeServices.metrics() : services.metrics();
         transaction = new DBSTransactionState(repository, this);
         try {
             FulltextConfiguration fulltextConfiguration = repository.getFulltextConfiguration();

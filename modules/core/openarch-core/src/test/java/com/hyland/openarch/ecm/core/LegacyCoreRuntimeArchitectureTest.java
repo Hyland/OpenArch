@@ -59,7 +59,9 @@ class LegacyCoreRuntimeArchitectureTest {
             "RepositoryServiceComponent.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
-            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.)");
+            "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
+                    + "import\\s+io\\.dropwizard\\.metrics5\\.SharedMetricRegistries;|"
+                    + "Framework\\.|CoreInstance\\.|SharedMetricRegistries\\.)");
 
     private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
