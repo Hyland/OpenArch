@@ -53,6 +53,24 @@ class LegacyKeyValueRuntimeArchitectureTest {
         assertThat(service).doesNotContain("DefaultComponent", "Framework.");
     }
 
+    @Test
+    void testResourcesDoNotDeclareLegacyComponentBundles() throws Exception {
+        try (var files = Files.walk(Path.of("src/test/resources"))) {
+            var violations = files.filter(path -> path.toString().endsWith(".xml")
+                    || path.getFileName().toString().equals("MANIFEST.MF"))
+                    .filter(path -> {
+                        try {
+                            String source = Files.readString(path);
+                            return source.contains("<component") || source.contains("Repository-Component");
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    })
+                    .toList();
+            assertThat(violations).isEmpty();
+        }
+    }
+
     private static boolean hasComponentRuntimeAccess(Path file) {
         try {
             return COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find();
