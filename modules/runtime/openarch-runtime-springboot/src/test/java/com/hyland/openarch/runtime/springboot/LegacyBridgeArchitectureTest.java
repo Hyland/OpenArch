@@ -53,6 +53,15 @@ class LegacyBridgeArchitectureTest {
                 "SharedMetricRegistries\\.getOrCreate");
     }
 
+    @Test
+    void nativeRuntimeModeTestDoesNotMockFramework() throws IOException {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/runtime/springboot/config/NativeRuntimeModeTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+    }
+
     private static void assertAccessConfinedTo(Set<String> allowedFiles, String... patterns) throws IOException {
         try (var files = Files.walk(Path.of("src/main/java"))) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))

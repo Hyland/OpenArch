@@ -24,7 +24,6 @@ import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
@@ -69,15 +68,14 @@ class NativeRuntimeModeTest {
 
     @Test
     void doesNotConfigureOrStartTheLegacyRuntimeByDefault() {
-        try (var framework = mockStatic(Framework.class)) {
-            applicationContextRunner().withUserConfiguration(OpenArchApplicationConfiguration.class)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        assertThat(context).doesNotHaveBean(OpenArchApplication.class);
-                        assertThat(context).doesNotHaveBean(SpringRuntimeServiceProvider.class);
-                    });
-            framework.verifyNoInteractions();
-        }
+        applicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withUserConfiguration(OpenArchApplicationConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(OpenArchApplication.class);
+                    assertThat(context).doesNotHaveBean(SpringRuntimeServiceProvider.class);
+                });
     }
 
     @Test
