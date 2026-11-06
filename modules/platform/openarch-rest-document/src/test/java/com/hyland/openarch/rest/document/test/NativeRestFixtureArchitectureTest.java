@@ -48,4 +48,13 @@ class NativeRestFixtureArchitectureTest {
         assertThat(root.resolve("resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(root.resolve("java/com/hyland/openarch/rest/document/test/AbstractAPITest.java")).doesNotExist();
     }
+
+    @Test
+    void nativeQueryManagerContextHidesFrameworkInsteadOfMockingIt() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/rest/query/NativeQueryManagersTest.java"));
+        assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
+                "mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+    }
 }

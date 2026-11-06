@@ -33,6 +33,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -56,7 +57,6 @@ import com.hyland.openarch.rest.document.DocumentMapper;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
@@ -80,10 +80,11 @@ class NativeQueryManagersTest {
         var received = new ConcurrentLinkedQueue<String>();
         var capture = new EventListenerDescriptor("native-query-audit", 0,
                 Set.of("documentQueried", "generic-query"), event -> received.add(event.getName()));
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                    NativeRepositoryTestConfiguration.class, Storage.class,
-                    RepositoryQueryManager.class, OpenSearchQueryManager.class, QueryAPI.class)
+        new ApplicationContextRunner()
+                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                    .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                            NativeRepositoryTestConfiguration.class, Storage.class,
+                            RepositoryQueryManager.class, OpenSearchQueryManager.class, QueryAPI.class)
                     .withBean(DocumentMapper.class, () -> mapper)
                     .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
                     .withBean(OpenSearchService.class, () -> search)
@@ -137,8 +138,6 @@ class NativeQueryManagersTest {
                             globals.verifyNoInteractions();
                         }
                     });
-            legacy.verifyNoInteractions();
-        }
     }
 
     @Configuration(proxyBeanMethods = false)
