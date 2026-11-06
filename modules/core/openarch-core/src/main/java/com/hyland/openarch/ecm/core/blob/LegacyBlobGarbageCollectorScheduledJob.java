@@ -16,12 +16,20 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
 import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides task-service lookup for the legacy scheduler contribution. */
-public class LegacyBlobGarbageCollectorScheduledJob extends BlobGarbageCollectorScheduledJob {
+public final class LegacyBlobGarbageCollectorScheduledJob implements ScheduledJob {
+
+    private final BlobGarbageCollectorScheduledJob delegate;
 
     public LegacyBlobGarbageCollectorScheduledJob() {
-        super(Framework.getService(TaskService.class));
+        delegate = new BlobGarbageCollectorScheduledJob(Framework.getService(TaskService.class));
+    }
+
+    @Override
+    public void run() {
+        delegate.run();
     }
 }
