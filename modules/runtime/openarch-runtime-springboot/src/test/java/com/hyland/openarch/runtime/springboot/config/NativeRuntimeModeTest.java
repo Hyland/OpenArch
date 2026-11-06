@@ -28,12 +28,13 @@ import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProv
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.core.env.StandardEnvironment;
 
 class NativeRuntimeModeTest {
 
     @Test
     void defaultsToNativeMode() {
-        new ApplicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+        applicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name).run(context -> {
                     assertThat(context).hasNotFailed();
@@ -43,7 +44,7 @@ class NativeRuntimeModeTest {
 
     @Test
     void rejectsUnknownRuntimeMode() {
-        new ApplicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+        applicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .withPropertyValues("openarch.runtime.mode=unknown")
@@ -53,7 +54,7 @@ class NativeRuntimeModeTest {
 
     @Test
     void acceptsCaseInsensitiveNativeRuntimeMode() {
-        new ApplicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+        applicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .withPropertyValues("openarch.runtime.mode=NATIVE")
@@ -66,7 +67,7 @@ class NativeRuntimeModeTest {
     @Test
     void doesNotConfigureOrStartTheLegacyRuntimeByDefault() {
         try (var framework = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(OpenArchApplicationConfiguration.class)
+            applicationContextRunner().withUserConfiguration(OpenArchApplicationConfiguration.class)
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context).doesNotHaveBean(OpenArchApplication.class);
@@ -78,7 +79,7 @@ class NativeRuntimeModeTest {
 
     @Test
     void nativeModeContextDoesNotRequireOsgiClasses() {
-        new ApplicationContextRunner()
+        applicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi"))
                 .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
@@ -88,11 +89,20 @@ class NativeRuntimeModeTest {
 
     @Test
     void nativeModeContextDoesNotRequireFrameworkImplementationClass() {
-        new ApplicationContextRunner()
+        applicationContextRunner()
                 .withClassLoader(new FilteredClassLoader(Framework.class))
                 .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    private static ApplicationContextRunner applicationContextRunner() {
+        return new ApplicationContextRunner().withInitializer(context -> {
+            context.getEnvironment().getPropertySources()
+                    .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+            context.getEnvironment().getPropertySources()
+                    .remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        });
     }
 }
