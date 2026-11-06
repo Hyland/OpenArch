@@ -32,6 +32,8 @@ class LegacyFeatureDeploymentArchitectureTest {
                     + "|@(?>Deploys?|Feature|Features)(?:\\s*\\(|\\b)"
                     + "|@ExtendWith\\s*\\(\\s*FeaturesExtension\\.class\\b)");
 
+    private static final Pattern FRAMEWORK_SERVICE_LOOKUP = Pattern.compile("Framework\\s*\\.\\s*getService\\s*\\(");
+
     @Test
     void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
         Path repository = findRepositoryRoot();
@@ -55,6 +57,38 @@ class LegacyFeatureDeploymentArchitectureTest {
                 .isEmpty();
     }
 
+    @Test
+    void frameworkServiceLookupsAreConfinedToLegacyAdaptersAndRuntimeBootstrap() throws Exception {
+        Path repository = findRepositoryRoot();
+        List<String> violations = new ArrayList<>();
+
+        for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"))) {
+            try (var files = Files.walk(modules)) {
+                for (Path file : files.filter(path -> path.toString().endsWith(".java"))
+                        .filter(LegacyFeatureDeploymentArchitectureTest::isJavaMainSource)
+                        .toList()) {
+                    if (FRAMEWORK_SERVICE_LOOKUP.matcher(Files.readString(file)).find()
+                            && !isLegacyAdapterOrRuntimeInfrastructure(repository.relativize(file))) {
+                        violations.add(repository.relativize(file).toString());
+                    }
+                }
+            }
+        }
+
+        assertThat(violations).as("Framework service lookup belongs in a named Legacy adapter or runtime infrastructure")
+                .isEmpty();
+    }
+
+    private static boolean isLegacyAdapterOrRuntimeInfrastructure(Path path) {
+        String fileName = path.getFileName().toString();
+        String relativePath = path.toString().replace('\\', '/');
+        return fileName.startsWith("Legacy")
+                || relativePath.startsWith("community/modules/runtime/openarch-runtime/")
+                || relativePath.startsWith("community/modules/runtime/openarch-runtime-osgi/")
+                || relativePath.startsWith("community/modules/runtime/openarch-runtime-test/")
+                || relativePath.startsWith("community/modules/runtime/openarch-runtime-springboot/");
+    }
+
     private static Path findRepositoryRoot() {
         Path candidate = Path.of("").toAbsolutePath();
         while (candidate != null) {
@@ -70,6 +104,16 @@ class LegacyFeatureDeploymentArchitectureTest {
     private static boolean isJavaTestSource(Path path) {
         for (int index = 0; index <= path.getNameCount() - 4; index++) {
             if (path.getName(index).toString().equals("src") && path.getName(index + 1).toString().equals("test")
+                    && path.getName(index + 2).toString().equals("java")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isJavaMainSource(Path path) {
+        for (int index = 0; index <= path.getNameCount() - 4; index++) {
+            if (path.getName(index).toString().equals("src") && path.getName(index + 1).toString().equals("main")
                     && path.getName(index + 2).toString().equals("java")) {
                 return true;
             }
