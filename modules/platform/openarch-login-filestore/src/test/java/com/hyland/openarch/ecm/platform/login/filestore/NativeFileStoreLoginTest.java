@@ -18,6 +18,8 @@ package com.hyland.openarch.ecm.platform.login.filestore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mockStatic;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -49,6 +51,20 @@ class NativeFileStoreLoginTest {
                     UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
             .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class)
             .withPropertyValues("openarch.runtime.mode=native");
+
+    @Test
+    void registersTheNativeUserManagerAutoConfigurationInItsModule() throws Exception {
+        var imports = Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
+        assertThat(imports).contains(FileStoreUserManagerAutoConfiguration.class.getName());
+    }
+
+    @Test
+    void leavesUserManagerOwnershipToTheLegacyRuntimeInLegacyMode() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class))
+                .withUserConfiguration(StoreFixture.class).withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(UserManager.class));
+    }
 
     @Test
     void bridgesAuthenticatedRequestsThroughTheActualFileStoreWithoutLegacyLookups() {

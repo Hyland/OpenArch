@@ -1,1 +1,2 @@
 com.hyland.openarch.ecm.platform.login.filestore.LoginFileStoreAutoConfiguration
+com.hyland.openarch.ecm.platform.login.filestore.FileStoreUserManagerAutoConfiguration

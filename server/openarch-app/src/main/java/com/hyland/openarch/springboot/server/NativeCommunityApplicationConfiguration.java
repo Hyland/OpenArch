@@ -34,7 +34,6 @@ import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBReposit
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAutoConfiguration;
-import com.hyland.openarch.ecm.platform.login.filestore.FileStoreUserManagerAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
 import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration;
@@ -48,8 +47,7 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 @ImportAutoConfiguration({ NativeCoreServicesAutoConfiguration.class, DefaultMongoDBRepositoriesAutoConfiguration.class,
-        DefaultLocalBlobProviderAutoConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
-        TaskServiceAutoConfiguration.class,
+        DefaultLocalBlobProviderAutoConfiguration.class, TaskServiceAutoConfiguration.class,
         DefaultTaskProcessorsAutoConfiguration.class,
         CoreTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
         TransientStoreAutoConfiguration.class, TransientStoreTasksAutoConfiguration.class,
