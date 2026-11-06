@@ -15,8 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import static org.mockito.Mockito.mockStatic;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
@@ -24,11 +22,10 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.MockedStatic;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -42,8 +39,6 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
     protected AnnotationConfigApplicationContext context;
 
     private ImperativeTransactionFacility transactions;
-
-    private MockedStatic<Framework> legacy;
 
     protected BlobProvider newProvider(BlobStoreServices services) {
         return new InMemoryBlobProvider(services);
@@ -73,9 +68,9 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
     @BeforeEach
     @Override
     public void setUp() throws IOException {
-        legacy = mockStatic(Framework.class);
         transactions = ImperativeTransactionFacility.open(300);
         context = new AnnotationConfigApplicationContext();
+        context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
         context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class);
         configureContext(context);
         context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
@@ -119,20 +114,8 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
                 } catch (Exception e) {
                     throw new IOException("Cannot clean up native blob store test", e);
                 } finally {
-                    try {
-                        if (transactions != null) {
-                            transactions.close();
-                        }
-                    } finally {
-                        try {
-                            if (legacy != null) {
-                                legacy.verifyNoInteractions();
-                            }
-                        } finally {
-                            if (legacy != null) {
-                                legacy.close();
-                            }
-                        }
+                    if (transactions != null) {
+                        transactions.close();
                     }
                 }
             }
