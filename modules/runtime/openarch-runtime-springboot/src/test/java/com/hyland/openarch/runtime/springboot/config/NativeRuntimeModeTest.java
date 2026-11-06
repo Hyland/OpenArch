@@ -91,9 +91,9 @@ class NativeRuntimeModeTest {
     }
 
     @Test
-    void nativeModeContextDoesNotRequireFrameworkImplementationClass() {
+    void nativeModeContextDoesNotRequireRuntimeApiPackage() {
         applicationContextRunner()
-                .withClassLoader(new FilteredClassLoader(Framework.class))
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
                 .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
