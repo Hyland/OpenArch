@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +32,6 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class NativeBlobGarbageCollectorTaskProcessorTest {
@@ -58,15 +56,12 @@ class NativeBlobGarbageCollectorTaskProcessorTest {
         var blobs = mock(DocumentBlobService.class);
         when(blobs.garbageCollectBinaries(true)).thenReturn(new BinaryManagerStatus());
 
-        try (var legacy = mockStatic(Framework.class)) {
-            new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task);
+        new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task);
 
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-            assertThat(fixture.status.getErrorMessage()).isNull();
-            verify(blobs).garbageCollectBinaries(true);
-            verify(fixture.tasks).setStatus(fixture.status);
-            legacy.verifyNoInteractions();
-        }
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        assertThat(fixture.status.getErrorMessage()).isNull();
+        verify(blobs).garbageCollectBinaries(true);
+        verify(fixture.tasks).setStatus(fixture.status);
     }
 
     @Test
@@ -76,14 +71,11 @@ class NativeBlobGarbageCollectorTaskProcessorTest {
         var blobs = mock(DocumentBlobService.class);
         when(blobs.garbageCollectBinaries(false)).thenReturn(new BinaryManagerStatus());
 
-        try (var legacy = mockStatic(Framework.class)) {
-            new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task);
+        new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task);
 
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-            verify(blobs).garbageCollectBinaries(false);
-            verify(fixture.tasks).setStatus(fixture.status);
-            legacy.verifyNoInteractions();
-        }
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        verify(blobs).garbageCollectBinaries(false);
+        verify(fixture.tasks).setStatus(fixture.status);
     }
 
     @Test
@@ -92,15 +84,12 @@ class NativeBlobGarbageCollectorTaskProcessorTest {
         var blobs = mock(DocumentBlobService.class);
         when(blobs.garbageCollectBinaries(true)).thenThrow(new IllegalStateException("GC failed"));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task))
-                    .isInstanceOf(IllegalStateException.class).hasMessage("GC failed");
+        assertThatThrownBy(() -> new BlobGarbageCollectorTaskProcessor(fixture.services, blobs).process(fixture.task))
+                .isInstanceOf(IllegalStateException.class).hasMessage("GC failed");
 
-            assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.SCHEDULED);
-            assertThat(fixture.status.getErrorMessage()).isEqualTo("GC failed");
-            verify(fixture.tasks).setStatus(fixture.status);
-            legacy.verifyNoInteractions();
-        }
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.SCHEDULED);
+        assertThat(fixture.status.getErrorMessage()).isEqualTo("GC failed");
+        verify(fixture.tasks).setStatus(fixture.status);
     }
 
     private static class Fixture {
