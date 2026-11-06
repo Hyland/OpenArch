@@ -31,6 +31,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -54,6 +55,20 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
 import com.hyland.openarch.runtime.api.Framework;
 
 class NativeCoreSessionTest {
+
+    @Test
+    void legacyDeletionCountersAreSharedPerRepository() {
+        String repositoryName = "legacy-session-metrics-test";
+
+        var first = LegacyCoreSessionServices.deletionCounter(repositoryName);
+        var second = LegacyCoreSessionServices.deletionCounter(repositoryName);
+        first.inc();
+        second.inc();
+
+        assertThat(second).isSameAs(first);
+        assertThat(LegacyCoreSessionServices.metrics().getCounters().get(MetricName.build("nuxeo", "repositories",
+                "repository", "documents", "delete").tagged("repository", repositoryName)).getCount()).isEqualTo(2);
+    }
 
     @Test
     void sessionsAndRefreshedModelsKeepTheirInjectedContext() {

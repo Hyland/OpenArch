@@ -54,7 +54,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -104,10 +103,6 @@ public class SessionImpl implements CoreSession {
     private static final Logger log = LogManager.getLogger(SessionImpl.class);
 
     private static final Comparator<? super InternalDocument> PATH_COMPARATOR = new PathComparator();
-
-    private static class LegacyMetrics {
-        private static final Map<String, Counter> DELETE_DOC_COUNT = new ConcurrentHashMap<>();
-    }
 
     private final String repositoryName;
 
@@ -159,8 +154,7 @@ public class SessionImpl implements CoreSession {
     private void deleteDocumentCountInc() {
         if (deleteDocumentCount == null) {
             if (services == null) {
-                deleteDocumentCount = LegacyMetrics.DELETE_DOC_COUNT.computeIfAbsent(repositoryName,
-                        r -> deletionCounter(LegacyCoreSessionServices.metrics(), r));
+                deleteDocumentCount = LegacyCoreSessionServices.deletionCounter(repositoryName);
             } else {
                 deleteDocumentCount = deletionCounter(services.metrics(), repositoryName);
             }

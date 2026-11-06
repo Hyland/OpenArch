@@ -23,6 +23,10 @@ import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 
+import java.util.concurrent.ConcurrentHashMap;
+
+import io.dropwizard.metrics5.Counter;
+import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
@@ -31,6 +35,8 @@ public final class LegacyCoreSessionServices {
 
     private static class Metrics {
         private static final MetricRegistry REGISTRY = SharedMetricRegistries.getOrCreate(MetricsService.class.getName());
+
+        private static final ConcurrentHashMap<String, Counter> DELETE_DOC_COUNT = new ConcurrentHashMap<>();
     }
 
     private LegacyCoreSessionServices() {
@@ -38,6 +44,12 @@ public final class LegacyCoreSessionServices {
 
     public static MetricRegistry metrics() {
         return Metrics.REGISTRY;
+    }
+
+    public static Counter deletionCounter(String repositoryName) {
+        return Metrics.DELETE_DOC_COUNT.computeIfAbsent(repositoryName, name -> Metrics.REGISTRY.counter(
+                MetricName.build("nuxeo", "repositories", "repository", "documents", "delete")
+                        .tagged("repository", name)));
     }
 
     public static RepositoryService repositories() {
