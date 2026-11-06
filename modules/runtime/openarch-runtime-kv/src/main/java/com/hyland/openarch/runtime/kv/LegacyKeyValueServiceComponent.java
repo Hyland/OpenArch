@@ -17,16 +17,10 @@ package com.hyland.openarch.runtime.kv;
 
 import com.hyland.openarch.runtime.model.DefaultComponent;
 
-/**
- * Legacy component adapter for the Key/Value Service.
- *
- * @since 9.1
- */
-public class KeyValueServiceImpl extends DefaultComponent implements KeyValueService {
+/** Bridges legacy XML store contributions into the component-runtime-free key/value service. */
+public class LegacyKeyValueServiceComponent extends DefaultComponent implements KeyValueService {
 
     public static final String XP_CONFIG = "configuration";
-
-    public static final String DEFAULT_STORE_ID = DefaultKeyValueService.DEFAULT_STORE_ID;
 
     public static final int APPLICATION_STARTED_ORDER = -500;
 
@@ -39,10 +33,9 @@ public class KeyValueServiceImpl extends DefaultComponent implements KeyValueSer
 
     @Override
     public synchronized void start() {
-        service = new DefaultKeyValueService(this.<KeyValueStoreDescriptor> getRegistryContributions(XP_CONFIG)
-                                                .stream()
-                                                .map(KeyValueServiceImpl::configuration)
-                                                .toList());
+        var configurations = this.<KeyValueStoreDescriptor> getRegistryContributions(XP_CONFIG).stream()
+                .map(LegacyKeyValueServiceComponent::configuration).toList();
+        service = new DefaultKeyValueService(configurations);
     }
 
     private static KeyValueStoreConfiguration configuration(KeyValueStoreDescriptor descriptor) {
@@ -56,7 +49,7 @@ public class KeyValueServiceImpl extends DefaultComponent implements KeyValueSer
     }
 
     @Override
-    public synchronized void stop() throws InterruptedException {
+    public synchronized void stop() {
         if (service != null) {
             try {
                 service.close();
@@ -73,5 +66,4 @@ public class KeyValueServiceImpl extends DefaultComponent implements KeyValueSer
         }
         return service.getKeyValueStore(name);
     }
-
 }

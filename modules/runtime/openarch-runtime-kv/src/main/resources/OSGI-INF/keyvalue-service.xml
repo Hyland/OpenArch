@@ -10,7 +10,7 @@
     <provide interface="com.hyland.openarch.runtime.kv.KeyValueService" />
   </service>
 
-  <implementation class="com.hyland.openarch.runtime.kv.KeyValueServiceImpl" />
+  <implementation class="com.hyland.openarch.runtime.kv.LegacyKeyValueServiceComponent" />
 
   <extension-point name="configuration">
     <documentation>

@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -66,8 +67,45 @@ class KeyValueServiceComponentTest {
         });
     }
 
+    @Test
+    void legacyComponentDelegatesStoreLifecycleToThePlainService() throws Exception {
+        var descriptor = new KeyValueStoreDescriptor();
+        descriptor.name = DefaultKeyValueService.DEFAULT_STORE_ID;
+        descriptor.klass = MemKeyValueStore.class;
+        var component = new TestLegacyComponent(List.of(descriptor));
+
+        assertEquals(LegacyKeyValueServiceComponent.APPLICATION_STARTED_ORDER, component.getApplicationStartedOrder());
+        assertThrows(IllegalStateException.class, () -> component.getKeyValueStore("default"));
+        component.start();
+        var store = component.getKeyValueStore("default");
+        store.put("legacy", "value");
+        assertEquals("value", store.getString("legacy"));
+        component.stop();
+        assertThrows(IllegalStateException.class, () -> component.getKeyValueStore("default"));
+        component.start();
+        assertNull(component.getKeyValueStore("default").getString("legacy"));
+        component.stop();
+    }
+
     private ApplicationContextRunner transactionalRunner() {
         return runner.withBean(KeyValueStoreConfiguration.class,
                 () -> new KeyValueStoreConfiguration("transactional", MemKeyValueStore::new, null, Map.of(), true));
+    }
+
+    private static class TestLegacyComponent extends LegacyKeyValueServiceComponent {
+
+        private final List<KeyValueStoreDescriptor> descriptors;
+
+        TestLegacyComponent(List<KeyValueStoreDescriptor> descriptors) {
+            this.descriptors = descriptors;
+        }
+
+        @Override
+        protected <T> List<T> getRegistryContributions(String point) {
+            assertEquals(XP_CONFIG, point);
+            @SuppressWarnings("unchecked")
+            List<T> result = (List<T>) (List<?>) descriptors;
+            return result;
+        }
     }
 }
