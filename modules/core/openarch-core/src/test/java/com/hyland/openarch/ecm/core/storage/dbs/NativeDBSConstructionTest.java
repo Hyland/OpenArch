@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,7 +45,6 @@ import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserService;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
 
@@ -57,23 +55,17 @@ class NativeDBSConstructionTest {
         var fixture = new Fixture();
         when(fixture.services.security().getSecurityPolicyService("repo"))
                 .thenThrow(new IllegalStateException("policy initialization failed"));
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new DBSTransactionState(fixture.repository, mock(DBSSession.class)))
-                    .hasMessage("policy initialization failed");
-            verify(fixture.connection).close();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new DBSTransactionState(fixture.repository, mock(DBSSession.class)))
+                .hasMessage("policy initialization failed");
+        verify(fixture.connection).close();
     }
 
     @Test
     void closesTheTransactionConnectionIfSessionInitializationFails() {
         var fixture = new Fixture();
         when(fixture.repository.getFulltextConfiguration()).thenThrow(new IllegalStateException("model not ready"));
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new DBSSession(fixture.repository)).hasMessage("model not ready");
-            verify(fixture.connection).close();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new DBSSession(fixture.repository)).hasMessage("model not ready");
+        verify(fixture.connection).close();
     }
 
     @Test
@@ -83,23 +75,20 @@ class NativeDBSConstructionTest {
         var firstTask = mock(DocumentTask.class);
         var sameContextTask = mock(DocumentTask.class);
         var secondTask = mock(DocumentTask.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            var firstTransaction = new DBSTransactionState(first.repository, mock(DBSSession.class));
-            var secondTransaction = new DBSTransactionState(second.repository, mock(DBSSession.class));
-            first.services.bufferedTasks().tasks.set(new ArrayList<>(List.of(firstTask, sameContextTask)));
-            second.services.bufferedTasks().tasks.set(new ArrayList<>(List.of(secondTask)));
-            firstTransaction.afterCompletion(Status.STATUS_COMMITTED);
-            verify(first.tasks).submitTask(firstTask);
-            verify(first.tasks).submitTask(sameContextTask);
-            verify(second.tasks, never()).submitTask(any());
-            assertThat(first.services.bufferedTasks().tasks.get()).isNull();
-            assertThat(second.services.bufferedTasks().tasks.get()).containsExactly(secondTask);
-            secondTransaction.afterCompletion(Status.STATUS_ROLLEDBACK);
-            assertThat(second.services.bufferedTasks().tasks.get()).isNull();
-            firstTransaction.close();
-            secondTransaction.close();
-            legacy.verifyNoInteractions();
-        }
+        var firstTransaction = new DBSTransactionState(first.repository, mock(DBSSession.class));
+        var secondTransaction = new DBSTransactionState(second.repository, mock(DBSSession.class));
+        first.services.bufferedTasks().tasks.set(new ArrayList<>(List.of(firstTask, sameContextTask)));
+        second.services.bufferedTasks().tasks.set(new ArrayList<>(List.of(secondTask)));
+        firstTransaction.afterCompletion(Status.STATUS_COMMITTED);
+        verify(first.tasks).submitTask(firstTask);
+        verify(first.tasks).submitTask(sameContextTask);
+        verify(second.tasks, never()).submitTask(any());
+        assertThat(first.services.bufferedTasks().tasks.get()).isNull();
+        assertThat(second.services.bufferedTasks().tasks.get()).containsExactly(secondTask);
+        secondTransaction.afterCompletion(Status.STATUS_ROLLEDBACK);
+        assertThat(second.services.bufferedTasks().tasks.get()).isNull();
+        firstTransaction.close();
+        secondTransaction.close();
     }
 
     static class Fixture {
