@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.repository;
 
 import java.time.Duration;
 
+import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
@@ -39,5 +40,21 @@ public class LegacyRepositoryService extends RepositoryService {
     protected Duration getLegacyClusterStartDuration() {
         return DurationUtils.parsePositive(Framework.getProperty(CLUSTER_START_DURATION_PROP),
                 CLUSTER_START_DURATION_DEFAULT);
+    }
+
+    @Override
+    protected void doInitRepositories() {
+        RepositoryInitializationHandler handler = RepositoryInitializationHandler.getInstance();
+        if (handler == null) {
+            return;
+        }
+        for (String name : getRepositoryNames()) {
+            new UnrestrictedSessionRunner(name) {
+                @Override
+                public void run() {
+                    handler.initializeRepository(session);
+                }
+            }.runUnrestricted();
+        }
     }
 }

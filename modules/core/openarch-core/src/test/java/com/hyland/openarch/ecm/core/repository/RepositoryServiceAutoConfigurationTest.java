@@ -58,7 +58,7 @@ class RepositoryServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
                     RepositoryServiceAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader(Framework.class));
+            .withClassLoader(new FilteredClassLoader(Framework.class, RepositoryInitializationHandler.class));
 
     @Test
     void createsBeforeInitializingAndClosesOwnedRepositoriesAndPool() {

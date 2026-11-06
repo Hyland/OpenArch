@@ -41,12 +41,11 @@ import org.apache.commons.pool2.impl.DefaultPooledObject;
 import org.apache.commons.pool2.impl.GenericKeyedObjectPool;
 import org.apache.commons.pool2.impl.GenericKeyedObjectPoolConfig;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
-import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -275,34 +274,14 @@ public class RepositoryService implements AutoCloseable {
      * @since 9.3
      */
     protected void doInitRepositories() {
-        if (initializers != null) {
-            if (!initializers.isEmpty()) {
-                for (String name : getRepositoryNames()) {
-                    try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
-                        initializers.forEach(initializer -> initializer.initialize(name));
-                    }
-                }
-            }
+        if (initializers == null || initializers.isEmpty()) {
             return;
         }
-        // give up if no handler configured
-        RepositoryInitializationHandler handler = RepositoryInitializationHandler.getInstance();
-        if (handler == null) {
-            return;
-        }
-        // invoke handlers
         for (String name : getRepositoryNames()) {
-            initializeRepository(handler, name);
-        }
-    }
-
-    protected void initializeRepository(final RepositoryInitializationHandler handler, String name) {
-        new UnrestrictedSessionRunner(name) {
-            @Override
-            public void run() {
-                handler.initializeRepository(session);
+            try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
+                initializers.forEach(initializer -> initializer.initialize(name));
             }
-        }.runUnrestricted();
+        }
     }
 
     /**
