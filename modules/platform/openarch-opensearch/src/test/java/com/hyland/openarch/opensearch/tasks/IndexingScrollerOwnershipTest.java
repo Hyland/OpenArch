@@ -29,7 +29,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
+import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.BatchTask;
@@ -44,7 +44,7 @@ class IndexingScrollerOwnershipTest {
                 .withProperties(Map.of(PROPERTY_SYNC_ALIAS, true, PROPERTY_REINDEXING_COMMAND, true)).build();
         for (boolean legacyMode : List.of(false, true)) {
             var tasks = mock(TaskService.class);
-            try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
+            try (var legacy = mockStatic(Framework.class)) {
                 var sessions = mock(CoreSessionAccess.class);
                 IndexingScrollerTaskProcessor processor = legacyMode
                         ? new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions)

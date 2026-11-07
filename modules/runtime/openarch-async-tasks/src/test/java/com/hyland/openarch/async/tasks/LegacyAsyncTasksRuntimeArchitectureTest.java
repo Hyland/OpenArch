@@ -52,7 +52,6 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyAsyncTasksRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);
@@ -64,6 +63,8 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                     .toList();
             assertTrue(violations.isEmpty(), () -> "Unexpected runtime references: " + violations);
         }
+        assertTrue(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/async/tasks/LegacyAsyncTasksRuntimeServices.java")));
     }
 
     @Test

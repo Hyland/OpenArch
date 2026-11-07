@@ -35,6 +35,7 @@ import org.springframework.context.event.ContextClosedEvent;
 
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 
@@ -45,7 +46,7 @@ class LegacyTaskServiceOwnershipTest {
         var owned = new AtomicReference<TaskServiceImpl>();
         var quiesced = new AtomicBoolean();
         var factory = new TaskServiceAutoConfigurationTest.RecordingFactory(false);
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             contextRunner().withBean(TaskRunnerFactory.class, () -> factory)
                     .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(
                             "probe", 101, 17, new TaskServiceAutoConfigurationTest.PassiveProcessor())).run(context -> {
@@ -79,7 +80,7 @@ class LegacyTaskServiceOwnershipTest {
     @Test
     void replacementServiceIsBoundWithoutInitializingCompatibilityRegistries() {
         var service = mock(TaskService.class);
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             contextRunner().withBean(TaskService.class, () -> service).run(context -> {
                 assertThat(context).hasNotFailed().doesNotHaveBean("legacyTaskService")
                         .doesNotHaveBean("initializeCompatibilityTasks");
@@ -93,7 +94,7 @@ class LegacyTaskServiceOwnershipTest {
     @Test
     void failedRunnerInitializationClosesTheRunnerAndFailsCompatibilityStartup() {
         var factory = new TaskServiceAutoConfigurationTest.RecordingFactory(true);
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             contextRunner().withBean(TaskRunnerFactory.class, () -> factory)
                     .withBean("first", TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(
                             "first", 100, 25, new TaskServiceAutoConfigurationTest.PassiveProcessor()))

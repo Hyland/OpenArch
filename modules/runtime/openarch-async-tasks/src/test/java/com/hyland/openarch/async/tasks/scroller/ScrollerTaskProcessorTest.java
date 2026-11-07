@@ -44,7 +44,7 @@ import com.hyland.openarch.async.tasks.NativeTaskTestConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
-import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
+import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -78,7 +78,7 @@ public class ScrollerTaskProcessorTest {
         when(session.scroll("scroll")).thenReturn(new ScrollResultImpl<>("scroll", List.of("second")),
                 ScrollResultImpl.emptyResult());
         var logins = new LoginServiceImpl(name -> new SystemPrincipal());
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class);
+        try (var legacy = mockStatic(Framework.class);
                 var transactions = mockStatic(TransactionHelper.class)) {
             var sessions = mock(CoreSessionAccess.class);
             var processor = new BatchingScrollerTaskProcessor(() -> tasks, () -> sessions);

@@ -34,7 +34,6 @@ import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
@@ -98,18 +97,19 @@ class BatchTaskProcessorOwnershipTest {
         status.setState(TaskStatus.State.SCHEDULED);
         var logins = new LoginServiceImpl(name -> new SystemPrincipal());
         RecordingProcessor processor;
+        var sessions = mock(CoreSessionAccess.class);
         try (var framework = mockStatic(Framework.class)) {
-            processor = new RecordingProcessor(LegacyAsyncTasksRuntimeServices.batchExecution(), status);
-            new SetPropertiesBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
-            new SetSystemPropertiesBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
-            new UpdateReadAclsBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
+            var execution = BatchTaskExecution.from(() -> tasks, () -> sessions);
+            processor = new RecordingProcessor(execution, status);
+            new SetPropertiesBatchTaskProcessor(execution);
+            new SetSystemPropertiesBatchTaskProcessor(execution);
+            new UpdateReadAclsBatchTaskProcessor(execution);
             framework.verifyNoInteractions();
         }
         when(tasks.getStatus(task.getTaskId())).thenReturn(status);
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class);
+        try (var legacy = mockStatic(Framework.class);
                 var transactions = mockStatic(TransactionHelper.class)) {
-            legacy.when(() -> LegacyAsyncTasksRuntimeServices.getService(TaskService.class)).thenReturn(tasks);
-            legacy.when(() -> LegacyAsyncTasksRuntimeServices.loginUserOrSystem("user"))
+            when(sessions.loginUserOrSystem("user"))
                     .thenAnswer(_ -> logins.loginUserOrSystem("user"));
             transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
                     .thenAnswer(invocation -> {
@@ -118,9 +118,9 @@ class BatchTaskProcessorOwnershipTest {
                         return null;
                     });
             processor.process(task);
-            legacy.verify(() -> LegacyAsyncTasksRuntimeServices.loginUserOrSystem("user"), times(2));
-            legacy.verify(() -> LegacyAsyncTasksRuntimeServices.getService(TaskService.class));
-            legacy.verifyNoMoreInteractions();
+            verify(sessions, times(2)).loginUserOrSystem("user");
+            verify(tasks).getStatus(task.getTaskId());
+            legacy.verifyNoInteractions();
         }
         assertThat(processor.sessions).containsExactly(null, null);
         assertThat(status.getProcessed()).isEqualTo(3);

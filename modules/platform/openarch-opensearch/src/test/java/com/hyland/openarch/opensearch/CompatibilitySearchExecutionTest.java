@@ -36,7 +36,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
+import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
@@ -81,13 +81,11 @@ class CompatibilitySearchExecutionTest {
             return documents;
         });
         when(search.getIndexNameForRepository("repo")).thenReturn("repo-index");
-        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
-            legacy.when(LegacyAsyncTasksRuntimeServices::batchExecution).thenCallRealMethod();
+        try (var legacy = mockStatic(Framework.class)) {
             runner().withBean(TaskService.class, () -> tasks).withBean(CoreSessionAccess.class, () -> sessions)
                     .withBean(OpenSearchService.class, () -> search).run(context -> {
                         assertThat(context).hasNotFailed();
                         verifyNoInteractions(tasks, sessions, search);
-                        legacy.clearInvocations();
                         var processor = (IndexingBatchTaskProcessor) context
                                 .getBean("bucketIndexing", TaskProcessorConfiguration.class).processor();
                         processor.process(task);
