@@ -32,8 +32,6 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCTaskProcessor;
-import com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCScheduledJob;
-import com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCTaskProcessor;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 
 @AutoConfiguration(after = { TransientStoreAutoConfiguration.class, TaskServiceAutoConfiguration.class })
@@ -72,16 +70,18 @@ public class TransientStoreTasksAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean(name = "transientStorageGCTask")
-        TaskProcessorConfiguration<RepositoryTask> transientStorageGCTask() {
-            return new TaskProcessorConfiguration<>(new LegacyTransientStorageGCTaskProcessor());
+        TaskProcessorConfiguration<RepositoryTask> transientStorageGCTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<TransientStoreService> stores) {
+            return new TaskProcessorConfiguration<>(new TransientStorageGCTaskProcessor(tasks::getObject,
+                    stores::getObject));
         }
 
         @Bean
         @ConditionalOnMissingBean(name = "transientStoreGC")
         @ConditionalOnProperty(name = "nuxeo.transientstore.gc.enabled", matchIfMissing = true)
-        ScheduleDefinition transientStoreGC() {
+        ScheduleDefinition transientStoreGC(ObjectProvider<TaskService> tasks) {
             return new ScheduleDefinition("transientStoreGC", "0 0/20 * * * ?",
-                    LegacyTransientStorageGCScheduledJob::new);
+                    () -> new TransientStorageGCScheduledJob(tasks::getObject));
         }
     }
 }

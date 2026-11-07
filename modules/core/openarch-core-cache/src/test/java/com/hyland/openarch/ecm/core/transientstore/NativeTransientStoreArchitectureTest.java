@@ -39,8 +39,8 @@ class NativeTransientStoreArchitectureTest {
         assertThat(Path.of("src/main/resources/OSGI-INF/transientstore-service.xml")).doesNotExist();
         var schedules = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/transientstore/config/TransientStoreTasksAutoConfiguration.java"));
-        assertThat(schedules).contains("LegacyTransientStorageGCScheduledJob", "LegacyTransientStorageGCTaskProcessor",
-                "new ScheduleDefinition", "new TaskProcessorConfiguration");
+        assertThat(schedules).doesNotContain("LegacyTransientStorageGCScheduledJob", "LegacyTransientStorageGCTaskProcessor")
+                .contains("new ScheduleDefinition", "new TaskProcessorConfiguration");
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/transientstore/TransientStorageComponent.java")))
                         .doesNotContain("legacyDescriptor", "legacyWarning", "configurations == null");

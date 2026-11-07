@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -36,23 +36,21 @@ class BlobDeleteScheduledJobTest {
     }
 
     @Test
-    void runIsNoOpWhenServiceUnavailable() {
+    void runRejectsMissingServiceRatherThanSilentlySkippingDeletion() {
         try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(BlobService.class)).thenReturn(null);
-
-            assertDoesNotThrow(() -> new LegacyBlobDeleteScheduledJob().run());
+            assertThrows(NullPointerException.class, () -> new BlobDeleteScheduledJob(() -> null).run());
+            framework.verifyNoInteractions();
         }
     }
 
     @Test
-    void legacyAdapterDelegatesToNativeJobWhenServiceAvailable() {
+    void suppliedOwnerIsDeferredAndDoesNotAcquireGlobally() {
         BlobService blobService = mock(BlobService.class);
         try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(BlobService.class)).thenReturn(blobService);
-
-            new LegacyBlobDeleteScheduledJob().run();
+            new BlobDeleteScheduledJob(() -> blobService).run();
 
             verify(blobService).deleteBlobsMarkedForDeletion();
+            framework.verifyNoInteractions();
         }
     }
 }

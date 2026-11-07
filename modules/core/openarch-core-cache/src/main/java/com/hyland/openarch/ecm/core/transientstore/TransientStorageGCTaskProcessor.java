@@ -42,7 +42,7 @@ public class TransientStorageGCTaskProcessor implements TaskProcessor<Repository
         this(tasks, () -> Objects.requireNonNull(stores));
     }
 
-    protected TransientStorageGCTaskProcessor(Supplier<TaskService> tasks,
+    public TransientStorageGCTaskProcessor(Supplier<TaskService> tasks,
             Supplier<TransientStoreService> stores) {
         this.tasks = Objects.requireNonNull(tasks);
         this.stores = Objects.requireNonNull(stores);

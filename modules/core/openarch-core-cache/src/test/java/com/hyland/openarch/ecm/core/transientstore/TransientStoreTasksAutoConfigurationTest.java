@@ -68,10 +68,10 @@ class TransientStoreTasksAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             var task = context.getBean("transientStorageGCTask", TaskProcessorConfiguration.class);
             assertThat(task.name()).isEqualTo("transientStorageGC");
-            assertThat(task.processor()).isInstanceOf(LegacyTransientStorageGCTaskProcessor.class);
+            assertThat(task.processor()).isInstanceOf(TransientStorageGCTaskProcessor.class);
             var definition = context.getBean("transientStoreGC", ScheduleDefinition.class);
             assertThat(definition.cronExpression()).isEqualTo("0 0/20 * * * ?");
-            assertThat(definition.jobs().get()).isInstanceOf(LegacyTransientStorageGCScheduledJob.class);
+            assertThat(definition.jobs().get()).isInstanceOf(TransientStorageGCScheduledJob.class);
             assertThat(definition.jobs().get()).isNotSameAs(definition.jobs().get());
         });
         compatibility.withPropertyValues("nuxeo.transientstore.gc.enabled=false")
@@ -82,6 +82,28 @@ class TransientStoreTasksAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean("transientStoreGC", ScheduleDefinition.class)).isSameAs(replacement);
                 });
+    }
+
+    @Test
+    void compatibilityGcUsesDeferredSpringOwnersForSchedulingAndProcessing() {
+        var tasks = mock(TaskService.class);
+        var stores = mock(TransientStoreService.class);
+        var status = new TaskStatus("task");
+        var message = mock(RepositoryTask.class);
+        when(message.getTaskId()).thenReturn("task");
+        when(tasks.getStatus("task")).thenReturn(status);
+        runner(tasks, stores).withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed();
+            var definition = context.getBean("transientStoreGC", ScheduleDefinition.class);
+            definition.jobs().get().run();
+            verify(tasks).submitTask(argThat(task -> "transientStorageGC".equals(task.getTaskName())
+                    && task.getRepository() == null && task.getUsername() == null));
+            var processor = context.getBean("transientStorageGCTask", TaskProcessorConfiguration.class).processor();
+            ((TransientStorageGCTaskProcessor) processor).process(message);
+            verify(stores).doGC();
+            verify(tasks).setStatus(status);
+            assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        });
     }
 
     @Test

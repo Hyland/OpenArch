@@ -27,8 +27,6 @@ import org.junit.jupiter.api.Test;
 class NativeCacheArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyTransientStorageGCScheduledJob.java",
-            "LegacyTransientStorageGCTaskProcessor.java",
             "LegacyKeyValueBlobTransientStore.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();

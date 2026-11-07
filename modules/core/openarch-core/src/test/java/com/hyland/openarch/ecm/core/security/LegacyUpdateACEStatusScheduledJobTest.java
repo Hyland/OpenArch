@@ -37,16 +37,13 @@ import com.hyland.openarch.runtime.api.Framework;
 class LegacyUpdateACEStatusScheduledJobTest {
 
     @Test
-    void resolvesLegacyServicesAndDelegatesToNativeJob() {
+    void resolvesSuppliedServicesWithoutGlobalAcquisition() {
         var tasks = mock(TaskService.class);
         var repositories = mock(RepositoryManager.class);
         when(repositories.getRepositoryNames()).thenReturn(List.of("first", "second"));
 
         try (var framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(tasks);
-            framework.when(() -> Framework.getService(RepositoryManager.class)).thenReturn(repositories);
-
-            new LegacyUpdateACEStatusScheduledJob().run();
+            new UpdateACEStatusScheduledJob(() -> tasks, () -> repositories).run();
 
             var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
             verify(tasks, times(2)).submitTask(submitted.capture());
@@ -56,8 +53,7 @@ class LegacyUpdateACEStatusScheduledJobTest {
                     .containsExactly("first", "second");
             assertThat(submitted.getAllValues()).extracting(RepositoryTask::getUsername)
                     .containsOnly(SYSTEM_USERNAME);
-            framework.verify(() -> Framework.getService(TaskService.class));
-            framework.verify(() -> Framework.getService(RepositoryManager.class));
+            framework.verifyNoInteractions();
         }
     }
 }

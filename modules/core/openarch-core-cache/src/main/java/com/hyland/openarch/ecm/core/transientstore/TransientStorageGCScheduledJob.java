@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.transientstore;
 import static com.hyland.openarch.ecm.core.transientstore.TransientStorageGCTaskProcessor.TRANSIENT_STORAGE_GC_TASK_NAME;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
@@ -32,15 +33,20 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
  */
 public class TransientStorageGCScheduledJob implements ScheduledJob {
 
-    private final TaskService tasks;
+    private final Supplier<TaskService> tasks;
 
     public TransientStorageGCScheduledJob(TaskService tasks) {
+        this(() -> tasks);
+        Objects.requireNonNull(tasks);
+    }
+
+    public TransientStorageGCScheduledJob(Supplier<TaskService> tasks) {
         this.tasks = Objects.requireNonNull(tasks);
     }
 
     @Override
     public void run() {
         // Force the timestamp to be null as it is not related to a cache invalidation
-        tasks.submitTask(new RepositoryTask(TRANSIENT_STORAGE_GC_TASK_NAME, null, null));
+        tasks.get().submitTask(new RepositoryTask(TRANSIENT_STORAGE_GC_TASK_NAME, null, null));
     }
 }

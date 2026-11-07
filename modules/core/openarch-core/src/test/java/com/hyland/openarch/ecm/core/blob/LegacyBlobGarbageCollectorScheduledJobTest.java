@@ -31,19 +31,17 @@ import com.hyland.openarch.runtime.api.Framework;
 class LegacyBlobGarbageCollectorScheduledJobTest {
 
     @Test
-    void resolvesTaskServiceAndDelegatesToNativeJob() {
+    void resolvesSuppliedTaskServiceWithoutGlobalAcquisition() {
         var tasks = mock(TaskService.class);
         try (var framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(tasks);
-
-            new LegacyBlobGarbageCollectorScheduledJob().run();
+            new BlobGarbageCollectorScheduledJob(() -> tasks).run();
 
             var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
             verify(tasks, times(1)).submitTask(submitted.capture());
             assertThat(submitted.getValue().getTaskName()).isEqualTo(BLOB_GC_TASK_NAME);
             assertThat(submitted.getValue().getRepository()).isNull();
             assertThat(submitted.getValue().getUsername()).isNull();
-            framework.verify(() -> Framework.getService(TaskService.class));
+            framework.verifyNoInteractions();
         }
     }
 }

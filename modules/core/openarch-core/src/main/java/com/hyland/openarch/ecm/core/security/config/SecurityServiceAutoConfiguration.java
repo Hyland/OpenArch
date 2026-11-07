@@ -53,7 +53,6 @@ import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.security.PermissionConfiguration;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.SecurityServiceImpl;
-import com.hyland.openarch.ecm.core.security.LegacySecurityServices;
 
 @AutoConfiguration
 @Import(RetentionAccessPolicyAutoConfiguration.class)
@@ -73,8 +72,9 @@ public class SecurityServiceAutoConfiguration {
     @ConditionalOnMissingBean(SecurityService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     SecurityServiceImpl legacySecurityService(ObjectProvider<PermissionConfiguration> permissions,
-            ConfigurationService configurations, TypeService types, RetentionAccessPolicy retention) {
-        return createService(permissions, configurations, types, LegacySecurityServices::tasks, retention);
+            ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,
+            RetentionAccessPolicy retention) {
+        return createService(permissions, configurations, types, tasks::getObject, retention);
     }
 
     private SecurityServiceImpl createService(ObjectProvider<PermissionConfiguration> permissions,

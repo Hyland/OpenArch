@@ -39,6 +39,8 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.BlobDeleteScheduledJob;
+import com.hyland.openarch.ecm.core.security.UpdateACEStatusScheduledJob;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 
@@ -136,7 +138,7 @@ class CoreSchedulesAutoConfigurationTest {
     }
 
     @Test
-    void compatibilitySchedulesUseTypedMetadataAndDeferredLegacyJobFactories() {
+    void compatibilitySchedulesUseTypedMetadataAndDeferredSuppliedJobFactories() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreSchedulesAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy", "hxpr.ace.scheduler.cron=0 0 1 * * ?")
                 .run(context -> {
@@ -146,13 +148,13 @@ class CoreSchedulesAutoConfigurationTest {
                     assertThat(ace.id()).isEqualTo("aceScheduler");
                     assertThat(ace.cronExpression()).isEqualTo("0 0 1 * * ?");
                     assertThat(ace.jobs().get())
-                            .isInstanceOf(com.hyland.openarch.ecm.core.security.LegacyUpdateACEStatusScheduledJob.class);
+                            .isInstanceOf(UpdateACEStatusScheduledJob.class);
                     assertThat(ace.jobs().get()).isNotSameAs(ace.jobs().get());
                     assertThat(context.getBean("blobGarbageCollectorScheduler", ScheduleDefinition.class).cronExpression())
                             .isEqualTo("0 0 2 * * ?");
                     assertThat(context.getBean("blobManagerDeleteMarkedBlobsSchedule", ScheduleDefinition.class)
                             .jobs().get())
-                            .isInstanceOf(com.hyland.openarch.ecm.core.blob.LegacyBlobDeleteScheduledJob.class);
+                            .isInstanceOf(BlobDeleteScheduledJob.class);
                 });
     }
 

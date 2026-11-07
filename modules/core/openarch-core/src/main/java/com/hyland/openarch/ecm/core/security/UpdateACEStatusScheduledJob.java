@@ -20,6 +20,7 @@ import static com.hyland.openarch.ecm.core.async.tasks.UpdateACEStatusTaskProces
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
@@ -33,20 +34,26 @@ import com.hyland.openarch.ecm.core.scheduler.ScheduledJob;
  */
 public class UpdateACEStatusScheduledJob implements ScheduledJob {
 
-    private final TaskService tasks;
+    private final Supplier<TaskService> tasks;
 
-    private final RepositoryManager repositories;
+    private final Supplier<RepositoryManager> repositories;
 
     public UpdateACEStatusScheduledJob(TaskService tasks, RepositoryManager repositories) {
+        this(() -> tasks, () -> repositories);
+        Objects.requireNonNull(tasks);
+        Objects.requireNonNull(repositories);
+    }
+
+    public UpdateACEStatusScheduledJob(Supplier<TaskService> tasks, Supplier<RepositoryManager> repositories) {
         this.tasks = Objects.requireNonNull(tasks);
         this.repositories = Objects.requireNonNull(repositories);
     }
 
     @Override
     public void run() {
-        repositories.getRepositoryNames().forEach(repoId -> {
+        repositories.get().getRepositoryNames().forEach(repoId -> {
             // Force the timestamp to null as it is not related to a cache invalidation
-            tasks.submitTask(new RepositoryTask(UPDATE_ACE_STATUS_TASK_NAME, repoId, SYSTEM_USERNAME));
+            tasks.get().submitTask(new RepositoryTask(UPDATE_ACE_STATUS_TASK_NAME, repoId, SYSTEM_USERNAME));
         });
     }
 

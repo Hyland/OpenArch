@@ -44,10 +44,8 @@ import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
-import com.hyland.openarch.runtime.api.Framework;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
-import static org.mockito.Mockito.mockStatic;
 
 class NativeMaintenanceTaskProcessorTest {
 
@@ -84,11 +82,8 @@ class NativeMaintenanceTaskProcessorTest {
         when(task.getTaskId()).thenReturn("task");
         var digestTask = mock(ComputeDigestTask.class);
         when(digestTask.getTaskId()).thenReturn("task");
-        try (var framework = mockStatic(Framework.class)) {
-            gc.process(task);
-            digest.process(digestTask);
-            framework.verifyNoInteractions();
-        }
+        gc.process(task);
+        digest.process(digestTask);
         verify(blobs).garbageCollectBinaries(true);
         verify(helper).computeAndReplaceDigest();
         assertThat(resolutions.get()).isEqualTo(2);
