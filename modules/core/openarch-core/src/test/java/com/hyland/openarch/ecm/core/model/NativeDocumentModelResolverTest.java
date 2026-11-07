@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,8 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -36,8 +39,20 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
+import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 class NativeDocumentModelResolverTest {
+
+    @Test
+    void moduleDiscoversBootstrapContributionsOnlyInNativeMode() throws Exception {
+        assertThat(Files.readAllLines(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .contains(CoreContentModelAutoConfiguration.class.getName());
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                        assertThat(context).hasNotFailed().doesNotHaveBean(ObjectResolverFactory.class)
+                                .doesNotHaveBean(ContentModelResource.class));
+    }
 
     @Test
     void opensNamedAndDefaultRepositoriesThroughTheReceivingScope() {

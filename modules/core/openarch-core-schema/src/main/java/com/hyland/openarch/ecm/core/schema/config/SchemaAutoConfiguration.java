@@ -18,9 +18,11 @@ package com.hyland.openarch.ecm.core.schema.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.TypeServiceImpl;
@@ -29,7 +31,8 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
 /** Explicit native schema assembly. Model resources and resolver factories are contributions from owning modules. */
-@AutoConfiguration
+@AutoConfiguration(after = ConfigurationPersistenceAutoConfiguration.class)
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class SchemaAutoConfiguration {
 
     @Bean

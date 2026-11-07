@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
 
 class SchemaAutoConfigurationTest {
@@ -47,6 +48,16 @@ class SchemaAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ConfigurationPersistenceAutoConfiguration.class, SchemaAutoConfiguration.class));
+
+    @Test
+    void moduleDiscoversNativeSchemaAndLeavesLegacyComponentsAuthoritative() throws Exception {
+        assertThat(Files.readAllLines(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .containsExactly(SchemaAutoConfiguration.class.getName());
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                assertThat(context).hasNotFailed().doesNotHaveBean(TypeService.class)
+                        .doesNotHaveBean(ObjectResolverService.class));
+    }
 
     @Test
     void preservesOriginsAndOrdersPatchesBeforeStartingTheService() throws Exception {
