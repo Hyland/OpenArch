@@ -20,7 +20,6 @@
     <module>openarch-runtime-jtajca</module>
     <module>openarch-runtime-kv</module>
     <module>openarch-runtime-management</module>
-    <module>openarch-runtime-osgi</module>
     <module>openarch-runtime-metrics</module>
     <module>openarch-runtime-mongodb</module>
     <module>openarch-runtime-pubsub</module>

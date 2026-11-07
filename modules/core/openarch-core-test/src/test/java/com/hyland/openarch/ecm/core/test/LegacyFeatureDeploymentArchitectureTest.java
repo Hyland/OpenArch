@@ -124,6 +124,18 @@ class LegacyFeatureDeploymentArchitectureTest {
     }
 
     @Test
+    void standaloneOsgiAdapterAndItsBuildRegistrationAreRetired() throws Exception {
+        var repository = findRepositoryRoot();
+        assertThat(repository.resolve("community/modules/runtime/openarch-runtime-osgi/pom.xml")).doesNotExist();
+        assertThat(Files.readString(repository.resolve("community/modules/runtime/pom.xml")))
+                .doesNotContain("<module>openarch-runtime-osgi</module>");
+        for (String pom : List.of("pom.xml", "community/pom.xml", "community/sonarcloud/report-aggregate/pom.xml")) {
+            assertThat(Files.readString(repository.resolve(pom)))
+                    .doesNotContain("<artifactId>openarch-runtime-osgi</artifactId>");
+        }
+    }
+
+    @Test
     void frameworkRuntimeAccessIsConfinedToLegacyAdaptersAndRuntimeBootstrap() throws Exception {
         Path repository = findRepositoryRoot();
         List<String> violations = new ArrayList<>();
@@ -151,7 +163,6 @@ class LegacyFeatureDeploymentArchitectureTest {
         String relativePath = path.toString().replace('\\', '/');
         return fileName.startsWith("Legacy")
                 || relativePath.startsWith("community/modules/runtime/openarch-runtime/")
-                || relativePath.startsWith("community/modules/runtime/openarch-runtime-osgi/")
                 || relativePath.startsWith("community/modules/runtime/openarch-runtime-springboot/");
     }
 
