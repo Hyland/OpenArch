@@ -20,21 +20,17 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.Serializable;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Objects;
-import org.apache.commons.io.IOUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * A {@link Blob} backed by a {@link File}.
@@ -106,76 +102,27 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * The input stream is closed.
      *
      * @param in the input stream, which is closed after use
-     */
-    public FileBlob(InputStream in) throws IOException {
-        this(in, null, null);
-    }
-
-    /**
-     * Creates a {@link FileBlob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
-     * @param mimeType the MIME type
-     */
-    public FileBlob(InputStream in, String mimeType) throws IOException {
-        this(in, mimeType, null);
-    }
-
-    /**
-     * Creates a {@link FileBlob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
      * @param mimeType the MIME type
      * @param encoding the encoding
-     */
-    public FileBlob(InputStream in, String mimeType, String encoding) throws IOException {
-        this(in, mimeType, encoding, null);
-    }
-
-    /**
-     * Creates a {@link FileBlob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
-     * @param mimeType the MIME type
-     * @param encoding the encoding
-     * @param tmpDir the temporary directory for file creation
+     * @param tmpDir the caller-owned temporary directory for file creation and cleanup
      */
     public FileBlob(InputStream in, String mimeType, String encoding, File tmpDir) throws IOException {
-        if (in == null) {
-            throw new NullPointerException("null inputstream");
-        }
+        this(fromStream(in, Objects.requireNonNull(tmpDir, "Temporary directory must not be null").toPath()).getFile(),
+                true);
         this.mimeType = mimeType;
         this.encoding = encoding;
-        isTemporary = true;
-        try {
-            file = File.createTempFile("nxblob-", ".tmp", tmpDir);
-            LegacyCoreApiRuntimeServices.trackFile(file, file);
-            filename = file.getName();
-            try (OutputStream out = new FileOutputStream(file)) {
-                in.transferTo(out);
-            }
-        } finally {
-            IOUtils.closeQuietly(in);
-        }
     }
 
     /**
      * Creates a {@link FileBlob} with an empty temporary file with the given extension.
      *
      * @param ext the temporary file extension
+     * @param directory the caller-owned directory for file creation and cleanup
      * @since 7.2
      */
-    public FileBlob(String ext) throws IOException {
-        isTemporary = true;
-        file = LegacyCoreApiRuntimeServices.createTempFile("nxblob-", ext);
-        LegacyCoreApiRuntimeServices.trackFile(file, file);
-        filename = file.getName();
+    public FileBlob(String ext, Path directory) throws IOException {
+        this(Files.createTempFile(Objects.requireNonNull(directory, "Temporary directory must not be null"), "nxblob-",
+                ext).toFile(), true);
     }
 
     /**

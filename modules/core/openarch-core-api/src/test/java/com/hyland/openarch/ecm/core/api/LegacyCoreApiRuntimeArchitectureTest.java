@@ -58,9 +58,8 @@ class LegacyCoreApiRuntimeArchitectureTest {
         }
         assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/model/InternalSession.java")))
                 .doesNotContain("LegacyCoreApiRuntimeServices", "canDeleteUndeletable(");
-        assertThat(Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/ecm/core/api/LegacyCoreApiRuntimeServices.java")))
-                .doesNotContain("getService", "loginSystem", "doPrivileged", "isTestMode", "isBooleanPropertyTrue");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/LegacyCoreApiRuntimeServices.java"))
+                .doesNotExist();
     }
 
     @Test
@@ -76,8 +75,15 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 .doesNotContain("LegacyCoreApiRuntimeServices", "getCloseableFile()", "getCloseableFile(String ext)");
     }
 
-    private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyCoreApiRuntimeServices.java");
+    @Test
+    void fileBlobsRequireReceivingDirectoriesWithoutRuntimeTracking() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/impl/blob/FileBlob.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "IOUtils.closeQuietly", "File.createTempFile");
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/Blobs.java")))
+                .doesNotContain("createBlob(InputStream in)", "createBlobWithExtension(String ext)");
+    }
+
+    private static final Set<String> LEGACY_ADAPTERS = Set.of();
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 

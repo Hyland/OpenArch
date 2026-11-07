@@ -52,7 +52,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
@@ -76,12 +75,6 @@ public class UploadServiceImpl implements UploadService {
 
     // only used for testing
     public static volatile CyclicBarrier _testProcessingStatusBarrier;
-
-    public UploadServiceImpl(Environment environment) {
-        temporaryDirectory = null;
-        properties = environment::getProperty;
-        httpClient = createHttpClient(environment);
-    }
 
     @Autowired
     public UploadServiceImpl(Environment environment,
@@ -116,9 +109,6 @@ public class UploadServiceImpl implements UploadService {
 
     @Override
     public Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input) throws IOException, RepositoryException {
-        if (temporaryDirectory == null) {
-            return processUpload(handler, mediaType, uploadDTO, input, null);
-        }
         try (var temporary = new TemporaryUploadBlob(temporaryDirectory)) {
             return processUpload(handler, mediaType, uploadDTO, input, temporary);
         }
@@ -151,7 +141,7 @@ public class UploadServiceImpl implements UploadService {
                 }
                 encoding = mimeTypeAndEncoding.encoding();
                 var content = response.getEntity().getContent();
-                blob = temporary == null ? Blobs.createBlob(content) : temporary.read(content);
+                blob = temporary.read(content);
             }
         } else {
             mimeType = uploadDTO.queryMimeType();
@@ -168,7 +158,7 @@ public class UploadServiceImpl implements UploadService {
                 throw new RepositoryException("Invalid bodyEncoding", BAD_REQUEST.getStatusCode());
             }
 
-            blob = temporary == null ? Blobs.createBlob(input) : temporary.read(input);
+            blob = temporary.read(input);
         }
         if (StringUtils.isBlank(mimeType)) {
             if (mediaType == null || mediaType.isBlank()) {

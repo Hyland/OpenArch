@@ -52,7 +52,6 @@ import org.apache.parquet.avro.AvroParquetWriter;
 import org.apache.parquet.hadoop.ParquetFileWriter;
 import org.apache.parquet.io.LocalOutputFile;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
 
@@ -68,7 +67,7 @@ import com.hyland.openarch.ecm.core.model.LocationModel;
  * </ul>
  * </p>
  */
-public class ParquetBlobGenerator {
+public abstract class ParquetBlobGenerator {
 
     private static final String EMBEDDING_SCHEMA_PATH = "schemas/embedding.avsc";
 
@@ -124,15 +123,9 @@ public class ParquetBlobGenerator {
     }
 
     /**
-     * Creates the backing blob for a generated parquet. Uses {@link Blobs#createBlobWithExtension} by default so
-     * tests running under the OpenArch runtime get file tracking; subclasses may override to create a plain
-     * {@link FileBlob} when the runtime isn't available.
+     * Creates the backing blob under the receiving fixture's file lifecycle.
      */
-    protected Blob newParquetBlob() throws IOException {
-        Blob blob = Blobs.createBlobWithExtension(PARQUET_FILE_EXTENSION);
-        blob.setMimeType(PARQUET_FILE_MIME_TYPE);
-        return blob;
-    }
+    protected abstract Blob newParquetBlob() throws IOException;
 
     /**
      * Exposes the loaded embedding Avro schema for subclasses that write parquet directly.

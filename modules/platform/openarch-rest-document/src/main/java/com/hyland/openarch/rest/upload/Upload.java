@@ -41,7 +41,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
@@ -108,16 +107,12 @@ public class Upload {
      * @param chunkInfo      stored chunk parameters for this upload
      * @param properties     additional properties associated to this upload
      */
-    public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties) {
-        this(id, transientStore, chunkInfo, properties, null);
-    }
-
     public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties,
             Path temporaryDirectory) {
         this.id = id;
         this.user = (String) transientStore.getParameter(id, UploadHandler.USER_PARAM_NAME);
         this.transientStore = transientStore;
-        this.temporaryDirectory = temporaryDirectory;
+        this.temporaryDirectory = java.util.Objects.requireNonNull(temporaryDirectory);
         this.chunkInfo = chunkInfo;
         this.properties = new HashMap<>();
         if (properties != null) {
@@ -351,8 +346,8 @@ public class Upload {
                         uploadedChunkCount, chunkCount);
                 return null;
             }
-            Blob localBlob = temporaryDirectory == null ? Blobs.createBlobWithExtension(null)
-                    : new FileBlob(Files.createTempFile(temporaryDirectory, "nxblob-chunks-", ".tmp").toFile(), true);
+            Blob localBlob = new FileBlob(
+                    Files.createTempFile(temporaryDirectory, "nxblob-chunks-", ".tmp").toFile(), true);
             // Temporary file made from concatenated chunks
             tmpChunkedFile = localBlob.getFile();
             // Sort chunk indexes and concatenate them to build the entire blob

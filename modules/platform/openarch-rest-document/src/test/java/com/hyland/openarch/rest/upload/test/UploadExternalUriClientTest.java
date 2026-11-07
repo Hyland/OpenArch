@@ -38,6 +38,7 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.Map;
 
 import org.apache.http.HttpResponse;
@@ -60,6 +61,7 @@ import com.hyland.openarch.runtime.httpclient.RepositoryRetryHandler;
 import jakarta.ws.rs.core.Response.Status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -78,6 +80,9 @@ import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 
 @ExtendWith(MockitoExtension.class)
 public class UploadExternalUriClientTest {
+
+    @TempDir
+    Path directory;
 
     private final MockEnvironment environment = new MockEnvironment();
 
@@ -134,7 +139,7 @@ public class UploadExternalUriClientTest {
                     .withProperty("hxpr.httpclient.timeout.connection-request", "2000")
                     .withProperty("hxpr.httpclient.timeout.socket", "3000")
                     .withProperty("hxpr.httpclient.pool.max-total", "80")
-                    .withProperty("hxpr.httpclient.pool.max-per-route", "40"));
+                    .withProperty("hxpr.httpclient.pool.max-per-route", "40"), directory);
 
             Mockito.verify(builder).setMaxConnTotal(80);
             Mockito.verify(builder).setMaxConnPerRoute(40);
@@ -163,7 +168,7 @@ public class UploadExternalUriClientTest {
         when(builder.build()).thenReturn(httpClient);
         try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class)) {
             clients.when(HttpClients::custom).thenReturn(builder);
-            UploadServiceImpl service = new UploadServiceImpl(new MockEnvironment());
+            UploadServiceImpl service = new UploadServiceImpl(new MockEnvironment(), directory);
 
             Mockito.verify(builder).setMaxConnTotal(50);
             Mockito.verify(builder).setMaxConnPerRoute(50);
@@ -189,7 +194,7 @@ public class UploadExternalUriClientTest {
     @Test
     void shouldRejectNonPositivePoolLimits() {
         assertThrows(IllegalArgumentException.class, () -> new UploadServiceImpl(
-                new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0")));
+                new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0"), directory));
     }
 
     @Test

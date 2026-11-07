@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.api;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.ByteArrayBlob;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
@@ -80,32 +81,10 @@ public class Blobs {
      * Creates a {@link Blob} backed by an empty temporary {@link File} with the given extension.
      *
      * @param ext the extension
+     * @param directory the caller-owned directory for file creation and cleanup
      */
-    public static Blob createBlobWithExtension(String ext) throws IOException {
-        return new FileBlob(ext);
-    }
-
-    /**
-     * Creates a {@link Blob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
-     */
-    public static Blob createBlob(InputStream in) throws IOException {
-        return new FileBlob(in, null, null, null);
-    }
-
-    /**
-     * Creates a {@link Blob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
-     * @param mimeType the MIME type
-     */
-    public static Blob createBlob(InputStream in, String mimeType) throws IOException {
-        return new FileBlob(in, mimeType, null, null);
+    public static Blob createBlobWithExtension(String ext, Path directory) throws IOException {
+        return new FileBlob(ext, directory);
     }
 
     /**
@@ -116,20 +95,7 @@ public class Blobs {
      * @param in the input stream, which is closed after use
      * @param mimeType the MIME type
      * @param encoding the encoding
-     */
-    public static Blob createBlob(InputStream in, String mimeType, String encoding) throws IOException {
-        return new FileBlob(in, mimeType, encoding, null);
-    }
-
-    /**
-     * Creates a {@link Blob} from an {@link InputStream}, by saving it to a temporary file.
-     * <p>
-     * The input stream is closed.
-     *
-     * @param in the input stream, which is closed after use
-     * @param mimeType the MIME type
-     * @param encoding the encoding
-     * @param tmpDir the temporary directory for file creation
+     * @param tmpDir the caller-owned temporary directory for file creation and cleanup
      */
     public static Blob createBlob(InputStream in, String mimeType, String encoding, File tmpDir) throws IOException {
         return new FileBlob(in, mimeType, encoding, tmpDir);

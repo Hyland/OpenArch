@@ -142,7 +142,7 @@ public class DownloadManager {
         this.blobs = blobs;
         this.events = events;
         this.types = types;
-        this.temporaryDirectory = temporaryDirectory;
+        this.temporaryDirectory = java.util.Objects.requireNonNull(temporaryDirectory);
         this.request = request;
         this.requestMethod = request.getMethod();
         this.headers = new HttpHeaders();
@@ -325,29 +325,22 @@ public class DownloadManager {
                     if (uri != null) {
                         // check Blob Manager external download link (servlet request is not used)
                         try (InputStream is = uri.toURL().openStream()) {
-                            if (temporaryDirectory != null) {
-                                Files.createDirectories(temporaryDirectory);
-                                Path temporary = Files.createTempFile(temporaryDirectory, "download-", ".tmp");
-                                ownedTemporaryDownloads.add(temporary);
+                            Files.createDirectories(temporaryDirectory);
+                            Path temporary = Files.createTempFile(temporaryDirectory, "download-", ".tmp");
+                            ownedTemporaryDownloads.add(temporary);
+                            try {
+                                Files.copy(is, temporary, StandardCopyOption.REPLACE_EXISTING);
+                                return ResponseEntity.status(responseStatus).headers(responseHeaders)
+                                        .body(new BlobStreamingOutput(new FileBlob(temporary.toFile(), contentType,
+                                                blob.getEncoding()), byteRange, temporary));
+                            } catch (IOException | RuntimeException | Error failure) {
                                 try {
-                                    Files.copy(is, temporary, StandardCopyOption.REPLACE_EXISTING);
-                                    return ResponseEntity.status(responseStatus).headers(responseHeaders)
-                                            .body(new BlobStreamingOutput(new FileBlob(temporary.toFile(), contentType,
-                                                    blob.getEncoding()), byteRange, temporary));
-                                } catch (IOException | RuntimeException | Error failure) {
-                                    try {
-                                        deleteTemporaryDownload(temporary);
-                                    } catch (IOException cleanup) {
-                                        failure.addSuppressed(cleanup);
-                                    }
-                                    throw failure;
+                                    deleteTemporaryDownload(temporary);
+                                } catch (IOException cleanup) {
+                                    failure.addSuppressed(cleanup);
                                 }
+                                throw failure;
                             }
-                            // execute the final download from url
-                            return ResponseEntity.status(responseStatus)
-                                                 .headers(responseHeaders)
-                                                 .body(new BlobStreamingOutput(
-                                                         new FileBlob(is, contentType, blob.getEncoding()), byteRange));
                         }
                     }
                 }
