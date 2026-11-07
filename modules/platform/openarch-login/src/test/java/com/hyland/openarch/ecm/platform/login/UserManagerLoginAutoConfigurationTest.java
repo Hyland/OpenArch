@@ -101,6 +101,35 @@ class UserManagerLoginAutoConfigurationTest {
                     assertThat(context.getBean(PrincipalFactory.class))
                             .isInstanceOf(LegacyUserManagerPrincipalFactory.class);
                     assertThat(context).doesNotHaveBean(LoginService.class);
+                    assertThatThrownBy(() -> context.getBean(PrincipalFactory.class).createPrincipal("owner"))
+                            .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                });
+    }
+
+    @Test
+    void compatibilityFactoryUsesSuppliedOwnersAndRestoresTheCallerScope() {
+        var manager = mock(UserManager.class);
+        var principal = mock(com.hyland.openarch.ecm.core.api.RepositoryPrincipal.class);
+        when(manager.getPrincipal("owner")).thenAnswer(invocation -> {
+            assertThat(LoginContext.getCurrentPrincipal())
+                    .isInstanceOf(com.hyland.openarch.runtime.api.login.LoginServiceImpl.SystemID.class);
+            return principal;
+        });
+        var logins = new com.hyland.openarch.runtime.api.login.LoginServiceImpl(name -> () -> name);
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(UserManager.class, () -> manager)
+                .withBean(LoginService.class, () -> logins)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var factory = context.getBean(PrincipalFactory.class);
+                    try (var caller = logins.loginPrincipal(() -> "caller")) {
+                        assertThat(factory.createPrincipal("owner")).isSameAs(principal);
+                        assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
+                        assertThatThrownBy(() -> factory.createPrincipal("missing"))
+                                .isInstanceOf(LoginException.class).hasMessage("principal missing does not exist");
+                        assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
+                    }
+                    assertThat(LoginContext.getCurrentPrincipal()).isNull();
                 });
     }
 }

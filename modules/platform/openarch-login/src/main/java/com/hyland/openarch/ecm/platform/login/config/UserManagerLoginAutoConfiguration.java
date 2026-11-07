@@ -44,7 +44,8 @@ public class UserManagerLoginAutoConfiguration {
     @Bean
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     @ConditionalOnMissingBean(PrincipalFactory.class)
-    PrincipalFactory legacyUserManagerPrincipalFactory() {
-        return new LegacyUserManagerPrincipalFactory();
+    PrincipalFactory legacyUserManagerPrincipalFactory(ObjectProvider<UserManager> managers,
+            ObjectProvider<LoginService> logins) {
+        return new LegacyUserManagerPrincipalFactory(managers::getIfAvailable, () -> logins.getObject().loginSystem());
     }
 }

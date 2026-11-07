@@ -16,26 +16,34 @@
 package com.hyland.openarch.ecm.platform.login;
 
 import java.security.Principal;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 import javax.security.auth.login.LoginException;
 
-import com.hyland.openarch.ecm.platform.usermanager.LegacyUserManagerRuntimeServices;
+import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 
 /** Preserves deferred compatibility user-manager acquisition and its standalone fallback. */
 public final class LegacyUserManagerPrincipalFactory implements PrincipalFactory {
 
+    private final Supplier<UserManager> userManagers;
+
+    private final Supplier<LoginContext> systemLogin;
+
+    public LegacyUserManagerPrincipalFactory(Supplier<UserManager> userManagers, Supplier<LoginContext> systemLogin) {
+        this.userManagers = Objects.requireNonNull(userManagers);
+        this.systemLogin = Objects.requireNonNull(systemLogin);
+    }
+
     @Override
     public Principal createPrincipal(String username) throws LoginException {
-        var manager = LegacyUserManagerRuntimeServices.getUserManager();
+        var manager = userManagers.get();
         if (manager == null) {
             return new RepositoryPrincipalImpl(username);
         }
-        var principal = LegacyUserManagerRuntimeServices.doPrivileged(() -> manager.getPrincipal(username));
-        if (principal == null) {
-            throw new LoginException(String.format("principal %s does not exist", username));
-        }
-        return principal;
+        return new UserManagerPrincipalFactory(manager, systemLogin).createPrincipal(username);
     }
 }

@@ -61,5 +61,8 @@ class NativeLoginArchitectureTest {
                 "src/main/java/com/hyland/openarch/ecm/platform/login/UserManagerPrincipalFactory.java")))
                 .doesNotContain("LegacyUserManagerRuntimeServices", "userManager == null", "systemLogin == null",
                         "UserManagerPrincipalFactory()");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/platform/login/LegacyUserManagerPrincipalFactory.java")))
+                .doesNotContain("LegacyUserManagerRuntimeServices", "LegacyUserManagerPrincipalFactory()");
     }
 }
