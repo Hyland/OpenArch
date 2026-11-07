@@ -17,16 +17,11 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
-import com.hyland.openarch.runtime.services.event.Event;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
@@ -44,17 +39,4 @@ class AsyncDigestListenerTest {
         assertEquals("k", captor.getValue().getKey());
     }
 
-    @Test
-    void legacyEventAdapterPreservesBlobPayloadRouting() {
-        TaskService taskService = mock(TaskService.class);
-        try (var runtime = mockStatic(Framework.class)) {
-            runtime.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            new LegacyAsyncDigestListener().handleEvent(
-                    new Event("blob", "digest", null, Map.of("blobProviderId", "bp", "key", "k")));
-        }
-        ArgumentCaptor<ComputeDigestTask> captor = ArgumentCaptor.forClass(ComputeDigestTask.class);
-        verify(taskService).submitTask(captor.capture());
-        assertEquals("bp", captor.getValue().getBlobProviderId());
-        assertEquals("k", captor.getValue().getKey());
-    }
 }

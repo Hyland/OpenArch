@@ -23,14 +23,12 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
-import com.hyland.openarch.ecm.core.blob.LegacyBlobRuntimeServices;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 @AutoConfiguration
@@ -38,7 +36,6 @@ public class BlobStoreServicesAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public BlobStoreServices blobStoreServices(ObjectProvider<BlobService> blobs, ObjectProvider<TaskService> tasks,
             KeyValueService keyValues, @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory)
             throws IOException {
@@ -48,13 +45,4 @@ public class BlobStoreServicesAutoConfiguration {
                 keyValues, temporaryDirectory);
     }
 
-    @Bean
-    @ConditionalOnMissingBean(BlobStoreServices.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    BlobStoreServices legacyBlobStoreServices(ObjectProvider<BlobService> blobs, KeyValueService keyValues,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) throws IOException {
-        Files.createDirectories(temporaryDirectory);
-        return new BlobStoreServices(blobs::getObject, LegacyBlobRuntimeServices::requestDigest, keyValues,
-                temporaryDirectory);
-    }
 }

@@ -27,8 +27,7 @@ import org.junit.jupiter.api.Test;
 class LegacyCoreApiRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyCoreApiRuntimeServices.java",
-            "LegacyBlobRuntimeServices.java");
+            "LegacyCoreApiRuntimeServices.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 

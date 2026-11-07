@@ -38,7 +38,6 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyBlobDeleteScheduledJob.java",
             "LegacyUpdateACEStatusTaskProcessor.java",
             "LegacyRetentionExpiredBatchTaskProcessor.java",
-            "LegacyAsyncDigestListener.java",
             "LegacyDocumentModelResolver.java",
             "LegacyDBSRuntimeServices.java",
             "LegacyComputeDigestTaskProcessor.java",
@@ -76,8 +75,7 @@ class LegacyCoreRuntimeArchitectureTest {
     @Test
     void coreSessionXmlAndNativeFallbackAreRetired() throws Exception {
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"))).isTrue();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("OSGI-INF/CoreSessionService.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/api/CoreSessionServiceImpl.java")))
                 .doesNotContain("LegacyCoreSessionServices", "services == null", "CoreSessionServiceImpl()");
@@ -119,8 +117,7 @@ class LegacyCoreRuntimeArchitectureTest {
         for (var descriptor : java.util.List.of("document-enrichment-service.xml",
                 "system-properties-enricher-contrib.xml", "chunks-version-enricher-contrib.xml")) {
             assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF", descriptor))).isTrue();
-            assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                    .doesNotContain(descriptor);
+            assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         }
         assertThat(Files.notExists(Path.of("src/main/java/com/hyland/openarch/ecm/core/DocumentEnricherRegistry.java")))
                 .isTrue();
@@ -154,8 +151,7 @@ class LegacyCoreRuntimeArchitectureTest {
     @Test
     void repositoryBackendXmlRegistriesAndReflectiveFactoriesAreRetired() throws Exception {
         assertThat(Path.of("src/main/resources/OSGI-INF/dbs-repository-service.xml")).doesNotExist();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("dbs-repository-service.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         for (var name : Set.of("DBSRepositoryService", "DBSRepositoryRegistry", "DBSRepositoryContributor",
                 "AbstractDBSRepositoryDescriptorRegistry", "DBSRepositoryFactory", "DBSCachingRepositoryFactory")) {
             assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs", name + ".java"))
@@ -191,8 +187,12 @@ class LegacyCoreRuntimeArchitectureTest {
     void digestSubmissionDoesNotLinkToTheLegacyEventEngine() throws Exception {
         var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob/AsyncDigestListener.java"));
         assertThat(source).doesNotContain("com.hyland.openarch.runtime.services.event", "Framework.");
-        var legacy = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob/LegacyAsyncDigestListener.java"));
-        assertThat(legacy).contains("implements EventListener", "handleDigest(");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob/LegacyAsyncDigestListener.java"))
+                .doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/asyncdigest-listener-contrib.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/config/BlobStoreServicesAutoConfiguration.java")))
+                .doesNotContain("LegacyBlobRuntimeServices", "com.hyland.openarch.runtime.services.event");
     }
 
     @Test

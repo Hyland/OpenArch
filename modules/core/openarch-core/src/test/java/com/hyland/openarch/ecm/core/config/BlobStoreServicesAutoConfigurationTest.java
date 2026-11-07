@@ -35,7 +35,6 @@ import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 class BlobStoreServicesAutoConfigurationTest {
@@ -65,27 +64,42 @@ class BlobStoreServicesAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityStoresUseInjectedOwnersAndRetainDeferredDigestEventPayload(@TempDir Path directory) {
+    void compatibilityStoresUseInjectedOwnersAndSubmitTheSameTypedDigestPayload(@TempDir Path directory) {
         var blobs = mock(BlobService.class);
-        var events = mock(EventService.class);
+        var tasks = mock(TaskService.class);
         try (var framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(EventService.class)).thenReturn(events);
             new ApplicationContextRunner()
                     .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                             BlobStoreServicesAutoConfiguration.class))
                     .withBean(BlobService.class, () -> blobs)
+                    .withBean(TaskService.class, () -> tasks)
                     .withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.tmp.dir=" + directory).run(context -> {
                         assertThat(context).hasNotFailed();
                         framework.verifyNoInteractions();
+                        verifyNoInteractions(tasks);
                         var services = context.getBean(BlobStoreServices.class);
                         assertThat(services.blobs().get()).isSameAs(blobs);
                         assertThat(services.temporaryDirectory()).isEqualTo(directory);
                         services.digestRequests().accept("provider", "key");
-                        verify(events).sendEvent(argThat(event -> "asyncDigest".equals(event.getTopic())
-                                && event.getId() == null && event.getSource() == null
-                                && java.util.Map.of("blobProviderId", "provider", "key", "key").equals(event.getData())));
-                        framework.verify(() -> Framework.getService(EventService.class));
+                        verify(tasks).submitTask(argThat(task -> task instanceof ComputeDigestTask digest
+                                && "provider".equals(digest.getBlobProviderId()) && "key".equals(digest.getKey())));
+                        framework.verifyNoInteractions();
                     });
         }
+    }
+
+    @Test
+    void taskAcquisitionIsDeferredAndMissingOwnersFailOnSubmission(@TempDir Path directory) {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+                .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
+                        BlobStoreServicesAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.tmp.dir=" + directory)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                            context.getBean(BlobStoreServices.class).digestRequests().accept("provider", "key"))
+                            .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                });
     }
 }
