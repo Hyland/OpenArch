@@ -1460,29 +1460,6 @@
   <profiles>
 
     <profile>
-      <id>isolatedTests</id>
-      <activation>
-        <property>
-          <name>openarch.test.environment</name>
-        </property>
-      </activation>
-      <build>
-        <directory>target-${openarch.test.environment}</directory>
-        <plugins>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-surefire-plugin</artifactId>
-            <configuration>
-              <systemPropertyVariables>
-                <custom.environment>${openarch.test.environment}</custom.environment>
-              </systemPropertyVariables>
-            </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-
-    <profile>
       <id>build-all</id>
       <activation>
         <activeByDefault>true</activeByDefault>

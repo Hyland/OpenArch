@@ -21,6 +21,8 @@ import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.springboot.auth.test.RepositoryLoginTestEndpoint;
 import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ApplicationAvailabilityBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
@@ -34,6 +36,11 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 @EnableWebMvc
 @EnableWebSecurity
 public class OpenArchLoginTestEndpointConfig {
+
+    @Bean
+    public ApplicationAvailability applicationAvailability() {
+        return new ApplicationAvailabilityBean();
+    }
 
     // @MockitoBean does not work on @Configuration classes:
     // https://github.com/spring-projects/spring-framework/issues/33934
