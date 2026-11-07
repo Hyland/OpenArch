@@ -30,11 +30,13 @@ class LegacyMongoDBRepositoryRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void componentRuntimeInheritanceIsRetired() throws Exception {
+    void componentRuntimeInheritanceAndGlobalAcquisitionAreRetired() throws Exception {
         try (var files = Files.walk(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/mongodb"))) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
                 assertThat(COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find())
                         .as("Component runtime access in %s", file).isFalse();
+                assertThat(Files.readString(file)).doesNotContain("com.hyland.openarch.runtime.api.Framework",
+                        "Framework.", "CoreInstance.", "LegacyMongoDBRuntimeServices");
             }
         }
     }
@@ -45,6 +47,8 @@ class LegacyMongoDBRepositoryRuntimeArchitectureTest {
         assertThat(Path.of("src/main/resources/OSGI-INF/mongodb-repository-config.xml")).doesNotExist();
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/mongodb/MongoDBRepositoryFactory.java"))
+                .doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/mongodb/LegacyMongoDBRuntimeServices.java"))
                 .doesNotExist();
     }
 

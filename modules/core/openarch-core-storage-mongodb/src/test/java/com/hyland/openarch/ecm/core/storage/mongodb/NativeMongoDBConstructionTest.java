@@ -23,9 +23,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoCollection;
@@ -37,6 +40,23 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 class NativeMongoDBConstructionTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = { "repository", "connection", "configuration" })
+    void missingOwnersFailBeforeAcquiringMongoResources(String missing) {
+        var fixture = new Fixture();
+        var descriptor = new MongoDBRepositoryDescriptor();
+        descriptor.name = "native";
+        try (var legacy = mockStatic(Framework.class)) {
+            assertThatThrownBy(() -> new MongoDBRepository(descriptor,
+                    missing.equals("repository") ? null : fixture.services,
+                    missing.equals("connection") ? null : fixture.connections,
+                    missing.equals("configuration") ? null : fixture.configurations, false))
+                    .isInstanceOf(NullPointerException.class);
+            verifyNoInteractions(fixture.connections, fixture.configurations, fixture.client);
+            legacy.verifyNoInteractions();
+        }
+    }
 
     @Test
     void failedCandidateReleasesItsConfigurationRegistrationButNotItsBorrowedClient() {
