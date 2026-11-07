@@ -30,7 +30,7 @@ import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguratio
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.trash.TrashServiceImpl;
-import com.hyland.openarch.ecm.core.trash.LegacyTrashRuntimeServices;
+import com.hyland.openarch.runtime.api.login.LoginService;
 
 @AutoConfiguration(after = CoreSessionAccessAutoConfiguration.class)
 public class TrashServiceAutoConfiguration {
@@ -46,9 +46,10 @@ public class TrashServiceAutoConfiguration {
     @Lazy
     @ConditionalOnMissingBean(TrashService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    TrashServiceImpl legacyTrashService(ObjectProvider<CoreSessionService> sessions) {
-        var access = new CoreSessionAccess(sessions::getObject, LegacyTrashRuntimeServices::logins);
-        return new TrashServiceImpl(LegacyTrashRuntimeServices::events, LegacyTrashRuntimeServices::tasks, access);
+    TrashServiceImpl legacyTrashService(ObjectProvider<CoreSessionService> sessions, ObjectProvider<LoginService> logins,
+            ObjectProvider<EventService> events, ObjectProvider<TaskService> tasks) {
+        var access = new CoreSessionAccess(sessions::getObject, logins::getObject);
+        return new TrashServiceImpl(events::getObject, tasks::getObject, access);
     }
 
     @Bean

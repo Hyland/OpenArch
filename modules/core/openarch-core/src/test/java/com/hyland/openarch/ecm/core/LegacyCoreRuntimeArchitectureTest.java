@@ -29,7 +29,6 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
-            "LegacyTrashRuntimeServices.java",
             "LegacyRepositoryRuntimeServices.java",
             "LegacyDocumentModelResolver.java",
             "LegacyDBSRuntimeServices.java",

@@ -84,10 +84,10 @@ class TrashServiceAutoConfigurationTest {
         when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
         var logins = new LoginServiceImpl(name -> () -> name);
         try (var runtime = mockStatic(Framework.class)) {
-            runtime.when(() -> Framework.getService(EventService.class)).thenReturn(fixture.events);
-            runtime.when(() -> Framework.getService(TaskService.class)).thenReturn(fixture.tasks);
-            runtime.when(() -> Framework.getService(LoginService.class)).thenReturn(logins);
             runner.withPropertyValues("openarch.runtime.mode=legacy")
+                  .withBean(EventService.class, () -> fixture.events)
+                  .withBean(TaskService.class, () -> fixture.tasks)
+                  .withBean(LoginService.class, () -> logins)
                   .withBean(CoreSessionService.class, () -> fixture.sessions).run(context -> {
                       var service = context.getBean(TrashService.class);
                       runtime.verifyNoInteractions();
@@ -101,6 +101,7 @@ class TrashServiceAutoConfigurationTest {
                           assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
                       }
                       assertThat(LoginContext.getCurrentPrincipal()).isNull();
+                      runtime.verifyNoInteractions();
                   });
         }
     }
