@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.storage.mem;
 
-import com.hyland.openarch.common.xmap.annotation.XObject;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
 
 /**
@@ -23,7 +22,6 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
  *
  * @since 8.1
  */
-@XObject("repository")
 public class MemRepositoryDescriptor extends DBSRepositoryDescriptor {
 
 }

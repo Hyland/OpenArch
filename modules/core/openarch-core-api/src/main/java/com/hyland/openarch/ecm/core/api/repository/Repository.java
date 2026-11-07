@@ -17,28 +17,19 @@ package com.hyland.openarch.ecm.core.api.repository;
 
 import java.util.concurrent.Callable;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XObject;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 
 /**
  * A high-level repository descriptor, from which you get a {@link CoreSession} when calling {@code open}.
  * <p>
- * This is obsolete as an extension point, use com.hyland.openarch.ecm.core.repository.RepositoryService instead. Descriptor kept
- * for backward-compatibility.
- * <p>
- * Note that this is still use as an object returned by the core api RepositoryManager.
+ * Returned by RepositoryManager and constructed by repository configuration.
  */
-@XObject("repository")
 public class Repository {
 
-    @XNode("@name")
     private String name;
 
-    @XNode("@label")
     private String label;
 
-    @XNode("@isDefault")
     private Boolean isDefault;
 
     private Boolean headless;

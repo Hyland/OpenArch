@@ -88,13 +88,13 @@ public class TestFileUtils {
     @Test
     public void testGetRessourceFromUrl() {
         // testing resources contained in paths with space
-        String testFilename = FileUtils.getResourcePathFromContext("test-xmap.xml");
+        String testFilename = FileUtils.getResourcePathFromContext("file-utils.txt");
         assertNotEquals("", testFilename);
 
         // TODO: create a temp file with blank
         // the main problem is to access it with a getResource
         // so that the blanks are encoded
-        File file = FileUtils.getResourceFileFromContext("test-xmap.xml");
+        File file = FileUtils.getResourceFileFromContext("file-utils.txt");
         assertNotNull(file);
     }
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.hyland.openarch.common.xmap;
+package com.hyland.openarch.common.collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
@@ -24,7 +24,6 @@ import java.util.Collection;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.common.collections.PrimitiveArrays;
 
 public class TestPrimitiveArrays {
 

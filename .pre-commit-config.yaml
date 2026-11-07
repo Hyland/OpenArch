@@ -20,7 +20,6 @@ repos:
         args: [ '--fix=lf' ]
       - id: end-of-file-fixer
       - id: trailing-whitespace
-        exclude: (modules/runtime/openarch-common/src/test/resources/test-xmap-saved.xml)
       - id: check-yaml
       - id: check-json
         exclude: query_re(q|s).*\.json$

@@ -15,15 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.api.repository;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-
 /**
  * Descriptor of the pool of low-level OpenArch Sessions.
  *
  * @since 5.6
  */
-@XObject("pool")
 public class PoolConfiguration {
 
     public static final int DEFAULT_MAX_POOL_SIZE = 20;
@@ -32,13 +28,10 @@ public class PoolConfiguration {
 
     public static final int DEFAULT_BLOCKING_TIMEOUT_MILLIS = 100;
 
-    @XNode(value = "@maxPoolSize", fallback = "@maxActive")
     private Integer maxPoolSize;
 
-    @XNode(value = "@minPoolSize", fallback = "@maxIdle")
     private Integer minPoolSize;
 
-    @XNode(value = "@blockingTimeoutMillis", fallback = "@maxWait")
     private Integer blockingTimeoutMillis;
 
     public PoolConfiguration() {

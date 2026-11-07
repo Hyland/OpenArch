@@ -15,58 +15,42 @@
  */
 package com.hyland.openarch.runtime.mongodb;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-
 /**
  * Descriptor to retrieve connection information to MongoDB.
  *
  * @since 9.1
  */
-@XObject("connection")
 public class MongoDBConnectionConfig {
 
-    @XNode("@id")
     public String id;
 
-    @XNode("server")
     public String server;
 
     /** @since 10.3 */
-    @XNode("ssl")
     public String ssl;
 
     /** @since 10.3 */
-    @XNode("trustStorePath")
     public String trustStorePath;
 
     /** @since 10.3 */
-    @XNode("trustStorePassword")
     public String trustStorePassword;
 
     /** @since 10.3 */
-    @XNode("trustStoreType")
     public String trustStoreType;
 
     /** @since 10.3 */
-    @XNode("keyStorePath")
     public String keyStorePath;
 
     /** @since 10.3 */
-    @XNode("keyStorePassword")
     public String keyStorePassword;
 
     /** @since 10.3 */
-    @XNode("keyStoreType")
     public String keyStoreType;
 
-    @XNode("dbname")
     public String dbname;
 
-    @XNode("maxConnectionIdleTimeSec")
     public long maxConnectionIdleTimeSec;
 
-    @XNode("maxConnectionLifeTimeSec")
     public long maxConnectionLifeTimeSec;
 
     public String getId() {

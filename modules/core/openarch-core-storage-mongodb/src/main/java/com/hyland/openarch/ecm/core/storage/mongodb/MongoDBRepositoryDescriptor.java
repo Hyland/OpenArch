@@ -15,13 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
-import com.hyland.openarch.common.xmap.annotation.XObject;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
 
 /**
  * MongoDB Repository Descriptor.
  */
-@XObject(value = "repository")
 public class MongoDBRepositoryDescriptor extends DBSRepositoryDescriptor {
 
 }

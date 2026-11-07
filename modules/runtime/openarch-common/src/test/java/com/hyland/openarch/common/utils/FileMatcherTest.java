@@ -97,10 +97,10 @@ public class FileMatcherTest {
 
     @Test
     public void testMatchWithFileReference() {
-        File testFile = new File("./openarch-common/src/test/resources/test-resource-1.xml");
+        File testFile = new File("./openarch-common/src/test/resources/file-utils.txt");
         FileMatcher fm = FileMatcher.getMatcher(testFile);
-        assertTrue(fm.match("test-resource-1.xml"));
-        assertFalse(fm.match("test-resource-2.zip"));
+        assertTrue(fm.match("file-utils.txt"));
+        assertFalse(fm.match("file-utils.zip"));
         assertNull(fm.getKey());
         assertNull(fm.getValue());
     }

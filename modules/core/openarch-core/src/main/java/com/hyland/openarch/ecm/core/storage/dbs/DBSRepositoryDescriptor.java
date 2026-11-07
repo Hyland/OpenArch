@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 
 /**
@@ -27,20 +26,16 @@ public class DBSRepositoryDescriptor {
 
     public static final int FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT = 15 * 1024 * 1024; // 15MB
 
-    @XNode("@name")
     public String name;
 
-    @XNode("@label")
     public String label;
 
-    @XNode("@isDefault")
     protected Boolean isDefault;
 
     public Boolean isDefault() {
         return isDefault;
     }
 
-    @XNode("@headless")
     protected Boolean headless;
 
     /** @since 11.2 */
@@ -48,14 +43,12 @@ public class DBSRepositoryDescriptor {
         return headless;
     }
 
-    @XNode("fulltext@disabled")
     public Boolean isFulltextDisabled;
 
     public boolean isFulltextSearchDisabled() {
         return defaultFalse(isFulltextDisabled);
     }
 
-    @XNode("fulltext@fieldSizeLimit")
     private Integer fulltextFieldSizeLimit = FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT;
 
     public int getFulltextFieldSizeLimit() {
@@ -67,7 +60,6 @@ public class DBSRepositoryDescriptor {
     }
 
     /** @since 11.1 */
-    @XNode("fulltext@storedInBlob")
     public Boolean fulltextStoredInBlob;
 
     public boolean isFullTextStoredInBlob() {
@@ -75,7 +67,6 @@ public class DBSRepositoryDescriptor {
     }
 
     /** @since 8.10 */
-    @XNode("cache@enabled")
     private Boolean cacheEnabled;
 
     /** @since 8.10 */
@@ -89,22 +80,17 @@ public class DBSRepositoryDescriptor {
     }
 
     /** @since 8.10 */
-    @XNode("cache@ttl")
     public Long cacheTTL;
 
     /** @since 8.10 */
-    @XNode("cache@maxSize")
     public Long cacheMaxSize;
 
     /** @since 8.10 */
-    @XNode("cache@concurrencyLevel")
     public Integer cacheConcurrencyLevel;
 
     /** @since 8.10 */
-    @XNode("clustering/invalidatorClass")
     public Class<? extends DBSClusterInvalidator> clusterInvalidatorClass;
 
-    @XNode("pool")
     public PoolConfiguration pool;
 
     public void merge(DBSRepositoryDescriptor other) {
