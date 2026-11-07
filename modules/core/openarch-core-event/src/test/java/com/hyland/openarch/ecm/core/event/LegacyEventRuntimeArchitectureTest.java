@@ -28,10 +28,8 @@ class LegacyEventRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyEventRuntimeServices.java",
-            "LegacyDocumentEventSenderService.java",
             "LegacyEventServiceImpl.java",
             "LegacyPostCommitEventExecutor.java",
-            "GenericEvent.java",
             "ReconnectedEventBundleImpl.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
@@ -81,6 +79,10 @@ class LegacyEventRuntimeArchitectureTest {
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/event/raiser/DocumentEventRaiserRegistry.java"))).isTrue();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/raiser/LegacyDocumentEventSenderService.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/GenericEvent.java")))
+                .doesNotContain("public void fire()");
     }
 
     @Test

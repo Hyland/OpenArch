@@ -19,7 +19,7 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_BLOB_MODIFIED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -30,13 +30,14 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
@@ -44,35 +45,36 @@ import com.hyland.openarch.common.spring.LegacyServiceBinding;
 class LegacyDocumentEventRaiserServiceTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(DocumentEventRaiserAutoConfiguration.class,
                     DocumentEventSenderAutoConfiguration.class, LegacyDocumentEventSenderAutoConfiguration.class))
             .withPropertyValues("openarch.runtime.mode=legacy");
 
     @Test
-    void springDefaultsDelegateToLegacySenderWithoutAcquiringRuntimeAtAssembly() {
+    void springDefaultsDelegateToLateSuppliedSenderOwnersWithoutAcquisitionAtAssembly() {
         var events = mock(EventService.class);
         var session = mock(CoreSession.class);
+        var sessions = mock(CoreSessionAccess.class);
+        when(sessions.getSystemSession("repo")).thenReturn(session);
         when(session.getRepositoryName()).thenReturn("repo");
         when(session.getDocument(new IdRef("doc"))).thenReturn(mock(DocumentModel.class));
         when(session.getDocument(new IdRef("blob"))).thenReturn(mock(DocumentModel.class));
-        try (var legacy = mockStatic(LegacyEventRuntimeServices.class)) {
-            legacy.when(LegacyEventRuntimeServices::events).thenReturn(events);
-            legacy.when(() -> LegacyEventRuntimeServices.systemSession("repo")).thenReturn(session);
-            runner.run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(DocumentEventSenderService.class)
-                        .hasSingleBean(DocumentEventRaiserService.class);
-                assertThat(context.getBean(DocumentEventSenderService.class))
-                        .isInstanceOf(LegacyDocumentEventSenderService.class);
-                context.getBeanProvider(LegacyServiceBinding.class).stream().forEach(binding ->
-                        assertThat(binding.resolve()).isSameAs(context.getBean(binding.serviceType())));
-                legacy.verifyNoInteractions();
-                context.getBean(DocumentEventRaiserService.class).raiseEvent(new DocumentEventRaiserContext(session,
-                        null, Map.of("doc", Map.of("kind", "property")), Map.of("blob", Map.of("kind", "blob")),
-                        Set.of("doc"), null, null, null));
-            });
-            verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_UPDATED)));
-            verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_BLOB_MODIFIED)));
-        }
+        runner.run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(DocumentEventSenderService.class)
+                    .hasSingleBean(DocumentEventRaiserService.class);
+            assertThat(context.getBean(DocumentEventSenderService.class))
+                    .isInstanceOf(DocumentEventSenderComponent.class);
+            context.getBeanProvider(LegacyServiceBinding.class).stream().forEach(binding ->
+                    assertThat(binding.resolve()).isSameAs(context.getBean(binding.serviceType())));
+            verifyNoInteractions(events, sessions);
+            context.getBeanFactory().registerSingleton("receivingEventService", events);
+            context.getBeanFactory().registerSingleton("receivingCoreSessionAccess", sessions);
+            context.getBean(DocumentEventRaiserService.class).raiseEvent(new DocumentEventRaiserContext(session,
+                    null, Map.of("doc", Map.of("kind", "property")), Map.of("blob", Map.of("kind", "blob")),
+                    Set.of("doc"), null, null, null));
+        });
+        verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_UPDATED)));
+        verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_BLOB_MODIFIED)));
     }
 
     @Test

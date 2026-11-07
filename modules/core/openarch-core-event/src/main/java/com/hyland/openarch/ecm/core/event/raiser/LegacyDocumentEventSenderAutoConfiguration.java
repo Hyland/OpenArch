@@ -23,16 +23,20 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.event.EventService;
 
-/** Spring-owned sender with deferred legacy repository and event-service acquisition. */
+/** Spring-owned compatibility sender with deferred receiving repository and event owners. */
 @AutoConfiguration(before = DocumentEventRaiserAutoConfiguration.class)
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class LegacyDocumentEventSenderAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DocumentEventSenderService.class)
-    DocumentEventSenderService legacyDocumentEventSender() {
-        return new LegacyDocumentEventSenderService();
+    DocumentEventSenderComponent legacyDocumentEventSender(ObjectProvider<EventService> events,
+            ObjectProvider<CoreSessionAccess> sessions) {
+        return new DocumentEventSenderComponent(() -> events.getObject(),
+                name -> sessions.getObject().getSystemSession(name));
     }
 
     @Bean

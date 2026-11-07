@@ -46,6 +46,16 @@ class DocumentEventSenderComponentTest {
     private static final String EVENT_NAME = "documentModified";
 
     @Test
+    void emptyDocumentSetsDoNotResolveDeferredOwners() {
+        var sender = new DocumentEventSenderComponent(() -> {
+            throw new AssertionError("Empty document sets must not resolve events");
+        }, name -> {
+            throw new AssertionError("Empty document sets must not resolve sessions");
+        });
+        sender.sendDocumentEvents(REPOSITORY, EVENT_NAME, Set.of(), null, null);
+    }
+
+    @Test
     void sendDocumentEventsFiresEventWithContextPropertiesAndCategory() {
         CoreSession session = mock(CoreSession.class);
         DocumentModel doc = mock(DocumentModel.class);

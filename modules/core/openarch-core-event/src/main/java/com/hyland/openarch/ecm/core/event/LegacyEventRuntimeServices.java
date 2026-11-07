@@ -26,14 +26,6 @@ public final class LegacyEventRuntimeServices {
     private LegacyEventRuntimeServices() {
     }
 
-    public static EventService events() {
-        return Framework.getService(EventService.class);
-    }
-
-    public static CoreSession systemSession(String repositoryName) {
-        return CoreInstance.getCoreSessionSystem(repositoryName);
-    }
-
     public static CoreSession systemSession(String repositoryName, String userId) {
         return CoreInstance.getCoreSessionSystem(repositoryName, userId);
     }

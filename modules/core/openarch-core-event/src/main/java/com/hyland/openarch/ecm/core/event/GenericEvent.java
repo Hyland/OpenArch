@@ -61,10 +61,6 @@ public abstract class GenericEvent {
         return GENERIC_TYPE_KEY_PATTERN.formatted(EVENT_NAME_PREFIX, getGenericType());
     }
 
-    public void fire() {
-        fire(LegacyEventRuntimeServices.events());
-    }
-
     public void fire(EventService events) {
         EventContext ctx = new EventContextImpl();
         ctx.setProperty(DATA, asString());

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventCategories.EVENT_DOCUMENT_CATEGORY;
 
@@ -41,12 +42,18 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventCategories.EVE
  */
 public class DocumentEventSenderComponent implements DocumentEventSenderService {
 
-    private final EventService eventService;
+    private final Supplier<EventService> eventService;
 
     private final Function<String, CoreSession> systemSessions;
 
     /** The resolver returns an existing scoped system session; this service does not close it. */
     public DocumentEventSenderComponent(EventService eventService, Function<String, CoreSession> systemSessions) {
+        EventService requiredEvents = Objects.requireNonNull(eventService);
+        this.eventService = () -> requiredEvents;
+        this.systemSessions = Objects.requireNonNull(systemSessions);
+    }
+
+    public DocumentEventSenderComponent(Supplier<EventService> eventService, Function<String, CoreSession> systemSessions) {
         this.eventService = Objects.requireNonNull(eventService);
         this.systemSessions = Objects.requireNonNull(systemSessions);
     }
@@ -57,6 +64,7 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
         if (ids.isEmpty()) {
             return;
         }
+        EventService events = Objects.requireNonNull(eventService.get());
         // send a core event for each document in the list
         long time = System.currentTimeMillis(); // make sure all events have the same time
         CoreSession coreSession = systemSessions.apply(repositoryName);
@@ -77,7 +85,7 @@ public class DocumentEventSenderComponent implements DocumentEventSenderService 
                 }
             }
             Event event = new EventImpl(eventName, context, Event.FLAG_NONE, time);
-            eventService.fireEvent(event);
+            events.fireEvent(event);
         }
     }
 }
