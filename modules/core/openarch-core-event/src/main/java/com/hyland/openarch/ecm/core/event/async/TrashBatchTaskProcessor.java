@@ -62,18 +62,18 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private final Supplier<TrashService> trash;
 
-    private final EventService events;
+    private final Supplier<EventService> events;
 
-    protected TrashBatchTaskProcessor(BatchTaskExecution execution) {
+    public TrashBatchTaskProcessor(BatchTaskExecution execution, Supplier<TrashService> trash,
+            Supplier<EventService> events) {
         super(execution);
-        trash = null;
-        events = null;
+        this.trash = Objects.requireNonNull(trash);
+        this.events = Objects.requireNonNull(events);
     }
 
     public TrashBatchTaskProcessor(TaskProcessorServices services, Supplier<TrashService> trash, EventService events) {
-        super(services);
-        this.trash = Objects.requireNonNull(trash);
-        this.events = Objects.requireNonNull(events);
+        this(BatchTaskExecution.from(services), trash, () -> events);
+        Objects.requireNonNull(events);
     }
 
     @Override
@@ -91,7 +91,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
         List<DocumentRef> updatedRefs = new ArrayList<>(ids.size());
         String query = String.format(SYSPROP_QUERY_TEMPLATE, value ? "0" : "1", String.join("', '", ids));
         try (IterableQueryResult result = session.queryAndFetch(query)) {
-            TrashService trashService = trash == null ? getLegacyTrashService() : trash.get();
+            TrashService trashService = trash.get();
             for (Map<String, Object> map : result) {
                 DocumentRef ref = new IdRef((String) map.get(SYS_ID));
                 try {
@@ -122,7 +122,7 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
     }
 
     protected void fireEvent(CoreSession session, String eventId, Collection<DocumentRef> refs) {
-        EventService eventService = events == null ? getLegacyEventService() : events;
+        EventService eventService = events.get();
         DocumentModelList docs = session.getDocuments(refs.toArray(new DocumentRef[0]));
         docs.forEach(d -> {
             DocumentEventContext ctx = new DocumentEventContext(session, session.getPrincipal(), d);
@@ -135,11 +135,4 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
         });
     }
 
-    protected TrashService getLegacyTrashService() {
-        return Objects.requireNonNull(trash, "Trash service is not configured").get();
-    }
-
-    protected EventService getLegacyEventService() {
-        return Objects.requireNonNull(events, "Event service is not configured");
-    }
 }

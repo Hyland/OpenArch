@@ -37,7 +37,6 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyRepositoryRuntimeServices.java",
             "LegacyBlobDeleteScheduledJob.java",
             "LegacyUpdateACEStatusTaskProcessor.java",
-            "LegacyRetentionExpiredBatchTaskProcessor.java",
             "LegacyDocumentModelResolver.java",
             "LegacyDBSRuntimeServices.java",
             "LegacyComputeDigestTaskProcessor.java",
@@ -157,9 +156,18 @@ class LegacyCoreRuntimeArchitectureTest {
             assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs", name + ".java"))
                     .doesNotExist();
         }
+
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/storage/dbs/LegacyDBSRuntimeServices.java")))
                 .doesNotContain("extensionRegistry(", "registerRepository(", "repositoryService(");
+    }
+
+    @Test
+    void deletionAndRetentionWorkersHaveNoCompatibilityAcquisitionAdapters() {
+        for (var name : List.of("LegacyDeleteBatchTaskProcessor", "LegacyRetentionExpiredBatchTaskProcessor")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/async/tasks", name + ".java"))
+                    .doesNotExist();
+        }
     }
 
     @Test

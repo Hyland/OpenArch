@@ -38,7 +38,7 @@ public class DeleteBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     public static final String BATCH_DELETE_TASK_NAME = "deletion";
 
-    protected DeleteBatchTaskProcessor(BatchTaskExecution execution) {
+    public DeleteBatchTaskProcessor(BatchTaskExecution execution) {
         super(execution);
     }
 

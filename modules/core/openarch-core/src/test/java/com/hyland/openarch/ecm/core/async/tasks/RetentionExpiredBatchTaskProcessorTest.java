@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 /**
  * Unit tests for {@link RetentionExpiredBatchTaskProcessor#process}, driven with a mocked {@link CoreSession}.
@@ -52,6 +53,30 @@ class RetentionExpiredBatchTaskProcessorTest {
     @Test
     void name() {
         assertEquals(RetentionExpiredBatchTaskProcessor.BATCH_RETENTION_EXPIRED_TASK_NAME, processor.getName());
+    }
+
+    @Test
+    void deferredEventOwnerIsOnlyResolvedForExpiredRetention() {
+        var acquisitions = new java.util.concurrent.atomic.AtomicInteger();
+        var deferred = new RetentionExpiredBatchTaskProcessor(
+                BatchTaskExecution.from(() -> mock(TaskService.class), () -> mock(CoreSessionAccess.class)),
+                () -> {
+                    acquisitions.incrementAndGet();
+                    return eventService;
+                });
+        assertEquals(0, acquisitions.get());
+        CoreSession session = mock(CoreSession.class);
+        var ref = new IdRef("expired");
+        when(session.exists(ref)).thenReturn(true);
+        when(session.isRecord(ref)).thenReturn(true);
+        when(session.getRetainUntil(ref)).thenReturn(Instant.now().minusSeconds(3600));
+        when(session.getDocument(ref)).thenReturn(mock(DocumentModel.class));
+        deferred.process(mock(BatchTask.class), List.of("missing"), session);
+        assertEquals(0, acquisitions.get());
+        deferred.process(mock(BatchTask.class), List.of("expired"), session);
+        assertEquals(1, acquisitions.get());
+        verify(eventService).fireEvent(any());
+        verify(session).setRetainUntil(ref, null);
     }
 
     @Test

@@ -38,6 +38,7 @@ import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
@@ -45,16 +46,16 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
 
     public static final String BATCH_RETENTION_EXPIRED_TASK_NAME = "retentionExpired";
 
-    private final EventService events;
+    private final Supplier<EventService> events;
 
-    protected RetentionExpiredBatchTaskProcessor(BatchTaskExecution execution) {
+    public RetentionExpiredBatchTaskProcessor(BatchTaskExecution execution, Supplier<EventService> events) {
         super(execution);
-        events = null;
+        this.events = Objects.requireNonNull(events);
     }
 
     public RetentionExpiredBatchTaskProcessor(TaskProcessorServices services, EventService events) {
-        super(services);
-        this.events = Objects.requireNonNull(events);
+        this(BatchTaskExecution.from(services), () -> events);
+        Objects.requireNonNull(events);
     }
 
     @Override
@@ -121,6 +122,6 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
     }
 
     protected EventService getEventService() {
-        return Objects.requireNonNull(events, "Event service is not configured");
+        return Objects.requireNonNull(events.get(), "Event service is not configured");
     }
 }

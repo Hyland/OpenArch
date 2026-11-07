@@ -27,6 +27,16 @@ import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfigura
 class DocumentEventTasksAutoConfigurationTest {
 
     @Test
+    void trashWorkerHasNoImplicitCompatibilityServices() throws Exception {
+        assertThat(java.nio.file.Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/event/async/LegacyTrashBatchTaskProcessor.java"))
+                .doesNotExist();
+        assertThat(java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/event/async/TrashBatchTaskProcessor.java")))
+                .doesNotContain("getLegacyTrashService", "getLegacyEventService", "trash == null", "events == null");
+    }
+
+    @Test
     void compatibilityTrashTaskUsesTypedRegistrationWithoutNativeCollaborators() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(DocumentEventTasksAutoConfiguration.class))
@@ -35,7 +45,7 @@ class DocumentEventTasksAutoConfigurationTest {
                     assertThat(context).hasNotFailed().hasSingleBean(TaskProcessorConfiguration.class);
                     var definition = context.getBean("trashTask", TaskProcessorConfiguration.class);
                     assertThat(definition.name()).isEqualTo("trash");
-                    assertThat(definition.processor().getClass().getSimpleName()).isEqualTo("LegacyTrashBatchTaskProcessor");
+                    assertThat(definition.processor().getClass().getSimpleName()).isEqualTo("TrashBatchTaskProcessor");
                 });
     }
 }

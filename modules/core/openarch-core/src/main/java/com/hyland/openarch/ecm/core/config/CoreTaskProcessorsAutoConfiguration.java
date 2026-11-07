@@ -21,6 +21,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import java.nio.file.Path;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
@@ -38,10 +39,10 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
-import com.hyland.openarch.ecm.core.async.tasks.LegacyDeleteBatchTaskProcessor;
 import com.hyland.openarch.ecm.core.async.tasks.LegacyCleanupOrphansTaskProcessor;
 import com.hyland.openarch.ecm.core.async.tasks.LegacyUpdateACEStatusTaskProcessor;
-import com.hyland.openarch.ecm.core.async.tasks.LegacyRetentionExpiredBatchTaskProcessor;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.LegacyComputeDigestTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.LegacyBlobGarbageCollectorTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.BlobService;
@@ -104,8 +105,10 @@ public class CoreTaskProcessorsAutoConfiguration {
 
         @Bean("deletionTask")
         @ConditionalOnMissingBean(name = "deletionTask")
-        TaskProcessorConfiguration<BatchTask> deletionTask() {
-            return new TaskProcessorConfiguration<>(new LegacyDeleteBatchTaskProcessor());
+        TaskProcessorConfiguration<BatchTask> deletionTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<CoreSessionAccess> sessions) {
+            return new TaskProcessorConfiguration<>(new DeleteBatchTaskProcessor(
+                    BatchTaskExecution.from(tasks::getObject, sessions::getObject)));
         }
 
         @Bean("cleanupOrphansTask")
@@ -128,8 +131,10 @@ public class CoreTaskProcessorsAutoConfiguration {
 
         @Bean("retentionExpiredTask")
         @ConditionalOnMissingBean(name = "retentionExpiredTask")
-        TaskProcessorConfiguration<BatchTask> retentionExpiredTask() {
-            return new TaskProcessorConfiguration<>(new LegacyRetentionExpiredBatchTaskProcessor());
+        TaskProcessorConfiguration<BatchTask> retentionExpiredTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events) {
+            return new TaskProcessorConfiguration<>(new RetentionExpiredBatchTaskProcessor(
+                    BatchTaskExecution.from(tasks::getObject, sessions::getObject), events::getObject));
         }
 
         @Bean("computeDigestTask")
