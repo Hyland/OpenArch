@@ -1,2 +1,0 @@
-Bundle-SymbolicName: com.hyland.openarch.ecm.core.management.jtajca
-Require-Bundle: com.hyland.openarch.ecm.core;visibility:=reexport

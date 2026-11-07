@@ -35,6 +35,18 @@ class LegacyFeatureDeploymentArchitectureTest {
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
 
     @Test
+    void migratedCoreUtilitiesDoNotPublishBundleMetadata() throws Exception {
+        Path coreModules = findRepositoryRoot().resolve("community/modules/core");
+        for (String module : List.of("openarch-core-io", "openarch-core-query", "openarch-core-management-jtajca")) {
+            Path root = coreModules.resolve(module);
+            assertThat(root.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+            assertThat(Files.readString(root.resolve("pom.xml")))
+                    .doesNotContain("<manifest.file>", "<manifestFile>", "<Bundle-")
+                    .contains("<archive combine.self=\"override\" />");
+        }
+    }
+
+    @Test
     void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
         Path repository = findRepositoryRoot();
         Path runtimeEngineTests = repository.resolve("community/modules/runtime/openarch-runtime-test");

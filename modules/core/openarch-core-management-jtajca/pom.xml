@@ -10,10 +10,6 @@
   <artifactId>openarch-core-management-jtajca</artifactId>
   <name>OpenArch Core Management JTA/JCA</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -108,13 +104,7 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <configuration>
-          <archive combine.self="override">
-            <manifestFile>${manifest.file}</manifestFile>
-            <manifestEntries>
-              <Bundle-Version>${project.version}-t${buildNumber}</Bundle-Version>
-              <Bundle-ManifestVersion>2</Bundle-ManifestVersion>
-            </manifestEntries>
-          </archive>
+          <archive combine.self="override" />
         </configuration>
         <executions>
           <execution>
