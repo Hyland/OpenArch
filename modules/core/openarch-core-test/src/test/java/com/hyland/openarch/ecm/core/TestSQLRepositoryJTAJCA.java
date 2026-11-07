@@ -313,7 +313,7 @@ public class TestSQLRepositoryJTAJCA extends SpringRepositoryTest {
         assertNotNull(session.getRootDocument());
 
         try (var executor = Executors.newSingleThreadExecutor()) {
-            executor.submit(this::releaseCoreSession).get(10, TimeUnit.SECONDS);
+            executor.submit(() -> releaseCoreSession()).get(10, TimeUnit.SECONDS);
         }
         session = createCoreSession();
     }
