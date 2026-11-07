@@ -78,16 +78,14 @@ class LegacyFeatureDeploymentArchitectureTest {
     }
 
     @Test
-    void featureDeploymentIsConfinedToTheLegacyRuntimeEngineTests() throws Exception {
+    void featureDeploymentIsRetiredFromAllJavaSources() throws Exception {
         Path repository = findRepositoryRoot();
-        Path runtimeEngineTests = repository.resolve("community/modules/runtime/openarch-runtime-test");
         List<String> violations = new ArrayList<>();
 
         for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"))) {
             try (var files = Files.walk(modules)) {
                 for (Path file : files.filter(path -> path.toString().endsWith(".java"))
-                        .filter(LegacyFeatureDeploymentArchitectureTest::isJavaTestSource)
-                        .filter(path -> !path.startsWith(runtimeEngineTests))
+                        .filter(path -> isJavaTestSource(path) || isJavaMainSource(path))
                         .toList()) {
                     if (LEGACY_TEST_RUNTIME.matcher(Files.readString(file)).find()) {
                         violations.add(repository.relativize(file).toString());
@@ -96,8 +94,33 @@ class LegacyFeatureDeploymentArchitectureTest {
             }
         }
 
-        assertThat(violations).as("Tests outside the legacy runtime engine must use native Spring/JUnit fixtures")
+        assertThat(violations).as("Tests must use ordinary Spring/JUnit fixtures, not the retired Features/Deploy engine")
                 .isEmpty();
+    }
+
+    @Test
+    void testHarnessAndMockitoPluginAreRetiredWithoutDeletingUtilityCoverage() throws Exception {
+        var module = findRepositoryRoot().resolve("community/modules/runtime/openarch-runtime-test");
+        var sources = module.resolve("src/main/java");
+        if (Files.isDirectory(sources)) {
+            try (var files = Files.walk(sources)) {
+                assertThat(files.filter(path -> path.toString().endsWith(".java")).toList()).isEmpty();
+            }
+        }
+        assertThat(module.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(module.resolve("src/test/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(module.resolve("src/main/resources/loader.properties")).doesNotExist();
+        assertThat(module.resolve("src/main/resources/mockito-extensions/org.mockito.plugins.AnnotationEngine"))
+                .doesNotExist();
+        assertThat(Files.readString(module.resolve("pom.xml")))
+                .doesNotContain("<artifactId>guice</artifactId>", "<artifactId>classgraph</artifactId>",
+                        "<artifactId>openarch-runtime-osgi</artifactId>", "<manifest.file>", "<manifestFile>")
+                .contains("<archive combine.self=\"override\" />");
+        assertThat(module.resolve("src/test/java/com/hyland/openarch/runtime/metrics/TestMetricsService.java"))
+                .isRegularFile();
+        assertThat(module.resolve("src/test/java/com/hyland/openarch/runtime/TestEventService.java")).isRegularFile();
+        assertThat(module.resolve("src/test/java/com/hyland/openarch/runtime/management/TestMBeanInfoFactory.java"))
+                .isRegularFile();
     }
 
     @Test
@@ -129,7 +152,6 @@ class LegacyFeatureDeploymentArchitectureTest {
         return fileName.startsWith("Legacy")
                 || relativePath.startsWith("community/modules/runtime/openarch-runtime/")
                 || relativePath.startsWith("community/modules/runtime/openarch-runtime-osgi/")
-                || relativePath.startsWith("community/modules/runtime/openarch-runtime-test/")
                 || relativePath.startsWith("community/modules/runtime/openarch-runtime-springboot/");
     }
 

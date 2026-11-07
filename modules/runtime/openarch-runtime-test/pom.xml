@@ -10,10 +10,6 @@
   <artifactId>openarch-runtime-test</artifactId>
   <name>OpenArch Runtime Tests</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -21,29 +17,9 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>jakarta.inject</groupId>
-      <artifactId>jakarta.inject-api</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.google.inject</groupId>
-      <artifactId>guice</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.github.classgraph</groupId>
-      <artifactId>classgraph</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-common</artifactId>
-    </dependency>
-    <dependency>
       <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-osgi</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
@@ -52,88 +28,13 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-jtajca</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
       <artifactId>openarch-runtime-metrics</artifactId>
       <scope>test</scope>
-    </dependency>
-
-    <dependency>
-      <groupId>org.skyscreamer</groupId>
-      <artifactId>jsonassert</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>jakarta.transaction</groupId>
-      <artifactId>jakarta.transaction-api</artifactId>
-      <scope>test</scope>
-    </dependency>
-
-    <!-- Use of compile scope for external dependencies -->
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-api</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.assertj</groupId>
-      <artifactId>assertj-core</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.mockito</groupId>
-      <artifactId>mockito-core</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>commons-io</groupId>
-      <artifactId>commons-io</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-collections4</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.apache.commons</groupId>
-      <artifactId>commons-lang3</artifactId>
-      <scope>compile</scope>
-    </dependency>
-
-    <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
     </dependency>
     <dependency>
       <groupId>ch.qos.logback</groupId>
       <artifactId>logback-classic</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.hamcrest</groupId>
-      <artifactId>hamcrest-core</artifactId>
-      <scope>compile</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.hamcrest</groupId>
-      <artifactId>hamcrest-library</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.ow2.asm</groupId>
-      <artifactId>asm</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>concurrent</groupId>
-      <artifactId>concurrent</artifactId>
-      <type>jar</type>
-      <scope>compile</scope>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>
@@ -146,23 +47,14 @@
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <configuration>
-          <excludes>
-            <exclude>**/ContributionTest*.java</exclude>
-            <exclude>**/MyTestComponent.java</exclude>
-          </excludes>
-        </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
         <executions>
           <execution>
             <configuration>
-              <archive>
-                <manifestFile>src/test/resources/META-INF/MANIFEST.MF</manifestFile>
-              </archive>
+              <archive combine.self="override" />
             </configuration>
             <goals>
               <goal>test-jar</goal>

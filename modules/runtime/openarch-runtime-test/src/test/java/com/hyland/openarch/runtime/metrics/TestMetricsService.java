@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.Arrays;
 import java.util.List;
@@ -31,11 +30,11 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor.InstrumentDescriptor;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
@@ -48,42 +47,38 @@ import io.dropwizard.metrics5.MetricAttribute;
 public class TestMetricsService {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework",
+                    "com.hyland.openarch.runtime.model"))
             .withUserConfiguration(Settings.class)
             .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class));
 
     @Test
     public void testService() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var service = context.getBean(MetricsService.class);
-                var reporter = context.getBean(MockReporter.class);
-                service.stopReporters();
-                service.startReporters();
-                service.stopReporters();
-                service.startReporters();
-                assertEquals(3, reporter.getStarts());
-                assertEquals(2, reporter.getStops());
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.run(context -> {
+            var service = context.getBean(MetricsService.class);
+            var reporter = context.getBean(MockReporter.class);
+            service.stopReporters();
+            service.startReporters();
+            service.stopReporters();
+            service.startReporters();
+            assertEquals(3, reporter.getStarts());
+            assertEquals(2, reporter.getStops());
+        });
     }
 
     @Test
     public void testMockReporter() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var reporter = context.getBean(MockReporter.class);
-                assertNotNull(reporter.getFilterForTesting());
-                assertEquals(42, reporter.getPollIntervalForTesting());
-                assertEquals(Map.of("foo", "bar"), reporter.getOptions());
-                assertEquals(Set.of(MetricAttribute.SUM, MetricAttribute.P999, MetricAttribute.P99, MetricAttribute.P95,
-                        MetricAttribute.M15_RATE, MetricAttribute.M5_RATE, MetricAttribute.MEAN_RATE),
-                        reporter.getDeniedExpansions());
-                assertTrue(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.default-cache.hits"), null));
-                assertFalse(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.other-cache.hits"), null));
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.run(context -> {
+            var reporter = context.getBean(MockReporter.class);
+            assertNotNull(reporter.getFilterForTesting());
+            assertEquals(42, reporter.getPollIntervalForTesting());
+            assertEquals(Map.of("foo", "bar"), reporter.getOptions());
+            assertEquals(Set.of(MetricAttribute.SUM, MetricAttribute.P999, MetricAttribute.P99, MetricAttribute.P95,
+                    MetricAttribute.M15_RATE, MetricAttribute.M5_RATE, MetricAttribute.MEAN_RATE),
+                    reporter.getDeniedExpansions());
+            assertTrue(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.default-cache.hits"), null));
+            assertFalse(reporter.getFilterForTesting().matches(MetricName.build("nuxeo.cache.other-cache.hits"), null));
+        });
     }
 
     @Test
@@ -116,16 +111,13 @@ public class TestMetricsService {
                 "nuxeo.opensearch.service.search");
         assertNotEquals(expectedMetrics.size(), metrics.size());
 
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var reporter = context.getBean(MockReporter.class);
-                assertNotNull(reporter.getFilterForTesting());
-                List<String> filteredMetrics = metrics.stream()
-                        .filter(name -> reporter.getFilterForTesting().matches(MetricName.build(name), null)).toList();
-                assertEquals(expectedMetrics, filteredMetrics);
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.run(context -> {
+            var reporter = context.getBean(MockReporter.class);
+            assertNotNull(reporter.getFilterForTesting());
+            List<String> filteredMetrics = metrics.stream()
+                    .filter(name -> reporter.getFilterForTesting().matches(MetricName.build(name), null)).toList();
+            assertEquals(expectedMetrics, filteredMetrics);
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

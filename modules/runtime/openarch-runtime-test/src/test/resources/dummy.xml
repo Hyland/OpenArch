@@ -1,6 +1,0 @@
-<component name="test:dummy">
-	<implementation class="com.hyland.openarch.runtime.annotated.DummyComponent"/>
-    <service>
-      <provide interface="com.hyland.openarch.runtime.annotated.DummyAnnotated"/>
-  </service>
-</component>

@@ -15,12 +15,10 @@
  */
 package com.hyland.openarch.runtime.management;
 
-import com.hyland.openarch.runtime.model.DefaultComponent;
-
 /**
  * @author Stephane Lacoin (Nuxeo EP Software Engineer)
  */
-public class DummyService extends DefaultComponent implements Dummy, DummyMBean {
+public class DummyService implements Dummy, DummyMBean {
 
     protected String message = "hello world";
 
