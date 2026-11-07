@@ -33,7 +33,6 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacyDocumentEventSenderService.java",
             "LegacyEventServiceImpl.java",
             "LegacyPostCommitEventExecutor.java",
-            "EventListenerRegistry.java",
             "GenericEvent.java",
             "ReconnectedEventBundleImpl.java");
 
@@ -67,8 +66,14 @@ class LegacyEventRuntimeArchitectureTest {
 
     @Test
     void eventServiceXmlNoLongerOwnsServiceLifecycle() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/EventService.xml"));
-        assertThat(descriptor).doesNotContain("<implementation", "<service>", "<provide");
+        assertThat(Path.of("src/main/resources/OSGI-INF/EventService.xml")).doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/impl/EventListenerRegistry.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("EventService.xml");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/event/impl/EventListenerDescriptor.java")))
+                .doesNotContain("XNode", "XObject", "XRegistry", "initListener(", "getDeclaredConstructor");
         assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/LegacyEventServiceComponent.java"))
                 .doesNotExist();
     }

@@ -40,13 +40,13 @@ import com.hyland.openarch.opensearch.tasks.IndexingScrollerTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
 
-/** Native equivalents of the indexing worker and inline document-listener contributions. */
+/** Typed indexing workers and inline document-listener contributions. */
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration(DefaultTaskProcessorsAutoConfiguration.class)
 public class NativeSearchIndexingAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "indexing")
     TaskProcessorConfiguration<IndexingTask> indexing(ObjectProvider<OpenSearchService> search,
             ObjectProvider<TaskService> tasks, Environment environment) {
@@ -55,6 +55,7 @@ public class NativeSearchIndexingAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "bucketIndexing")
     TaskProcessorConfiguration<BatchTask> bucketIndexing(TaskProcessorServices services,
             ObjectProvider<OpenSearchService> search) {
@@ -62,6 +63,7 @@ public class NativeSearchIndexingAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "scrollerIndexing")
     TaskProcessorConfiguration<ScrollerTask> scrollerIndexing(TaskProcessorServices services) {
         return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(services));
@@ -69,8 +71,10 @@ public class NativeSearchIndexingAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(OpenSearchInlineListener.class)
-    OpenSearchInlineListener openSearchInlineListener(ObjectProvider<OpenSearchService> search, CoreSessionAccess sessions) {
-        return new OpenSearchInlineListener(search::getObject, sessions);
+    OpenSearchInlineListener openSearchInlineListener(ObjectProvider<OpenSearchService> search,
+            ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
+        return "legacy".equals(environment.getProperty("openarch.runtime.mode")) ? new OpenSearchInlineListener()
+                : new OpenSearchInlineListener(search::getObject, sessions.getObject());
     }
 
     @Bean

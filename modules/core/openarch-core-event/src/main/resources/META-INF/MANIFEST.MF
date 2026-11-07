@@ -35,6 +35,5 @@ Import-Package: javax.naming,
  com.hyland.openarch.runtime,
  com.codahale.metrics
 Bundle-SymbolicName: com.hyland.openarch.ecm.core.event;singleton:=true
-Repository-Component: OSGI-INF/EventService.xml,
- OSGI-INF/scheduler-service.xml,
+Repository-Component: OSGI-INF/scheduler-service.xml,
  OSGI-INF/event-async-tasks-contrib.xml

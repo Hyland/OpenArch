@@ -15,19 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.event.impl;
 
-import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.common.xmap.Context;
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeList;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XEnable;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.event.EventListener;
@@ -35,51 +27,32 @@ import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitFilteringEventListener;
 
 /**
- * XObject descriptor to declare event listeners
+ * Typed definition of an explicitly supplied event listener.
  */
-@XObject("listener")
-@XRegistry(enable = false)
 public class EventListenerDescriptor {
 
     public static final Logger log = LogManager.getLogger(EventListenerDescriptor.class);
 
-    @XNode("@name")
     protected String name;
 
-    /**
-     * The event listener class.
-     */
-    @XNode("@class")
-    protected String className;
-
-    @XNode("@transactionTimeOut")
     protected Integer transactionTimeOut;
 
     /**
      * The priority to be used to order listeners.
      */
-    @XNode("@priority")
     protected Integer priority;
 
-    @XNode(value = XEnable.ENABLE, fallback = "@enabled", defaultAssignment = "true")
-    @XEnable
     protected boolean isEnabled = true;
 
-    @XNode("@retryCount")
     protected Integer retryCount;
 
-    @XNode("@singlethread")
     protected boolean singleThreaded = false;
 
-    @XNodeList(value = "event", componentType = String.class, type = HashSet.class, nullByDefault = true)
     protected Set<String> events;
 
     protected EventListener inLineListener;
 
     protected PostCommitEventListener postCommitEventListener;
-
-    public EventListenerDescriptor() {
-    }
 
     public EventListenerDescriptor(String name, int priority, Set<String> events, EventListener listener) {
         this(name, priority, events);
@@ -95,7 +68,7 @@ public class EventListenerDescriptor {
         this.singleThreaded = singleThreaded;
     }
 
-    private EventListenerDescriptor(String name, int priority, Set<String> events) {
+    protected EventListenerDescriptor(String name, int priority, Set<String> events) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Event listener name must be nonblank");
         }
@@ -120,27 +93,6 @@ public class EventListenerDescriptor {
         return events;
     }
 
-    public void initListener(Context context) {
-        try {
-            if (className != null) {
-                Class<?> klass = context.loadClass(className);
-                if (EventListener.class.isAssignableFrom(klass)) {
-                    inLineListener = (EventListener) klass.getDeclaredConstructor().newInstance();
-                } else if (PostCommitEventListener.class.isAssignableFrom(klass)) {
-                    postCommitEventListener = (PostCommitEventListener) klass.getDeclaredConstructor().newInstance();
-                } else {
-                    throw new IllegalArgumentException(
-                            "Listener extension must define a class extending EventListener or PostCommitEventListener: '"
-                                    + className + "'.");
-                }
-            } else {
-                throw new IllegalArgumentException("Listener extension must define either a class or a script");
-            }
-        } catch (ReflectiveOperationException | NoClassDefFoundError e) {
-            throw new RepositoryException(e);
-        }
-    }
-
     public EventListener asEventListener() {
         return inLineListener;
     }
@@ -150,9 +102,6 @@ public class EventListenerDescriptor {
     }
 
     public String getName() {
-        if (name == null) {
-            name = className;
-        }
         return name;
     }
 
@@ -212,7 +161,7 @@ public class EventListenerDescriptor {
 
     @Override
     public String toString() {
-        return "EventListenerDescriptor [name=" + name + ", className=" + className + "]";
+        return "EventListenerDescriptor [name=" + name + "]";
     }
 
 }

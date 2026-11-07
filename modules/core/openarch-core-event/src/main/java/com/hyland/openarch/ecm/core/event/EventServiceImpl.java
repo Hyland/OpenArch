@@ -59,8 +59,6 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
 
     public static final String NAME = "com.hyland.openarch.ecm.core.event.EventService";
 
-    public static final String EVENT_LISTENER_XP = "listener";
-
     public static final long DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(5).toMillis();
 
     public static final VMID VMID = new VMID();

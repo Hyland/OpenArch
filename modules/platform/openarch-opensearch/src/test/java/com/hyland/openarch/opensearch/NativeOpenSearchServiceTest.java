@@ -71,7 +71,7 @@ class NativeOpenSearchServiceTest {
                 .withPropertyValues("openarch.runtime.mode=legacy")
                 .run(context -> assertThat(context).hasNotFailed()
                         .doesNotHaveBean(OpenSearchService.class)
-                        .doesNotHaveBean(OpenSearchInlineListener.class)
+                        .hasSingleBean(OpenSearchInlineListener.class)
                         .doesNotHaveBean(OpenSearchIndexConfig.class));
     }
 

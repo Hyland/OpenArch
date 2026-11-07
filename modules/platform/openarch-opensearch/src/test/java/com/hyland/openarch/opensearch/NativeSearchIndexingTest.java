@@ -50,6 +50,8 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
@@ -68,6 +70,26 @@ class NativeSearchIndexingTest {
                 .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
                         NativeOpenSearchServiceTest.Storage.class)
                 .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class));
+    }
+
+    @Test
+    void compatibilityListenerUsesTypedConfigurationWithoutStartingNativeTaskWorkers() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(OpenSearchInlineListener.class)
+                            .doesNotHaveBean(TaskProcessorConfiguration.class);
+                    var definition = context.getBean("openSearchInlineListenerDescriptor", EventListenerDescriptor.class);
+                    assertThat(definition.getName()).isEqualTo("openSearchInlineListener");
+                    assertThat(definition.getPriority()).isEqualTo(500);
+                    assertThat(definition.getEvents()).containsExactlyInAnyOrder("documentModified", "documentCreated",
+                            "documentCreatedByCopy", "documentMoved", "documentRestored", "documentSecurityUpdated",
+                            "documentRemoved", "aboutToCheckIn", "documentCheckedOut", "documentCheckedIn",
+                            "binaryTextUpdated", "childrenOrderChanged", "documentTrashed", "documentUntrashed",
+                            "afterMakeRecord", "afterSetRetention", "afterExtendRetention", "afterSetLegalHold",
+                            "afterRemoveLegalHold");
+                    assertThat(definition.asEventListener()).isSameAs(context.getBean(OpenSearchInlineListener.class));
+                });
     }
 
     @Test

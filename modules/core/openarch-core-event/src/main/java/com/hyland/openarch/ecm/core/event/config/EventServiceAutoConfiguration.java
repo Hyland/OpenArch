@@ -88,8 +88,8 @@ public class EventServiceAutoConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
-        LegacyEventServiceImpl legacyEventService() {
-            return new LegacyEventServiceImpl();
+        LegacyEventServiceImpl legacyEventService(ObjectProvider<EventListenerDescriptor> listeners) {
+            return new LegacyEventServiceImpl(new EventListenerList(listeners.orderedStream().toList()));
         }
 
         @Bean

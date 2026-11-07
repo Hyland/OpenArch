@@ -91,6 +91,13 @@ class LegacyOpenSearchRuntimeArchitectureTest {
     }
 
     @Test
+    void indexingListenerXmlIsRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/listener-contrib.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("listener-contrib.xml");
+    }
+
+    @Test
     void indexingScrollerXmlTargetsTheNamedLegacyConstructor() throws Exception {
         assertThat(Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")))
                 .contains("tasks.LegacyIndexingScrollerTaskProcessor");

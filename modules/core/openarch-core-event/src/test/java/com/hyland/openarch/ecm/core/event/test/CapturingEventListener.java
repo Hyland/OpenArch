@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import com.hyland.openarch.common.xmap.Context;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventContext;
 import com.hyland.openarch.ecm.core.event.EventListener;
@@ -64,9 +63,7 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
      * @param events The events to catch, leave empty to catch them all
      */
     public CapturingEventListener(EventService eventService, String... events) {
-        this.name = DEFAULT_NAME;
-        this.className = getClass().getName();
-        this.events = events.length == 0 ? null : new HashSet<>(Arrays.asList(events)); // null to meet acceptEvent
+        super(DEFAULT_NAME, 0, events.length == 0 ? null : new HashSet<>(Arrays.asList(events)));
         // add listener to event bus
         this.eventService = eventService;
         eventService.addEventListener(this);
@@ -123,14 +120,6 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
     }
 
     // EventListenerDescriptor part
-
-    /**
-     * Override init cause we already have a listener
-     */
-    @Override
-    public void initListener(Context context) {
-        // nothing
-    }
 
     @Override
     public EventListener asEventListener() {

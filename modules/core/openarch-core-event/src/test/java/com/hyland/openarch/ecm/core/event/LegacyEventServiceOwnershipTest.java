@@ -19,10 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.util.List;
 import java.util.Set;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
@@ -38,8 +36,6 @@ import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 
 class LegacyEventServiceOwnershipTest {
 
@@ -48,19 +44,16 @@ class LegacyEventServiceOwnershipTest {
             .withPropertyValues("openarch.runtime.mode=legacy");
 
     @Test
-    void bindingInitializesTheRetainedCatalogOnceAndContextOwnsFinalShutdown() {
+    void bindingInitializesTheTypedCatalogOnceAndContextOwnsFinalShutdown() {
         var observed = new ArrayList<String>();
-        var registry = mock(EventListenerRegistry.class);
-        when(registry.getListeners()).thenReturn(new EventListenerList(List.of(
-                new EventListenerDescriptor("probe", 0, Set.of("accepted"), event -> observed.add(event.getName())))));
         var owner = new AtomicReference<EventServiceImpl>();
         try (var legacy = mockStatic(LegacyEventRuntimeServices.class)) {
-            legacy.when(() -> LegacyEventRuntimeServices.extensionRegistry(EventServiceImpl.NAME,
-                    EventServiceImpl.EVENT_LISTENER_XP)).thenReturn(registry);
-            runner.run(context -> {
+            runner.withBean(EventListenerDescriptor.class, () ->
+                    new EventListenerDescriptor("probe", 0, Set.of("accepted"), event -> observed.add(event.getName())))
+                    .run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacyEventService")).isFalse();
-                verifyNoInteractions(registry);
+                legacy.verifyNoInteractions();
                 var binding = context.getBean(LegacyServiceBinding.class);
                 var service = (EventServiceImpl) binding.resolve();
                 owner.set(service);
@@ -95,15 +88,17 @@ class LegacyEventServiceOwnershipTest {
     }
 
     @Test
-    void missingRetainedCatalogFailsExplicitlyOnCompatibilityStartup() {
+    void duplicateTypedListenersFailExplicitlyOnCompatibilityStartup() {
         try (var legacy = mockStatic(LegacyEventRuntimeServices.class)) {
-            legacy.when(() -> LegacyEventRuntimeServices.extensionRegistry(EventServiceImpl.NAME,
-                    EventServiceImpl.EVENT_LISTENER_XP)).thenThrow(new IllegalArgumentException("Missing event catalog"));
-            runner.run(context -> {
+            runner.withBean("first", EventListenerDescriptor.class,
+                    () -> new EventListenerDescriptor("duplicate", 0, null, event -> { }))
+                    .withBean("second", EventListenerDescriptor.class,
+                    () -> new EventListenerDescriptor("duplicate", 0, null, event -> { })).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThatThrownBy(() -> context.getBean("initializeCompatibilityEvents", ApplicationRunner.class)
-                        .run(new DefaultApplicationArguments())).hasStackTraceContaining("Missing event catalog");
+                        .run(new DefaultApplicationArguments())).hasStackTraceContaining("duplicate");
             });
+            legacy.verifyNoInteractions();
         }
     }
 }
