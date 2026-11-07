@@ -17,9 +17,14 @@ package com.hyland.openarch.runtime.metrics.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.runtime.metrics.MetricsService;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
@@ -27,6 +32,19 @@ class MetricsRegistryAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(MetricsRegistryAutoConfiguration.class));
+
+    @Test
+    void moduleDiscoversMetricsWithoutTakingOwnershipInLegacyMode() throws Exception {
+        assertThat(Files.readAllLines(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .containsExactly(MetricsRegistryAutoConfiguration.class.getName(),
+                        MetricsServiceAutoConfiguration.class.getName());
+        runner.withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                    assertThat(context).hasNotFailed()
+                            .doesNotHaveBean(MetricRegistry.class).doesNotHaveBean(MetricsService.class);
+                });
+    }
 
     @Test
     void isolatesRegistriesBetweenContexts() {

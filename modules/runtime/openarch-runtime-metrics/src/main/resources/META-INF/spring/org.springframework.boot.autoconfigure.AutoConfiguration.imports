@@ -1,0 +1,2 @@
+com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration
+com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration

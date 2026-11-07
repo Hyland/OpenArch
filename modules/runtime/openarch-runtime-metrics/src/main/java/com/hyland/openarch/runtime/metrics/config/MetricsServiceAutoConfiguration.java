@@ -19,6 +19,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
@@ -30,6 +31,7 @@ import com.hyland.openarch.runtime.metrics.MetricsServiceImpl;
 import io.dropwizard.metrics5.MetricRegistry;
 
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 public class MetricsServiceAutoConfiguration {
 

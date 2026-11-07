@@ -17,12 +17,14 @@ package com.hyland.openarch.runtime.metrics.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
 /** Explicit native registry ownership. Legacy reporters and shared-registry bridges are migrated separately. */
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class MetricsRegistryAutoConfiguration {
 
     @Bean

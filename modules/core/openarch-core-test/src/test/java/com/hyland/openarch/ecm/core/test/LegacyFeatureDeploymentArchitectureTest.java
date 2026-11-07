@@ -35,10 +35,11 @@ class LegacyFeatureDeploymentArchitectureTest {
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
 
     @Test
-    void migratedCoreUtilitiesDoNotPublishBundleMetadata() throws Exception {
-        Path coreModules = findRepositoryRoot().resolve("community/modules/core");
-        for (String module : List.of("openarch-core-io", "openarch-core-query", "openarch-core-management-jtajca")) {
-            Path root = coreModules.resolve(module);
+    void migratedUtilitiesDoNotPublishBundleMetadata() throws Exception {
+        Path communityModules = findRepositoryRoot().resolve("community/modules");
+        for (String module : List.of("core/openarch-core-io", "core/openarch-core-query",
+                "core/openarch-core-management-jtajca", "runtime/openarch-common")) {
+            Path root = communityModules.resolve(module);
             assertThat(root.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
             assertThat(Files.readString(root.resolve("pom.xml")))
                     .doesNotContain("<manifest.file>", "<manifestFile>", "<Bundle-")
