@@ -38,7 +38,8 @@ public class SetPropertiesBatchTaskProcessor extends AbstractBatchTaskProcessor 
 
     boolean checkIn;
 
-    public SetPropertiesBatchTaskProcessor() {
+    protected SetPropertiesBatchTaskProcessor(BatchTaskExecution execution) {
+        super(execution);
     }
 
     public SetPropertiesBatchTaskProcessor(TaskProcessorServices services) {

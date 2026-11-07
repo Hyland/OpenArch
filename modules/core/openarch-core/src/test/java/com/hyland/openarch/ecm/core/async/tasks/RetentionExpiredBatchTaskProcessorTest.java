@@ -29,6 +29,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -36,6 +37,7 @@ import com.hyland.openarch.ecm.core.event.EventService;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.TaskService;
 
 /**
  * Unit tests for {@link RetentionExpiredBatchTaskProcessor#process}, driven with a mocked {@link CoreSession}.
@@ -45,7 +47,7 @@ class RetentionExpiredBatchTaskProcessorTest {
     private final EventService eventService = mock(EventService.class);
 
     private final RetentionExpiredBatchTaskProcessor processor = new RetentionExpiredBatchTaskProcessor(
-            mock(TaskProcessorServices.class), eventService);
+            new TaskProcessorServices(() -> mock(TaskService.class), mock(CoreSessionAccess.class)), eventService);
 
     @Test
     void name() {

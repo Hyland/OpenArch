@@ -28,13 +28,13 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.opensearch.Timestamp;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
@@ -44,8 +44,9 @@ public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private final Supplier<OpenSearchService> search;
 
-    public IndexingBatchTaskProcessor() {
-        search = () -> LegacyOpenSearchRuntimeServices.getService(OpenSearchService.class);
+    protected IndexingBatchTaskProcessor(BatchTaskExecution execution, Supplier<OpenSearchService> search) {
+        super(execution);
+        this.search = Objects.requireNonNull(search);
     }
 
     public IndexingBatchTaskProcessor(TaskProcessorServices services, Supplier<OpenSearchService> search) {

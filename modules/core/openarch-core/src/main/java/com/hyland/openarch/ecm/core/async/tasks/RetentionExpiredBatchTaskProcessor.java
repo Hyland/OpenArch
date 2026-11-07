@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 import java.util.Objects;
 
 public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcessor {
@@ -46,7 +47,8 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
 
     private final EventService events;
 
-    protected RetentionExpiredBatchTaskProcessor() {
+    protected RetentionExpiredBatchTaskProcessor(BatchTaskExecution execution) {
+        super(execution);
         events = null;
     }
 

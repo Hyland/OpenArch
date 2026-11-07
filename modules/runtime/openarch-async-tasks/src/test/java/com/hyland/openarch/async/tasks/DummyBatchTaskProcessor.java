@@ -33,9 +33,6 @@ public class DummyBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     public static String DUMMY_TASK_NAME = "dummyTask";
 
-    public DummyBatchTaskProcessor() {
-    }
-
     public DummyBatchTaskProcessor(TaskProcessorServices services) {
         super(services);
     }

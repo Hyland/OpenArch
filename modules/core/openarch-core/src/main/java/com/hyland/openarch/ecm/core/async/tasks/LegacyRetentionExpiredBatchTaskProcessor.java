@@ -17,11 +17,13 @@ package com.hyland.openarch.ecm.core.async.tasks;
 
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 
 /** Provides Framework dependencies for the legacy retention-expiry task contribution. */
 public class LegacyRetentionExpiredBatchTaskProcessor extends RetentionExpiredBatchTaskProcessor {
 
     public LegacyRetentionExpiredBatchTaskProcessor() {
+        super(LegacyAsyncTasksRuntimeServices.batchExecution());
     }
 
     @Override

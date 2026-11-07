@@ -27,11 +27,18 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.common.xmap.registry.SingleRegistry;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 /** Provides Framework/CoreInstance access for legacy task-service construction and processors. */
 public final class LegacyAsyncTasksRuntimeServices {
 
     private LegacyAsyncTasksRuntimeServices() {
+    }
+
+    public static BatchTaskExecution batchExecution() {
+        return new BatchTaskExecution(() -> getService(TaskService.class),
+                LegacyAsyncTasksRuntimeServices::getCoreSession,
+                LegacyAsyncTasksRuntimeServices::loginUserOrSystem, LegacyAsyncTasksRuntimeServices::doPrivileged);
     }
 
     public static <T> T getService(Class<T> serviceType) {

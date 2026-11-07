@@ -978,8 +978,7 @@ public class DBSSession implements InternalSession {
             sendDocumentEvents(removedIds, principal);
 
             if (removedIds.size() < DELETE_ASYNC_THRESHOLD) {
-                DeleteBatchTaskProcessor processor = new DeleteBatchTaskProcessor();
-                processor.process(null, List.copyOf(removedIds), getSystemSession());
+                DeleteBatchTaskProcessor.deleteDocuments(List.copyOf(removedIds), getSystemSession());
             } else {
                 String nxql = String.format("SELECT * FROM SysContent, SysRelation WHERE sys_ancestorIds = '%s'", rootId);
                 ScrollerTask command = new ScrollerTask.Builder(BATCH_DELETE_TASK_NAME, nxql, getRepositoryName(), SYSTEM_USERNAME).build();

@@ -18,9 +18,14 @@ package com.hyland.openarch.ecm.core.event.async;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 
 /** Provides Framework services for the legacy XML trash-task contribution. */
 public class LegacyTrashBatchTaskProcessor extends TrashBatchTaskProcessor {
+
+    public LegacyTrashBatchTaskProcessor() {
+        super(LegacyAsyncTasksRuntimeServices.batchExecution());
+    }
 
     @Override
     protected TrashService getLegacyTrashService() {

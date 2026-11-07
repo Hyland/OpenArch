@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 public class DeleteBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
@@ -37,7 +38,8 @@ public class DeleteBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     public static final String BATCH_DELETE_TASK_NAME = "deletion";
 
-    public DeleteBatchTaskProcessor() {
+    protected DeleteBatchTaskProcessor(BatchTaskExecution execution) {
+        super(execution);
     }
 
     public DeleteBatchTaskProcessor(TaskProcessorServices services) {
@@ -51,6 +53,10 @@ public class DeleteBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     @Override
     public void process(BatchTask task, List<String> documentIds, CoreSession session) {
+        deleteDocuments(documentIds, session);
+    }
+
+    public static void deleteDocuments(List<String> documentIds, CoreSession session) {
         InternalSession internalSession = ((SessionImpl) session).getSession();
         for (String id : documentIds) {
             try {

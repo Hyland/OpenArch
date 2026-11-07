@@ -6,9 +6,9 @@
   </extension>
 
   <extension target="com.hyland.openarch.async.tasks.AsyncTasksService" point="asyncTasks">
-    <asyncTask name="setProperties" class="com.hyland.openarch.async.tasks.executors.SetPropertiesBatchTaskProcessor"/>
-    <asyncTask name="setSystemProperties" class="com.hyland.openarch.async.tasks.executors.SetSystemPropertiesBatchTaskProcessor"/>
-    <asyncTask name="updateReadAcls" class="com.hyland.openarch.async.tasks.executors.UpdateReadAclsBatchTaskProcessor"/>
+    <asyncTask name="setProperties" class="com.hyland.openarch.async.tasks.executors.LegacySetPropertiesBatchTaskProcessor"/>
+    <asyncTask name="setSystemProperties" class="com.hyland.openarch.async.tasks.executors.LegacySetSystemPropertiesBatchTaskProcessor"/>
+    <asyncTask name="updateReadAcls" class="com.hyland.openarch.async.tasks.executors.LegacyUpdateReadAclsBatchTaskProcessor"/>
   </extension>
 
 </component>

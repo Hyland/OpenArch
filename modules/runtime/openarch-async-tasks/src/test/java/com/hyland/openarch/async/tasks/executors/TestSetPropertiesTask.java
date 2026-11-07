@@ -18,6 +18,7 @@ package com.hyland.openarch.async.tasks.executors;
 import static com.hyland.openarch.async.tasks.executors.SetPropertiesBatchTaskProcessor.PARAM_CHECK_IN;
 import static java.util.Collections.singleton;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -25,6 +26,10 @@ import java.util.Collection;
 import java.util.HashMap;
 
 import org.junit.jupiter.api.Test;
+
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 
 public class TestSetPropertiesTask {
 
@@ -64,7 +69,8 @@ public class TestSetPropertiesTask {
         for (Serializable value : values) {
             var properties = new HashMap<String, Serializable>();
             properties.put(param, value);
-            SetPropertiesBatchTaskProcessor computation = new SetPropertiesBatchTaskProcessor();
+            SetPropertiesBatchTaskProcessor computation = new SetPropertiesBatchTaskProcessor(
+                    new TaskProcessorServices(() -> mock(TaskService.class), mock(CoreSessionAccess.class)));
             computation.initParams(properties);
             assertEquals(versioning, computation.checkIn);
         }

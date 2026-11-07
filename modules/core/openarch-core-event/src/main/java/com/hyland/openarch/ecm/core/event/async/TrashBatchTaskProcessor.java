@@ -48,6 +48,7 @@ import org.slf4j.LoggerFactory;
 import com.hyland.openarch.async.tasks.executors.AbstractBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
@@ -63,7 +64,8 @@ public class TrashBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private final EventService events;
 
-    protected TrashBatchTaskProcessor() {
+    protected TrashBatchTaskProcessor(BatchTaskExecution execution) {
+        super(execution);
         trash = null;
         events = null;
     }
