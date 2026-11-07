@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -103,6 +104,15 @@ class LegacyCoreRuntimeArchitectureTest {
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/security/SecurityServiceImpl.java")))
                 .doesNotContain("LegacySecurityServices", "services == null", "SecurityServiceImpl()");
+    }
+
+    @Test
+    void repositoryPoliciesAndAclDenormalizationRequireExplicitOwnership() throws Exception {
+        for (var name : List.of("SecurityPolicyServiceImpl", "ACLDenormalizer")) {
+            assertThat(Files.readString(Path.of(
+                    "src/main/java/com/hyland/openarch/ecm/core/security/" + name + ".java")))
+                    .doesNotContain("LegacySecurityServices", "services == null", "taskService == null");
+        }
     }
 
     @Test

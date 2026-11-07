@@ -17,18 +17,23 @@ package com.hyland.openarch.ecm.core.security;
 
 import static java.lang.Boolean.FALSE;
 import static java.lang.Boolean.TRUE;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_GRANT;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_PERMISSION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_PRINCIPAL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_STATUS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PARENT_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_READ_ACL;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYONE;
@@ -37,14 +42,59 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.UNSUPP
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
+import com.hyland.openarch.ecm.core.api.PartialList;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSSession;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocumentState;
 import com.hyland.openarch.ecm.core.storage.dbs.StateAccessor;
 
 class ACLDenormalizerTest {
+
+    @ParameterizedTest
+    @ValueSource(ints = { 499, 500 })
+    void acquiresTheSuppliedTaskOwnerOnlyAtTheExistingAsyncThreshold(int descendants) {
+        var accessor = mock(StateAccessor.class);
+        var document = mock(DBSDocumentState.class);
+        when(accessor.getStateForUpdate(anyString())).thenReturn(document);
+        when(document.getState()).thenReturn(new State());
+        var session = mock(DBSSession.class);
+        when(session.getDescendants("root", Set.of(), 500)).thenAnswer(invocation ->
+                IntStream.range(0, descendants).mapToObj(index -> {
+                    var state = new State();
+                    state.put(SYS_ID, "child-" + index);
+                    return state;
+                }));
+        when(session.queryProjection(any(), any(), eq(false), eq(0L))).thenReturn(new PartialList<>(List.of(), 0));
+        when(session.getRepositoryName()).thenReturn("repo");
+        var tasks = mock(TaskService.class);
+        var acquisitions = new AtomicInteger();
+        var denormalizer = new ACLDenormalizer(readSecurityService(), () -> {
+            acquisitions.incrementAndGet();
+            return tasks;
+        });
+
+        denormalizer.updateDenormalizedPropertiesWithDescendants("root", accessor, session);
+
+        if (descendants < 500) {
+            assertThat(acquisitions.get()).isZero();
+            verifyNoInteractions(tasks);
+            verify(accessor).getStateForUpdate("child-0");
+        } else {
+            assertThat(acquisitions.get()).isEqualTo(1);
+            verify(tasks).submitTask(argThat(task -> task instanceof ScrollerTask command
+                    && command.getBatchSize() == 250
+                    && command.getQuery().equals("SELECT sys_id FROM SysContent WHERE sys_ancestorIds = 'root'")));
+        }
+    }
 
     private static State grantAce(String principal, String permission) {
         State ace = new State();
@@ -64,7 +114,8 @@ class ACLDenormalizerTest {
         state.put(SYS_ACL, List.of(grantAce(EVERYONE, READ)));
         when(stateAccessor.readPartialStateNoCache(eq("doc1"), any())).thenReturn(state);
 
-        new ACLDenormalizer(securityService).updateDenormalizedPropertiesNoCache(List.of("doc1"), stateAccessor);
+        new ACLDenormalizer(securityService, () -> mock(TaskService.class))
+                .updateDenormalizedPropertiesNoCache(List.of("doc1"), stateAccessor);
 
         verify(stateAccessor).updateStateNoCache(eq("doc1"), any(StateDiff.class));
     }
@@ -77,7 +128,8 @@ class ACLDenormalizerTest {
         // no ACL -> the computed Read ACL is null, matching the (absent) stored value, so the diff is empty
         when(stateAccessor.readPartialStateNoCache(eq("doc1"), any())).thenReturn(new State());
 
-        new ACLDenormalizer(securityService).updateDenormalizedPropertiesNoCache(List.of("doc1"), stateAccessor);
+        new ACLDenormalizer(securityService, () -> mock(TaskService.class))
+                .updateDenormalizedPropertiesNoCache(List.of("doc1"), stateAccessor);
 
         verify(stateAccessor, never()).updateStateNoCache(any(), any());
     }
@@ -105,7 +157,8 @@ class ACLDenormalizerTest {
         when(docState.getState()).thenReturn(state);
         when(accessor.getStateForUpdate("id")).thenReturn(docState);
 
-        new ACLDenormalizer(readSecurityService()).updateDenormalizedProperties("id", accessor);
+        new ACLDenormalizer(readSecurityService(), () -> mock(TaskService.class))
+                .updateDenormalizedProperties("id", accessor);
 
         verify(docState).put(SYS_READ_ACL, List.of("alice"));
     }
@@ -120,7 +173,8 @@ class ACLDenormalizerTest {
         when(docState.getState()).thenReturn(state);
         when(accessor.getStateForUpdate("id")).thenReturn(docState);
 
-        new ACLDenormalizer(readSecurityService()).updateDenormalizedProperties("id", accessor);
+        new ACLDenormalizer(readSecurityService(), () -> mock(TaskService.class))
+                .updateDenormalizedProperties("id", accessor);
 
         verify(docState).put(SYS_READ_ACL, List.of("alice"));
         verify(accessor, never()).getStateForRead(any());
@@ -135,7 +189,8 @@ class ACLDenormalizerTest {
         when(docState.getState()).thenReturn(state);
         when(accessor.getStateForUpdate("id")).thenReturn(docState);
 
-        new ACLDenormalizer(readSecurityService()).updateDenormalizedProperties("id", accessor);
+        new ACLDenormalizer(readSecurityService(), () -> mock(TaskService.class))
+                .updateDenormalizedProperties("id", accessor);
 
         verify(docState).put(SYS_READ_ACL, List.of(UNSUPPORTED_ACL));
     }
@@ -147,7 +202,8 @@ class ACLDenormalizerTest {
         when(docState.getState()).thenReturn(new State());
         when(accessor.getStateForUpdate("id")).thenReturn(docState);
 
-        new ACLDenormalizer(readSecurityService()).updateDenormalizedProperties("id", accessor);
+        new ACLDenormalizer(readSecurityService(), () -> mock(TaskService.class))
+                .updateDenormalizedProperties("id", accessor);
 
         verify(docState).put(eq(SYS_READ_ACL), isNull());
     }
@@ -164,7 +220,8 @@ class ACLDenormalizerTest {
         when(accessor.getStateForUpdate("id")).thenReturn(docState);
         when(accessor.getStateForRead("parent")).thenReturn(parent);
 
-        new ACLDenormalizer(readSecurityService()).updateDenormalizedProperties("id", accessor);
+        new ACLDenormalizer(readSecurityService(), () -> mock(TaskService.class))
+                .updateDenormalizedProperties("id", accessor);
 
         verify(docState).put(SYS_READ_ACL, List.of("carol"));
     }

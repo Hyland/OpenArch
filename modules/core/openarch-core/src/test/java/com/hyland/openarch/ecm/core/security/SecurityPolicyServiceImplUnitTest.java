@@ -15,13 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.security;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,11 +31,9 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.runtime.api.Framework;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.Configurable;
@@ -51,6 +48,9 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 class SecurityPolicyServiceImplUnitTest {
 
     private final SecurityService securityService = mock(SecurityService.class);
+
+    private final SecurityPolicyServices services = new SecurityPolicyServices(securityService, mock(TypeService.class),
+            mock(ConfigurationService.class), () -> mock(TaskService.class));
 
     private final InternalDocument doc = mock(InternalDocument.class);
 
@@ -118,7 +118,7 @@ class SecurityPolicyServiceImplUnitTest {
     void constructorExposesPoliciesAndConfigMap() {
         SecurityPolicy p1 = policy("p1");
         SecurityPolicyConfig config = p1.getConfig();
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
+        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(services, "repo", List.of(p1));
 
         assertEquals(List.of(p1), service.getSecurityPolicies());
         assertEquals(Map.of("p1", config), service.getSecurityPolicyConfigMap());
@@ -131,7 +131,7 @@ class SecurityPolicyServiceImplUnitTest {
         SecurityPolicy p1 = policy("p1");
         when(p1.appliesToDocument(doc, principal, Set.of("Read"))).thenReturn(true);
         when(p1.hasPermission(doc, principal, Set.of("u:alice"), "Read", Set.of("Read"))).thenReturn(true);
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
+        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(services, "repo", List.of(p1));
 
         assertTrue(service.hasPermission(doc, principal, "Read"));
     }
@@ -143,7 +143,7 @@ class SecurityPolicyServiceImplUnitTest {
         SecurityPolicy p1 = policy("p1");
         when(p1.appliesToDocument(any(), any(), any())).thenReturn(true);
         when(p1.hasPermission(any(), any(), any(), any(), any())).thenReturn(false);
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
+        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(services, "repo", List.of(p1));
 
         assertFalse(service.hasPermission(doc, principal, "Read"));
     }
@@ -154,7 +154,7 @@ class SecurityPolicyServiceImplUnitTest {
         when(securityService.getAllPermissionsContaining("Read")).thenReturn(Set.of("Read"));
         SecurityPolicy p1 = policy("p1");
         when(p1.appliesToDocument(any(), any(), any())).thenReturn(false);
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
+        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(services, "repo", List.of(p1));
 
         assertTrue(service.hasPermission(doc, principal, "Read"));
         verify(p1, never()).hasPermission(any(), any(), any(), any(), any());
@@ -188,13 +188,11 @@ class SecurityPolicyServiceImplUnitTest {
     }
 
     @Test
-    void registerIsNoOpWhenNoConfigurationService() {
-        SecurityPolicy p1 = policy("p1");
-        SecurityPolicyServiceImpl service = new SecurityPolicyServiceImpl(securityService, "repo", List.of(p1));
-
-        try (MockedStatic<Framework> fw = mockStatic(Framework.class)) {
-            fw.when(() -> Framework.getService(ConfigurationService.class)).thenReturn(null);
-            assertDoesNotThrow(service::registerConfigurables);
-        }
+    void rejectsMissingPolicyOwnership() {
+        assertThrows(NullPointerException.class,
+                () -> new SecurityPolicyServiceImpl(null, "repo", List.of(policy("p1"))));
+        assertThrows(NullPointerException.class,
+                () -> new SecurityPolicyServices(securityService, mock(TypeService.class), null,
+                        () -> mock(TaskService.class)));
     }
 }

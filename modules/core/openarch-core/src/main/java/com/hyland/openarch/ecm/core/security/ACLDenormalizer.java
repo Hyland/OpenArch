@@ -73,11 +73,6 @@ public class ACLDenormalizer {
 
     private final Supplier<TaskService> taskService;
 
-    public ACLDenormalizer(SecurityService securityService) {
-        this.securityService = securityService;
-        taskService = null;
-    }
-
     public ACLDenormalizer(SecurityService securityService, Supplier<TaskService> taskService) {
         this.securityService = Objects.requireNonNull(securityService);
         this.taskService = Objects.requireNonNull(taskService);
@@ -174,8 +169,7 @@ public class ACLDenormalizer {
 
             // bulk async task to do the whole tree
             nxql = "SELECT sys_id FROM SysContent WHERE sys_ancestorIds = '%s'".formatted(id);
-            TaskService asyncTasksService = taskService == null ? LegacySecurityServices.tasks()
-                    : taskService.get();
+            TaskService asyncTasksService = taskService.get();
             int batchSize = 250;
             ScrollerTask command = new ScrollerTask.Builder(BATCH_UPDATE_READ_ACLS_TASK_NAME, nxql,
                     session.getRepositoryName(), SYSTEM_USERNAME).withBatchSize(batchSize).withTimestamp(null).build();

@@ -52,7 +52,6 @@ import com.hyland.openarch.ecm.core.security.config.ACLSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.LockSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.RetentionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicy;
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSSession;
 import com.hyland.openarch.ecm.core.storage.dbs.StateAccessor;
@@ -79,54 +78,29 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
 
     private final SecurityPolicyServices services;
 
-    public SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
+    public SecurityPolicyServiceImpl(SecurityPolicyServices services, String repositoryName,
             List<SecurityPolicy> securityPolicies) {
-        this(securityService, repositoryName, securityPolicies, null);
-    }
-
-    private SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
-            List<SecurityPolicy> securityPolicies, SecurityPolicyServices services) {
-        this.securityService = securityService;
+        this.services = Objects.requireNonNull(services);
+        this.securityService = services.security();
         this.repositoryName = repositoryName;
         this.securityPolicies = securityPolicies;
         securityPolicyConfigMap = securityPolicies.stream()
                                                   .collect(toMap(SecurityPolicy::getName, SecurityPolicy::getConfig));
-        this.services = services;
-        aclDenormalizer = services == null ? new ACLDenormalizer(securityService)
-                : new ACLDenormalizer(securityService, services.tasks());
-    }
-
-    /** Constructor for default instantiation. */
-    public SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName) {
-        this(securityService, repositoryName, getDef(repositoryName));
-    }
-
-    /** Constructor instantiating via a Map. */
-    public SecurityPolicyServiceImpl(SecurityService securityService, String repositoryName,
-            Map<String, SecurityPolicyConfig> config, List<ValidationViolation> violations) {
-        this(securityService, repositoryName, build(repositoryName, config, violations, null));
+        aclDenormalizer = new ACLDenormalizer(securityService, services.tasks());
     }
 
     public SecurityPolicyServiceImpl(SecurityPolicyServices services, String repositoryName) {
-        this(services.security(), repositoryName, List.of(
+        this(services, repositoryName, List.of(
                 new ACLSecurityPolicyConfig().newSecurityPolicy(repositoryName, "acl", null, services),
                 new LockSecurityPolicyConfig().newSecurityPolicy(repositoryName, "lock", null, services),
                 new RetentionSecurityPolicyConfig().newSecurityPolicy(repositoryName, "retention", null, services),
                 new UserAttributeExpressionSecurityPolicyConfig().newSecurityPolicy(repositoryName,
-                        "userAttributeExpression", null, services)), services);
+                        "userAttributeExpression", null, services)));
     }
 
     public SecurityPolicyServiceImpl(SecurityPolicyServices services, String repositoryName,
             Map<String, SecurityPolicyConfig> config, List<ValidationViolation> violations) {
-        this(services.security(), repositoryName, build(repositoryName, config, violations, services), services);
-    }
-
-    private static List<SecurityPolicy> getDef(String repositoryName) {
-        return List.of( //
-                new ACLSecurityPolicy(repositoryName, new ACLSecurityPolicyConfig()), //
-                new LockSecurityPolicy(repositoryName, new LockSecurityPolicyConfig()), //
-                new RetentionSecurityPolicy(repositoryName, new RetentionSecurityPolicyConfig()), //
-                new UserAttributeExpressionSecurityPolicy(repositoryName, new UserAttributeExpressionSecurityPolicyConfig()));
+        this(services, repositoryName, build(repositoryName, config, violations, services));
     }
 
     private static final String WARNING_IMMUTABLE = "Security policy \"{0}\" may not be modified - ignored";
@@ -146,25 +120,19 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
     }
 
     private void registerConfigurable(SecurityPolicy policy) {
-        ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
-            if (policy instanceof Configurable configurable) {
-                configService.registerConfigurable(configurable);
-            }
+        if (policy instanceof Configurable configurable) {
+            getConfigurationService().registerConfigurable(configurable);
         }
     }
 
     private void  unregisterConfigurable(SecurityPolicy policy) {
-        ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
-            if (policy instanceof Configurable configurable) {
-                configService.unregisterConfigurable(configurable);
-            }
+        if (policy instanceof Configurable configurable) {
+            getConfigurationService().unregisterConfigurable(configurable);
         }
     }
 
     private ConfigurationService getConfigurationService() {
-        return services == null ? LegacySecurityServices.configurations() : services.configurations();
+        return services.configurations();
     }
 
     @Override
@@ -219,16 +187,14 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
             newSecurityPolicies = securityPolicies;
         }
 
-        return new SecurityPolicyServiceImpl(securityService, repositoryName, newSecurityPolicies, services);
+        return new SecurityPolicyServiceImpl(services, repositoryName, newSecurityPolicies);
     }
 
     private static List<SecurityPolicy> build(String repositoryName, Map<String, SecurityPolicyConfig> configMap,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         return configMap.entrySet()
                         .stream()
-                        .map(e -> services == null
-                                ? e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations)
-                                : e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations, services))
+                        .map(e -> e.getValue().newSecurityPolicy(repositoryName, e.getKey(), violations, services))
                         .toList();
     }
 
@@ -298,7 +264,7 @@ public class SecurityPolicyServiceImpl implements SecurityPolicyService {
 
     @Override
     public void setSecurityPolicies(DocumentModel doc) {
-        TypeService types = services == null ? LegacySecurityServices.types() : services.types();
+        TypeService types = services.types();
         SchemaManager schemaManager = types.getSchemaManager(repositoryName);
         Set<String> docTypes = schemaManager.getDocumentTypeNamesExtendedBy(doc.getType());
         if (docTypes == null) {
