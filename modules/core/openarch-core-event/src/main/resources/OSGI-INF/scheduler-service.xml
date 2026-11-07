@@ -1,7 +1,6 @@
 <?xml version="1.0"?>
 <component name="com.hyland.openarch.ecm.core.scheduler.SchedulerService">
 
-  <require>com.hyland.openarch.runtime.cluster.ClusterService</require>
 
   <documentation>
      Core scheduler registry service.

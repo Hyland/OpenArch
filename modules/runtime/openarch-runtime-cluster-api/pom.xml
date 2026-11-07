@@ -10,10 +10,6 @@
   <artifactId>openarch-runtime-cluster-api</artifactId>
   <name>OpenArch Runtime Cluster API</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -84,6 +80,9 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
         <executions>
           <execution>
             <configuration>

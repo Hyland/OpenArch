@@ -5,7 +5,6 @@
   </documentation>
 
   <require>com.hyland.openarch.ecm.core.api.repository.RepositoryManager</require>
-  <require>com.hyland.openarch.runtime.cluster.ClusterService</require>
 
   <implementation class="com.hyland.openarch.ecm.core.repository.LegacyRepositoryServiceComponent" />
 

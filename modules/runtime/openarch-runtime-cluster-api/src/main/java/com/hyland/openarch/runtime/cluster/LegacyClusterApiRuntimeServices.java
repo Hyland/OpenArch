@@ -30,6 +30,11 @@ public final class LegacyClusterApiRuntimeServices {
     private LegacyClusterApiRuntimeServices() {
     }
 
+    public static BasicClusterService createBasicClusterService() {
+        return new BasicClusterService(isBooleanPropertyTrue(ClusterService.CLUSTERING_ENABLED_OLD_PROP),
+                getProperty(ClusterService.NODE_ID_OLD_PROP));
+    }
+
     public static boolean isBooleanPropertyTrue(String name) {
         return Framework.isBooleanPropertyTrue(name);
     }

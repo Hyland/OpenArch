@@ -19,14 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyClusterApiRuntimeArchitectureTest {
-
-    private static final Set<String> LEGACY_COMPONENTS = Set.of("LegacyBasicClusterServiceComponent.java");
 
     private static final Pattern COMPONENT_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+com\\.hyland\\.openarch\\.runtime\\.model\\.DefaultComponent;|"
@@ -80,17 +77,15 @@ class LegacyClusterApiRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !LEGACY_COMPONENTS.contains(path.getFileName().toString()))
                     .toList();
             assertThat(violations).isEmpty();
         }
     }
 
     @Test
-    void legacyClusterDescriptorUsesTheNamedLifecycleAdapter() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/cluster-service.xml"));
-        assertThat(descriptor).contains("LegacyBasicClusterServiceComponent")
-                .doesNotContain("implementation class=\"com.hyland.openarch.runtime.cluster.BasicClusterServiceComponent\"");
+    void clusterXmlAndBundleManifestAreRetired() throws Exception {
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/cluster-service.xml"))).isTrue();
+        assertThat(Files.notExists(Path.of("src/main/resources/META-INF/MANIFEST.MF"))).isTrue();
     }
 
     @Test

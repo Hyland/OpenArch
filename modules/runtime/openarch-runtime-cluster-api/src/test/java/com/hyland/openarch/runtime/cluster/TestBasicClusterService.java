@@ -85,14 +85,13 @@ public class TestBasicClusterService {
     }
 
     @Test
-    public void testLegacyComponentReadsRepositoryClusterProperties() {
+    public void testLegacyFactoryReadsRepositoryClusterProperties() {
         try (var legacy = mockStatic(Framework.class)) {
             legacy.when(() -> Framework.isBooleanPropertyTrue("repository.clustering.enabled")).thenReturn(true);
             legacy.when(() -> Framework.getProperty("repository.clustering.id")).thenReturn(" legacy-node ");
 
-            var component = new LegacyBasicClusterServiceComponent();
-            component.start();
-            var service = component.getAdapter(ClusterService.class);
+            var service = LegacyClusterApiRuntimeServices.createBasicClusterService();
+            service.start();
 
             assertTrue(service.isEnabled());
             assertEquals("legacy-node", service.getNodeId());
