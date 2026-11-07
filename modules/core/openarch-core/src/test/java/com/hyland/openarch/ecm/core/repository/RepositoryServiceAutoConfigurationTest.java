@@ -22,6 +22,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -262,7 +263,7 @@ class RepositoryServiceAutoConfigurationTest {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(RepositoryServiceAutoConfiguration.class))
                                      .withBean(RepositoryService.class, () -> supplied).run(context -> {
                                          assertThat(context.getBean(RepositoryService.class)).isSameAs(supplied);
-                                         assertThat(context).doesNotHaveBean("initializeRepositoryContents");
+                                         verifyNoInteractions(supplied);
                                      });
     }
 

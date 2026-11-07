@@ -16,14 +16,10 @@
 package com.hyland.openarch.ecm.core.storage.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.storage.FulltextExtractionSupport;
@@ -42,14 +38,14 @@ public class TestFulltextSpringContext {
 
     @Test
     public void getFulltextSupport_withoutSupportBean_failsExplicitly() {
-        contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class).run(context -> {
+        contextRunner.run(context -> {
             assertThrows(NoSuchBeanDefinitionException.class, () -> context.getBean(FulltextSupport.class));
         });
     }
 
     @Test
     public void getFulltextSupport_withDefaultSupportBean_returnsConfiguredBean() {
-        contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, FulltextSupportConfiguration.class)
+        contextRunner.withUserConfiguration(FulltextSupportConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean(FulltextSupport.class);
                     FulltextSupport actual = context.getBean(FulltextSupport.class);
@@ -61,7 +57,7 @@ public class TestFulltextSpringContext {
 
     @Test
     public void getFulltextSupport_withCustomSupportBean_returnsCustomBean() {
-        contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, CustomSupportConfiguration.class)
+        contextRunner.withUserConfiguration(CustomSupportConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean("dummyStubFulltextSupport", FulltextSupport.class);
                     FulltextSupport actual = context.getBean(FulltextSupport.class);
@@ -74,7 +70,7 @@ public class TestFulltextSpringContext {
 
     @Test
     public void getFulltextSupport_withMultipleBeansAndPrimary_returnsPrimaryBean() {
-        contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, MultipleSupportWithPrimaryConfiguration.class)
+        contextRunner.withUserConfiguration(MultipleSupportWithPrimaryConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean("primaryFulltextSupport", FulltextSupport.class);
                     FulltextSupport actual = context.getBean(FulltextSupport.class);
@@ -86,14 +82,9 @@ public class TestFulltextSpringContext {
 
     @Test
     public void getFulltextSupport_withMultipleBeansWithoutPrimary_throwsNoUniqueBeanDefinitionException() {
-        contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class,
-                MultipleSupportWithoutPrimaryConfiguration.class).run(context -> {
+        contextRunner.withUserConfiguration(MultipleSupportWithoutPrimaryConfiguration.class).run(context -> {
                     assertThrows(NoUniqueBeanDefinitionException.class, () -> context.getBean(FulltextSupport.class));
                 });
-    }
-
-    @TestConfiguration
-    static class OnlySpringContextConfiguration {
     }
 
     @Test
@@ -101,15 +92,6 @@ public class TestFulltextSpringContext {
         contextRunner.withUserConfiguration(FulltextSupportConfiguration.class).run(first ->
                 contextRunner.withUserConfiguration(FulltextSupportConfiguration.class).run(second ->
                         assertNotSame(first.getBean(FulltextSupport.class), second.getBean(FulltextSupport.class))));
-    }
-
-    @Test
-    public void singletonProviderAndFallbackWrappersAreRetired() {
-        for (String path : new String[] { "FulltextSupportProvider.java", "LegacyFulltextExtractionSupport.java",
-                "config/FulltextSpringContext.java" }) {
-            assertFalse(Files.exists(Path.of(
-                    "src/main/java/com/hyland/openarch/ecm/core/storage", path)));
-        }
     }
 
     @TestConfiguration

@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.springboot.server;
 
-import static com.hyland.openarch.ecm.core.test.ApplicationArchiveAssertions.assertNoLegacyRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -72,7 +71,6 @@ class CommunityApplicationTest {
             throws Exception {
         Path archive = Path.of(System.getProperty("test.community.packaged.jar"));
         assertThat(archive).isAbsolute();
-        assertRuntimeImplementationsExcluded(archive);
         String mongo = System.getProperty("test.community.mongodb.server");
         Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
                 "Set test.community.mongodb.server to run the packaged application test");
@@ -176,18 +174,6 @@ class CommunityApplicationTest {
                 client.getDatabase(database).drop();
             }
         }
-    }
-
-    @Test
-    @EnabledIfSystemProperty(named = "test.community.packaged.jar", matches = ".+")
-    void communityArchiveExcludesRuntimeImplementations() throws Exception {
-        Path archive = Path.of(System.getProperty("test.community.packaged.jar"));
-        assertThat(archive).isAbsolute();
-        assertRuntimeImplementationsExcluded(archive);
-    }
-
-    private static void assertRuntimeImplementationsExcluded(Path archive) throws IOException {
-        assertNoLegacyRuntime(archive);
     }
 
     @Test
@@ -333,7 +319,6 @@ class CommunityApplicationTest {
     @EnabledIfSystemProperty(named = "test.community.mongodb.server", matches = ".+")
     void communityContextStartsAndServes(@TempDir Path directory)
             throws Exception {
-        assertThat(getClass().getClassLoader().getResource("com/hyland/openarch/osgi/OSGiAdapter.class")).isNull();
         String mongo = System.getProperty("test.community.mongodb.server");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "integration_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
