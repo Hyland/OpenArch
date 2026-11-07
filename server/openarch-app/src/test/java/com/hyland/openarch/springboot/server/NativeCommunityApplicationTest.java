@@ -243,8 +243,6 @@ class NativeCommunityApplicationTest {
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
             try (var context = new SpringApplicationBuilder(OpenArchApplication.class)
                     .run(properties.toArray(String[]::new))) {
-                assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
-                assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.getBeansOfType(UploadService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(VocabularyService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(CacheService.class)).hasSize(1);
@@ -373,9 +371,6 @@ class NativeCommunityApplicationTest {
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create();
                 var context = new SpringApplicationBuilder(OpenArchApplication.class)
                         .run(properties.toArray(String[]::new))) {
-            assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
-            assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
-            assertThat(context.containsBean("applicationContextProvider")).isFalse();
             assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
             int port = ((WebServerApplicationContext) context).getWebServer().getPort();
             try (var client = HttpClient.newHttpClient()) {

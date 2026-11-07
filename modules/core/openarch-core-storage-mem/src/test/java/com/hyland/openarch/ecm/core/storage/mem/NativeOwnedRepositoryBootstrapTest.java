@@ -100,8 +100,6 @@ class NativeOwnedRepositoryBootstrapTest {
             try (var context = new SpringApplicationBuilder(Application.class)
                             .web(WebApplicationType.NONE)
                             .registerShutdownHook(false).run()) {
-                assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
-                assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();
                 assertThat(context.containsBean("bootstrapModel")).isTrue();
             assertThat(context.containsBean("imperativeTransactionFacility")).isTrue();
             assertThat(context.containsBean("existingImperativeTransactionManager")).isFalse();

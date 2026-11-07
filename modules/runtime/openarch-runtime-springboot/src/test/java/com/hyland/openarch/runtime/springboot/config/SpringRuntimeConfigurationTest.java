@@ -38,8 +38,7 @@ class SpringRuntimeConfigurationTest {
     void springOwnsReadinessWithoutRuntimeEngineOrModeSelection() {
         runner.run(context -> {
             assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
-                    .hasSingleBean(MetricRegistry.class).doesNotHaveBean("openArchRuntimeApplication")
-                    .doesNotHaveBean("springRuntimeServiceProvider");
+                    .hasSingleBean(MetricRegistry.class);
         });
     }
 

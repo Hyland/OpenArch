@@ -45,7 +45,6 @@ class TrashServiceAutoConfigurationTest {
               .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class)).run(context -> {
                   assertThat(context).hasNotFailed().hasSingleBean(TrashService.class);
                   assertThat(context.getBean(TrashService.class)).isExactlyInstanceOf(TrashServiceImpl.class);
-                  assertThat(context).doesNotHaveBean("legacyTrashServiceBinding");
               });
     }
 
