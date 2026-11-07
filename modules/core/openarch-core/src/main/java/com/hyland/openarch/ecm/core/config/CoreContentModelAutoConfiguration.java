@@ -50,7 +50,6 @@ public class CoreContentModelAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "bootstrapModel")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public ContentModelResource bootstrapModel() {
         return new ContentModelResource("openarch-core:bootstrap-model",
                 Objects.requireNonNull(SessionImpl.class.getResource("/model/bootstrap-model.json")), false, 0);

@@ -25,14 +25,6 @@ public final class LegacySchemaRuntimeServices {
     private LegacySchemaRuntimeServices() {
     }
 
-    public static ModelRegistry modelRegistry() {
-        return Framework.getRuntime()
-                        .getComponentManager()
-                        .<ModelRegistry> getExtensionPointRegistry(TypeServiceImpl.COMPONENT_NAME,
-                                TypeServiceImpl.XP_MODEL)
-                        .orElseThrow(() -> new IllegalStateException("No model registry"));
-    }
-
     public static ConfigurationService configuration() {
         return Framework.getService(ConfigurationService.class);
     }

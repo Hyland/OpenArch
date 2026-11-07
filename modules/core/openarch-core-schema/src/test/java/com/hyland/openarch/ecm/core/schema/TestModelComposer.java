@@ -30,9 +30,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.hyland.openarch.common.xmap.Context;
-import com.hyland.openarch.common.xmap.Resource;
-import com.hyland.openarch.common.xmap.XMap;
+import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.PrimaryTypeDTO;
 import com.hyland.openarch.runtime.RuntimeServiceException;
@@ -47,146 +45,131 @@ class TestModelComposer {
                 Map.of("SysContent", new PrimaryTypeDTO(null, null, null, null, null)));
     }
 
-    private ModelDescriptor resource(String name, String content, boolean patch) throws Exception {
+    private ContentModelResource resource(String name, String content, boolean patch) throws Exception {
         URL url = Files.writeString(directory.resolve(name), content).toUri().toURL();
-        ModelDescriptor descriptor = new ModelDescriptor();
-        descriptor.src = name;
-        descriptor.patch = patch;
-        descriptor.resource = new Resource(context(url), name);
-        return descriptor;
+        return new ContentModelResource(name, url, patch);
     }
 
-    private static Context context(URL url) {
-        return new Context() {
-            @Override
-            public URL getResource(String ignored) {
-                return url;
-            }
-        };
+    private static SchemaManagerDTO compose(ContentModelDTO base, List<ContentModelResource> resources) {
+        var ordered = java.util.stream.IntStream.range(0, resources.size()).mapToObj(index -> {
+            var resource = resources.get(index);
+            return new ContentModelResource(resource.id(), resource.resource(), resource.patch(), index);
+        }).toList();
+        return ModelComposer.compose(base, ordered, new DefaultObjectResolverService(List.of()));
     }
 
     @Test
     void testMinimalBootstrapAndExplicitRoot() throws Exception {
         RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(ContentModelDTO.empty(), List.of()));
+                () -> compose(ContentModelDTO.empty(), List.of()));
         assertTrue(e.getMessage().contains("the composed model must retain SysContent"));
-        ModelDescriptor root = resource("root.json", """
+        ContentModelResource root = resource("root.json", """
                 {"mixinTypes":{"RootMarker":{}},
                  "primaryTypes":{"SysContent":{"mixins":["RootMarker"]},"Child":{}}}
                 """, false);
-        SchemaManager manager = ModelComposer.compose(ContentModelDTO.empty(), List.of(root));
+        SchemaManager manager = compose(ContentModelDTO.empty(), List.of(root));
         assertTrue(manager.getDocumentType("SysContent").hasMixin("RootMarker"));
         assertEquals("SysContent", manager.getDocumentType("Child").getSuperType().getName());
     }
 
     @Test
     void testSysContentSchemasAndRemovalAreExplicit() throws Exception {
-        ModelDescriptor root = resource("root.json", """
+        ContentModelResource root = resource("root.json", """
                 {"schemas":{"system":{"fields":{"sys_value":{"type":"string"}}}},
                  "primaryTypes":{"SysContent":{}}}
                 """, false);
-        SchemaManager manager = ModelComposer.compose(ContentModelDTO.empty(), List.of(root));
+        SchemaManager manager = compose(ContentModelDTO.empty(), List.of(root));
         assertNull(manager.getDocumentType("SysContent").getSuperType());
         assertTrue(manager.getDocumentType("SysContent").getSchemaNames().isEmpty());
-        ModelDescriptor remove = resource("remove.patch.json", """
+        ContentModelResource remove = resource("remove.patch.json", """
                 [{"op":"remove","path":"/primaryTypes/SysContent"}]
                 """, true);
         assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(ContentModelDTO.empty(), List.of(root, remove)));
+                () -> compose(ContentModelDTO.empty(), List.of(root, remove)));
     }
 
     @Test
     void testSysContentCannotDeclareAParent() throws Exception {
-        ModelDescriptor root = resource("root.json", """
+        ContentModelResource root = resource("root.json", """
                 {"primaryTypes":{"SysContent":{"extends":"Other"},"Other":{}}}
                 """, false);
         RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(ContentModelDTO.empty(), List.of(root)));
+                () -> compose(ContentModelDTO.empty(), List.of(root)));
         assertTrue(e.getCause().getMessage().contains("primaryTypes/SysContent/extends"));
     }
 
     @Test
     void testImplicitParentMustBeContributed() throws Exception {
-        ModelDescriptor child = resource("child.json", """
+        ContentModelResource child = resource("child.json", """
                 {"primaryTypes":{"Child":{}}}
                 """, false);
         assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(ContentModelDTO.empty(), List.of(child)));
-        ModelDescriptor root = resource("root.json", """
+                () -> compose(ContentModelDTO.empty(), List.of(child)));
+        ContentModelResource root = resource("root.json", """
                 {"primaryTypes":{"SysContent":{}}}
                 """, false);
-        SchemaManager manager = ModelComposer.compose(ContentModelDTO.empty(), List.of(child, root));
+        SchemaManager manager = compose(ContentModelDTO.empty(), List.of(child, root));
         assertEquals("SysContent", manager.getDocumentType("Child").getSuperType().getName());
-        ModelDescriptor remove = resource("remove.patch.json", """
+        ContentModelResource remove = resource("remove.patch.json", """
                 [{"op":"remove","path":"/primaryTypes/SysContent"}]
                 """, true);
         assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(ContentModelDTO.empty(), List.of(child, root, remove)));
+                () -> compose(ContentModelDTO.empty(), List.of(child, root, remove)));
     }
 
     @Test
     void testDuplicateValueTypesRequirePatch() throws Exception {
-        ModelDescriptor first = resource("first.json", """
+        ContentModelResource first = resource("first.json", """
                 {"types":{"shared":{"extends":"string"}}}
                 """, false);
-        ModelDescriptor same = resource("same.json", """
+        ContentModelResource same = resource("same.json", """
                 {"types":{"shared":{"extends":"string"}}}
                 """, false);
-        ModelDescriptor different = resource("different.json", """
+        ContentModelResource different = resource("different.json", """
                 {"types":{"shared":{"extends":"long"}}}
                 """, false);
-        for (ModelDescriptor duplicate : List.of(same, different)) {
+        for (ContentModelResource duplicate : List.of(same, different)) {
             RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                    () -> ModelComposer.compose(base(), List.of(first, duplicate)));
-            assertTrue(e.getMessage().contains(duplicate.src));
+                    () -> compose(base(), List.of(first, duplicate)));
+            assertTrue(e.getMessage().contains(duplicate.id()));
             assertTrue(e.getMessage().contains("/types/shared"));
         }
     }
 
     @Test
-    void testRegistryRetainsBundleResourcesAndReplaysUnregistration() throws Exception {
+    void testResourcesRetainTheirOriginsAcrossIndependentCatalogs() throws Exception {
         URL first = resource("first.json", """
                 {"mixinTypes":{"First":{}}}
-                """, false).resource.toURL();
+                """, false).resource();
         URL second = resource("second.json", """
                 {"mixinTypes":{"Second":{}}}
-                """, false).resource.toURL();
-        XMap xmap = new XMap();
-        xmap.register(ModelDescriptor.class);
-        ModelRegistry registry = new ModelRegistry();
-        var element = XMap.getFactory().newDocumentBuilder().newDocument().createElement("model");
-        element.setAttribute("src", "model/shared.json");
-        xmap.register(registry, context(first), element, "first-bundle");
-        xmap.register(registry, context(second), element, "second-bundle");
-        assertEquals(2, registry.getModels().size());
-        SchemaManager manager = ModelComposer.compose(base(), registry.getModels());
+                """, false).resource();
+        var firstResource = new ContentModelResource("first-module:model/shared.json", first, false);
+        var secondResource = new ContentModelResource("second-module:model/shared.json", second, false);
+        SchemaManager manager = compose(base(), List.of(firstResource, secondResource));
         assertNotNull(manager.getMixin("First"));
         assertNotNull(manager.getMixin("Second"));
 
-        xmap.unregister(registry, "first-bundle");
-        assertEquals(1, registry.getModels().size());
-        manager = ModelComposer.compose(base(), registry.getModels());
+        manager = compose(base(), List.of(secondResource));
         assertNull(manager.getMixin("First"));
         assertNotNull(manager.getMixin("Second"));
-        xmap.register(registry, context(first), element, "first-bundle");
-        assertEquals(2, registry.getModels().size());
-        assertNotNull(ModelComposer.compose(base(), registry.getModels()).getMixin("First"));
+        assertNotNull(compose(base(), List.of(firstResource, secondResource)).getMixin("First"));
     }
 
     @Test
     void testFragmentsResolveAcrossResourcesBeforePatches() throws Exception {
-        ModelDescriptor primary = resource("primary.json", """
+        ContentModelResource primary = resource("primary.json", """
                 {"primaryTypes":{"Article":{"mixins":["Authored"]}}}
                 """, false);
-        ModelDescriptor schema = resource("schema.json", """
+        ContentModelResource schema = resource("schema.json", """
                 {"schemas":{"article":{"fields":{"art_author":{"type":"author"}}}},
                  "types":{"author":{"extends":"string"}},
                  "mixinTypes":{"Authored":{"schemas":["article"]}}}
                 """, false);
-        ModelDescriptor patch = resource("review.patch.json", """
+        ContentModelResource patch = resource("review.patch.json", """
                 [{"op":"add","path":"/schemas/article/fields/art_reviewed","value":{"type":"boolean"}}]
                 """, true);
-        SchemaManager manager = ModelComposer.compose(base(), List.of(patch, primary, schema));
+        SchemaManager manager = compose(base(), List.of(patch, primary, schema));
         assertTrue(manager.getDocumentType("Article").hasSchema("article"));
         assertEquals("boolean", manager.getField("art_reviewed").getType().getName());
         assertEquals("art", manager.getSchema("article").getPrefix());
@@ -194,31 +177,31 @@ class TestModelComposer {
 
     @Test
     void testDuplicateDefinitionsRequirePatch() throws Exception {
-        ModelDescriptor first = resource("first.json", """
+        ContentModelResource first = resource("first.json", """
                 {"mixinTypes":{"Marker":{}}}
                 """, false);
-        ModelDescriptor second = resource("second.json", """
+        ContentModelResource second = resource("second.json", """
                 {"mixinTypes":{"Marker":{}}}
                 """, false);
         RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                () -> ModelComposer.compose(base(), List.of(first, second)));
+                () -> compose(base(), List.of(first, second)));
         assertTrue(e.getMessage().contains("second.json"));
         assertTrue(e.getMessage().contains("/mixinTypes/Marker"));
     }
 
     @Test
     void testPatchOrderAndReplay() throws Exception {
-        ModelDescriptor first = resource("first.patch.json", """
+        ContentModelResource first = resource("first.patch.json", """
                 [{"op":"add","path":"/mixinTypes/Marker","value":{}}]
                 """, true);
-        ModelDescriptor second = resource("second.patch.json", """
+        ContentModelResource second = resource("second.patch.json", """
                 [{"op":"test","path":"/mixinTypes/Marker","value":{}},
                  {"op":"remove","path":"/mixinTypes/Marker"}]
                 """, true);
-        assertNull(ModelComposer.compose(base(), List.of(first, second)).getMixin("Marker"));
-        assertNotNull(ModelComposer.compose(base(), List.of(first)).getMixin("Marker"));
-        assertNull(ModelComposer.compose(base(), List.of()).getMixin("Marker"));
-        assertNotNull(ModelComposer.compose(base(), List.of(first)).getMixin("Marker"));
+        assertNull(compose(base(), List.of(first, second)).getMixin("Marker"));
+        assertNotNull(compose(base(), List.of(first)).getMixin("Marker"));
+        assertNull(compose(base(), List.of()).getMixin("Marker"));
+        assertNotNull(compose(base(), List.of(first)).getMixin("Marker"));
     }
 
     @Test
@@ -227,14 +210,13 @@ class TestModelComposer {
                 "{\"mixinTypes\":{\"Marker\":{},\"Marker\":{}}}", """
                 {"schemas":{"system":{"fields":{"sys_value":{"type":"string","managed":{"systemOwned":[]}}}}}}
                 """, "{")) {
-            ModelDescriptor descriptor = resource("invalid.json", invalid, false);
+            ContentModelResource descriptor = resource("invalid.json", invalid, false);
             RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                    () -> ModelComposer.compose(base(), List.of(descriptor)));
+                    () -> compose(base(), List.of(descriptor)));
             assertTrue(e.getMessage().contains("invalid.json"));
         }
-        ModelDescriptor missing = new ModelDescriptor();
-        missing.src = "missing.json";
-        assertThrows(RuntimeServiceException.class, () -> ModelComposer.compose(base(), List.of(missing)));
+        var missing = new ContentModelResource("missing.json", directory.resolve("missing.json").toUri().toURL(), false);
+        assertThrows(RuntimeServiceException.class, () -> compose(base(), List.of(missing)));
     }
 
     @Test
@@ -252,9 +234,9 @@ class TestModelComposer {
                 """, """
                 [{"op":"add","path":"/primaryTypes/Broken","value":{"schemas":["missing"]}}]
                 """)) {
-            ModelDescriptor descriptor = resource("invalid.patch.json", invalid, true);
+            ContentModelResource descriptor = resource("invalid.patch.json", invalid, true);
             RuntimeServiceException e = assertThrows(RuntimeServiceException.class,
-                    () -> ModelComposer.compose(base(), List.of(descriptor)));
+                    () -> compose(base(), List.of(descriptor)));
             assertTrue(e.getMessage().contains("invalid.patch.json"));
         }
     }

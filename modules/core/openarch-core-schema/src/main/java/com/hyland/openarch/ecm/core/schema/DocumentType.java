@@ -23,8 +23,7 @@ import java.util.Set;
 /**
  * Document types are composite types made of several schemas.
  * <p>
- * Sample document types are Workspace, Section, Domain,... The list of builtin document type is visible at
- * NXCore/OSGI-INF/CoreExtensions.xml.
+ * Built-in document types are defined by the core module's {@code model/bootstrap-model.json} resource.
  */
 public interface DocumentType extends CompositeType {
 

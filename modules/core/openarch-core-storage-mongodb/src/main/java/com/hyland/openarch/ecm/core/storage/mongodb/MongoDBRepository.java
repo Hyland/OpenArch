@@ -748,7 +748,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
      * Declares the {@code SysHiddenInNavigation} mixin and applies it to the {@code SysRendition} and
      * {@code SysRenditionsContainer} primary types of an existing repository whose stored content model predates it.
      * <p>
-     * New repositories get the mixin natively from {@code CoreExtensions.xml}; this migration only backfills
+     * New repositories get the mixin natively from {@code model/bootstrap-model.json}; this migration only backfills
      * repositories provisioned before it shipped. The mixin is declared with {@code noPerDocumentQuery} so it is
      * carried by the type rather than stored on each document, which means no document has to be rewritten. It is
      * idempotent and reports no change once the model is up to date.

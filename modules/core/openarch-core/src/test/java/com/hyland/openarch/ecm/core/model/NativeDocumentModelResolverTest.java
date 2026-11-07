@@ -44,14 +44,14 @@ import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 class NativeDocumentModelResolverTest {
 
     @Test
-    void moduleDiscoversResolversInBothModesAndBootstrapOnlyInNativeMode() throws Exception {
+    void moduleDiscoversResolversAndBootstrapInBothModes() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains(CoreContentModelAutoConfiguration.class.getName());
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy").run(context ->
                         assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class)
-                                .doesNotHaveBean(ContentModelResource.class));
+                                .hasSingleBean(ContentModelResource.class));
     }
 
     @Test

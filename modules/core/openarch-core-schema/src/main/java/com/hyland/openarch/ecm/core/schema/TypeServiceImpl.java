@@ -48,11 +48,6 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
 
     private static final Logger log = LogManager.getLogger(TypeServiceImpl.class);
 
-    /** @since 11.5 */
-    public static final String COMPONENT_NAME = "com.hyland.openarch.ecm.core.schema.TypeService";
-
-    public static final String XP_MODEL = "model";
-
     public static final String CONFIG_TYPES = "types";
 
     // the default (bootstrap) schema manager
@@ -62,44 +57,32 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
 
     private final Supplier<SchemaManagerBase> bootstrapModel;
 
-    private final Supplier<ConfigurationService> configurationServices;
+    private final ConfigurationService configurationService;
 
     private final ObjectResolverService objectResolvers;
 
     public TypeServiceImpl(List<ContentModelResource> resources, ConfigurationService configurationService,
             ObjectResolverService objectResolvers) {
         List<ContentModelResource> modelResources = List.copyOf(resources);
-        Objects.requireNonNull(configurationService, "Configuration service must not be null");
+        this.configurationService = Objects.requireNonNull(configurationService, "Configuration service must not be null");
         this.objectResolvers = Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
         bootstrapModel = () -> ModelComposer.compose(ContentModelDTO.empty(), modelResources, objectResolvers);
-        configurationServices = () -> configurationService;
-    }
-
-    TypeServiceImpl(Supplier<SchemaManagerBase> bootstrapModel,
-            Supplier<ConfigurationService> configurationServices, ObjectResolverService objectResolvers) {
-        this.bootstrapModel = Objects.requireNonNull(bootstrapModel);
-        this.configurationServices = Objects.requireNonNull(configurationServices);
-        this.objectResolvers = objectResolvers;
     }
 
     @Override
     public ConfigurationService getConfigurationService() {
-        return configurationServices.get();
+        return configurationService;
     }
 
     public void start() {
         defaultSchemaManager = bootstrapModel.get();
         ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
-            configService.registerConfigurable(this);
-        }
+        configService.registerConfigurable(this);
     }
 
     public void stop() {
         ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
-            configService.unregisterConfigurable(this);
-        }
+        configService.unregisterConfigurable(this);
         defaultSchemaManager = null;
         schemaManagers.clear();
     }

@@ -28,10 +28,7 @@ class LegacySchemaRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacySchemaRuntimeServices.java",
-            "LegacyTypeServiceImpl.java");
-
-    private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyTypeServiceComponent.java");
+            "LegacySchemaAutoConfiguration.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -50,27 +47,25 @@ class LegacySchemaRuntimeArchitectureTest {
                     assertThat(file.getFileName().toString()).as("Framework access in %s", file)
                             .isIn(LEGACY_ADAPTERS);
                 }
-                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Component runtime access in %s", file)
-                            .isIn(LEGACY_COMPONENTS);
-                }
+                assertThat(COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find())
+                        .as("Component runtime access in %s", file).isFalse();
             }
 
         }
     }
 
     @Test
-    void schemaXmlTargetsTheNamedTypeServiceComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/SchemaService.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.schema.LegacyTypeServiceComponent")
-                .doesNotContain("com.hyland.openarch.ecm.core.schema.ObjectResolverService");
+    void schemaXmlAndModelRegistriesAreRetired() throws Exception {
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/SchemaService.xml"))).isTrue();
+        assertThat(Files.notExists(Path.of("src/main/resources/META-INF/MANIFEST.MF"))).isTrue();
+        for (var name : Set.of("ModelRegistry.java", "ModelDescriptor.java")) {
+            assertThat(Files.notExists(Path.of("src/main/java/com/hyland/openarch/ecm/core/schema", name))).isTrue();
+        }
     }
 
     @Test
     void resolverXmlAndDescriptorsAreRetired() throws Exception {
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/ObjectResolverService.xml"))).isTrue();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("ObjectResolverService.xml");
         assertThat(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/schema/types/resolver/ObjectResolverDescriptor.java"))).isTrue();
     }

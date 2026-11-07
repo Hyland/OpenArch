@@ -21,7 +21,6 @@ Require-Bundle: com.hyland.openarch.ecm.core.api;visibility:=reexport,
  com.hyland.openarch.ecm.core.event
 Repository-Component: OSGI-INF/RepositoryService.xml,
   OSGI-INF/dbs-repository-service.xml,
-  OSGI-INF/CoreExtensions.xml,
   OSGI-INF/SecurityService.xml,
   OSGI-INF/permissions-contrib.xml,
   OSGI-INF/trash-service.xml,

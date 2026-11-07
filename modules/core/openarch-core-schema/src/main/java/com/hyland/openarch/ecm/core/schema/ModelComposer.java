@@ -62,17 +62,6 @@ final class ModelComposer {
     private ModelComposer() {
     }
 
-    static SchemaManagerDTO compose(ContentModelDTO base, List<ModelDescriptor> contributions) {
-        List<ContentModelResource> resources = contributions.stream().map(contribution -> {
-            URL resource = contribution.resource == null ? null : contribution.resource.toURL();
-            if (resource == null) {
-                throw invalid(contribution.src, "resource not found");
-            }
-            return new ContentModelResource(String.valueOf(contribution.src), resource, contribution.patch);
-        }).toList();
-        return composeModel(base, resources, null);
-    }
-
     static SchemaManagerDTO compose(ContentModelDTO base, Collection<ContentModelResource> contributions,
             ObjectResolverService objectResolvers) {
         Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
