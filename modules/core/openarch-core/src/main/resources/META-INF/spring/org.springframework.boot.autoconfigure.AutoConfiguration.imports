@@ -8,3 +8,4 @@ com.hyland.openarch.ecm.core.config.LegacyDocumentEnrichmentBridgeAutoConfigurat
 com.hyland.openarch.ecm.core.config.CoreSessionServiceAutoConfiguration
 com.hyland.openarch.ecm.core.config.LegacyCoreSessionServiceAutoConfiguration
 com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration
+com.hyland.openarch.ecm.core.config.TrashServiceAutoConfiguration

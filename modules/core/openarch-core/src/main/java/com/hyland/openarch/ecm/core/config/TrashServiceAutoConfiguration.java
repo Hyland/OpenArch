@@ -18,21 +18,40 @@ package com.hyland.openarch.ecm.core.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
 
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.trash.TrashServiceImpl;
+import com.hyland.openarch.ecm.core.trash.LegacyTrashServiceImpl;
 
 @AutoConfiguration(after = CoreSessionAccessAutoConfiguration.class)
 public class TrashServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(TrashService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public TrashServiceImpl trashService(EventService events, ObjectProvider<TaskService> tasks, CoreSessionAccess sessions) {
         return new TrashServiceImpl(events, tasks::getObject, sessions);
+    }
+
+    @Bean
+    @Lazy
+    @ConditionalOnMissingBean(TrashService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyTrashServiceImpl legacyTrashService() {
+        return new LegacyTrashServiceImpl();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<TrashService> legacyTrashServiceBinding(ObjectProvider<TrashService> service) {
+        return new LegacyServiceBinding<>(TrashService.class, service::getObject);
     }
 }
