@@ -27,11 +27,10 @@ import org.junit.jupiter.api.Test;
 class NativeLoginArchitectureTest {
 
     @Test
-    void componentRuntimeAccessIsConfinedToLegacyLoginComponent() throws IOException {
+    void loginModuleHasNoComponentOrFrameworkAcquisition() throws IOException {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyLoginServiceComponent.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);
@@ -52,5 +51,15 @@ class NativeLoginArchitectureTest {
                 "src/main/java/com/hyland/openarch/ecm/platform/login/config/NativeLoginAutoConfiguration.java"));
         assertThat(source).doesNotContain("Framework", "DefaultComponent", "LegacyUserManagerRuntimeServices",
                 "getService(");
+    }
+
+    @Test
+    void loginContributionsAndPrincipalFactoryFallbacksAreRetired() throws IOException {
+        assertThat(Path.of("src/main/resources/OSGI-INF/login-as-contrib.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/platform/login/UserManagerPrincipalFactory.java")))
+                .doesNotContain("LegacyUserManagerRuntimeServices", "userManager == null", "systemLogin == null",
+                        "UserManagerPrincipalFactory()");
     }
 }

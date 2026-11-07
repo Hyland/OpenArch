@@ -23,20 +23,28 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.platform.login.UserManagerPrincipalFactory;
+import com.hyland.openarch.ecm.platform.login.LegacyUserManagerPrincipalFactory;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @Import(UserManagerResolverAutoConfiguration.class)
 public class UserManagerLoginAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(PrincipalFactory.class)
     public UserManagerPrincipalFactory userManagerPrincipalFactory(UserManager manager,
             ObjectProvider<LoginService> logins) {
         return new UserManagerPrincipalFactory(manager, () -> logins.getObject().loginSystem());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    @ConditionalOnMissingBean(PrincipalFactory.class)
+    PrincipalFactory legacyUserManagerPrincipalFactory() {
+        return new LegacyUserManagerPrincipalFactory();
     }
 }

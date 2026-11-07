@@ -22,9 +22,7 @@ import java.util.function.Supplier;
 import javax.security.auth.login.LoginException;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.ecm.platform.usermanager.LegacyUserManagerRuntimeServices;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
@@ -34,11 +32,6 @@ public class UserManagerPrincipalFactory implements PrincipalFactory {
 
     private final Supplier<LoginContext> systemLogin;
 
-    public UserManagerPrincipalFactory() {
-        userManager = null;
-        systemLogin = null;
-    }
-
     public UserManagerPrincipalFactory(UserManager userManager, Supplier<LoginContext> systemLogin) {
         this.userManager = Objects.requireNonNull(userManager);
         this.systemLogin = Objects.requireNonNull(systemLogin);
@@ -46,17 +39,9 @@ public class UserManagerPrincipalFactory implements PrincipalFactory {
 
     @Override
     public Principal createPrincipal(String username) throws LoginException {
-        UserManager manager = userManager == null ? LegacyUserManagerRuntimeServices.getUserManager() : userManager;
-        if (manager == null) {
-            return new RepositoryPrincipalImpl(username);
-        }
         RepositoryPrincipal principal;
-        if (systemLogin == null) {
-            principal = LegacyUserManagerRuntimeServices.doPrivileged(() -> manager.getPrincipal(username));
-        } else {
-            try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
-                principal = manager.getPrincipal(username);
-            }
+        try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
+            principal = userManager.getPrincipal(username);
         }
         if (principal != null) {
             return principal;

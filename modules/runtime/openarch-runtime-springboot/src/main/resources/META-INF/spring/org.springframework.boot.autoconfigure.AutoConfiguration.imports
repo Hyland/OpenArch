@@ -1,1 +1,2 @@
 com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration
+com.hyland.openarch.runtime.springboot.config.LegacyLoginServiceAutoConfiguration
