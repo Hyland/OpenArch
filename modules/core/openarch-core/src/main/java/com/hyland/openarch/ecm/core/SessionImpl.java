@@ -113,12 +113,6 @@ public class SessionImpl implements CoreSession {
     // lazily initialized counters
     private Counter deleteDocumentCount;
 
-    public SessionImpl(String repositoryName, RepositoryPrincipal principal) {
-        this.repositoryName = repositoryName;
-        this.principal = principal;
-        services = null;
-    }
-
     public SessionImpl(String repositoryName, RepositoryPrincipal principal, CoreSessionServices services) {
         this.repositoryName = requireNonNull(repositoryName);
         this.principal = requireNonNull(principal);
@@ -126,8 +120,7 @@ public class SessionImpl implements CoreSession {
     }
 
     public InternalSession getSession() {
-        RepositoryService repositoryService = services == null ? LegacyCoreSessionServices.repositories()
-                : services.repositories();
+        RepositoryService repositoryService = services.repositories();
         return repositoryService.getSession(repositoryName);
     }
 
@@ -153,11 +146,7 @@ public class SessionImpl implements CoreSession {
 
     private void deleteDocumentCountInc() {
         if (deleteDocumentCount == null) {
-            if (services == null) {
-                deleteDocumentCount = LegacyCoreSessionServices.deletionCounter(repositoryName);
-            } else {
-                deleteDocumentCount = deletionCounter(services.metrics(), repositoryName);
-            }
+            deleteDocumentCount = deletionCounter(services.metrics(), repositoryName);
         }
         deleteDocumentCount.inc();
     }
@@ -168,7 +157,7 @@ public class SessionImpl implements CoreSession {
     }
 
     private DocumentImpl readModel(InternalDocument doc) {
-        return services == null ? new DocumentImpl(doc, principal) : new DocumentImpl(doc, principal, services);
+        return new DocumentImpl(doc, principal, services);
     }
 
     private final void checkPermission(InternalDocument doc, String permission) {
@@ -897,7 +886,7 @@ public class SessionImpl implements CoreSession {
 
     @Override
     public boolean isTrashed(DocumentRef docRef) {
-        TrashService trashService = services == null ? LegacyCoreSessionServices.trash() : services.trash().get();
+        TrashService trashService = services.trash().get();
         return trashService.isTrashed(this, docRef);
     }
 
@@ -963,7 +952,7 @@ public class SessionImpl implements CoreSession {
         if (inline) {
             event.setInline(true);
         }
-        EventService eventService = services == null ? LegacyCoreSessionServices.events() : services.events();
+        EventService eventService = services.events();
         eventService.fireEvent(event);
     }
 

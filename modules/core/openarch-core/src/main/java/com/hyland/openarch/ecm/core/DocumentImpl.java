@@ -104,12 +104,6 @@ public class DocumentImpl implements DocumentModel {
 
     private Map<String, Serializable> contextData;
 
-    public DocumentImpl(InternalDocument doc, RepositoryPrincipal principal) {
-        this.doc = (DBSDocument) doc;
-        this.principal = principal;
-        services = null;
-    }
-
     public DocumentImpl(InternalDocument doc, RepositoryPrincipal principal, CoreSessionServices services) {
         this.doc = (DBSDocument) doc;
         this.principal = requireNonNull(principal);
@@ -140,7 +134,7 @@ public class DocumentImpl implements DocumentModel {
             enrichOnCreate();
         }
         // security policies
-        SecurityService security = services == null ? LegacyCoreSessionServices.security() : services.security();
+        SecurityService security = services.security();
         security.getSecurityPolicyService(getRepositoryName()).setSecurityPolicies(this);
         doc.create();
 
@@ -237,8 +231,7 @@ public class DocumentImpl implements DocumentModel {
     }
 
     private void enrichOnCreate() {
-        DocumentEnrichmentService service = services == null ? LegacyCoreSessionServices.enrichment()
-                : services.enrichment();
+        DocumentEnrichmentService service = services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(getPrincipal(), Instant.now(), doc, Map.of());
             service.enrichOnCreate(context);
@@ -265,8 +258,7 @@ public class DocumentImpl implements DocumentModel {
 
     @Override
     public SessionImpl getCoreSession() {
-        return services == null ? new SessionImpl(getRepositoryName(), principal)
-                : new SessionImpl(getRepositoryName(), principal, services);
+        return new SessionImpl(getRepositoryName(), principal, services);
     }
 
     @Override
@@ -639,8 +631,7 @@ public class DocumentImpl implements DocumentModel {
     public void refresh() {
         // this gets called when the doc originates from a previous transaction
         // we must get a current session
-        RepositoryService repositoryService = services == null ? LegacyCoreSessionServices.repositories()
-                : services.repositories();
+        RepositoryService repositoryService = services.repositories();
         InternalSession session = repositoryService.getSession(getRepositoryName());
         doc = (DBSDocument) session.getDocumentByUUID(getId());
     }

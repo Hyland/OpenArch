@@ -16,16 +16,17 @@
 package com.hyland.openarch.ecm.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -58,17 +59,24 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
 class NativeCoreSessionTest {
 
     @Test
-    void legacyDeletionCountersAreSharedPerRepository() {
-        String repositoryName = "legacy-session-metrics-test-" + UUID.randomUUID();
+    void missingFacadeOwnersFailBeforeBorrowingTheRepositorySession() {
+        var fixture = new Fixture();
+        assertThatThrownBy(() -> new SessionImpl("repo", fixture.principal, null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new DocumentImpl(fixture.document, fixture.principal, null))
+                .isInstanceOf(NullPointerException.class);
+        verify(fixture.repositories, never()).getSession("repo");
+    }
 
-        var first = LegacyCoreSessionServices.deletionCounter(repositoryName);
-        var second = LegacyCoreSessionServices.deletionCounter(repositoryName);
-        first.inc();
-        second.inc();
-
-        assertThat(second).isSameAs(first);
-        assertThat(LegacyCoreSessionServices.metrics().getCounters().get(MetricName.build("nuxeo", "repositories",
-                "repository", "documents", "delete").tagged("repository", repositoryName)).getCount()).isEqualTo(2);
+    @Test
+    void deletionCountersAreSharedPerRepositoryWithinTheirSuppliedOwner() {
+        var fixture = new Fixture();
+        var first = new SessionImpl("repo", fixture.principal, fixture.services);
+        var second = new SessionImpl("repo", fixture.principal, fixture.services);
+        first.removeDocument(new IdRef("doc"));
+        second.removeDocument(new IdRef("doc"));
+        assertThat(fixture.metrics.getCounters().get(MetricName.build("nuxeo", "repositories",
+                "repository", "documents", "delete").tagged("repository", "repo")).getCount()).isEqualTo(2);
     }
 
     @Test

@@ -39,9 +39,7 @@ class LegacyCoreRuntimeArchitectureTest {
                 .doesNotContain("public DBSPubSubInvalidator()");
     }
 
-    private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyCoreSessionServices.java",
-            "LegacyDocumentModelResolver.java");
+    private static final Set<String> LEGACY_ADAPTERS = Set.of("LegacyDocumentModelResolver.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
@@ -73,6 +71,13 @@ class LegacyCoreRuntimeArchitectureTest {
 
     @Test
     void coreSessionXmlAndNativeFallbackAreRetired() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/LegacyCoreSessionServices.java")).doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/LegacyCoreSessionService.java"))
+                .doesNotExist();
+        for (var name : List.of("SessionImpl", "DocumentImpl")) {
+            assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core", name + ".java")))
+                    .doesNotContain("LegacyCoreSessionServices", "services == null", "services = null");
+        }
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"))).isTrue();
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.readString(Path.of(

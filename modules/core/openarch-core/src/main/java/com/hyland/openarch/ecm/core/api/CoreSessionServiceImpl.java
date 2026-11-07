@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.api;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.CoreSessionServices;
@@ -28,24 +29,32 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
  */
 public class CoreSessionServiceImpl implements CoreSessionService {
 
-    private final RepositoryManager repositoryManager;
+    private final Supplier<RepositoryManager> repositoryManager;
 
-    private final CoreSessionServices services;
+    private final Supplier<CoreSessionServices> services;
 
     public CoreSessionServiceImpl(RepositoryManager repositoryManager, CoreSessionServices services) {
+        Objects.requireNonNull(repositoryManager);
+        Objects.requireNonNull(services);
+        this.repositoryManager = () -> repositoryManager;
+        this.services = () -> services;
+    }
+
+    public CoreSessionServiceImpl(Supplier<RepositoryManager> repositoryManager,
+            Supplier<CoreSessionServices> services) {
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
         this.services = Objects.requireNonNull(services);
     }
 
     @Override
     public CoreSession createCoreSession(String repositoryName, RepositoryPrincipal principal) {
-        String name = repositoryName == null ? repositoryManager.getDefaultRepositoryName() : repositoryName;
-        return new SessionImpl(name, principal, services);
+        String name = repositoryName == null ? repositoryManager.get().getDefaultRepositoryName() : repositoryName;
+        return new SessionImpl(name, principal, Objects.requireNonNull(services.get()));
     }
 
     @Override
     public int getNumberOfOpenCoreSessions() {
-        return services.repositories().getActiveSessionsCount();
+        return Objects.requireNonNull(services.get()).repositories().getActiveSessionsCount();
     }
 
 }

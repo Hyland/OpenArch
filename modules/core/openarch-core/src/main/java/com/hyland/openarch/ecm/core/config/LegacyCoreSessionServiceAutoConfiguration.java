@@ -22,8 +22,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.ecm.core.CoreSessionServices;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
-import com.hyland.openarch.ecm.core.api.LegacyCoreSessionService;
+import com.hyland.openarch.ecm.core.api.CoreSessionServiceImpl;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 
 /** Spring ownership and explicit Framework exposure of the legacy session factory. */
 @AutoConfiguration
@@ -32,8 +34,9 @@ public class LegacyCoreSessionServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(CoreSessionService.class)
-    CoreSessionService legacyCoreSessionService() {
-        return new LegacyCoreSessionService();
+    CoreSessionService legacyCoreSessionService(ObjectProvider<RepositoryManager> managers,
+            ObjectProvider<CoreSessionServices> services) {
+        return new CoreSessionServiceImpl(() -> managers.getObject(), () -> services.getObject());
     }
 
     @Bean

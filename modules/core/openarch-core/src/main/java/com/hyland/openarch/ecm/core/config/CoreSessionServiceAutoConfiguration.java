@@ -20,6 +20,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
@@ -33,16 +35,26 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 
-@AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+@AutoConfiguration(before = LegacyCoreSessionServiceAutoConfiguration.class)
 public class CoreSessionServiceAutoConfiguration {
 
-    @Bean
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(CoreSessionService.class)
-    public CoreSessionServiceImpl coreSessionService(RepositoryManager manager, RepositoryService repositories,
-            SecurityService security, DocumentEnrichmentService enrichment, EventService events,
-            ObjectProvider<TrashService> trash, MetricRegistry metrics) {
-        var services = new CoreSessionServices(repositories, security, enrichment, events, trash::getObject, metrics);
-        return new CoreSessionServiceImpl(manager, services);
+    static class DefaultCoreSessionConfiguration {
+
+        @Bean
+        @Lazy
+        @ConditionalOnMissingBean(CoreSessionServices.class)
+        CoreSessionServices coreSessionServices(RepositoryService repositories, SecurityService security,
+                DocumentEnrichmentService enrichment, EventService events, ObjectProvider<TrashService> trash,
+                MetricRegistry metrics) {
+            return new CoreSessionServices(repositories, security, enrichment, events, trash::getObject, metrics);
+        }
+
+        @Bean
+        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+        CoreSessionServiceImpl coreSessionService(RepositoryManager manager, CoreSessionServices services) {
+            return new CoreSessionServiceImpl(manager, services);
+        }
     }
 }
