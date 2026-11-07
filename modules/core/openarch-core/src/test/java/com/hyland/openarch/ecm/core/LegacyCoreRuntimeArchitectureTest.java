@@ -46,13 +46,11 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyDBSRuntimeServices.java",
             "LegacyComputeDigestTaskProcessor.java",
             "LegacyDeltaConfiguration.java",
-            "LegacyCleanupOrphansTaskProcessor.java",
-            "LegacyDocumentEnrichmentComponent.java");
+            "LegacyCleanupOrphansTaskProcessor.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyCoreSessionServiceComponent.java",
             "LegacyDocumentBlobServiceComponent.java",
-            "LegacyDocumentEnrichmentServiceComponent.java",
             "LegacySecurityServiceComponent.java",
             "LegacyTrashServiceComponent.java",
             "DBSRepositoryService.java",
@@ -107,9 +105,19 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void documentEnrichmentXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/document-enrichment-service.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.LegacyDocumentEnrichmentServiceComponent");
+    void documentEnrichmentXmlAndExtensionRegistryAreRetired() throws Exception {
+        for (var descriptor : java.util.List.of("document-enrichment-service.xml",
+                "system-properties-enricher-contrib.xml", "chunks-version-enricher-contrib.xml")) {
+            assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF", descriptor))).isTrue();
+            assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                    .doesNotContain(descriptor);
+        }
+        assertThat(Files.notExists(Path.of("src/main/java/com/hyland/openarch/ecm/core/DocumentEnricherRegistry.java")))
+                .isTrue();
+        assertThat(Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .contains("com.hyland.openarch.ecm.core.config.CoreDocumentEnrichersAutoConfiguration",
+                        "com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration");
     }
 
     @Test

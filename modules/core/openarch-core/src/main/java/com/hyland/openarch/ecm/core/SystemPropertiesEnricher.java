@@ -31,8 +31,8 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 /**
  * Enricher that stamps the document system fields ({@code sys_created},
  * {@code sys_creator}, {@code sys_modified}, {@code sys_lastContributor}, {@code sys_contributors})
- * on create and update. Registered against the {@code enrichers} extension point so it runs at the
- * same point as any downstream enrichers, in the same transaction.
+ * on create and update. Contributed as an ordered Spring bean so it runs with downstream
+ * document enrichers in the same transaction.
  */
 public class SystemPropertiesEnricher implements DocumentEnricher {
 

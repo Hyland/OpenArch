@@ -23,7 +23,7 @@ import org.springframework.core.annotation.Order;
 import com.hyland.openarch.ecm.core.EmbeddingsVersionEnricher;
 import com.hyland.openarch.ecm.core.SystemPropertiesEnricher;
 
-@AutoConfiguration
+@AutoConfiguration(before = DocumentEnrichmentAutoConfiguration.class)
 public class CoreDocumentEnrichersAutoConfiguration {
 
     @Bean
