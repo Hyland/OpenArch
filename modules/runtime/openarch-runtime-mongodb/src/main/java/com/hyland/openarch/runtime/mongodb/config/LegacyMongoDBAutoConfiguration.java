@@ -23,7 +23,9 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.annotation.Order;
 
@@ -31,20 +33,25 @@ import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
-import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
-/** Spring-owned compatibility connection initialized after legacy property loading. */
+/** Spring-owned compatibility connection with validated receiving-context configuration. */
 @AutoConfiguration(after = { RepositoryTransactionAutoConfiguration.class, ImperativeTransactionAutoConfiguration.class },
         beforeName = "com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration")
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class LegacyMongoDBAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(MongoDBConnectionService.class)
-    MongoDBComponent legacyMongoDBConnectionService(TransactionManager transactionManager) {
-        return new MongoDBComponent(MongoDBConnectionHelper.getMongoClientConfig(), transactionManager);
+    @EnableConfigurationProperties(RepositoryMongoDBProperties.class)
+    static class DefaultCompatibilityMongoDBConfiguration {
+
+        @Bean(initMethod = "start", destroyMethod = "close")
+        @Lazy
+        MongoDBComponent legacyMongoDBConnectionService(RepositoryMongoDBProperties properties,
+                TransactionManager transactionManager) {
+            return new MongoDBComponent(properties.toConnectionConfig(), transactionManager);
+        }
     }
 
     @Bean

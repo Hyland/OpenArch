@@ -17,7 +17,6 @@ package com.hyland.openarch.runtime.mongodb;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,55 +66,11 @@ public class MongoDBConnectionHelper {
 
     private static final Logger log = LogManager.getLogger(MongoDBConnectionHelper.class);
 
-    private static final String SERVER_PROP = "nuxeo.mongodb.server";
-
-    private static final String DBNAME_PROP = "nuxeo.mongodb.dbname";
-
-    private static final String SSL_PROP = "nuxeo.mongodb.ssl";
-
-    private static final String TRUST_STORE_PATH_PROP = "nuxeo.mongodb.truststore.path";
-
-    private static final String TRUST_STORE_PASSWORD_PROP = "nuxeo.mongodb.truststore.password";
-
-    private static final String TRUST_STORE_TYPE_PROP = "nuxeo.mongodb.truststore.type";
-
-    private static final String KEY_STORE_PATH_PROP = "nuxeo.mongodb.keystore.path";
-
-    private static final String KEY_STORE_PASSWORD_PROP = "nuxeo.mongodb.keystore.password";
-
-    private static final String KEY_STORE_TYPE_PROP = "nuxeo.mongodb.keystore.type";
-
-    private static final String MAX_CONNECTION_IDLE_TIME_SEC_PROP = "nuxeo.mongodb.maxConnectionIdleTimeSec";
-
-    private static final String MAX_CONNECTION_LIFE_TIME_SEC_PROP = "nuxeo.mongodb.maxConnectionLifeTimeSec";
-
-    private static final String SERVER_DEFAULT = "localhost:27017";
-
-    private static final String DBNAME_DEFAULT = "nuxeo";
-
-    private static final String SSL_DEFAULT = "false";
-
-    private static final String TRUST_STORE_PATH_DEFAULT = "";
-
-    private static final String TRUST_STORE_PASSWORD_DEFAULT = "";
-
-    private static final String TRUST_STORE_TYPE_DEFAULT = "JKS";
-
-    private static final String KEY_STORE_PATH_DEFAULT = "";
-
-    private static final String KEY_STORE_PASSWORD_DEFAULT = "";
-
-    private static final String KEY_STORE_TYPE_DEFAULT = "JKS";
-
     private static final String PEM_CERTIFICATES_TYPE = "PEM";
 
     private static final int MONGODB_OPTION_CONNECT_TIMEOUT_MS = 30000;
 
     private static final int MONGODB_OPTION_READ_TIMEOUT_MS = 60000;
-
-    private static final long MONGODB_OPTION_MAX_CONNECTION_IDLE_TIME_SEC_DEFAULT = 600L;
-
-    private static final long MONGODB_OPTION_MAX_CONNECTION_LIFE_TIME_SEC_DEFAULT = 3600L;
 
     static final String KEY_ALIAS = "key";
 
@@ -123,35 +78,6 @@ public class MongoDBConnectionHelper {
 
     private MongoDBConnectionHelper() {
         // Empty
-    }
-
-    /**
-     * Gets the configuration.
-     */
-    public static MongoDBConnectionConfig getMongoClientConfig() {
-        MongoDBConnectionConfig config = new MongoDBConnectionConfig();
-        config.server = prop(SERVER_PROP, SERVER_DEFAULT);
-        config.dbname = prop(DBNAME_PROP, DBNAME_DEFAULT);
-        config.ssl = prop(SSL_PROP, SSL_DEFAULT);
-        config.trustStorePath = prop(TRUST_STORE_PATH_PROP, TRUST_STORE_PATH_DEFAULT);
-        config.trustStorePassword = prop(TRUST_STORE_PASSWORD_PROP, TRUST_STORE_PASSWORD_DEFAULT);
-        config.trustStoreType = prop(TRUST_STORE_TYPE_PROP, TRUST_STORE_TYPE_DEFAULT);
-        config.keyStorePath = prop(KEY_STORE_PATH_PROP, KEY_STORE_PATH_DEFAULT);
-        config.keyStorePassword = prop(KEY_STORE_PASSWORD_PROP, KEY_STORE_PASSWORD_DEFAULT);
-        config.keyStoreType = prop(KEY_STORE_TYPE_PROP, KEY_STORE_TYPE_DEFAULT);
-        config.maxConnectionIdleTimeSec = LegacyMongoDBRuntimeAccess.getLongProperty(MAX_CONNECTION_IDLE_TIME_SEC_PROP,
-                MONGODB_OPTION_MAX_CONNECTION_IDLE_TIME_SEC_DEFAULT);
-        config.maxConnectionLifeTimeSec = LegacyMongoDBRuntimeAccess.getLongProperty(MAX_CONNECTION_LIFE_TIME_SEC_PROP,
-                MONGODB_OPTION_MAX_CONNECTION_LIFE_TIME_SEC_DEFAULT);
-        return config;
-    }
-
-    private static String prop(String prop, String defaultValue) {
-        String value = LegacyMongoDBRuntimeAccess.getProperty(prop);
-        if (isBlank(value)) {
-            value = defaultValue;
-        }
-        return value;
     }
 
     /**

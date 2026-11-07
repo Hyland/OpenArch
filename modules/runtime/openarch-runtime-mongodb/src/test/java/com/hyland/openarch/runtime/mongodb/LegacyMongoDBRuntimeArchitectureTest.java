@@ -30,11 +30,10 @@ class LegacyMongoDBRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAccessIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyMongoDBRuntimeAccess.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");
@@ -85,8 +84,7 @@ class LegacyMongoDBRuntimeArchitectureTest {
                 "src/main/java/com/hyland/openarch/runtime/mongodb/quartz/NativeMongoSchedulerFactory.java"));
         assertThat(factory).doesNotContain("LegacyMongoDBRuntimeAccess", "Framework.", "getConnectionService()");
         assertThat(factory).contains("ExternalMongoConnector", "Supplier<MongoDatabase>");
-        assertThat(Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/runtime/mongodb/LegacyMongoDBRuntimeAccess.java")))
-                .doesNotContain("Framework.getService");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/mongodb/LegacyMongoDBRuntimeAccess.java"))
+                .doesNotExist();
     }
 }

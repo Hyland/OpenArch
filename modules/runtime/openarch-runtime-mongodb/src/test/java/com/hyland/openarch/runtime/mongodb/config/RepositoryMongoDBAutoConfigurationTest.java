@@ -61,7 +61,6 @@ class RepositoryMongoDBAutoConfigurationTest {
             });
             verify(client, times(1)).close();
             helper.verify(() -> MongoDBConnectionHelper.newMongoClient(any()), times(1));
-            helper.verify(MongoDBConnectionHelper::getMongoClientConfig, times(0));
         }
     }
 
