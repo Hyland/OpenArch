@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
-import com.hyland.openarch.web.transaction.TransactionFilter;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.springframework.beans.factory.annotation.Autowired;
