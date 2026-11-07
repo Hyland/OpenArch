@@ -140,5 +140,12 @@ class LegacyOpenSearchRuntimeArchitectureTest {
                         "public OpenSearchRestClientFactory()");
         assertThat(Files.readString(sources.resolve("LegacyOpenSearchRuntimeServices.java")))
                 .doesNotContain("Framework.getService", "getMetricRegistry", "getSystemCoreSession");
+        assertThat(Files.readString(sources.resolve("query/OpenSearchQueryBuilder.java")))
+                .doesNotContain("LegacyOpenSearchRuntimeServices", "CoreInstance");
+        assertThat(Files.readString(sources.resolve("fetcher/VcsFetcher.java")))
+                .doesNotContain("LegacyOpenSearchRuntimeServices", "CoreInstance")
+                .contains("sessions.get().doPrivilegedResult(getSession(), this::fetchDocuments)");
+        assertThat(Files.readString(sources.resolve("LegacyOpenSearchRuntimeServices.java")))
+                .doesNotContain("CoreInstance", "SharedMetricRegistries");
     }
 }

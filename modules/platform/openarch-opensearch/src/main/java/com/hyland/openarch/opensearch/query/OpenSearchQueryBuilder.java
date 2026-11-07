@@ -33,13 +33,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.query.nxql.SortInfo;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
@@ -105,6 +107,8 @@ public class OpenSearchQueryBuilder {
 
     private final SchemaManager schemaManager;
 
+    private final Supplier<CoreSessionAccess> sessions;
+
     private int limit = DEFAULT_LIMIT;
 
     private int offset = 0;
@@ -141,12 +145,20 @@ public class OpenSearchQueryBuilder {
 
     private List<Object> searchAfter;
 
+    /** Restricted single-repository queries reuse the supplied session without acquiring additional owners. */
     public OpenSearchQueryBuilder(CoreSession coreSession,
             com.hyland.openarch.ecm.core.security.SecurityService security) {
+        this(coreSession, security, OpenSearchQueryBuilder::missingSessionOwner);
+    }
+
+    public OpenSearchQueryBuilder(CoreSession coreSession,
+            com.hyland.openarch.ecm.core.security.SecurityService security,
+            Supplier<CoreSessionAccess> sessions) {
         session = coreSession;
         repository = session.getRepositoryName();
         schemaManager = session.getSchemaManager();
         hxqlQueryConverter = new HXQLQueryConverter(schemaManager, security::getSecurityPolicyService);
+        this.sessions = Objects.requireNonNull(sessions);
     }
 
     /** Used by tests. */
@@ -156,6 +168,7 @@ public class OpenSearchQueryBuilder {
         repository = repositoryName;
         this.hxqlQueryConverter = hxqlQueryConverter;
         this.schemaManager = schemaManager;
+        sessions = OpenSearchQueryBuilder::missingSessionOwner;
     }
 
     /**
@@ -559,16 +572,15 @@ public class OpenSearchQueryBuilder {
      * @since 6.0
      */
     public Fetcher getFetcher(SearchResponse<DocumentDTO> response, Map<String, String> repoNames) {
-        if (useUnrestrictedSession) {
-            return LegacyOpenSearchRuntimeServices.doPrivileged(session, s -> {
-                return getFetcher(s, response, repoNames);
-            });
-        }
         return getFetcher(session, response, repoNames);
     }
 
     protected Fetcher getFetcher(CoreSession session, SearchResponse<DocumentDTO> response, Map<String, String> repoNames) {
-        return new VcsFetcher(session, response, repoNames, hitDocConsumer);
+        return new VcsFetcher(session, response, repoNames, hitDocConsumer, sessions, useUnrestrictedSession);
+    }
+
+    private static CoreSessionAccess missingSessionOwner() {
+        throw new IllegalStateException("CoreSessionAccess is required for cross-repository or unrestricted fetching");
     }
 
     /**

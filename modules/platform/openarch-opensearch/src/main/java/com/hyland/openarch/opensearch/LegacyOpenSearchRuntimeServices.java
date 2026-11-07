@@ -15,12 +15,9 @@
  */
 package com.hyland.openarch.opensearch;
 
-import java.util.function.Function;
 import java.nio.file.Path;
 
 import com.hyland.openarch.common.Environment;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.runtime.api.Framework;
 
 /** Provides runtime-backed services and properties for legacy OpenSearch paths. */
@@ -41,11 +38,4 @@ public final class LegacyOpenSearchRuntimeServices {
         return Environment.getDefault().getConfig().toPath();
     }
 
-    public static CoreSession getCoreSession(String repository) {
-        return CoreInstance.getCoreSession(repository);
-    }
-
-    public static <T> T doPrivileged(CoreSession session, Function<CoreSession, T> operation) {
-        return CoreInstance.doPrivileged(session, operation);
-    }
 }

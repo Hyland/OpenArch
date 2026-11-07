@@ -116,6 +116,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private final ObjectProvider<SecurityService> security;
 
+    private final ObjectProvider<CoreSessionAccess> sessionAccess;
+
     @Autowired
     public OpenSearchQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher,
@@ -129,6 +131,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         this.search = () -> getService(search, OpenSearchService.class, environment);
         this.tasks = () -> getService(tasks, TaskService.class, environment);
         this.security = security;
+        sessionAccess = sessions;
         omittedOnPremChunksCounter = getMetrics(metrics, environment)
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
     }
@@ -143,7 +146,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
-        return new OpenSearchQueryBuilder(session, security.getObject());
+        return new OpenSearchQueryBuilder(session, security.getObject(), sessionAccess::getObject);
     }
 
     @Override

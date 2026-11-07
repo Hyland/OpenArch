@@ -25,9 +25,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
 
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
 import com.hyland.openarch.ecm.core.query.sql.model.FromClause;
@@ -49,16 +51,27 @@ public class VcsFetcher extends Fetcher {
 
     protected final HitDocConsumer hitDocConsumer;
 
+    private final Supplier<CoreSessionAccess> sessions;
+
+    private final boolean unrestricted;
+
     public VcsFetcher(CoreSession session, SearchResponse<DocumentDTO> response, Map<String, String> repoNames,
-            HitDocConsumer hitDocConsumer) {
+            HitDocConsumer hitDocConsumer, Supplier<CoreSessionAccess> sessions, boolean unrestricted) {
         super(session, response, repoNames);
         this.hitDocConsumer = hitDocConsumer;
+        this.sessions = Objects.requireNonNull(sessions);
+        this.unrestricted = unrestricted;
     }
 
     @Override
     public DocumentModelListImpl fetchDocuments() {
+        return unrestricted ? sessions.get().doPrivilegedResult(getSession(), this::fetchDocuments)
+                : fetchDocuments(getSession());
+    }
+
+    private DocumentModelListImpl fetchDocuments(CoreSession currentSession) {
         Map<String, List<Hit<DocumentDTO>>> repoHits = getHitsPerRepository();
-        List<DocumentModel> docs = fetchFromVcs(repoHits);
+        List<DocumentModel> docs = fetchFromVcs(repoHits, currentSession);
         sortResults(docs);
         DocumentModelListImpl ret = new DocumentModelListImpl(docs.size());
         if (!docs.isEmpty()) {
@@ -67,16 +80,16 @@ public class VcsFetcher extends Fetcher {
         return ret;
     }
 
-    @SuppressWarnings("resource") // session closed only if we opened it
-    protected List<DocumentModel> fetchFromVcs(Map<String, List<Hit<DocumentDTO>>> repoHits) {
+    protected List<DocumentModel> fetchFromVcs(Map<String, List<Hit<DocumentDTO>>> repoHits,
+            CoreSession currentSession) {
         List<DocumentModel> docs = new ArrayList<>();
-        String openSessionRepository = getSession().getRepositoryName();
+        String openSessionRepository = currentSession.getRepositoryName();
         repoHits.forEach((repo, hits) -> {
             CoreSession session;
             if (openSessionRepository.equals(repo)) {
-                session = getSession();
+                session = currentSession;
             } else {
-                session = LegacyOpenSearchRuntimeServices.getCoreSession(repo);
+                session = sessions.get().getSession(repo);
             }
             docs.addAll(fetchFromVcs(hits, session));
         });
