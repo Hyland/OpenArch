@@ -90,9 +90,11 @@ class CacheServiceAutoConfigurationTest {
     }
 
     @Test
-    void legacyModeLeavesCacheOwnershipToTheComponentRuntime() {
+    void legacyModeDefersItsSpringCacheOwner() {
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean(CacheService.class);
+            assertThat(context).hasNotFailed().hasSingleBean(CacheService.class);
+            assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyCacheService"))
+                    .isFalse();
         });
     }
 

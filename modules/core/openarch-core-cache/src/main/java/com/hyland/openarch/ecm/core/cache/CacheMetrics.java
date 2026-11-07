@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.cache;
 
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import io.dropwizard.metrics5.Counter;
@@ -65,13 +66,9 @@ public class CacheMetrics extends CacheWrapper {
         return MetricName.build("nuxeo", "cache", name).tagged("cache", getName());
     }
 
-    public CacheMetrics(CacheManagement cache) {
-        this(cache, null);
-    }
-
     public CacheMetrics(CacheManagement cache, MetricRegistry registry) {
         super(cache);
-        suppliedRegistry = registry;
+        suppliedRegistry = Objects.requireNonNull(registry);
     }
 
     private RatioGauge newRatioGauge() {
@@ -85,7 +82,7 @@ public class CacheMetrics extends CacheWrapper {
 
     @Override
     public void start() {
-        registry = suppliedRegistry == null ? LegacyCacheRuntimeServices.metrics() : suppliedRegistry;
+        registry = suppliedRegistry;
         super.start();
         read = counter(readName);
         readHit = counter(readHitName);

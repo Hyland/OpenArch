@@ -19,19 +19,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeMap;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
 
 /**
- * Descriptor of cache contrib
+ * Initialization parameters for a cache backend.
  *
  * @since 6.0
  */
-@XObject("cache")
-@XRegistry
 public class CacheDescriptor {
 
     /** Default TTL in minutes. */
@@ -54,14 +47,10 @@ public class CacheDescriptor {
     /** @since 9.3 */
     public static final String OPTION_CONCURRENCY_LEVEL = "concurrencyLevel";
 
-    @XNode("@name")
-    @XRegistryId
     protected String name;
 
-    @XNode("@class")
     protected Class<? extends CacheManagement> klass;
 
-    @XNode("ttl")
     protected Long ttl;
 
     /**
@@ -69,10 +58,8 @@ public class CacheDescriptor {
      * Set to {@code false} to suppress pub/sub invalidation (e.g. for caches that are populated
      * per-node and where cross-node invalidation is not desired).
      */
-    @XNode("clusterInvalidation")
     protected boolean clusterInvalidation = true;
 
-    @XNodeMap(value = "option", key = "@name", type = HashMap.class, componentType = String.class)
     protected Map<String, String> options = new HashMap<>();
 
     public CacheDescriptor() {

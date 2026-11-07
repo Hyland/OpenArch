@@ -27,14 +27,12 @@ import org.junit.jupiter.api.Test;
 class NativeCacheArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyCacheRuntimeServices.java",
             "LegacyTransientStorageComponent.java",
             "LegacyTransientStorageGCScheduledJob.java",
             "LegacyTransientStorageGCTaskProcessor.java",
             "LegacyKeyValueBlobTransientStore.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyCacheServiceComponent.java",
             "LegacyTransientStoreServiceComponent.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
@@ -59,7 +57,19 @@ class NativeCacheArchitectureTest {
                     var name = file.getFileName().toString();
                     assertThat(LEGACY_COMPONENTS).as("Component runtime access in %s", file).contains(name);
                 }
+
             }
         }
+    }
+
+    @Test
+    void cacheXmlAndSharedRegistryFallbacksAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/CacheService.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/cache-config.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/cache/CacheServiceImpl.java")))
+                .doesNotContain("MapRegistry", "legacyRegistry", "LegacyCacheRuntimeServices");
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/cache/CacheMetrics.java")))
+                .doesNotContain("LegacyCacheRuntimeServices", "SharedMetricRegistries",
+                        "CacheMetrics(CacheManagement cache)");
     }
 }
