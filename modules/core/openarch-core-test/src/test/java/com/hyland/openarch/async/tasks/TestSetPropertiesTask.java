@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.SpringRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit.USERNAME;
 
 import java.io.Serializable;

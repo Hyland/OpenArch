@@ -57,12 +57,12 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 import tools.jackson.databind.ObjectMapper;
 
 @ContextConfiguration(classes = TestExternalUserRelationsSecurityPolicy.RelationsModel.class)
-class TestExternalUserRelationsSecurityPolicy extends NativeRepositoryTest {
+class TestExternalUserRelationsSecurityPolicy extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RelationsModel {

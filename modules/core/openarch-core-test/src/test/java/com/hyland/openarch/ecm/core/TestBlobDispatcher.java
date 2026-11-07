@@ -54,13 +54,13 @@ import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Sample test showing how to use a direct access to the binaries storage.
  */
 @ContextConfiguration(classes = TestBlobDispatcher.DispatchConfiguration.class)
-public class TestBlobDispatcher extends NativeRepositoryTest {
+public class TestBlobDispatcher extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class DispatchConfiguration {

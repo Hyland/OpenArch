@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.core.api.PathRef;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class NativeRepositoryIsolationTest extends NativeRepositoryTest {
+class NativeRepositoryIsolationTest extends SpringRepositoryTest {
 
     @Autowired
     Environment environment;

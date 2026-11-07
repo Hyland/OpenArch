@@ -54,7 +54,7 @@ import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
@@ -73,7 +73,7 @@ class NativeDownloadPipelineTest {
 
     private ApplicationContextRunner runner(Path directory) {
         return new ApplicationContextRunner().withUserConfiguration(Storage.class)
-                .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class,
+                .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class,
                         DefaultLocalBlobProviderAutoConfiguration.class))
                 .withPropertyValues("nuxeo.tmp.dir=" + directory.resolve("store-tmp"),
                         "nuxeo.binarystores.root=" + directory);

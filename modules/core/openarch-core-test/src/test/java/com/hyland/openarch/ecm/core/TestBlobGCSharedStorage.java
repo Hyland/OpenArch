@@ -42,10 +42,10 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = TestBlobGCSharedStorage.SharedStorageConfiguration.class)
-public class TestBlobGCSharedStorage extends NativeRepositoryTest {
+public class TestBlobGCSharedStorage extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @Import(NativeRepositoryValueModelTestConfiguration.class)

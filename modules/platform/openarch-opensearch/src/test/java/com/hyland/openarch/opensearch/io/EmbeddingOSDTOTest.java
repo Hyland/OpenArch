@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -40,7 +40,7 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import jakarta.json.stream.JsonGenerator;
 import tools.jackson.databind.json.JsonMapper;
 
-public class EmbeddingOSDTOTest extends NativeRepositoryTest {
+public class EmbeddingOSDTOTest extends SpringRepositoryTest {
 
     private static final JsonpMapper MAPPER = new JacksonJsonpMapper(JsonMapper.builder().build());
 

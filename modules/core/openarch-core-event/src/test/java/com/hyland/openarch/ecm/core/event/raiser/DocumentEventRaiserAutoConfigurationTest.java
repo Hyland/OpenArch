@@ -110,7 +110,7 @@ class DocumentEventRaiserAutoConfigurationTest {
 
         @Bean
         DocumentEventSenderService sender(EventService events, State state) {
-            return new DocumentEventSenderComponent(events, name -> {
+            return new DocumentEventSenderServiceImpl(events, name -> {
                 assertThat(name).isEqualTo("default");
                 return state.session;
             });

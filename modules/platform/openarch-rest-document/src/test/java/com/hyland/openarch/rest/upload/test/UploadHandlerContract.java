@@ -55,8 +55,8 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.rest.upload.ChunkInfo;
@@ -67,7 +67,7 @@ import com.hyland.openarch.runtime.api.login.LoginService;
 
 public interface UploadHandlerContract {
 
-    String USER = NativeRepositoryTest.ADMIN_USER;
+    String USER = SpringRepositoryTest.ADMIN_USER;
 
     String ALT_USER = "myOtherUser";
 
@@ -77,7 +77,7 @@ public interface UploadHandlerContract {
 
     LoginService uploadLogins();
 
-    TransientStorageComponent uploadStores();
+    TransientStoreServiceImpl uploadStores();
 
     default void checkCurrentUser() {
         RepositoryPrincipal pal = RepositoryPrincipal.getCurrent();

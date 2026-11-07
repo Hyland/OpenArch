@@ -73,14 +73,14 @@ import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.PermissionConfiguration;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
         TestSQLRepositorySecurity.Permissions.class })
-public class TestSQLRepositorySecurity extends NativeRepositoryTest {
+public class TestSQLRepositorySecurity extends SpringRepositoryTest {
 
     @Inject
     protected EventService eventService;

@@ -34,7 +34,7 @@ import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfig
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 
@@ -53,7 +53,7 @@ class NativeMongoDBKeyValueIntegrationTest {
                                                                                            .replace("-", ""))
                                       .run(context -> {
                                           assertThat(context).hasNotFailed();
-                                          var connection = context.getBean(MongoDBComponent.class);
+                                          var connection = context.getBean(MongoDBConnectionServiceImpl.class);
                                           connection.getDatabase().drop();
                                           try {
                                               var service = context.getBean(KeyValueService.class);

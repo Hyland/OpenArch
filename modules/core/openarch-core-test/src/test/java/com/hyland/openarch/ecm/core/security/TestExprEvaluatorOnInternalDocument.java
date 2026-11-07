@@ -36,10 +36,10 @@ import com.hyland.openarch.expr.ExprEvaluator;
 import com.hyland.openarch.expr.ExpressionVisitor;
 import com.hyland.openarch.expr.ast.Expr;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestExprEvaluatorOnInternalDocument extends NativeRepositoryTest {
+public class TestExprEvaluatorOnInternalDocument extends SpringRepositoryTest {
 
     private Object evaluateValue(String string) {
         InternalSession internalSession = ((SessionImpl) session).getSession();

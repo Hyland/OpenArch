@@ -37,11 +37,11 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
-public abstract class NativeDownloadManagerTest extends NativeRepositoryTest {
+public abstract class NativeDownloadManagerTest extends SpringRepositoryTest {
 
     protected static final String CONTENT = "Hello World";
 

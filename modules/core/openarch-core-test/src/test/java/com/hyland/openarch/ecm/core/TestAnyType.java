@@ -26,11 +26,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = TestAnyType.Model.class)
-public class TestAnyType extends NativeRepositoryTest {
+public class TestAnyType extends SpringRepositoryTest {
 
     private static final String MY_ANY = "MyAny";
 

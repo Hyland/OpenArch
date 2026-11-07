@@ -49,7 +49,7 @@ import com.hyland.openarch.async.tasks.message.Task;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
@@ -65,9 +65,9 @@ class NativeSearchIndexingTest {
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                         NativeOpenSearchServiceTest.Storage.class)
-                .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(SearchIndexingAutoConfiguration.class));
     }
 
     @Test
@@ -115,7 +115,7 @@ class NativeSearchIndexingTest {
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {
                 runner().withUserConfiguration(GuardedWorkers.class)
-                        .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class,
+                        .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class,
                                 DefaultOpenSearchIndexesAutoConfiguration.class, TaskServiceAutoConfiguration.class))
                         .withPropertyValues("opensearch.addressList=" + endpoint,
                                 "opensearch.indexName=" + indexes.get(0), "opensearch.vocabularies.indexName=" + indexes.get(1),

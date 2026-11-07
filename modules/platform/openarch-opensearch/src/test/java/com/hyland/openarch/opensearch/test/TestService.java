@@ -35,18 +35,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.TestPropertySource;
 
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.api.OpenSearchIndexStoreStats;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         TestService.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-public class TestService extends NativeRepositoryTest {
+public class TestService extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {

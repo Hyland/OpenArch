@@ -96,14 +96,14 @@ import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = TestSQLRepositoryQuery.QueryModel.class)
-public class TestSQLRepositoryQuery extends NativeRepositoryTest {
+public class TestSQLRepositoryQuery extends SpringRepositoryTest {
 
     private static final String MY_DOC_TYPE = "MyDocType";
 

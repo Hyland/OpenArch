@@ -43,7 +43,7 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -73,8 +73,8 @@ class NativeOpenSearchServiceTest {
                 new ApplicationContextRunner()
                         .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                         .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                        NativeRepositoryTestConfiguration.class, Storage.class)
-                        .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class,
+                        SpringRepositoryTestConfiguration.class, Storage.class)
+                        .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class,
                                 DefaultOpenSearchIndexesAutoConfiguration.class))
                         .withBean(TaskService.class, () -> tasks)
                         .withPropertyValues("opensearch.addressList=" + endpoint,
@@ -142,9 +142,9 @@ class NativeOpenSearchServiceTest {
                 .thenThrow(new IllegalStateException("search unavailable"));
         new ApplicationContextRunner()
                     .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                    .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                    .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                             Storage.class)
-                    .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class))
+                    .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class))
                     .withBean("openSearchClientFactory", Supplier.class, () -> (Supplier<OpenSearchClient>) () -> client)
                     .run(context -> assertThat(context).hasFailed());
         verify(client).close();

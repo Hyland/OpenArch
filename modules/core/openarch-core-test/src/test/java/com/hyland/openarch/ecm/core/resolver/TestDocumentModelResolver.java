@@ -51,13 +51,13 @@ import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.DocumentModelResolver;
 import com.hyland.openarch.ecm.core.model.DocumentModelResolver.MODE;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import java.util.Objects;
 
 @ContextConfiguration(classes = TestDocumentModelResolver.ResolverModel.class)
-public class TestDocumentModelResolver extends NativeRepositoryTest {
+public class TestDocumentModelResolver extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ResolverModel {

@@ -88,7 +88,7 @@ class BatchTaskProcessorOwnershipTest {
     }
 
     @Test
-    void legacyExecutionDefersLookupAndPreservesRepositorylessPartitions() throws Exception {
+    void suppliedExecutionDefersLookupAndPreservesRepositorylessPartitions() throws Exception {
         var task = task(null);
         var tasks = mock(TaskService.class);
         var status = new TaskStatus(task.getTaskId());

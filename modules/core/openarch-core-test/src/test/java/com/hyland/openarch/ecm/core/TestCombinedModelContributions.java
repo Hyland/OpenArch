@@ -32,7 +32,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 public class TestCombinedModelContributions {
 
@@ -74,7 +74,7 @@ public class TestCombinedModelContributions {
     }
 
     @ContextConfiguration(classes = CombinedModel.class)
-    abstract static class ModelContext extends NativeRepositoryTest {
+    abstract static class ModelContext extends SpringRepositoryTest {
         @Inject
         protected TypeService typeService;
     }

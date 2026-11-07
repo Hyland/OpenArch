@@ -24,7 +24,7 @@ import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 /**
@@ -37,8 +37,8 @@ import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 public class RepositoryMongoDBAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
-    public MongoDBComponent mongoDBConnectionService(RepositoryMongoDBProperties properties,
+    public MongoDBConnectionServiceImpl mongoDBConnectionService(RepositoryMongoDBProperties properties,
             TransactionManager transactionManager) {
-        return new MongoDBComponent(properties.toConnectionConfig(), transactionManager);
+        return new MongoDBConnectionServiceImpl(properties.toConnectionConfig(), transactionManager);
     }
 }

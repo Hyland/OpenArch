@@ -52,11 +52,11 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver.MODE;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import java.util.Objects;
 
 @ContextConfiguration(classes = TestObjectResolverService.ResolverModel.class)
-public class TestObjectResolverService extends NativeRepositoryTest {
+public class TestObjectResolverService extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ResolverModel {

@@ -61,7 +61,7 @@ import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.opensearch.io.JsonOpenSearchDocumentWriter;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
@@ -78,7 +78,7 @@ import tools.jackson.databind.json.JsonMapper;
  * @since 5.9.5
  */
 @Import(TestDocumentModelWriter.TestModelConfiguration.class)
-public class TestDocumentModelWriter extends NativeRepositoryTest {
+public class TestDocumentModelWriter extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class TestModelConfiguration {

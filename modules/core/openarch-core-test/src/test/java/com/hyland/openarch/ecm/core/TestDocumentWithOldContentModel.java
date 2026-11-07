@@ -35,7 +35,7 @@ import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -46,7 +46,7 @@ import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
 import jakarta.inject.Inject;
 
-class TestDocumentWithOldContentModel extends NativeRepositoryTest {
+class TestDocumentWithOldContentModel extends SpringRepositoryTest {
 
     private static final String MY_TYPE = "MyType";
 

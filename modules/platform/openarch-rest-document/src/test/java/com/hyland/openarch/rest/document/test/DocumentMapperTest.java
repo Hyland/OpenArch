@@ -51,7 +51,7 @@ import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationException;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMock;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
@@ -74,7 +74,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 @Import(DocumentMapperTest.MapperConfiguration.class)
-public class DocumentMapperTest extends NativeRepositoryTest {
+public class DocumentMapperTest extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @Import({ DocumentMapper.class, ACLMapper.class, ACEMapper.class, ObjectMapperConfiguration.class,

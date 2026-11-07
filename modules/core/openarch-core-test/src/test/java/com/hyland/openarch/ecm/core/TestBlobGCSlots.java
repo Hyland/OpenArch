@@ -56,13 +56,13 @@ import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Tests the blob garbage collection partitioned by key space slots.
  */
 @ContextConfiguration(classes = TestBlobGCSlots.SlotConfiguration.class)
-public class TestBlobGCSlots extends NativeRepositoryTest {
+public class TestBlobGCSlots extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @Import(NativeRepositoryValueModelTestConfiguration.class)

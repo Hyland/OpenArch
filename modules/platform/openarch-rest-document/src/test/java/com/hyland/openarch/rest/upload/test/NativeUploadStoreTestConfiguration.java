@@ -27,17 +27,17 @@ import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.rest.upload.config.UploadStoreProperties;
-import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
+import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
 
 @TestConfiguration(proxyBeanMethods = false)
-@ImportAutoConfiguration({ TransientStoreAutoConfiguration.class, NativeUploadStoreAutoConfiguration.class })
+@ImportAutoConfiguration({ TransientStoreAutoConfiguration.class, UploadStoreAutoConfiguration.class })
 @EnableConfigurationProperties(UploadStoreProperties.class)
 public class NativeUploadStoreTestConfiguration {
 
     @Bean("uploadTransientStoreDefinition")
     TransientStoreConfiguration nativeUploadStore(@Value("${nuxeo.tmp.dir}") Path directory,
             UploadStoreProperties properties) {
-        return new TransientStoreConfiguration(NativeUploadStoreAutoConfiguration.descriptor(properties),
+        return new TransientStoreConfiguration(UploadStoreAutoConfiguration.descriptor(properties),
                 () -> new SimpleTransientStore(directory.resolve("transient")));
     }
 }

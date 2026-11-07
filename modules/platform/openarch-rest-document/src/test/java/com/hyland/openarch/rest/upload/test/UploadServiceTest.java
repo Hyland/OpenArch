@@ -34,7 +34,7 @@ import java.io.IOException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
@@ -44,7 +44,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 
 @Import(NativeUploadTestConfiguration.class)
-public class UploadServiceTest extends NativeRepositoryTest {
+public class UploadServiceTest extends SpringRepositoryTest {
 
     @Autowired
     UploadHandler handler;

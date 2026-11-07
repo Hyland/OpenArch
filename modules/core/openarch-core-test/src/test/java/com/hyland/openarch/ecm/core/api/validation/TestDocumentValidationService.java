@@ -46,10 +46,10 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.NotNullConstraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.NumericIntervalConstraint;
 import com.hyland.openarch.ecm.core.schema.types.constraints.PatternConstraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = TestDocumentValidationService.ValidationModel.class)
-public class TestDocumentValidationService extends NativeRepositoryTest {
+public class TestDocumentValidationService extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ValidationModel {

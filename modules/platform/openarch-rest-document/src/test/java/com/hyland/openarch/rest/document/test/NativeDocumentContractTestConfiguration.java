@@ -23,8 +23,8 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.VocabularyRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyAutoConfiguration;
 import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
@@ -33,7 +33,7 @@ import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import({ DocumentAPITestConfiguration.class, NativeQueryDocumentModelConfiguration.class,
-        NativeUploadStoreTestConfiguration.class, NativeVocabularyRepositoryTestConfiguration.class })
+        NativeUploadStoreTestConfiguration.class, VocabularyRepositoryTestConfiguration.class })
 @ImportAutoConfiguration(VocabularyAutoConfiguration.class)
 public class NativeDocumentContractTestConfiguration {
 
@@ -44,7 +44,7 @@ public class NativeDocumentContractTestConfiguration {
             var principal = users.getPrincipal(name);
             String id = principal == null ? name : principal.getId();
             return new UserPrincipal(id, null,
-                    NativeRepositoryTest.ADMIN_USER.equals(id) || "Administrator".equals(name));
+                    SpringRepositoryTest.ADMIN_USER.equals(id) || "Administrator".equals(name));
         };
     }
 

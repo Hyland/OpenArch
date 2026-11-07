@@ -40,8 +40,8 @@ import com.hyland.openarch.common.utils.FileUtils;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -54,7 +54,7 @@ import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
 
 @ContextConfiguration(classes = TestConfigTypesMigration.MongoSeed.class)
-public class TestConfigTypesMigration extends NativeRepositoryTest {
+public class TestConfigTypesMigration extends SpringRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -88,7 +88,7 @@ public class TestConfigTypesMigration extends NativeRepositoryTest {
         @DependsOn("oldContentModel")
         Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {
-            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
+            return SpringRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 

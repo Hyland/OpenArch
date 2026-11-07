@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.SpringRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;

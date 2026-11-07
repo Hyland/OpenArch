@@ -73,7 +73,7 @@ class NativeEventListenerListTest {
     }
 
     @Test
-    void legacyDefinitionRefreshRetainsProgrammaticListeners() {
+    void definitionRefreshRetainsProgrammaticListeners() {
         var programmatic = new EventListenerDescriptor("programmatic", 0, null, event -> { });
         var configured = new EventListenerDescriptor("configured", 10, null, event -> { });
         var listeners = new EventListenerList();

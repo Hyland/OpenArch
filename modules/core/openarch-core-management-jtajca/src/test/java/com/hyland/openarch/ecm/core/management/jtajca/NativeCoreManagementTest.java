@@ -37,8 +37,8 @@ import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
-import com.hyland.openarch.ecm.core.management.jtajca.config.NativeCoreManagementAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.management.jtajca.config.CoreManagementAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -131,7 +131,7 @@ class NativeCoreManagementTest {
 
     @Test
     void disabledJmxDoesNotConstructServersExportersOrMonitors() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeCoreManagementAutoConfiguration.class))
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreManagementAutoConfiguration.class))
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(MBeanServer.class)
                         .doesNotHaveBean(MBeanExporter.class).doesNotHaveBean(CoreSessionMonitor.class));
     }
@@ -154,9 +154,9 @@ class NativeCoreManagementTest {
     private ApplicationContextRunner runner(MBeanServer server) {
         return new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class,
+                .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                         Storage.class)
-                .withConfiguration(AutoConfigurations.of(NativeCoreManagementAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(CoreManagementAutoConfiguration.class))
                 .withBean("mbeanServer", MBeanServer.class, () -> server).withPropertyValues("spring.jmx.enabled=true");
     }
 

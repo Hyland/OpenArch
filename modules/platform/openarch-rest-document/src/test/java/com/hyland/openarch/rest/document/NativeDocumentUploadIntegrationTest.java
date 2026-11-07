@@ -54,7 +54,7 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
 import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.GenericEvent;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
@@ -192,7 +192,7 @@ class NativeDocumentUploadIntegrationTest {
             return ids.stream().map(RepositoryPrincipalImpl::new).toList();
         });
         return new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                NativeRepositoryTestConfiguration.class,
+                SpringRepositoryTestConfiguration.class,
                 Storage.class, DocumentMapper.class, DocumentManager.class, ACEMapper.class, ACLMapper.class,
                 ACLChangesHandler.class, UploadHandlerConfig.class, UploadHandlerCleaner.class, UploadServiceImpl.class)
                 .withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class,

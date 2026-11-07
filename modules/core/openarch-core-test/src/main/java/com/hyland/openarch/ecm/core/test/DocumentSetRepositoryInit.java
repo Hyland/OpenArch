@@ -20,7 +20,7 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
-import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.SpringRepositoryTest.ADMIN_USER;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;

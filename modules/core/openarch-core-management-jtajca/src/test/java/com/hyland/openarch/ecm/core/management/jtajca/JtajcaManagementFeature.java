@@ -26,8 +26,8 @@ import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
-import com.hyland.openarch.ecm.core.management.jtajca.config.NativeCoreManagementAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.management.jtajca.config.CoreManagementAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -35,8 +35,8 @@ import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 
 @Configuration(proxyBeanMethods = false)
-@Import({ ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class })
-@ImportAutoConfiguration(NativeCoreManagementAutoConfiguration.class)
+@Import({ ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class })
+@ImportAutoConfiguration(CoreManagementAutoConfiguration.class)
 public class JtajcaManagementFeature {
 
     @Bean

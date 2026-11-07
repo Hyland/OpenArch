@@ -51,13 +51,13 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
 import com.hyland.openarch.rest.document.test.NativeAPITest;
-import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.VocabularyRepositoryTestConfiguration;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 
 @Import({ VocabularyAPITestConfiguration.class, VocabularyAPI.class,
-        NativeVocabularyRepositoryTestConfiguration.class })
+        VocabularyRepositoryTestConfiguration.class })
 public class VocabularyAPITest extends NativeAPITest {
 
     private static final String FIRST_ENTRY_PAYLOAD = """

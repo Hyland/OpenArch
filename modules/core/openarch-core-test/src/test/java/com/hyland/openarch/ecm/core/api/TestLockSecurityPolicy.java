@@ -26,9 +26,9 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestLockSecurityPolicy extends NativeRepositoryTest {
+public class TestLockSecurityPolicy extends SpringRepositoryTest {
 
     protected static String USER1 = "jsmith";
 

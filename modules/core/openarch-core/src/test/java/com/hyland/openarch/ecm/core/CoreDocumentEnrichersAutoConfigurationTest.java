@@ -109,7 +109,7 @@ class CoreDocumentEnrichersAutoConfigurationTest {
         var override = mock(DocumentEnrichmentService.class);
         runner.withBean(DocumentEnrichmentService.class, () -> override).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(DocumentEnrichmentService.class)
-                    .doesNotHaveBean(DocumentEnrichmentComponent.class);
+                    .doesNotHaveBean(DocumentEnrichmentServiceImpl.class);
             assertThat(context.getBean(DocumentEnrichmentService.class)).isSameAs(override);
         });
     }

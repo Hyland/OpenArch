@@ -31,8 +31,8 @@ import org.springframework.transaction.jta.JtaTransactionManager;
 import org.springframework.transaction.jta.UserTransactionAdapter;
 
 /**
- * Explicitly imported JTA infrastructure for runtime-free contexts. Does not install a process-global manager or
- * participate in legacy component bootstrap.
+ * Explicitly imported JTA infrastructure for isolated contexts. Does not install a process-global manager;
+ * production imperative transaction facilities are configured separately.
  */
 @AutoConfiguration
 @ConditionalOnMissingBean(PlatformTransactionManager.class)

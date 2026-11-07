@@ -30,13 +30,13 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * Tests locking behavior under transaction. Subclass tests with no transaction.
  */
-public class TestSQLRepositoryLocking extends NativeRepositoryTest {
+public class TestSQLRepositoryLocking extends SpringRepositoryTest {
 
     protected static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
 

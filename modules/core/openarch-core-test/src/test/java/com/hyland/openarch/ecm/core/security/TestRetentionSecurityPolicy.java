@@ -43,7 +43,7 @@ import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.security.config.RetentionSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 import java.time.Instant;
@@ -51,7 +51,7 @@ import java.util.Map;
 import java.util.Objects;
 
 @ContextConfiguration(classes = TestRetentionSecurityPolicy.RetentionModel.class)
-public class TestRetentionSecurityPolicy extends NativeRepositoryTest {
+public class TestRetentionSecurityPolicy extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RetentionModel {

@@ -23,12 +23,12 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Test unrestricted session runner.
  */
-public class TestUnrestrictedSessionRunner extends NativeRepositoryTest {
+public class TestUnrestrictedSessionRunner extends SpringRepositoryTest {
 
     private static final String USERNAME = "bob";
 

@@ -24,7 +24,7 @@ import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.event.raiser.DocumentBlobModifiedEventRaiser;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiser;
-import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserComponent;
+import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserServiceImpl;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventRaiserService;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentUpdatedEventRaiser;
@@ -51,8 +51,8 @@ public class DocumentEventRaiserAutoConfiguration {
         }
 
         @Bean(initMethod = "start", destroyMethod = "stop")
-        DocumentEventRaiserComponent documentEventRaiserService(ObjectProvider<DocumentEventRaiser> raisers) {
-            return new DocumentEventRaiserComponent(raisers.orderedStream().toList());
+        DocumentEventRaiserServiceImpl documentEventRaiserService(ObjectProvider<DocumentEventRaiser> raisers) {
+            return new DocumentEventRaiserServiceImpl(raisers.orderedStream().toList());
         }
     }
 }

@@ -28,8 +28,8 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.VocabularyRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyEntryNotFoundException;
 import com.hyland.openarch.ecm.platform.vocabulary.exception.VocabularyNotFoundException;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
@@ -40,9 +40,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 
-@Import(NativeVocabularyRepositoryTestConfiguration.class)
+@Import(VocabularyRepositoryTestConfiguration.class)
 @ImportAutoConfiguration(VocabularyAutoConfiguration.class)
-public class VocabularyServiceTest extends NativeRepositoryTest {
+public class VocabularyServiceTest extends SpringRepositoryTest {
 
     private static final String VOCABULARY_ID = "new-voc";
 

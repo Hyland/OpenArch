@@ -1,1 +1,1 @@
-com.hyland.openarch.web.config.NativeWebFiltersAutoConfiguration
+com.hyland.openarch.web.config.WebFiltersAutoConfiguration

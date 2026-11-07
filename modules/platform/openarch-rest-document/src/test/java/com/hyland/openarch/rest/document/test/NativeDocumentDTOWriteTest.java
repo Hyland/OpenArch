@@ -44,14 +44,14 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.security.ACE;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.document.DocumentMapper;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import tools.jackson.databind.ObjectMapper;
 
 @Import({ DocumentMapperTest.MapperConfiguration.class, NativeDocumentAPITest.VersionableModel.class })
-public abstract class NativeDocumentDTOWriteTest extends NativeRepositoryTest {
+public abstract class NativeDocumentDTOWriteTest extends SpringRepositoryTest {
 
     protected static final String MY_FILE = "MyFile";
 

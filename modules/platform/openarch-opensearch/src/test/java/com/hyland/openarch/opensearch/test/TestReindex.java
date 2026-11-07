@@ -50,20 +50,20 @@ import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         DocumentEventTasksAutoConfiguration.class, TestReindex.SearchConfiguration.class })
 @TestPropertySource(properties = { "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}",
         "opensearch.index.bulkMaxSize=4096" })
 @ExtendWith(OutputCaptureExtension.class)
-public class TestReindex extends NativeRepositoryTest {
+public class TestReindex extends SpringRepositoryTest {
 
     private static final String INDEX_NAME = "native-reindex-" + UUID.randomUUID();
 

@@ -46,7 +46,7 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.AbstractTransientStore;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExceeded;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
@@ -92,7 +92,7 @@ public class TestInMemoryTransientStorage {
     void stopStores() {
         try {
             if (tss != null) {
-                ((TransientStorageComponent) tss).cleanUpStores();
+                ((TransientStoreServiceImpl) tss).cleanUpStores();
             }
         } finally {
             context.close();

@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.PathRef;
 
 @TestMethodOrder(OrderAnnotation.class)
-public class CleanupLevelTest extends NativeRepositoryTest {
+public class CleanupLevelTest extends SpringRepositoryTest {
 
     @Test
     @Order(1)

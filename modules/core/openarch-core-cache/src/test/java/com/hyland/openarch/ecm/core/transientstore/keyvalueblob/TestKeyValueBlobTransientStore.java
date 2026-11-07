@@ -76,7 +76,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExce
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 
@@ -126,7 +126,7 @@ public class TestKeyValueBlobTransientStore {
     public void tearDown() {
         try {
             if (tss != null) {
-                ((TransientStorageComponent) tss).cleanUpStores();
+                ((TransientStoreServiceImpl) tss).cleanUpStores();
             }
         } finally {
             try {

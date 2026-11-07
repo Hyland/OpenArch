@@ -267,12 +267,6 @@
         <artifactId>openarch-runtime-springboot</artifactId>
         <version>${project.version}</version>
       </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-runtime-test</artifactId>
-        <version>${project.version}</version>
-        <scope>test</scope>
-      </dependency>
       <!-- OpenArch Core -->
       <dependency>
         <groupId>com.hyland.openarch</groupId>

@@ -31,7 +31,7 @@ import com.hyland.openarch.ecm.core.model.Repository;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -47,7 +47,7 @@ import jakarta.inject.Inject;
  * repository is running, otherwise the blobs of a newly-declared blob field would not be marked as referenced and would
  * be deleted by the blob garbage collector.
  */
-class TestBlobKeysPathsOnModelChange extends NativeRepositoryTest {
+class TestBlobKeysPathsOnModelChange extends SpringRepositoryTest {
 
     private static final String MY_TYPE = "MyBlobType";
 

@@ -56,7 +56,7 @@ import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * @since 11.5
@@ -96,7 +96,7 @@ public class TestRetentionRemove {
     }
 
     @ContextConfiguration(classes = RetentionModel.class)
-    abstract static class RemovalContract extends NativeRepositoryTest {
+    abstract static class RemovalContract extends SpringRepositoryTest {
 
         @Inject
         protected RetentionAccessPolicy retention;

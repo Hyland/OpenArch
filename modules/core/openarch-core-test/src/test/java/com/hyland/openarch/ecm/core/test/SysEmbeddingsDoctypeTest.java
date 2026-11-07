@@ -58,7 +58,7 @@ import com.hyland.openarch.ecm.core.schema.MixinNames;
  * easier maintenance and understanding of the business logic at the
  * core layer.
  */
-class SysEmbeddingsDoctypeTest extends NativeRepositoryTest {
+class SysEmbeddingsDoctypeTest extends SpringRepositoryTest {
 
     private static final String NON_PREFIXED_NAME = "not-prefixed"; // @codebase reused literal
 

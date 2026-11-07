@@ -24,7 +24,7 @@ import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.LockHelper;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -46,7 +46,7 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 /**
  * @since 9.3
  */
-public class TestAtomicOperationsOnDocument extends NativeRepositoryTest {
+public class TestAtomicOperationsOnDocument extends SpringRepositoryTest {
 
     protected static final int NB_THREADS = 5;
 

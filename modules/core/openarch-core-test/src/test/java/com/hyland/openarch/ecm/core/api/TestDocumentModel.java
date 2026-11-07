@@ -24,10 +24,10 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestDocumentModel extends NativeRepositoryTest {
+public class TestDocumentModel extends SpringRepositoryTest {
 
     /**
      * Tests on a DocumentModel that hasn't been created in the session yet.

@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.springboot.server;
 
-import static com.hyland.openarch.ecm.core.test.NativeApplicationArchiveAssertions.assertNoLegacyRuntime;
+import static com.hyland.openarch.ecm.core.test.ApplicationArchiveAssertions.assertNoLegacyRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
@@ -71,17 +71,17 @@ class NativeCommunityApplicationTest {
     @Test
     void nativeApplicationDoesNotManuallyImportModuleDiscoverableAutoConfigurations() throws Exception {
         var source = Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/springboot/server/NativeCommunityApplicationConfiguration.java"));
+                "src/main/java/com/hyland/openarch/springboot/server/CommunityApplicationConfiguration.java"));
         assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
-                "PubSubAutoConfiguration.class", "NativeLoginAutoConfiguration.class",
+                "PubSubAutoConfiguration.class", "LoginAutoConfiguration.class",
                 "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
                 "TaskServiceAutoConfiguration.class", "DefaultTaskProcessorsAutoConfiguration.class",
                 "CoreTaskProcessorsAutoConfiguration.class", "SchedulerAutoConfiguration.class",
                 "DefaultLocalBlobProviderAutoConfiguration.class",
                 "DocumentEventTasksAutoConfiguration.class",
-                "CoreSchedulesAutoConfiguration.class", "NativeCoreManagementAutoConfiguration.class",
-                "NativeMongoQuartzAutoConfiguration.class", "NativeOpenSearchAutoConfiguration.class",
-                "DefaultOpenSearchIndexesAutoConfiguration.class", "NativeSearchIndexingAutoConfiguration.class",
+                "CoreSchedulesAutoConfiguration.class", "CoreManagementAutoConfiguration.class",
+                "MongoQuartzAutoConfiguration.class", "OpenSearchServiceAutoConfiguration.class",
+                "DefaultOpenSearchIndexesAutoConfiguration.class", "SearchIndexingAutoConfiguration.class",
                 "DefaultMongoDBRepositoriesAutoConfiguration.class", "FulltextBlobProviderAutoConfiguration.class");
     }
 
@@ -120,7 +120,7 @@ class NativeCommunityApplicationTest {
             }
             List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                     "-jar", archive.toString(), "--server.port=" + port,
-                    "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
+                    "--spring.quartz.auto-startup=false",
                     "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
                     "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),
                     "--nuxeo.binarystores.root=" + directory.resolve("blobs"), "--openarch.users.file=file:" + users,
@@ -231,7 +231,7 @@ class NativeCommunityApplicationTest {
                     groups: [administrators]
                 """);
         var properties = new ArrayList<>(List.of("--server.port=0",
-                "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
+                "--spring.quartz.auto-startup=false",
                 "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
                 "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),
                 "--nuxeo.binarystores.root=" + directory.resolve("blobs"), "--openarch.users.file=file:" + users,

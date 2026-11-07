@@ -40,7 +40,7 @@ import com.hyland.openarch.ecm.core.api.UpdateCondition;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
@@ -78,7 +78,7 @@ class NativeDocumentServicesTest {
                     + ":" + context.getPrincipal().getActingId());
         };
         var runner = new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                NativeRepositoryTestConfiguration.class,
+                SpringRepositoryTestConfiguration.class,
                 Assembly.class, DocumentMapper.class, DocumentManager.class)
                 .withBean(UserManager.class, () -> users)
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))

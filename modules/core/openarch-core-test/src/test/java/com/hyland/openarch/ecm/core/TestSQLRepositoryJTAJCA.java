@@ -36,14 +36,14 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.PathRef;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-public class TestSQLRepositoryJTAJCA extends NativeRepositoryTest {
+public class TestSQLRepositoryJTAJCA extends SpringRepositoryTest {
 
     private static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
 

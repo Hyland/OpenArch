@@ -34,12 +34,12 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 
 class UserManagerLoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
+            AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, LoginAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             ;
 

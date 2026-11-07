@@ -78,7 +78,7 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_SECURITY_UPDATED;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_UPDATED;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_UNLOCKED;
-import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.SpringRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.DELETE;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.GENERIC_DOCUMENT_SECURITY_ERROR;
@@ -174,14 +174,14 @@ import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSConnection;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestSQLRepositoryAPI extends NativeRepositoryTest {
+public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
     private long previousWriteTTL;
 

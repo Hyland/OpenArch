@@ -77,12 +77,12 @@ import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSConnection;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
         TestSQLRepositoryProperties.Restrictions.class })
-public class TestSQLRepositoryProperties extends NativeRepositoryTest {
+public class TestSQLRepositoryProperties extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 

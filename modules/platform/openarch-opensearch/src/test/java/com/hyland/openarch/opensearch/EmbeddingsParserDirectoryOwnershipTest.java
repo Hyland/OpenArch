@@ -75,7 +75,7 @@ class EmbeddingsParserDirectoryOwnershipTest {
     private ApplicationContextRunner runner() {
         var client = mock(OpenSearchClient.class);
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class))
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
 
                 .withBean(MetricRegistry.class, MetricRegistry::new)

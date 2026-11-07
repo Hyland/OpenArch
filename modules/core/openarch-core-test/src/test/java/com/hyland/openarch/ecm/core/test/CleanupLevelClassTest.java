@@ -30,7 +30,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestMethodOrder(OrderAnnotation.class)
-public class CleanupLevelClassTest extends NativeRepositoryTest {
+public class CleanupLevelClassTest extends SpringRepositoryTest {
 
     @Test
     @Order(1)

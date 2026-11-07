@@ -21,7 +21,7 @@ import org.springframework.context.annotation.Bean;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
-/** Receiving application ownership for metrics in both runtime modes. */
+/** Receiving application ownership for metrics. */
 @AutoConfiguration
 public class MetricsRegistryAutoConfiguration {
 

@@ -33,9 +33,9 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestDBSDocumentAccess extends NativeRepositoryTest {
+public class TestDBSDocumentAccess extends SpringRepositoryTest {
 
     private InternalSession session() {
         return ((SessionImpl) session).getSession();

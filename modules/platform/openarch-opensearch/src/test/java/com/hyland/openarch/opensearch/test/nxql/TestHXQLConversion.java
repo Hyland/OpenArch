@@ -60,9 +60,9 @@ import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
@@ -84,10 +84,10 @@ import org.skyscreamer.jsonassert.JSONAssert;
  *
  * @author <a href="mailto:tdelprat@nuxeo.com">Tiry</a>
  */
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         TestHXQLConversion.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-public class TestHXQLConversion extends NativeRepositoryTest {
+public class TestHXQLConversion extends SpringRepositoryTest {
 
     private static final String IDX_NAME = "nxutest";
 

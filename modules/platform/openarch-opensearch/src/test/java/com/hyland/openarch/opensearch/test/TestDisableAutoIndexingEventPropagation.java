@@ -34,8 +34,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTestConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
@@ -56,9 +56,9 @@ class TestDisableAutoIndexingEventPropagation {
         new ApplicationContextRunner()
                     .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                    NativeRepositoryTestConfiguration.class)
+                    SpringRepositoryTestConfiguration.class)
                     .withPropertyValues("nuxeo.test.core=mem")
-                    .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
+                    .withConfiguration(AutoConfigurations.of(SearchIndexingAutoConfiguration.class))
                     .withBean(OpenSearchService.class, () -> search)
                     .withBean("disableAutoIndexingListener", EventListenerDescriptor.class, () -> disableIndexer)
                     .run(context -> {

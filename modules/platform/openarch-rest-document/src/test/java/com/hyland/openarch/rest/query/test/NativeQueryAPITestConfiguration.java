@@ -27,8 +27,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.rest.document.test.NativeAPITestConfiguration;
@@ -36,7 +36,7 @@ import com.hyland.openarch.rest.query.QueryAPI;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import({ QueryAPI.class, QueryAPITestConfiguration.class, NativeAPITestConfiguration.class })
-@ImportAutoConfiguration({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class })
+@ImportAutoConfiguration({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class })
 public class NativeQueryAPITestConfiguration {
 
     @Bean

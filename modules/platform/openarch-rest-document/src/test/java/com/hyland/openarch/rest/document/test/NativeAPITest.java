@@ -45,7 +45,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.utils.Versions;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -57,8 +57,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @Import(NativeAPITestConfiguration.class)
 @WebAppConfiguration
-@WithMockUser(username = NativeRepositoryTest.ADMIN_USER)
-public abstract class NativeAPITest extends NativeRepositoryTest {
+@WithMockUser(username = SpringRepositoryTest.ADMIN_USER)
+public abstract class NativeAPITest extends SpringRepositoryTest {
 
     protected static final String REPO_ID = "test";
 

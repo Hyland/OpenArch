@@ -32,7 +32,7 @@ import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfigu
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
-import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -149,7 +149,7 @@ class BasicAuthSecurityTest {
     @EnableWebMvc
     @EnableConfigurationProperties(FileStoreUsersProperties.class)
     @Import({ FileStoreSecurityConfiguration.class, FileStoreUserManagerAutoConfiguration.class,
-            UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class, RepositoryLoginFilter.class })
+            UserManagerLoginAutoConfiguration.class, LoginAutoConfiguration.class, RepositoryLoginFilter.class })
     static class TestApp {
 
         @Bean

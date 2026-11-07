@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.common.utils.FileUtils;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -37,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import jakarta.inject.Inject;
 
-public class TestConfigTypesDefault extends NativeRepositoryTest {
+public class TestConfigTypesDefault extends SpringRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

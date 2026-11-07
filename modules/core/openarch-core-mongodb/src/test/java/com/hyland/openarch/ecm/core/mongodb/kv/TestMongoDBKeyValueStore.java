@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.kv.AbstractKeyValueStoreTest;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
@@ -78,7 +78,7 @@ public class TestMongoDBKeyValueStore extends AbstractKeyValueStoreTest {
 
     @AfterAll
     static void dropOwnedDatabase(@Autowired MongoDBConnectionService mongo) {
-        ((MongoDBComponent) mongo).getDatabase().drop();
+        ((MongoDBConnectionServiceImpl) mongo).getDatabase().drop();
     }
 
     @Test
@@ -240,7 +240,7 @@ public class TestMongoDBKeyValueStore extends AbstractKeyValueStoreTest {
 
     /** Returns the MongoDB session of the current transaction, or {@code null} if there is none. */
     protected ClientSession getCurrentSession() {
-        return ((MongoDBComponent) mongoService).getCurrentSession();
+        return ((MongoDBConnectionServiceImpl) mongoService).getCurrentSession();
     }
 
     /** Runs the given code in its own transaction, which is committed or rolled back as requested. */

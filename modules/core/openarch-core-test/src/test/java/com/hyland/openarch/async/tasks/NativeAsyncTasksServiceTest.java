@@ -32,10 +32,10 @@ import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeAsyncTasksServiceTest.DummyTasks.class)
-public abstract class NativeAsyncTasksServiceTest extends NativeRepositoryTest {
+public abstract class NativeAsyncTasksServiceTest extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class DummyTasks {

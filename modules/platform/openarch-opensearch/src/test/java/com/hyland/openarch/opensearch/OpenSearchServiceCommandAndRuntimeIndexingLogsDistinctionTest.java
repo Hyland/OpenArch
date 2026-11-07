@@ -49,17 +49,17 @@ import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 import com.hyland.openarch.ecm.core.api.BulkIndexingException;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import org.mockito.Mockito;
 
-@Import({ NativeOpenSearchAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class,
         OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
 @ExtendWith(OutputCaptureExtension.class)
-class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends NativeRepositoryTest {
+class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends SpringRepositoryTest {
 
     @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {

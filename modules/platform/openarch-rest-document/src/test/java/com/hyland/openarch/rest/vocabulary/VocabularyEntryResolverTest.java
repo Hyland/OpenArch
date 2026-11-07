@@ -42,8 +42,8 @@ import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeVocabularyRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.VocabularyRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyEntryResolver;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
@@ -59,9 +59,9 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
-@Import({ NativeVocabularyRepositoryTestConfiguration.class, VocabularyEntryResolverTest.ResolverModel.class })
+@Import({ VocabularyRepositoryTestConfiguration.class, VocabularyEntryResolverTest.ResolverModel.class })
 @ImportAutoConfiguration(VocabularyAutoConfiguration.class)
-public class VocabularyEntryResolverTest extends NativeRepositoryTest {
+public class VocabularyEntryResolverTest extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class ResolverModel {

@@ -26,7 +26,7 @@ import org.springframework.test.annotation.DirtiesContext;
  * {@link UserManagerFileStore}.
  */
 @SpringBootTest(classes = { UserManagerFileStoreTestConfiguration.class,
-        NativeUserManagerResolverTestConfiguration.class })
+        UserManagerResolverTestConfiguration.class })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class UserManagerResolverFileStoreTest extends AbstractUserManagerResolverTestCase {
 

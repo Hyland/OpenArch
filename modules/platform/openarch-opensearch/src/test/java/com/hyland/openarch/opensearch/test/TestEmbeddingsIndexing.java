@@ -84,11 +84,11 @@ import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfigura
 import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.opensearch.EmbeddingsIndexer;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.OpenSearchServiceImpl;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
@@ -123,7 +123,7 @@ import io.dropwizard.metrics5.Timer;
  * Legacy list-based embeddings model intentionally out of scope.
  * <p>
  */
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         DocumentEventTasksAutoConfiguration.class, TestEmbeddingsIndexing.SearchConfiguration.class })
 @TestPropertySource(properties = { "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}",
         "logging.level.com.hyland.openarch.opensearch.test.TestEmbeddingsIndexing=WARN",
@@ -132,7 +132,7 @@ import io.dropwizard.metrics5.Timer;
         "logging.level.com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor=WARN",
         "logging.level.com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser=WARN" })
 @org.junit.jupiter.api.extension.ExtendWith(OutputCaptureExtension.class)
-class TestEmbeddingsIndexing extends NativeRepositoryTest {
+class TestEmbeddingsIndexing extends SpringRepositoryTest {
 
     private static final Logger log = LoggerFactory.getLogger(TestEmbeddingsIndexing.class);
 

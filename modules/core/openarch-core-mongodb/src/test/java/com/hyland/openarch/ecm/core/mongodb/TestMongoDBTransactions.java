@@ -45,7 +45,7 @@ import com.hyland.openarch.ecm.core.api.ScrollResult;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.mongodb.MongoException;
@@ -223,7 +223,7 @@ public class TestMongoDBTransactions extends AbstractNativeMongoDBTest {
 
     /** Returns the MongoDB session of the current transaction, or {@code null} if there is none. */
     protected ClientSession getCurrentSession() {
-        return ((MongoDBComponent) mongoService).getCurrentSession();
+        return ((MongoDBConnectionServiceImpl) mongoService).getCurrentSession();
     }
 
     private static boolean hasWriteConflict(Throwable failure) {

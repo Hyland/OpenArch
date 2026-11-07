@@ -35,7 +35,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_DESCRIPTION;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
-import static com.hyland.openarch.ecm.core.test.NativeRepositoryTest.ADMIN_USER;
+import static com.hyland.openarch.ecm.core.test.SpringRepositoryTest.ADMIN_USER;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
 
@@ -63,12 +63,12 @@ import com.hyland.openarch.ecm.core.api.model.VersionNotModifiableException;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.common.function.ThrowableRunnable;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestSQLRepositoryVersioning extends NativeRepositoryTest {
+public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 

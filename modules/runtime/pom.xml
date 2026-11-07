@@ -24,7 +24,6 @@
     <module>openarch-runtime-mongodb</module>
     <module>openarch-runtime-pubsub</module>
     <module>openarch-runtime-springboot</module>
-    <module>openarch-runtime-test</module>
   </modules>
 
   <dependencies>

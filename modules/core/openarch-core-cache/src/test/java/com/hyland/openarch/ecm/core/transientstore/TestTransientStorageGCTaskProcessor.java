@@ -34,7 +34,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfigurati
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 
 /**
- * Unit tests for TransientStorageComponent business logic that prevents concurrent GC execution.
+ * Unit tests for TransientStoreServiceImpl business logic that prevents concurrent GC execution.
  * Tests focus on our application behavior, not Java library functionality.
  */
 public class TestTransientStorageGCTaskProcessor {
@@ -43,13 +43,13 @@ public class TestTransientStorageGCTaskProcessor {
 
     private TransientStoreProvider mockStoreProvider2;
 
-    private TransientStorageComponent component;
+    private TransientStoreServiceImpl component;
 
     @BeforeEach
     void setUp() {
         mockStoreProvider1 = mock(TransientStoreProvider.class);
         mockStoreProvider2 = mock(TransientStoreProvider.class);
-        component = new TransientStorageComponent(List.of(
+        component = new TransientStoreServiceImpl(List.of(
                 new TransientStoreConfiguration(new TransientStoreConfig("default"), () -> mockStoreProvider1),
                 new TransientStoreConfiguration(new TransientStoreConfig("store2"), () -> mockStoreProvider2)));
         component.start();

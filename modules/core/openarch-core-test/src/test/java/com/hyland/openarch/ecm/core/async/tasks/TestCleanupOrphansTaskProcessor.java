@@ -28,13 +28,13 @@ import com.hyland.openarch.async.tasks.TaskStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Map;
 
-public class TestCleanupOrphansTaskProcessor extends NativeRepositoryTest {
+public class TestCleanupOrphansTaskProcessor extends SpringRepositoryTest {
 
     CleanupOrphansTaskProcessor sut;
 

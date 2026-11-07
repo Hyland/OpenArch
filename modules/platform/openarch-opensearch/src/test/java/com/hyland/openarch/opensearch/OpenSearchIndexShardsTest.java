@@ -32,14 +32,14 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.TestPropertySource;
 
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClient;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 
-@Import({ NativeOpenSearchAutoConfiguration.class, OpenSearchIndexShardsTest.SearchConfiguration.class })
+@Import({ OpenSearchServiceAutoConfiguration.class, OpenSearchIndexShardsTest.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-class OpenSearchIndexShardsTest extends NativeRepositoryTest {
+class OpenSearchIndexShardsTest extends SpringRepositoryTest {
 
     private static final String INDEX_PREFIX = "native-shards-" + UUID.randomUUID();
 

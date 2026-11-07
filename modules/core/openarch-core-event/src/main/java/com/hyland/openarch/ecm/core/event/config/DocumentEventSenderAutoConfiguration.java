@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Bean;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderComponent;
+import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderServiceImpl;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 
 @AutoConfiguration(after = EventServiceAutoConfiguration.class, before = DocumentEventRaiserAutoConfiguration.class)
@@ -31,9 +31,9 @@ public class DocumentEventSenderAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DocumentEventSenderService.class)
-    public DocumentEventSenderComponent documentEventSender(EventService events,
+    public DocumentEventSenderServiceImpl documentEventSender(EventService events,
             ObjectProvider<CoreSessionService> sessions) {
-        return new DocumentEventSenderComponent(events,
+        return new DocumentEventSenderServiceImpl(events,
                 name -> sessions.getObject().createCoreSession(name, new SystemPrincipal()));
     }
 

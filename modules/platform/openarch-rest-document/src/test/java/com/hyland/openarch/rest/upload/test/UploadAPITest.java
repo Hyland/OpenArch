@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
@@ -65,7 +65,7 @@ import org.springframework.web.client.RestTemplate;
 public class UploadAPITest extends AbstractUploadAPITest {
 
     @Autowired
-    TransientStorageComponent stores;
+    TransientStoreServiceImpl stores;
 
     @Autowired
     LoginService logins;

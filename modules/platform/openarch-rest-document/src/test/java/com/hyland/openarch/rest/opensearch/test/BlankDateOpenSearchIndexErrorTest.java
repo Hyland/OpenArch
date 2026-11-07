@@ -44,9 +44,9 @@ import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
@@ -62,10 +62,10 @@ import org.opensearch.client.opensearch.core.SearchResponse;
  * same field must both remain indexable as strings.
  */
 @Tag("useOpenSearch")
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         DocumentEventTasksAutoConfiguration.class, BlankDateOpenSearchIndexErrorTest.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-public class BlankDateOpenSearchIndexErrorTest extends NativeRepositoryTest {
+public class BlankDateOpenSearchIndexErrorTest extends SpringRepositoryTest {
 
     private static final String TYPE_NAME = "NewType";
 

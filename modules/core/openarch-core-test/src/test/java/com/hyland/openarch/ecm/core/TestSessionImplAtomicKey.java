@@ -20,9 +20,9 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestSessionImplAtomicKey extends NativeRepositoryTest {
+public class TestSessionImplAtomicKey extends SpringRepositoryTest {
 
     @Test
     public void computeKeyForAtomicCreationCombinesRepositoryParentAndName() {

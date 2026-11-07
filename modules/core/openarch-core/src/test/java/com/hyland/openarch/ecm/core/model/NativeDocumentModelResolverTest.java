@@ -43,7 +43,7 @@ import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 class NativeDocumentModelResolverTest {
 
     @Test
-    void moduleDiscoversResolversAndBootstrapInBothModes() throws Exception {
+    void moduleDiscoversResolversAndBootstrapWithSpring() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains(CoreContentModelAutoConfiguration.class.getName());
@@ -112,7 +112,7 @@ class NativeDocumentModelResolverTest {
     }
 
     @Test
-    void suppliedFactorySuppressesDefaultResolverInBothModes() {
+    void suppliedFactorySuppressesDefaultResolverWithSpring() {
         var supplied = new ObjectResolverFactory("documentResolver", () ->
                 new DocumentModelResolver(() -> mock(CoreSessionAccess.class)));
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))

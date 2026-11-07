@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
@@ -43,13 +43,13 @@ public class TransientStoreAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(TransientStoreService.class)
-    public TransientStorageComponent transientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
+    public TransientStoreServiceImpl transientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, KeyValueService keyValueService, BlobService blobService) {
         return createService(configurations, properties,
                 () -> new KeyValueBlobTransientStore(keyValueService, blobService));
     }
 
-    private TransientStorageComponent createService(ObjectProvider<TransientStoreConfiguration> configurations,
+    private TransientStoreServiceImpl createService(ObjectProvider<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, Supplier<? extends TransientStoreProvider> defaultFactory) {
         var definitions = new ArrayList<>(configurations.stream().toList());
         if (definitions.stream().noneMatch(definition -> "default".equals(definition.name()))) {
@@ -60,7 +60,7 @@ public class TransientStoreAutoConfiguration {
             definitions.add(new TransientStoreConfiguration(new TransientStoreConfig("authorizationRequestStore",
                     null, null, null, 10, 0, Map.of())));
         }
-        return new TransientStorageComponent(definitions);
+        return new TransientStoreServiceImpl(definitions);
     }
 
 }

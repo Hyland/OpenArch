@@ -24,7 +24,7 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-public class QueryResultsAreAutomaticallyClosedTest extends NativeRepositoryTest {
+public class QueryResultsAreAutomaticallyClosedTest extends SpringRepositoryTest {
 
     @BeforeEach
     void initializeRepository() {

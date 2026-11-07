@@ -43,7 +43,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.query.QuerySyntax;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
@@ -83,7 +83,7 @@ class NativeQueryManagersTest {
         new ApplicationContextRunner()
                     .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                            NativeRepositoryTestConfiguration.class, Storage.class,
+                            SpringRepositoryTestConfiguration.class, Storage.class,
                             RepositoryQueryManager.class, OpenSearchQueryManager.class, QueryAPI.class)
                     .withBean(DocumentMapper.class, () -> mapper)
                     .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))

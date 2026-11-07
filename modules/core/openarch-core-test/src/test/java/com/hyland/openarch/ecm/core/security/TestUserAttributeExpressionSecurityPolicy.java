@@ -34,9 +34,9 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.ecm.core.security.expr.UserAttributeExpressionSecurityPolicy;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestUserAttributeExpressionSecurityPolicy extends NativeRepositoryTest {
+public class TestUserAttributeExpressionSecurityPolicy extends SpringRepositoryTest {
 
     protected DocumentModel doc;
 

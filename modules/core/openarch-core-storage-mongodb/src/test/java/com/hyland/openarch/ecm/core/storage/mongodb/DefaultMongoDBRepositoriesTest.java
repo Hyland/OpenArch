@@ -51,7 +51,7 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
@@ -195,7 +195,7 @@ class DefaultMongoDBRepositoriesTest {
         String database = "native_defaults_" + UUID.randomUUID().toString().replace("-", "");
         try {
             new ApplicationContextRunner().withUserConfiguration(Authentication.class)
-                    .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class,
+                    .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class,
                             DefaultMongoDBRepositoriesAutoConfiguration.class,
                             DefaultLocalBlobProviderAutoConfiguration.class))
                     .withPropertyValues("nuxeo.mongodb.server=" + server, "nuxeo.mongodb.dbname=" + database,

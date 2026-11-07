@@ -48,8 +48,8 @@ import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
@@ -67,7 +67,7 @@ import com.mongodb.client.model.ReplaceOptions;
  * must keep the same version rather than dropping the counter.
  */
 @ContextConfiguration(classes = TestConfigTypesMigrationVersion.MongoSeed.class)
-public class TestConfigTypesMigrationVersion extends NativeRepositoryTest {
+public class TestConfigTypesMigrationVersion extends SpringRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -107,7 +107,7 @@ public class TestConfigTypesMigrationVersion extends NativeRepositoryTest {
         @DependsOn("oldVersionedContentModel")
         Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {
-            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
+            return SpringRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 

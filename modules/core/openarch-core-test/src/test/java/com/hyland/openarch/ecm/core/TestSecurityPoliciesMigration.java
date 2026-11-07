@@ -40,8 +40,8 @@ import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import org.skyscreamer.jsonassert.JSONAssert;
 
@@ -56,7 +56,7 @@ import static com.hyland.openarch.ecm.core.security.SecurityServiceImpl.CONFIG_S
 import static com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository.MONGODB_ID;
 
 @ContextConfiguration(classes = TestSecurityPoliciesMigration.MongoSeed.class)
-public class TestSecurityPoliciesMigration extends NativeRepositoryTest {
+public class TestSecurityPoliciesMigration extends SpringRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -95,7 +95,7 @@ public class TestSecurityPoliciesMigration extends NativeRepositoryTest {
         @DependsOn("oldSecurityPolicies")
         Repository seededRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {
-            return NativeRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
+            return SpringRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
     }
 

@@ -64,7 +64,7 @@ import com.hyland.openarch.ecm.core.schema.SchemaManagerBase;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Tests using the low-level Session / Document API.
@@ -75,7 +75,7 @@ import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
  * @since 7.3
  */
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestDocument extends NativeRepositoryTest {
+public class TestDocument extends SpringRepositoryTest {
 
     protected CoreSession coreSession;
 

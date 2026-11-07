@@ -35,7 +35,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
@@ -49,7 +49,7 @@ import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfigura
 import com.mongodb.client.MongoDatabase;
 
 @Configuration(proxyBeanMethods = false)
-@Import({ ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class })
+@Import({ ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class })
 @ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, MongoDBTransactionsFeature.Defaults.class })
 public class MongoDBTransactionsFeature {
 

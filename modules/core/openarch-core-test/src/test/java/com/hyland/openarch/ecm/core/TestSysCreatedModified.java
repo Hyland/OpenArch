@@ -40,12 +40,12 @@ import com.hyland.openarch.ecm.core.api.DocumentModelList;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestSysCreatedModified extends NativeRepositoryTest {
+public class TestSysCreatedModified extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 

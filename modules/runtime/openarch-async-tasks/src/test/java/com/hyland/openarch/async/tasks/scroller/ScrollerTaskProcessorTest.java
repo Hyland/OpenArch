@@ -65,7 +65,7 @@ public class ScrollerTaskProcessorTest {
     }
 
     @Test
-    void legacyScrollerDefersAcquisitionAndPreservesBatchTransactionRestarts() throws Exception {
+    void suppliedScrollerDefersAcquisitionAndPreservesBatchTransactionRestarts() throws Exception {
         var tasks = mock(TaskService.class);
         var session = mock(CoreSession.class);
         var task = new ScrollerTask.Builder("action", "SELECT * FROM SysContent", "repo", "user").build();

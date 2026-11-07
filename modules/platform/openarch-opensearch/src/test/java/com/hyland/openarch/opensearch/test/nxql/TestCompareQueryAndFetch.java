@@ -46,9 +46,9 @@ import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfigura
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
@@ -56,10 +56,10 @@ import com.hyland.openarch.opensearch.core.OpenSearchResultSetImpl;
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         DocumentEventTasksAutoConfiguration.class, TestCompareQueryAndFetch.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-public class TestCompareQueryAndFetch extends NativeRepositoryTest {
+public class TestCompareQueryAndFetch extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 

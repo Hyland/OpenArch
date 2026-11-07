@@ -64,7 +64,7 @@ class MongoDBNativeSessionTest {
 
     @Test
     void enlistsAndCleansUpThroughTheInjectedManager() throws Exception {
-        MongoDBComponent service = activeService(true);
+        MongoDBConnectionServiceImpl service = activeService(true);
         assertThat(service.getOrCreateSession()).isSameAs(session);
         when(session.hasActiveTransaction()).thenReturn(true);
         assertThat(service.getOrCreateSession()).isSameAs(session);
@@ -82,7 +82,7 @@ class MongoDBNativeSessionTest {
 
     @Test
     void rejectsMissingOrRollbackOnlyTransactions() throws Exception {
-        var service = new MongoDBComponent(new MongoDBConnectionConfig(), manager);
+        var service = new MongoDBConnectionServiceImpl(new MongoDBConnectionConfig(), manager);
         assertThatThrownBy(service::getOrCreateSession).isInstanceOf(IllegalStateException.class);
         when(manager.getTransaction()).thenReturn(transaction);
         when(transaction.getStatus()).thenReturn(Status.STATUS_MARKED_ROLLBACK);
@@ -91,7 +91,7 @@ class MongoDBNativeSessionTest {
 
     @Test
     void closesTheSessionWhenEnlistmentIsRejected() throws Exception {
-        MongoDBComponent service = activeService(false);
+        MongoDBConnectionServiceImpl service = activeService(false);
         assertThatThrownBy(service::getOrCreateSession).isInstanceOf(TransactionRuntimeException.class);
         verify(session).close();
         assertThat(service.getCurrentSession()).isNull();
@@ -99,7 +99,7 @@ class MongoDBNativeSessionTest {
 
     @Test
     void marksTheTransactionForRollbackWhenCleanupRegistrationFails() throws Exception {
-        MongoDBComponent service = activeService(true);
+        MongoDBConnectionServiceImpl service = activeService(true);
         doThrow(new RollbackException("registration failure")).when(transaction).registerSynchronization(any());
         assertThatThrownBy(service::getOrCreateSession).isInstanceOf(TransactionRuntimeException.class);
         verify(transaction).setRollbackOnly();
@@ -107,12 +107,12 @@ class MongoDBNativeSessionTest {
         assertThat(service.getCurrentSession()).isNull();
     }
 
-    private MongoDBComponent activeService(boolean acceptResource) throws Exception {
+    private MongoDBConnectionServiceImpl activeService(boolean acceptResource) throws Exception {
         when(manager.getTransaction()).thenReturn(transaction);
         when(transaction.getStatus()).thenReturn(Status.STATUS_ACTIVE);
         when(transaction.enlistResource(any())).thenReturn(acceptResource);
         when(client.startSession()).thenReturn(session);
-        var service = spy(new MongoDBComponent(new MongoDBConnectionConfig(), manager));
+        var service = spy(new MongoDBConnectionServiceImpl(new MongoDBConnectionConfig(), manager));
         doReturn(client).when(service).getClient();
         return service;
     }

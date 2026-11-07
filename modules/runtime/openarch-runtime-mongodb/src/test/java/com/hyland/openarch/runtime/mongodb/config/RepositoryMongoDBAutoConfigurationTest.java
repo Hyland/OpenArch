@@ -31,7 +31,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -122,7 +122,7 @@ class RepositoryMongoDBAutoConfigurationTest {
     void backsOffForAnApplicationConnectionService() {
         MongoDBConnectionService service = mock(MongoDBConnectionService.class);
         runner.withBean(MongoDBConnectionService.class, () -> service).run(context -> {
-            assertThat(context).hasSingleBean(MongoDBConnectionService.class).doesNotHaveBean(MongoDBComponent.class);
+            assertThat(context).hasSingleBean(MongoDBConnectionService.class).doesNotHaveBean(MongoDBConnectionServiceImpl.class);
             assertThat(context.getBean(MongoDBConnectionService.class)).isSameAs(service);
         });
     }

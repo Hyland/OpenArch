@@ -140,7 +140,7 @@ class CompatibilitySearchExecutionTest {
         return new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withUserConfiguration(ImperativeTransactionAutoConfiguration.class)
-                .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(SearchIndexingAutoConfiguration.class))
                 ;
     }
 

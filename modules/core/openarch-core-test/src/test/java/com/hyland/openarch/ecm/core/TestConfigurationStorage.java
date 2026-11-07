@@ -22,7 +22,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationWithVersion;
@@ -34,7 +34,7 @@ import jakarta.inject.Inject;
  * <p>
  * The versions are only tracked by the MongoDB backend, so these tests are skipped on the others.
  */
-public class TestConfigurationStorage extends NativeRepositoryTest {
+public class TestConfigurationStorage extends SpringRepositoryTest {
 
     private static final String CONFIG_NAME = "test-storage";
 

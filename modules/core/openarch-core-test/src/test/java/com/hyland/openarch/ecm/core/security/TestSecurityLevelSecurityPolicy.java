@@ -57,13 +57,13 @@ import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
-public class TestSecurityLevelSecurityPolicy extends NativeRepositoryTest {
+public class TestSecurityLevelSecurityPolicy extends SpringRepositoryTest {
 
     private static final String REPOSITORY = "test";
 

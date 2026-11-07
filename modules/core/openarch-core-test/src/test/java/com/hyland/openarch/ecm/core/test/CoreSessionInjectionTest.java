@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import org.junit.jupiter.api.Test;
 
-public class CoreSessionInjectionTest extends NativeRepositoryTest {
+public class CoreSessionInjectionTest extends SpringRepositoryTest {
 
     @Test
     public void iCanAccessTheSession() throws Exception {

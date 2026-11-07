@@ -30,9 +30,9 @@ import com.hyland.openarch.async.tasks.TaskStatus;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestComputeDigestTaskProcessor extends NativeRepositoryTest {
+public class TestComputeDigestTaskProcessor extends SpringRepositoryTest {
 
     @Inject
     @Named("computeDigestTask")

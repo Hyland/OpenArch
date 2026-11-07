@@ -143,7 +143,7 @@ class TransientStoreAutoConfigurationTest {
         var state = new ProviderState();
         var definition = new TransientStoreConfiguration(new TransientStoreConfig("default"), state::provider);
         runner.withBean(TransientStoreConfiguration.class, () -> definition).run(context -> {
-            var service = context.getBean(TransientStorageComponent.class);
+            var service = context.getBean(TransientStoreServiceImpl.class);
             service.getStore("late");
             doThrow(new IllegalStateException("shutdown failure")).when(state.providers.getFirst()).shutdown();
             assertThatThrownBy(service::close).isInstanceOf(RuntimeException.class).hasMessageContaining("shutdown");
@@ -181,11 +181,11 @@ class TransientStoreAutoConfigurationTest {
                   assertThat(context).hasFailed();
                   assertThat(context.getStartupFailure()).hasStackTraceContaining("Duplicate transient store");
               });
-        try (var service = new TransientStorageComponent(List.of())) {
+        try (var service = new TransientStoreServiceImpl(List.of())) {
             assertThatThrownBy(service::start).isInstanceOf(IllegalStateException.class)
                                              .hasMessageContaining("default transient store");
         }
-        try (var service = new TransientStorageComponent(
+        try (var service = new TransientStoreServiceImpl(
                 List.of(new TransientStoreConfiguration(new TransientStoreConfig("default"))))) {
             assertThatThrownBy(service::start).isInstanceOf(RuntimeException.class)
                                              .hasMessageContaining("provider factory");

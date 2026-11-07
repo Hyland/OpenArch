@@ -32,7 +32,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 
-import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
+import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
@@ -142,7 +142,7 @@ class NativeUploadStoreConfigurationTest {
     private ApplicationContextRunner runner(Path directory) {
         return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
-                TransientStoreAutoConfiguration.class, NativeUploadStoreAutoConfiguration.class))
+                TransientStoreAutoConfiguration.class, UploadStoreAutoConfiguration.class))
                 .withUserConfiguration(Storage.class)
                 .withPropertyValues("nuxeo.tmp.dir=" + directory, "nuxeo.binarystores.root=" + directory);
     }

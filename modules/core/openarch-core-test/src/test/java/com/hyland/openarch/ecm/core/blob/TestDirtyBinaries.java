@@ -29,12 +29,12 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Test class validating the behavior of the dirty binaries.
  */
-public class TestDirtyBinaries extends NativeRepositoryTest {
+public class TestDirtyBinaries extends SpringRepositoryTest {
 
     private static final String BLOBS_0_KEY = "sysfiles_blobs/0/blob";
 

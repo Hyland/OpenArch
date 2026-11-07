@@ -52,10 +52,10 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
-public class TestSecurityPoliciesProperty extends NativeRepositoryTest {
+public class TestSecurityPoliciesProperty extends SpringRepositoryTest {
 
     private static final String REPOSITORY = "test";
 

@@ -31,7 +31,7 @@ import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
@@ -40,7 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
 @TestPropertySource(properties = "native.test.repository.fulltext.enabled=true")
-public class TestFulltextConfiguration extends NativeRepositoryTest {
+public class TestFulltextConfiguration extends SpringRepositoryTest {
 
     private static final String TEST_REPO = "test";
 

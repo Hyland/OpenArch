@@ -21,13 +21,13 @@ import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * @since 9.1
  */
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public abstract class AbstractTestVersioning extends NativeRepositoryTest {
+public abstract class AbstractTestVersioning extends SpringRepositoryTest {
 
     protected static final String MY_FILE = "MyFile";
 

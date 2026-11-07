@@ -33,7 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.document.test.NativeAPITest;
@@ -62,7 +62,7 @@ public class UploadAPITestUsingKVBlobTransientStore extends NativeAPITest {
     protected UploadHandler handler;
 
     @Autowired
-    TransientStorageComponent stores;
+    TransientStoreServiceImpl stores;
 
     @BeforeEach
     public void runCheckUploadHandler() {

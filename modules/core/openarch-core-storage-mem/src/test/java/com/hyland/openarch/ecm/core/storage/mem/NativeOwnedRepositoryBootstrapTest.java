@@ -44,8 +44,8 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
-import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
@@ -64,7 +64,7 @@ class NativeOwnedRepositoryBootstrapTest {
     void contextBootstrapsOwnsAndStopsARealRepositoryAndImperativeFacilityWithoutLegacyTestActivation() {
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
         new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                NativeRepositoryTestConfiguration.class, Storage.class).run(context -> {
+                SpringRepositoryTestConfiguration.class, Storage.class).run(context -> {
                     assertThat(context).hasNotFailed().hasBean("imperativeTransactionFacility");
                     assertThat(context).doesNotHaveBean("existingImperativeTransactionManager");
                     assertThat(context.getBean(TransactionManager.class))
@@ -139,7 +139,7 @@ class NativeOwnedRepositoryBootstrapTest {
     }
 
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @ImportAutoConfiguration(NativeCoreServicesAutoConfiguration.class)
+    @ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
     static class Application {
         @Bean
         PrincipalFactory principalFactory() {

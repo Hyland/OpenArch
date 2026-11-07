@@ -21,7 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.PathRef;
 
-public class DefaultRepoFactoryTest extends NativeRepositoryTest {
+public class DefaultRepoFactoryTest extends SpringRepositoryTest {
 
     @BeforeEach
     void initializeDocuments() {

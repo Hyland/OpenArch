@@ -33,7 +33,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -57,7 +57,7 @@ class NativeConfigurationApisTest {
         new ApplicationContextRunner().withUserConfiguration(Storage.class, ModelManager.class, ModelAPI.class,
                 ModelValidator.class, SecurityPolicyManager.class, SecurityPolicyAPI.class,
                 SecurityPolicyConfigMapper.class, ExternalUserRelationsSecurityPolicyAPI.class)
-                .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new).run(context -> {
                     assertThat(context).hasNotFailed();
                     var model = context.getBean(ModelAPI.class);

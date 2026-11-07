@@ -27,12 +27,12 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 @Disabled("TODO DISABLED reimplement default values later")
 @ContextConfiguration(classes = TestSQLRepositoryDefaultValues.DefaultValueModel.class)
-public class TestSQLRepositoryDefaultValues extends NativeRepositoryTest {
+public class TestSQLRepositoryDefaultValues extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class DefaultValueModel {

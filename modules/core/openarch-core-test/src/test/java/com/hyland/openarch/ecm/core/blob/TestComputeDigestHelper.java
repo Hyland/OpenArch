@@ -46,9 +46,9 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestComputeDigestHelper extends NativeRepositoryTest {
+public class TestComputeDigestHelper extends SpringRepositoryTest {
 
     protected static final String FOO = "foo";
 

@@ -47,11 +47,12 @@ import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.opensearch.OpenSearchConstants;
-import com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration;
-import com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration;
+import com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration;
+import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
@@ -74,10 +75,10 @@ import com.hyland.openarch.async.tasks.TaskService;
  *
  * @author <a href="mailto:tdelprat@nuxeo.com">Tiry</a>
  */
-@Import({ NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
+@Import({ OpenSearchServiceAutoConfiguration.class, SearchIndexingAutoConfiguration.class,
         TestCommandReindexing.SearchConfiguration.class })
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
-public class TestCommandReindexing extends NativeRepositoryTest {
+public class TestCommandReindexing extends SpringRepositoryTest {
 
     private static final String IDX_NAME = "nxutest";
 
@@ -89,6 +90,9 @@ public class TestCommandReindexing extends NativeRepositoryTest {
 
     @Autowired
     protected BlobService manager;
+
+    @Autowired
+    protected SecurityService security;
 
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {
@@ -299,7 +303,7 @@ public class TestCommandReindexing extends NativeRepositoryTest {
         assertEquals(2, countIndexedDocs());
 
         startTransaction();
-        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session).hxql("SELECT * FROM SysContent"));
+        DocumentModelList docs = oss.query(new OpenSearchQueryBuilder(session, security).hxql("SELECT * FROM SysContent"));
         assertEquals(1, docs.size());
         TransactionHelper.commitOrRollbackTransaction();
         waitForCompletion();

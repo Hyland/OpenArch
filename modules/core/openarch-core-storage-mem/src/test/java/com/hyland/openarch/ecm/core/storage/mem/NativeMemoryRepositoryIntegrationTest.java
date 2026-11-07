@@ -81,7 +81,7 @@ import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
@@ -100,7 +100,7 @@ class NativeMemoryRepositoryIntegrationTest {
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
-            ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class, MemoryAssembly.class);
+            ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class, MemoryAssembly.class);
 
     @ParameterizedTest
     @ValueSource(strings = { "memory", "local" })

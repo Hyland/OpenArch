@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Import;
 import com.hyland.openarch.rest.upload.config.UploadCleanupAutoConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
+import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
 
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 
@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
  */
 @Configuration
 @Import(UploadCleanupAutoConfiguration.class)
-@ImportAutoConfiguration(NativeUploadStoreAutoConfiguration.class)
+@ImportAutoConfiguration(UploadStoreAutoConfiguration.class)
 public class UploadHandlerConfig {
 
     private static final Logger log = LogManager.getLogger(UploadHandlerConfig.class);

@@ -44,11 +44,11 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
 @ImportAutoConfiguration(DocumentEventTasksAutoConfiguration.class)
-public class TestTrashService extends NativeRepositoryTest {
+public class TestTrashService extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 

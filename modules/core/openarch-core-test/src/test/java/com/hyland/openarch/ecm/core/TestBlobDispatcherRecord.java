@@ -48,13 +48,13 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 /**
  * Tests of the record blob dispatcher.
  */
 @ContextConfiguration(classes = TestBlobDispatcherRecord.RecordConfiguration.class)
-public class TestBlobDispatcherRecord extends NativeRepositoryTest {
+public class TestBlobDispatcherRecord extends SpringRepositoryTest {
 
     private static final String GOVERNABLE_FILE = "GovernableFile";
 

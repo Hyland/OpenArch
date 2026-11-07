@@ -31,10 +31,10 @@ import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
-public class TestBlobsExtractor extends NativeRepositoryTest {
+public class TestBlobsExtractor extends SpringRepositoryTest {
 
     private DocumentModel newDocument(String type) {
         DocumentModel doc = session.createDocumentModel("/", "doc", type);

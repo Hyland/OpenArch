@@ -26,8 +26,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
@@ -40,7 +40,7 @@ import org.springframework.context.annotation.Import;
  * that request's transaction has committed.
  */
 @Import(NativeUploadTestConfiguration.class)
-public class UploadHandlerCleanerTest extends NativeRepositoryTest {
+public class UploadHandlerCleanerTest extends SpringRepositoryTest {
 
     @Autowired
     protected UploadHandler handler;
@@ -49,7 +49,7 @@ public class UploadHandlerCleanerTest extends NativeRepositoryTest {
     protected UploadHandlerCleaner cleaner;
 
     @Autowired
-    TransientStorageComponent stores;
+    TransientStoreServiceImpl stores;
 
     @AfterEach
     public void cleanupTransientStore() {

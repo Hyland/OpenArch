@@ -33,9 +33,9 @@ import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
-import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
+import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-public class TestBlobDispatcher2 extends NativeRepositoryTest {
+public class TestBlobDispatcher2 extends SpringRepositoryTest {
 
     @Inject
     protected DocumentBlobService documentBlobService;

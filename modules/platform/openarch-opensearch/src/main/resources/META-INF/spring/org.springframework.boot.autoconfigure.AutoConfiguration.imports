@@ -1,4 +1,4 @@
 com.hyland.openarch.opensearch.OpenSearchAutoConfiguration
-com.hyland.openarch.opensearch.NativeOpenSearchAutoConfiguration
-com.hyland.openarch.opensearch.NativeSearchIndexingAutoConfiguration
+com.hyland.openarch.opensearch.OpenSearchServiceAutoConfiguration
+com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration
 com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfiguration
