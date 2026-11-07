@@ -41,7 +41,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -64,7 +63,6 @@ public class CanMonitorTransactionsTest {
 
     @BeforeEach
     public void injectExectutor() throws Exception {
-        assertThat(Framework.isInitialized(), is(false));
         monitor = JMX.newMXBeanProxy(server, new ObjectName(TransactionMonitor.NAME), TransactionMonitor.class);
         executor = Executors.newSingleThreadExecutor();
         tm.begin();

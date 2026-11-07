@@ -16,7 +16,6 @@
 package com.hyland.openarch.runtime.cluster;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationRunner;
@@ -24,7 +23,6 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 
 class LegacyClusterNodeOwnershipTest {
@@ -34,18 +32,14 @@ class LegacyClusterNodeOwnershipTest {
 
     @Test
     void firstCompatibilityLookupReturnsAStartedNodeWithoutRepeatingInitialization() {
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id= community ")
-                    .run(context -> {
-                framework.verifyNoInteractions();
-                var service = context.getBean(ClusterService.class);
-                assertThat(service).isSameAs(context.getBean(ClusterService.class));
-                assertThat(context.getBean(ClusterService.class).getNodeId()).isEqualTo("community");
-                assertThat(context.getBean(ClusterService.class).isEnabled()).isTrue();
-                context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
-                framework.verifyNoInteractions();
-            });
-        }
+        runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id= community ")
+                .run(context -> {
+            var service = context.getBean(ClusterService.class);
+            assertThat(service).isSameAs(context.getBean(ClusterService.class));
+            assertThat(context.getBean(ClusterService.class).getNodeId()).isEqualTo("community");
+            assertThat(context.getBean(ClusterService.class).isEnabled()).isTrue();
+            context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
+        });
     }
 
     @Test

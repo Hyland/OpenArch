@@ -23,7 +23,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -43,8 +42,7 @@ class LegacyRepositoryServiceOwnershipTest {
     void startsOnFirstConsumerAfterBackendRegistrationAndClosesWithTheContext() {
         var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
         var creations = new AtomicInteger();
-        try (var transactions = mockStatic(TransactionHelper.class);
-                var framework = mockStatic(Framework.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(any(Runnable.class))).thenAnswer(invocation -> {
                 invocation.<Runnable>getArgument(0).run();
                 return null;
@@ -52,7 +50,6 @@ class LegacyRepositoryServiceOwnershipTest {
             runner.run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacyRepositoryService")).isFalse();
-                framework.verifyNoInteractions();
                 var manager = context.getBean(RepositoryManager.class);
                 RepositoryFactory factory = () -> {
                     creations.incrementAndGet();
@@ -85,18 +82,14 @@ class LegacyRepositoryServiceOwnershipTest {
 
     @Test
     void compatibilityStartupDurationUsesValidatedSpringProperties() {
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withPropertyValues(RepositoryService.CLUSTER_START_DURATION_PROP + "=0ms")
-                    .run(context -> assertThat(context).hasFailed()
-                            .getFailure().hasStackTraceContaining("Repository cluster startup duration must be positive"));
-            framework.verifyNoInteractions();
-        }
+        runner.withPropertyValues(RepositoryService.CLUSTER_START_DURATION_PROP + "=0ms")
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasStackTraceContaining("Repository cluster startup duration must be positive"));
     }
 
     @Test
     void firstConsumerStartupFailureIsPropagatedWithoutPublishingAnOwner() {
-        try (var transactions = mockStatic(TransactionHelper.class);
-                var framework = mockStatic(Framework.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(any(Runnable.class))).thenAnswer(invocation -> {
                 invocation.<Runnable>getArgument(0).run();
                 return null;
@@ -123,8 +116,7 @@ class LegacyRepositoryServiceOwnershipTest {
             assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
             return null;
         }).when(initializer).initialize("default");
-        try (var transactions = mockStatic(TransactionHelper.class);
-                var framework = mockStatic(Framework.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(any(Runnable.class))).thenAnswer(invocation -> {
                 invocation.<Runnable>getArgument(0).run();
                 return null;
@@ -144,7 +136,6 @@ class LegacyRepositoryServiceOwnershipTest {
                           assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
                       }
                       assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                      framework.verifyNoInteractions();
                   });
         }
     }

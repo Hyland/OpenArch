@@ -18,7 +18,6 @@ package com.hyland.openarch.rest.user;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.hyland.openarch.rest.auth.RolesAllowedInterceptor;
-import com.hyland.openarch.runtime.api.Framework;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,12 +57,7 @@ public abstract class NativeIdentityAPITest {
 
     @BeforeEach
     void setUpNativeMVC() {
-        assertFalse(Framework.isInitialized());
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 
-    @AfterEach
-    void assertNoRuntimeBootstrap() {
-        assertFalse(Framework.isInitialized());
-    }
 }

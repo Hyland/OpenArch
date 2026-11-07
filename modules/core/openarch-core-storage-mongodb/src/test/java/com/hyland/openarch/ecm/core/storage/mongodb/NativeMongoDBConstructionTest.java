@@ -20,7 +20,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -36,7 +35,6 @@ import com.mongodb.client.MongoDatabase;
 
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 class NativeMongoDBConstructionTest {
@@ -47,15 +45,12 @@ class NativeMongoDBConstructionTest {
         var fixture = new Fixture();
         var descriptor = new MongoDBRepositoryDescriptor();
         descriptor.name = "native";
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new MongoDBRepository(descriptor,
-                    missing.equals("repository") ? null : fixture.services,
-                    missing.equals("connection") ? null : fixture.connections,
-                    missing.equals("configuration") ? null : fixture.configurations, false))
-                    .isInstanceOf(NullPointerException.class);
-            verifyNoInteractions(fixture.connections, fixture.configurations, fixture.client);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new MongoDBRepository(descriptor,
+                missing.equals("repository") ? null : fixture.services,
+                missing.equals("connection") ? null : fixture.connections,
+                missing.equals("configuration") ? null : fixture.configurations, false))
+                .isInstanceOf(NullPointerException.class);
+        verifyNoInteractions(fixture.connections, fixture.configurations, fixture.client);
     }
 
     @Test
@@ -64,14 +59,11 @@ class NativeMongoDBConstructionTest {
         when(fixture.client.startSession()).thenThrow(new IllegalStateException("client session failed"));
         doThrow(new IllegalStateException("cleanup failed")).when(fixture.configurations)
                                                           .unregisterConfigurationServiceIO("native");
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(fixture::create).hasMessage("client session failed")
-                    .satisfies(error -> org.assertj.core.api.Assertions.assertThat(error.getSuppressed())
-                            .extracting(Throwable::getMessage).containsExactly("cleanup failed"));
-            verify(fixture.configurations).unregisterConfigurationServiceIO("native");
-            verify(fixture.client, never()).close();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(fixture::create).hasMessage("client session failed")
+                .satisfies(error -> org.assertj.core.api.Assertions.assertThat(error.getSuppressed())
+                        .extracting(Throwable::getMessage).containsExactly("cleanup failed"));
+        verify(fixture.configurations).unregisterConfigurationServiceIO("native");
+        verify(fixture.client, never()).close();
     }
 
     @Test
@@ -79,12 +71,9 @@ class NativeMongoDBConstructionTest {
         var fixture = new Fixture();
         doThrow(new IllegalStateException("already registered")).when(fixture.configurations)
                 .registerConfigurationServiceIO(eq("native"), any());
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(fixture::create).hasMessage("already registered");
-            verify(fixture.configurations, never()).unregisterConfigurationServiceIO("native");
-            verify(fixture.client, never()).close();
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(fixture::create).hasMessage("already registered");
+        verify(fixture.configurations, never()).unregisterConfigurationServiceIO("native");
+        verify(fixture.client, never()).close();
     }
 
     static class Fixture {

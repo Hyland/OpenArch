@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.platform.login;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import javax.security.auth.login.LoginException;
@@ -26,7 +25,6 @@ import javax.security.auth.login.LoginException;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -42,26 +40,18 @@ class LegacyUserManagerPrincipalFactoryTest {
             return principal;
         });
         var logins = new LoginServiceImpl(name -> () -> name);
-        try (var legacy = mockStatic(Framework.class)) {
-            var factory = new LegacyUserManagerPrincipalFactory(() -> manager, logins::loginSystem);
-            legacy.verifyNoInteractions();
-            assertThat(factory.createPrincipal("owner")).isSameAs(principal);
-            assertThatThrownBy(() -> factory.createPrincipal("missing")).isInstanceOf(LoginException.class)
-                    .hasMessage("principal missing does not exist");
-            assertThat(LoginContext.getCurrentPrincipal()).isNull();
-            legacy.verifyNoInteractions();
-        }
+        var factory = new LegacyUserManagerPrincipalFactory(() -> manager, logins::loginSystem);
+        assertThat(factory.createPrincipal("owner")).isSameAs(principal);
+        assertThatThrownBy(() -> factory.createPrincipal("missing")).isInstanceOf(LoginException.class)
+                .hasMessage("principal missing does not exist");
+        assertThat(LoginContext.getCurrentPrincipal()).isNull();
     }
 
     @Test
     void standaloneCompatibilityWithoutAUserManagerRetainsItsOriginalPrincipalFallback() throws Exception {
-        try (var legacy = mockStatic(Framework.class)) {
-            var factory = new LegacyUserManagerPrincipalFactory(() -> null, () -> {
-                throw new AssertionError("Standalone compatibility must not acquire a login owner");
-            });
-            legacy.verifyNoInteractions();
-            assertThat(factory.createPrincipal("owner").getName()).isEqualTo("owner");
-            legacy.verifyNoInteractions();
-        }
+        var factory = new LegacyUserManagerPrincipalFactory(() -> null, () -> {
+            throw new AssertionError("Standalone compatibility must not acquire a login owner");
+        });
+        assertThat(factory.createPrincipal("owner").getName()).isEqualTo("owner");
     }
 }

@@ -45,7 +45,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -78,7 +77,6 @@ public abstract class AbstractKeyValueStoreTest {
 
     @BeforeEach
     public void setUp() {
-        assertFalse(Framework.isInitialized());
         assertFalse(TransactionHelper.isTransactionActiveOrMarkedRollback());
         assertTrue(TransactionHelper.startTransaction());
         store = (KeyValueStoreProvider) keyValueService.getKeyValueStore("default");

@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mockStatic;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -56,7 +55,6 @@ import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConf
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -87,47 +85,44 @@ class NativeUploadPipelineTest {
     @ValueSource(strings = { "key-value-blob", "file" })
     void streamsBase64AndChunksUseNativeStorageAndDeterministicTemporaryFileOwnership(String backend,
             @TempDir Path temporary, @TempDir Path data) throws Exception {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(backend, temporary, data.resolve("first")).run(first -> {
-                assertThat(first).hasNotFailed();
-                var service = first.getBean(UploadService.class);
-                var handler = first.getBean(UploadHandler.class);
-                var plain = service.handleUpload(handler, "text/plain",
-                        new UploadDTO(null, "plain.txt", "text/plain", "UTF-8", null, false, null, null),
-                        bytes("native stream"));
-                assertThat(plain.getStatusCode().value()).isEqualTo(201);
-                assertThat(plain.getBody().getBlob().getString()).isEqualTo("native stream");
-                assertThat(plain.getBody().getStatus()).isEqualTo(UploadStatus.READY);
-                var base64 = Base64.getEncoder().encode("native base64".getBytes(StandardCharsets.UTF_8));
-                var encoded = service.processUpload(handler, "text/plain",
-                        new UploadDTO(null, "encoded.txt", "text/plain", "UTF-8", "base64", false, null, null),
-                        new ByteArrayInputStream(base64));
-                assertThat(encoded.getBlob().getString()).isEqualTo("native base64");
-                var beginning = service.handleUpload(handler, "text/plain",
-                        new UploadDTO(null, "chunks.txt", "text/plain", "UTF-8", null, true, 2, 0), bytes("first-"));
-                assertThat(beginning.getStatusCode().value()).isEqualTo(202);
-                var finished = service.handleUpload(handler, "text/plain",
-                        new UploadDTO(beginning.getBody().getId(), "chunks.txt", "text/plain", "UTF-8",
-                                null, true, 2, 1), bytes("second"));
-                assertThat(finished.getStatusCode().value()).isEqualTo(201);
-                assertThat(finished.getBody().getBlob().getString()).isEqualTo("first-second");
-                assertThat(finished.getBody().getStatus()).isEqualTo(UploadStatus.READY);
-                assertThat(finished.getBody().isChunksCompleted()).isTrue();
-                assertThat(finished.getBody().getFileName()).isEqualTo("chunks.txt");
-                try (var files = Files.list(temporary)) {
-                    assertThat(files).isEmpty();
-                }
-                String id = plain.getBody().getId();
-                authenticate("another-owner");
-                assertThatThrownBy(() -> handler.getUpload(id)).isInstanceOf(DocumentSecurityException.class);
-                authenticate("native-owner");
-                runner(backend, temporary, data.resolve("second")).run(second -> {
-                    assertThat(second).hasNotFailed();
-                    assertThat(second.getBean(UploadHandler.class).getUpload(id)).isNull();
-                });
+        runner(backend, temporary, data.resolve("first")).run(first -> {
+            assertThat(first).hasNotFailed();
+            var service = first.getBean(UploadService.class);
+            var handler = first.getBean(UploadHandler.class);
+            var plain = service.handleUpload(handler, "text/plain",
+                    new UploadDTO(null, "plain.txt", "text/plain", "UTF-8", null, false, null, null),
+                    bytes("native stream"));
+            assertThat(plain.getStatusCode().value()).isEqualTo(201);
+            assertThat(plain.getBody().getBlob().getString()).isEqualTo("native stream");
+            assertThat(plain.getBody().getStatus()).isEqualTo(UploadStatus.READY);
+            var base64 = Base64.getEncoder().encode("native base64".getBytes(StandardCharsets.UTF_8));
+            var encoded = service.processUpload(handler, "text/plain",
+                    new UploadDTO(null, "encoded.txt", "text/plain", "UTF-8", "base64", false, null, null),
+                    new ByteArrayInputStream(base64));
+            assertThat(encoded.getBlob().getString()).isEqualTo("native base64");
+            var beginning = service.handleUpload(handler, "text/plain",
+                    new UploadDTO(null, "chunks.txt", "text/plain", "UTF-8", null, true, 2, 0), bytes("first-"));
+            assertThat(beginning.getStatusCode().value()).isEqualTo(202);
+            var finished = service.handleUpload(handler, "text/plain",
+                    new UploadDTO(beginning.getBody().getId(), "chunks.txt", "text/plain", "UTF-8",
+                            null, true, 2, 1), bytes("second"));
+            assertThat(finished.getStatusCode().value()).isEqualTo(201);
+            assertThat(finished.getBody().getBlob().getString()).isEqualTo("first-second");
+            assertThat(finished.getBody().getStatus()).isEqualTo(UploadStatus.READY);
+            assertThat(finished.getBody().isChunksCompleted()).isTrue();
+            assertThat(finished.getBody().getFileName()).isEqualTo("chunks.txt");
+            try (var files = Files.list(temporary)) {
+                assertThat(files).isEmpty();
+            }
+            String id = plain.getBody().getId();
+            authenticate("another-owner");
+            assertThatThrownBy(() -> handler.getUpload(id)).isInstanceOf(DocumentSecurityException.class);
+            authenticate("native-owner");
+            runner(backend, temporary, data.resolve("second")).run(second -> {
+                assertThat(second).hasNotFailed();
+                assertThat(second.getBean(UploadHandler.class).getUpload(id)).isNull();
             });
-            legacy.verifyNoInteractions();
-        }
+        });
         try (var files = Files.list(temporary)) {
             assertThat(files).isEmpty();
         }
@@ -137,34 +132,31 @@ class NativeUploadPipelineTest {
     void rejectedOrFailedInputClosesStreamsAndRemovesOnlyItsRequestTemporaryFile(@TempDir Path temporary,
             @TempDir Path data) throws Exception {
         var closed = new AtomicBoolean();
-        try (var legacy = mockStatic(Framework.class)) {
-            runner("key-value-blob", temporary, data).run(context -> {
-                var service = context.getBean(UploadService.class);
-                var handler = context.getBean(UploadHandler.class);
-                var dto = new UploadDTO(null, "failure.txt", "text/plain", null, null, false, null, null);
-                InputStream input = new InputStream() {
-                    @Override
-                    public int read() throws IOException {
-                        throw new IOException("source read failed");
-                    }
-
-                    @Override
-                    public void close() {
-                        closed.set(true);
-                    }
-                };
-                assertThatThrownBy(() -> service.processUpload(handler, "text/plain", dto, input))
-                        .isInstanceOf(IOException.class).hasMessage("source read failed");
-                assertThat(closed.get()).isTrue();
-                var invalid = new UploadDTO(null, "invalid.txt", "not a content type", null, null, false, null, null);
-                assertThatThrownBy(() -> service.processUpload(handler, "text/plain", invalid, bytes("rejected")))
-                        .isInstanceOf(RepositoryException.class).hasMessageContaining("Invalid mimeType");
-                try (var files = Files.list(temporary)) {
-                    assertThat(files).isEmpty();
+        runner("key-value-blob", temporary, data).run(context -> {
+            var service = context.getBean(UploadService.class);
+            var handler = context.getBean(UploadHandler.class);
+            var dto = new UploadDTO(null, "failure.txt", "text/plain", null, null, false, null, null);
+            InputStream input = new InputStream() {
+                @Override
+                public int read() throws IOException {
+                    throw new IOException("source read failed");
                 }
-            });
-            legacy.verifyNoInteractions();
-        }
+
+                @Override
+                public void close() {
+                    closed.set(true);
+                }
+            };
+            assertThatThrownBy(() -> service.processUpload(handler, "text/plain", dto, input))
+                    .isInstanceOf(IOException.class).hasMessage("source read failed");
+            assertThat(closed.get()).isTrue();
+            var invalid = new UploadDTO(null, "invalid.txt", "not a content type", null, null, false, null, null);
+            assertThatThrownBy(() -> service.processUpload(handler, "text/plain", invalid, bytes("rejected")))
+                    .isInstanceOf(RepositoryException.class).hasMessageContaining("Invalid mimeType");
+            try (var files = Files.list(temporary)) {
+                assertThat(files).isEmpty();
+            }
+        });
     }
 
     @Test
@@ -180,7 +172,7 @@ class NativeUploadPipelineTest {
             }
         });
         server.start();
-        try (var legacy = mockStatic(Framework.class)) {
+        try {
             String uri = "http://127.0.0.1:" + server.getAddress().getPort() + "/content";
             runner("key-value-blob", temporary, data)
                     .withPropertyValues(UploadExternalUriClient.UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY + "=true",
@@ -196,7 +188,6 @@ class NativeUploadPipelineTest {
             try (var files = Files.list(temporary)) {
                 assertThat(files).isEmpty();
             }
-            legacy.verifyNoInteractions();
         } finally {
             server.stop(0);
         }

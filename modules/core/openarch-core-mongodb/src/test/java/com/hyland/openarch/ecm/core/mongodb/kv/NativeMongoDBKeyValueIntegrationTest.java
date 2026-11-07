@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -83,7 +82,6 @@ class NativeMongoDBKeyValueIntegrationTest {
                                               template.executeWithoutResult(status ->
                                                       assertThat(first.getString("key")).isEqualTo("committed"));
                                               assertThat(independent.getString("key")).isEqualTo("survives-rollback");
-                                              assertThat(Framework.isInitialized()).isFalse();
                                               assertThat(RepositoryContainer.getTransactionManager()).isNull();
                                           } finally {
                                               connection.getDatabase().drop();

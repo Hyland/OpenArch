@@ -19,7 +19,6 @@ import static com.hyland.openarch.opensearch.OpenSearchServiceImpl.PROPERTY_REIN
 import static com.hyland.openarch.opensearch.tasks.IndexingScrollerTaskProcessor.PROPERTY_SYNC_ALIAS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -29,7 +28,6 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.BatchTask;
@@ -44,18 +42,14 @@ class IndexingScrollerOwnershipTest {
                 .withProperties(Map.of(PROPERTY_SYNC_ALIAS, true, PROPERTY_REINDEXING_COMMAND, true)).build();
         for (boolean legacyMode : List.of(false, true)) {
             var tasks = mock(TaskService.class);
-            try (var legacy = mockStatic(Framework.class)) {
-                var sessions = mock(CoreSessionAccess.class);
-                IndexingScrollerTaskProcessor processor = legacyMode
-                        ? new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions)
-                        : new IndexingScrollerTaskProcessor(
-                                new TaskProcessorServices(() -> tasks, sessions));
-                legacy.verifyNoInteractions();
-                processor.process(task, List.of(), 1);
-                processor.process(task, List.of("doc"), 1);
-                processor.handlePostProcessing(task);
-                legacy.verifyNoInteractions();
-            }
+            var sessions = mock(CoreSessionAccess.class);
+            IndexingScrollerTaskProcessor processor = legacyMode
+                    ? new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions)
+                    : new IndexingScrollerTaskProcessor(
+                            new TaskProcessorServices(() -> tasks, sessions));
+            processor.process(task, List.of(), 1);
+            processor.process(task, List.of("doc"), 1);
+            processor.handlePostProcessing(task);
             var submitted = ArgumentCaptor.forClass(BatchTask.class);
             verify(tasks, times(2)).submitTask(submitted.capture());
             var batch = submitted.getAllValues().getFirst();

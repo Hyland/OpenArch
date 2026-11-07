@@ -36,7 +36,6 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.ScrollResultImpl;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
@@ -44,7 +43,6 @@ import com.hyland.openarch.async.tasks.NativeTaskTestConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -78,11 +76,9 @@ public class ScrollerTaskProcessorTest {
         when(session.scroll("scroll")).thenReturn(new ScrollResultImpl<>("scroll", List.of("second")),
                 ScrollResultImpl.emptyResult());
         var logins = new LoginServiceImpl(name -> new SystemPrincipal());
-        try (var legacy = mockStatic(Framework.class);
-                var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             var sessions = mock(CoreSessionAccess.class);
             var processor = new BatchingScrollerTaskProcessor(() -> tasks, () -> sessions);
-            legacy.verifyNoInteractions();
             when(sessions.getSystemSession("repo")).thenReturn(session);
             when(sessions.loginUserOrSystem("user"))
                     .thenAnswer(_ -> logins.loginUserOrSystem("user"));
@@ -95,7 +91,6 @@ public class ScrollerTaskProcessorTest {
             processor.process(task);
             transactions.verify(TransactionHelper::commitOrRollbackTransaction, times(2));
             transactions.verify(() -> TransactionHelper.startTransaction(3600), times(2));
-            legacy.verifyNoInteractions();
         }
         var batches = ArgumentCaptor.forClass(BatchTask.class);
         verify(tasks, times(2)).submitTask(batches.capture());
@@ -123,35 +118,32 @@ public class ScrollerTaskProcessorTest {
      */
     @Test
     public void handleFinalProcessingObservesAlreadyPersistedCompletedStatus() {
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(NativeTaskTestConfiguration.class)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        var service = context.getBean(TaskService.class);
-                        var task = new ScrollerTask.Builder("testTask",
-                                "SELECT * FROM SysContent WHERE sys_id = 'no-such-doc'",
-                                "test", LoginService.SYSTEM_USERNAME).withBatchSize(50).build();
-                        var status = new TaskStatus(task.getTaskId());
-                        status.setUsername(task.getUsername());
-                        status.setState(TaskStatus.State.SCHEDULED);
-                        status.setTask(task.getTaskId());
-                        status.setSubmitTime(Instant.now());
-                        service.setStatus(status);
-                        var session = mock(CoreSession.class);
-                        when(session.scroll(eq(task.getQuery()), eq(task.getBatchSize()), anyInt()))
-                                .thenReturn(ScrollResultImpl.emptyResult());
-                        var access = mock(CoreSessionAccess.class);
-                        when(access.getSystemSession(task.getRepository())).thenReturn(session);
-                        var login = new LoginServiceImpl(name -> new SystemPrincipal());
-                        when(access.loginUserOrSystem(task.getUsername()))
-                                .thenAnswer(invocation -> login.loginUserOrSystem(task.getUsername()));
-                        var sut = new RecordingScrollerTaskProcessor(new TaskProcessorServices(() -> service, access));
-                        sut.process(task);
-                        assertThat(sut.observedStateDuringFinalProcessing).isEqualTo(TaskStatus.State.COMPLETED);
-                        assertThat(service.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
-                    });
-            legacy.verifyNoInteractions();
-        }
+        new ApplicationContextRunner().withUserConfiguration(NativeTaskTestConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var service = context.getBean(TaskService.class);
+                    var task = new ScrollerTask.Builder("testTask",
+                            "SELECT * FROM SysContent WHERE sys_id = 'no-such-doc'",
+                            "test", LoginService.SYSTEM_USERNAME).withBatchSize(50).build();
+                    var status = new TaskStatus(task.getTaskId());
+                    status.setUsername(task.getUsername());
+                    status.setState(TaskStatus.State.SCHEDULED);
+                    status.setTask(task.getTaskId());
+                    status.setSubmitTime(Instant.now());
+                    service.setStatus(status);
+                    var session = mock(CoreSession.class);
+                    when(session.scroll(eq(task.getQuery()), eq(task.getBatchSize()), anyInt()))
+                            .thenReturn(ScrollResultImpl.emptyResult());
+                    var access = mock(CoreSessionAccess.class);
+                    when(access.getSystemSession(task.getRepository())).thenReturn(session);
+                    var login = new LoginServiceImpl(name -> new SystemPrincipal());
+                    when(access.loginUserOrSystem(task.getUsername()))
+                            .thenAnswer(invocation -> login.loginUserOrSystem(task.getUsername()));
+                    var sut = new RecordingScrollerTaskProcessor(new TaskProcessorServices(() -> service, access));
+                    sut.process(task);
+                    assertThat(sut.observedStateDuringFinalProcessing).isEqualTo(TaskStatus.State.COMPLETED);
+                    assertThat(service.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
+                });
     }
 
     private static final class RecordingScrollerTaskProcessor extends AbstractScrollerTaskProcessor {

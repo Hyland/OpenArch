@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 
@@ -33,7 +32,6 @@ import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.VocabularyConstants;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
-import com.hyland.openarch.runtime.api.Framework;
 
 class VocabularyServiceBoundaryTest {
 
@@ -43,11 +41,8 @@ class VocabularyServiceBoundaryTest {
         var service = new VocabularyService(mock(InternalVocabularyMapper.class),
                 beans.getBeanProvider(CoreSessionAccess.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThrows(NoSuchBeanDefinitionException.class,
-                    () -> service.createVocabulary("repository", new CreateVocabulary("vocabulary")));
-            legacy.verifyNoInteractions();
-        }
+        assertThrows(NoSuchBeanDefinitionException.class,
+                () -> service.createVocabulary("repository", new CreateVocabulary("vocabulary")));
     }
 
     @Test
@@ -55,18 +50,15 @@ class VocabularyServiceBoundaryTest {
         var beans = new StaticListableBeanFactory();
         var mapper = mock(InternalVocabularyMapper.class);
         var service = new VocabularyService(mapper, beans.getBeanProvider(CoreSessionAccess.class));
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThrows(NoSuchBeanDefinitionException.class, () -> service.getVocabulary("repository", "reference"));
-            var access = mock(CoreSessionAccess.class);
-            var session = mock(CoreSession.class);
-            var document = mock(DocumentModel.class);
-            var vocabulary = mock(VocabularyWrapper.class);
-            when(access.getSession("repository" + VocabularyConstants.VOCABULARY_REPOSITORY_SUFFIX)).thenReturn(session);
-            when(session.getDocument(any(DocumentRef.class))).thenReturn(document);
-            when(mapper.toVocabularyWrapper(document)).thenReturn(vocabulary);
-            beans.addBean("sessions", access);
-            assertSame(vocabulary, service.getVocabulary("repository", "reference"));
-            legacy.verifyNoInteractions();
-        }
+        assertThrows(NoSuchBeanDefinitionException.class, () -> service.getVocabulary("repository", "reference"));
+        var access = mock(CoreSessionAccess.class);
+        var session = mock(CoreSession.class);
+        var document = mock(DocumentModel.class);
+        var vocabulary = mock(VocabularyWrapper.class);
+        when(access.getSession("repository" + VocabularyConstants.VOCABULARY_REPOSITORY_SUFFIX)).thenReturn(session);
+        when(session.getDocument(any(DocumentRef.class))).thenReturn(document);
+        when(mapper.toVocabularyWrapper(document)).thenReturn(vocabulary);
+        beans.addBean("sessions", access);
+        assertSame(vocabulary, service.getVocabulary("repository", "reference"));
     }
 }

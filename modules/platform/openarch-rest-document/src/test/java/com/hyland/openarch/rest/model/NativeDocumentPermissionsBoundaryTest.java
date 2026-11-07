@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.model;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.List;
 
@@ -37,7 +36,6 @@ import com.hyland.openarch.rest.acl.DocumentPermissionsAPI;
 import com.hyland.openarch.rest.acl.PermissionsManager;
 import com.hyland.openarch.rest.acl.PermissionsMapper;
 import com.hyland.openarch.rest.document.DocumentManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeDocumentPermissionsBoundaryTest {
 
@@ -50,11 +48,8 @@ class NativeDocumentPermissionsBoundaryTest {
                 services.getBeanProvider(UserManager.class), services.getBeanProvider(RepositoryManager.class),
                 services.getBeanProvider(CoreSessionAccess.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> api.getDocumentFullEffectiveACL("document", List.of(), "repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> api.getDocumentFullEffectiveACL("document", List.of(), "repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 
     @Test
@@ -63,10 +58,7 @@ class NativeDocumentPermissionsBoundaryTest {
         var mapper = new ACEMapper(services.getBeanProvider(UserManager.class));
         var ace = ACE.builder().user("user").permission("Read").isGranted(true).build();
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> mapper.acesToAceDTOs(List.of(ace)))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> mapper.acesToAceDTOs(List.of(ace)))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 }

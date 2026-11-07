@@ -31,7 +31,6 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -54,7 +53,6 @@ public class CanMonitorCoreSessionTest {
 
     @Test
     public void isMonitorInstalled() throws Exception {
-        assertThat(Framework.isInitialized(), is(false));
         var monitor = JMX.newMXBeanProxy(server, new ObjectName(CoreSessionMonitor.NAME), CoreSessionMonitor.class);
         assertThat(monitor, notNullValue());
         try (var scope = login.loginSystem()) {

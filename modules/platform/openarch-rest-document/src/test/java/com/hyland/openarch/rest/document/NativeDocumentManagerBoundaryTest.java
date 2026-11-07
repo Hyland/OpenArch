@@ -18,7 +18,6 @@ package com.hyland.openarch.rest.document;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,6 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -44,15 +42,12 @@ class NativeDocumentManagerBoundaryTest {
                 mock(UploadHandler.class), new ObjectMapper(), mock(UploadService.class),
                 services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(EventService.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> manager.getSession("repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            var supplied = mock(CoreSessionAccess.class);
-            var session = mock(CoreSession.class);
-            when(supplied.getSession("repository")).thenReturn(session);
-            services.addBean("sessions", supplied);
-            assertThat(manager.getSession("repository")).isSameAs(session);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> manager.getSession("repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        var supplied = mock(CoreSessionAccess.class);
+        var session = mock(CoreSession.class);
+        when(supplied.getSession("repository")).thenReturn(session);
+        services.addBean("sessions", supplied);
+        assertThat(manager.getSession("repository")).isSameAs(session);
     }
 }

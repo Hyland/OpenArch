@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.Mockito.mockStatic;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -40,10 +39,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
@@ -54,8 +51,6 @@ public class TestBlob {
     @TempDir
     Path temporary;
 
-    private MockedStatic<Framework> legacy;
-
     private URL url;
 
     private int length;
@@ -64,7 +59,6 @@ public class TestBlob {
 
     @BeforeEach
     public void setUp() throws Exception {
-        legacy = mockStatic(Framework.class);
         url = Thread.currentThread().getContextClassLoader().getResource("test.blob");
         File file = new File(url.toURI());
         length = (int) file.length();
@@ -72,15 +66,6 @@ public class TestBlob {
         try (InputStream is = new FileInputStream(file)) {
             int bytesRead = is.read(blobContent);
             assertTrue(bytesRead > 0);
-        }
-    }
-
-    @AfterEach
-    void verifyNoRuntimeFileTracking() {
-        try {
-            legacy.verifyNoInteractions();
-        } finally {
-            legacy.close();
         }
     }
 

@@ -85,7 +85,6 @@ import com.hyland.openarch.ecm.core.config.NativeRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -108,108 +107,101 @@ class NativeMemoryRepositoryIntegrationTest {
     void storesAndRollsBackRealBlobsWithoutRuntimeLookup(String backend, @TempDir Path temporary,
             @TempDir Path dataDirectory)
             throws Exception {
-        try (var legacy = mockStatic(Framework.class)) {
-            for (boolean transactional : new boolean[] { false, true }) {
-                boolean[] cacheOptions = "local".equals(backend) ? new boolean[] { false }
-                        : new boolean[] { false, true };
-                for (boolean caching : cacheOptions) {
-                    runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
-                            .withUserConfiguration(BlobAssembly.class)
-                            .withPropertyValues("nuxeo.tmp.dir=" + temporary, "native.blob.backend=" + backend,
-                                    "native.blob.data=" + dataDirectory,
-                                    "native.blob.transactional=" + transactional, "native.blob.cache=" + caching)
-                            .run(context -> {
-                                assertThat(context).hasNotFailed();
-                                var session = context.getBean(CoreSessionService.class)
-                                        .createCoreSession(null, new SystemPrincipal());
-                                var id = new AtomicReference<String>();
-                                TransactionHelper.runInTransaction(() -> {
-                                    var document = session.createDocumentModel("/", "file", "SysFile");
-                                    document.create();
-                                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("committed blob"));
-                                    session.save();
-                                    id.set(document.getId());
-                                });
-                                var ref = new IdRef(id.get());
-                                TransactionHelper.startTransaction();
-                                try {
-                                    var document = session.getDocument(ref);
-                                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("rolled back blob"));
-                                    session.save();
-                                } finally {
-                                    TransactionHelper.setTransactionRollbackOnly();
-                                    TransactionHelper.commitOrRollbackTransaction();
-                                }
-                                TransactionHelper.runInTransaction(() -> {
-                                    Blob blob = (Blob) session.getDocument(ref).getPropertyValue(SYSFILE_BLOB);
-                                    try {
-                                        assertThat(blob.getString()).isEqualTo("committed blob");
-                                    } catch (IOException e) {
-                                        throw new AssertionError(e);
-                                    }
-                                });
+        for (boolean transactional : new boolean[] { false, true }) {
+            boolean[] cacheOptions = "local".equals(backend) ? new boolean[] { false }
+                    : new boolean[] { false, true };
+            for (boolean caching : cacheOptions) {
+                runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
+                        .withUserConfiguration(BlobAssembly.class)
+                        .withPropertyValues("nuxeo.tmp.dir=" + temporary, "native.blob.backend=" + backend,
+                                "native.blob.data=" + dataDirectory,
+                                "native.blob.transactional=" + transactional, "native.blob.cache=" + caching)
+                        .run(context -> {
+                            assertThat(context).hasNotFailed();
+                            var session = context.getBean(CoreSessionService.class)
+                                    .createCoreSession(null, new SystemPrincipal());
+                            var id = new AtomicReference<String>();
+                            TransactionHelper.runInTransaction(() -> {
+                                var document = session.createDocumentModel("/", "file", "SysFile");
+                                document.create();
+                                document.setPropertyValue(SYSFILE_BLOB, new StringBlob("committed blob"));
+                                session.save();
+                                id.set(document.getId());
                             });
-                    try (var files = Files.list(temporary)) {
-                        assertThat(files).isEmpty();
-                    }
+                            var ref = new IdRef(id.get());
+                            TransactionHelper.startTransaction();
+                            try {
+                                var document = session.getDocument(ref);
+                                document.setPropertyValue(SYSFILE_BLOB, new StringBlob("rolled back blob"));
+                                session.save();
+                            } finally {
+                                TransactionHelper.setTransactionRollbackOnly();
+                                TransactionHelper.commitOrRollbackTransaction();
+                            }
+                            TransactionHelper.runInTransaction(() -> {
+                                Blob blob = (Blob) session.getDocument(ref).getPropertyValue(SYSFILE_BLOB);
+                                try {
+                                    assertThat(blob.getString()).isEqualTo("committed blob");
+                                } catch (IOException e) {
+                                    throw new AssertionError(e);
+                                }
+                            });
+                        });
+                try (var files = Files.list(temporary)) {
+                    assertThat(files).isEmpty();
                 }
             }
-            legacy.verifyNoInteractions();
         }
     }
 
     @BeforeEach
     void assertRuntimeIsNotInitialized() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
     void defaultMetadataRetainsActingUsersAndRollsBackContributorChangesWithTheDocument() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                assertThat(context).hasNotFailed();
-                var sessions = context.getBean(CoreSessionService.class);
-                var creator = sessions.createCoreSession(null, new SystemPrincipal("first-actor"));
-                var updater = sessions.createCoreSession(null, new SystemPrincipal("second-actor"));
-                var rollback = sessions.createCoreSession(null, new SystemPrincipal("rollback-actor"));
-                var id = new AtomicReference<String>();
-                TransactionHelper.runInTransaction(() -> {
-                    var document = creator.createDocumentModel("/", "metadata", "SysFolder");
-                    document.create();
-                    creator.save();
-                    id.set(document.getId());
-                });
-                var reference = new IdRef(id.get());
-                TransactionHelper.runInTransaction(() -> {
-                    updater.getDocument(reference).setPropertyValue(SYS_TITLE, "committed");
-                    updater.save();
-                });
-                TransactionHelper.startTransaction();
-                try {
-                    rollback.getDocument(reference).setPropertyValue(SYS_TITLE, "rolled back");
-                    rollback.save();
-                } finally {
-                    TransactionHelper.setTransactionRollbackOnly();
-                    TransactionHelper.commitOrRollbackTransaction();
-                }
-                TransactionHelper.runInTransaction(() -> {
-                    var document = creator.getDocument(reference);
-                    assertThat(document.getPropertyValue(SYS_CREATED)).isNotNull();
-                    assertThat(document.getPropertyValue(SYS_CREATOR)).isEqualTo("first-actor");
-                    assertThat(document.getPropertyValue(SYS_LAST_CONTRIBUTOR)).isEqualTo("second-actor");
-                    assertThat(document.getPropertyValue(SYS_CONTRIBUTORS))
-                            .isEqualTo(List.of("first-actor", "second-actor"));
-                    assertThat(document.getPropertyValue(SYS_TITLE)).isEqualTo("committed");
-                });
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            var sessions = context.getBean(CoreSessionService.class);
+            var creator = sessions.createCoreSession(null, new SystemPrincipal("first-actor"));
+            var updater = sessions.createCoreSession(null, new SystemPrincipal("second-actor"));
+            var rollback = sessions.createCoreSession(null, new SystemPrincipal("rollback-actor"));
+            var id = new AtomicReference<String>();
+            TransactionHelper.runInTransaction(() -> {
+                var document = creator.createDocumentModel("/", "metadata", "SysFolder");
+                document.create();
+                creator.save();
+                id.set(document.getId());
             });
-            legacy.verifyNoInteractions();
-        }
+            var reference = new IdRef(id.get());
+            TransactionHelper.runInTransaction(() -> {
+                updater.getDocument(reference).setPropertyValue(SYS_TITLE, "committed");
+                updater.save();
+            });
+            TransactionHelper.startTransaction();
+            try {
+                rollback.getDocument(reference).setPropertyValue(SYS_TITLE, "rolled back");
+                rollback.save();
+            } finally {
+                TransactionHelper.setTransactionRollbackOnly();
+                TransactionHelper.commitOrRollbackTransaction();
+            }
+            TransactionHelper.runInTransaction(() -> {
+                var document = creator.getDocument(reference);
+                assertThat(document.getPropertyValue(SYS_CREATED)).isNotNull();
+                assertThat(document.getPropertyValue(SYS_CREATOR)).isEqualTo("first-actor");
+                assertThat(document.getPropertyValue(SYS_LAST_CONTRIBUTOR)).isEqualTo("second-actor");
+                assertThat(document.getPropertyValue(SYS_CONTRIBUTORS))
+                        .isEqualTo(List.of("first-actor", "second-actor"));
+                assertThat(document.getPropertyValue(SYS_TITLE)).isEqualTo("committed");
+            });
+        });
     }
 
     @Test
     void createsReadsUpdatesAndRollsBackAgainstARealMemoryBackendWithoutRuntimeLookups() {
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             for (boolean caching : new boolean[] { false, true }) {
                 runner.withPropertyValues("native.memory.cache=" + caching).run(context -> {
                     assertThat(context).hasNotFailed();
@@ -242,15 +234,13 @@ class NativeMemoryRepositoryIntegrationTest {
                             assertThat(session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("Committed"));
                 });
             }
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test
     void independentContextsDoNotShareRepositoryStateOrTransactionSessions() {
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner.run(first -> runner.run(second -> {
                 assertThat(first).hasNotFailed();
                 assertThat(second).hasNotFailed();
@@ -267,54 +257,47 @@ class NativeMemoryRepositoryIntegrationTest {
                             .isNotSameAs(second.getBean(DBSRepositoryServices.class).bufferedTasks());
                 });
             }));
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }
 
     @Test
     void bindsLegacyQueryAndDeltaPropertiesWithoutGlobalRuntimeReads() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withPropertyValues("com.hyland.openarch.dbs.query.log_min_duration_ms=25",
-                    "com.hyland.openarch.core.delta.disabled=true").run(context -> {
-                        assertThat(context.getBean(DBSRepositoryServices.class).queryLogMinDurationNanos())
-                                .isEqualTo(25_000_000);
-                        assertThat(context.getBean(DBSRepositoryServices.class).deltasDisabled()).isTrue();
-                    });
-            legacy.verifyNoInteractions();
-        }
+        runner.withPropertyValues("com.hyland.openarch.dbs.query.log_min_duration_ms=25",
+                "com.hyland.openarch.core.delta.disabled=true").run(context -> {
+                    assertThat(context.getBean(DBSRepositoryServices.class).queryLogMinDurationNanos())
+                            .isEqualTo(25_000_000);
+                    assertThat(context.getBean(DBSRepositoryServices.class).deltasDisabled()).isTrue();
+                });
     }
 
     @Test
     void runsNativeScrollerAndBatchProcessorsAgainstTheRealRepository() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
-                    DefaultTaskProcessorsAutoConfiguration.class)).run(context -> {
-                        assertThat(context).hasNotFailed();
-                        var session = context.getBean(CoreSessionService.class)
-                                             .createCoreSession(null, new SystemPrincipal());
-                        var id = new AtomicReference<String>();
-                        TransactionHelper.runInTransaction(() -> {
-                            var document = session.createDocumentModel("/", "background", "SysFolder");
-                            document.create();
-                            document.setPropertyValue(SYS_TITLE, "Before");
-                            session.save();
-                            id.set(document.getId());
-                        });
-                        TaskService tasks = context.getBean(TaskService.class);
-                        var command = new ScrollerTask.Builder("setProperties",
-                                "SELECT sys_id FROM SysContent WHERE sys_id = '" + id.get() + "'", "native", SYSTEM_USERNAME)
-                                .param(SYS_TITLE, "After").build();
-                        tasks.submitTask(command);
-                        assertThat(tasks.awaitCompletion(Duration.ofSeconds(10))).isTrue();
-                        assertThat(tasks.getStatus(command.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
-                        assertThat(tasks.getStatus(command.getTaskId()).getErrorCount()).isZero();
-                        assertThat(tasks.getStatus(command.getTaskId()).getErrorMessage()).isNull();
-                        TransactionHelper.runInTransaction(() -> assertThat(
-                                session.getDocument(new IdRef(id.get())).getPropertyValue(SYS_TITLE)).isEqualTo("After"));
+        runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
+                DefaultTaskProcessorsAutoConfiguration.class)).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var session = context.getBean(CoreSessionService.class)
+                                         .createCoreSession(null, new SystemPrincipal());
+                    var id = new AtomicReference<String>();
+                    TransactionHelper.runInTransaction(() -> {
+                        var document = session.createDocumentModel("/", "background", "SysFolder");
+                        document.create();
+                        document.setPropertyValue(SYS_TITLE, "Before");
+                        session.save();
+                        id.set(document.getId());
                     });
-            legacy.verifyNoInteractions();
-        }
+                    TaskService tasks = context.getBean(TaskService.class);
+                    var command = new ScrollerTask.Builder("setProperties",
+                            "SELECT sys_id FROM SysContent WHERE sys_id = '" + id.get() + "'", "native", SYSTEM_USERNAME)
+                            .param(SYS_TITLE, "After").build();
+                    tasks.submitTask(command);
+                    assertThat(tasks.awaitCompletion(Duration.ofSeconds(10))).isTrue();
+                    assertThat(tasks.getStatus(command.getTaskId()).getState()).isEqualTo(TaskStatus.State.COMPLETED);
+                    assertThat(tasks.getStatus(command.getTaskId()).getErrorCount()).isZero();
+                    assertThat(tasks.getStatus(command.getTaskId()).getErrorMessage()).isNull();
+                    TransactionHelper.runInTransaction(() -> assertThat(
+                            session.getDocument(new IdRef(id.get())).getPropertyValue(SYS_TITLE)).isEqualTo("After"));
+                });
     }
 
     @Test
@@ -322,14 +305,11 @@ class NativeMemoryRepositoryIntegrationTest {
         for (boolean bulk : new boolean[] { false, true }) {
             var observed = new ConcurrentLinkedQueue<String>();
             PostCommitEventListener listener = bundle -> {
-                try (var legacy = mockStatic(Framework.class)) {
-                    var event = bundle.peek();
-                    var context = (DocumentEventContext) event.getContext();
-                    String title = (String) context.getSourceDocument().getPropertyValue(SYS_TITLE);
-                    assertThat(context.getCoreSession().getPrincipal()).isInstanceOf(SystemPrincipal.class);
-                    legacy.verifyNoInteractions();
-                    observed.add(title);
-                }
+                var event = bundle.peek();
+                var context = (DocumentEventContext) event.getContext();
+                String title = (String) context.getSourceDocument().getPropertyValue(SYS_TITLE);
+                assertThat(context.getCoreSession().getPrincipal()).isInstanceOf(SystemPrincipal.class);
+                observed.add(title);
             };
             runner.withPropertyValues("com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=5000")
                   .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("native-post", 0,

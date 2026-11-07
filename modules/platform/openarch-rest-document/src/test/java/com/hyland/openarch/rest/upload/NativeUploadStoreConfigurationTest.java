@@ -18,7 +18,6 @@ package com.hyland.openarch.rest.upload;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
@@ -52,7 +51,6 @@ import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTran
 import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -61,50 +59,44 @@ class NativeUploadStoreConfigurationTest {
     @Test
     void nativeUploadHandlerRequiresTransientStoreService(@TempDir Path directory) {
         var stores = new StaticListableBeanFactory().getBeanProvider(TransientStoreService.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new UploadHandlerConfig().handler(stores, directory,
-                    new MockEnvironment().withProperty("openarch.runtime.mode", "native")))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("TransientStoreService bean is required in native mode");
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new UploadHandlerConfig().handler(stores, directory,
+                new MockEnvironment().withProperty("openarch.runtime.mode", "native")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("TransientStoreService bean is required in native mode");
     }
 
     @Test
     void preservesUploadStoreNamespacesTtlsAndManagedTransientBytes(@TempDir Path directory) {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(directory).withPropertyValues("openarch.runtime.mode=native").run(context -> {
-                assertThat(context).hasNotFailed();
-                var definition = context.getBean("uploadTransientStoreDefinition", TransientStoreConfiguration.class);
-                var descriptor = definition.descriptor();
-                assertThat(descriptor.getName()).isEqualTo("uploadTransientStore");
-                assertThat(descriptor.getFirstLevelTTL()).isEqualTo(4320);
-                assertThat(descriptor.getSecondLevelTTL()).isEqualTo(60);
-                assertThat(descriptor.getAbsoluteMaxSizeMB()).isEqualTo(-1);
-                assertThat(descriptor.getProperties()).containsEntry("keyValueStore", "uploadTransientKV")
-                        .containsEntry("blobProvider", "uploadTransientBlobProvider");
-                var blobs = context.getBean(BlobService.class);
-                assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).factory())
-                        .isSameAs(context.getBean("defaultBlobProvider", BlobProviderConfiguration.class).factory());
-                assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).properties())
-                        .containsEntry("custom-setting", "preserved");
-                var provider = blobs.getBlobProvider("uploadTransientBlobProvider");
-                assertThat(provider).isInstanceOf(LocalBlobProvider.class);
-                assertThat(provider.isTransient()).isTrue();
-                var store = context.getBean(TransientStoreService.class).getStore("uploadTransientStore");
-                assertThat(store).isInstanceOf(KeyValueBlobTransientStore.class);
-                store.putParameter("item", "state", "ready");
-                store.putBlob("item", new StringBlob("native upload bytes"));
-                assertThat(context.getBean(KeyValueService.class).getKeyValueStore("uploadTransientKV").get("item.params"))
-                        .isNotNull();
-                assertThat(store.getBlob("item").getString()).isEqualTo("native upload bytes");
-                try (var files = Files.walk(directory.resolve("binaries/uploadTransient"))) {
-                    assertThat(files.anyMatch(Files::isRegularFile)).isTrue();
-                }
-                store.remove("item");
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner(directory).withPropertyValues("openarch.runtime.mode=native").run(context -> {
+            assertThat(context).hasNotFailed();
+            var definition = context.getBean("uploadTransientStoreDefinition", TransientStoreConfiguration.class);
+            var descriptor = definition.descriptor();
+            assertThat(descriptor.getName()).isEqualTo("uploadTransientStore");
+            assertThat(descriptor.getFirstLevelTTL()).isEqualTo(4320);
+            assertThat(descriptor.getSecondLevelTTL()).isEqualTo(60);
+            assertThat(descriptor.getAbsoluteMaxSizeMB()).isEqualTo(-1);
+            assertThat(descriptor.getProperties()).containsEntry("keyValueStore", "uploadTransientKV")
+                    .containsEntry("blobProvider", "uploadTransientBlobProvider");
+            var blobs = context.getBean(BlobService.class);
+            assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).factory())
+                    .isSameAs(context.getBean("defaultBlobProvider", BlobProviderConfiguration.class).factory());
+            assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).properties())
+                    .containsEntry("custom-setting", "preserved");
+            var provider = blobs.getBlobProvider("uploadTransientBlobProvider");
+            assertThat(provider).isInstanceOf(LocalBlobProvider.class);
+            assertThat(provider.isTransient()).isTrue();
+            var store = context.getBean(TransientStoreService.class).getStore("uploadTransientStore");
+            assertThat(store).isInstanceOf(KeyValueBlobTransientStore.class);
+            store.putParameter("item", "state", "ready");
+            store.putBlob("item", new StringBlob("native upload bytes"));
+            assertThat(context.getBean(KeyValueService.class).getKeyValueStore("uploadTransientKV").get("item.params"))
+                    .isNotNull();
+            assertThat(store.getBlob("item").getString()).isEqualTo("native upload bytes");
+            try (var files = Files.walk(directory.resolve("binaries/uploadTransient"))) {
+                assertThat(files.anyMatch(Files::isRegularFile)).isTrue();
+            }
+            store.remove("item");
+        });
     }
 
     @Test
@@ -152,16 +144,13 @@ class NativeUploadStoreConfigurationTest {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
-        try (var legacy = mockStatic(Framework.class)) {
-            var services = new StaticListableBeanFactory();
-            var serviceProvider = services.getBeanProvider(TransientStoreService.class);
-            var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
-                    new MockEnvironment().withProperty("openarch.runtime.mode", "legacy"));
-            assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
-            services.addBean("stores", stores);
-            assertThat(handler.getTransientStore()).isSameAs(store);
-            legacy.verifyNoInteractions();
-        }
+        var services = new StaticListableBeanFactory();
+        var serviceProvider = services.getBeanProvider(TransientStoreService.class);
+        var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
+                new MockEnvironment().withProperty("openarch.runtime.mode", "legacy"));
+        assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
+        services.addBean("stores", stores);
+        assertThat(handler.getTransientStore()).isSameAs(store);
     }
 
     private ApplicationContextRunner runner(Path directory) {

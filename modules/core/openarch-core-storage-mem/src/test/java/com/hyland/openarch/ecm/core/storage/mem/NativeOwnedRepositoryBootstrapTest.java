@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.storage.mem;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.Map;
@@ -52,7 +51,6 @@ import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
@@ -64,48 +62,42 @@ class NativeOwnedRepositoryBootstrapTest {
 
     @Test
     void contextBootstrapsOwnsAndStopsARealRepositoryAndImperativeFacilityWithoutLegacyTestActivation() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
-                    NativeRepositoryTestConfiguration.class, Storage.class).run(context -> {
-                        assertThat(context).hasNotFailed().hasBean("imperativeTransactionFacility");
-                        assertThat(context).doesNotHaveBean("existingImperativeTransactionManager");
-                        assertThat(context.getBean(TransactionManager.class))
-                                .isSameAs(RepositoryContainer.getTransactionManager());
-                        try (var login = context.getBean(LoginService.class).loginSystem()) {
-                            var session = context.getBean(CoreSessionAccess.class).getSession("native");
-                            var id = new AtomicReference<String>();
-                            TransactionHelper.runInTransaction(() -> {
-                                var document = session.createDocumentModel("/", "owned-bootstrap", "SysFolder");
-                                document.create();
-                                document.setPropertyValue(SYS_TITLE, "committed");
-                                session.save();
-                                id.set(document.getId());
-                            });
-                            var ref = new IdRef(id.get());
-                            TransactionHelper.startTransaction();
-                            try {
-                                session.getDocument(ref).setPropertyValue(SYS_TITLE, "rolled back");
-                                session.save();
-                            } finally {
-                                TransactionHelper.setTransactionRollbackOnly();
-                                TransactionHelper.commitOrRollbackTransaction();
-                            }
-                            TransactionHelper.runInTransaction(() -> assertThat(
-                                    session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("committed"));
+        new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
+                NativeRepositoryTestConfiguration.class, Storage.class).run(context -> {
+                    assertThat(context).hasNotFailed().hasBean("imperativeTransactionFacility");
+                    assertThat(context).doesNotHaveBean("existingImperativeTransactionManager");
+                    assertThat(context.getBean(TransactionManager.class))
+                            .isSameAs(RepositoryContainer.getTransactionManager());
+                    try (var login = context.getBean(LoginService.class).loginSystem()) {
+                        var session = context.getBean(CoreSessionAccess.class).getSession("native");
+                        var id = new AtomicReference<String>();
+                        TransactionHelper.runInTransaction(() -> {
+                            var document = session.createDocumentModel("/", "owned-bootstrap", "SysFolder");
+                            document.create();
+                            document.setPropertyValue(SYS_TITLE, "committed");
+                            session.save();
+                            id.set(document.getId());
+                        });
+                        var ref = new IdRef(id.get());
+                        TransactionHelper.startTransaction();
+                        try {
+                            session.getDocument(ref).setPropertyValue(SYS_TITLE, "rolled back");
+                            session.save();
+                        } finally {
+                            TransactionHelper.setTransactionRollbackOnly();
+                            TransactionHelper.commitOrRollbackTransaction();
                         }
-                    });
-            assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            legacy.verifyNoInteractions();
-        }
-        assertThat(Framework.isInitialized()).isFalse();
+                        TransactionHelper.runInTransaction(() -> assertThat(
+                                session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("committed"));
+                    }
+                });
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
     void standardSpringApplicationBootsTheProductionCoreAssemblyAndStoresRealDocumentBlobsWithoutTestInfrastructure()
             throws Exception {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
             try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
                     "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
@@ -113,9 +105,7 @@ class NativeOwnedRepositoryBootstrapTest {
                     "com.hyland.openarch.runtime.api.DefaultServiceProvider",
                     "com.hyland.openarch.runtime.api.login.LegacyLoginServiceComponent",
                     "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
-                    "com.hyland.openarch.runtime.springboot", "com.hyland.openarch.runtime.model");
-                    var legacy = mockStatic(Framework.class);
-                    var context = new SpringApplicationBuilder(Application.class)
+                    "com.hyland.openarch.runtime.springboot", "com.hyland.openarch.runtime.model"); var context = new SpringApplicationBuilder(Application.class)
                             .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
                             .web(WebApplicationType.NONE)
                             .registerShutdownHook(false).run()) {
@@ -144,10 +134,8 @@ class NativeOwnedRepositoryBootstrapTest {
                 });
             }
             context.close();
-            legacy.verifyNoInteractions();
         }
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @SpringBootConfiguration(proxyBeanMethods = false)

@@ -56,7 +56,6 @@ import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
@@ -72,7 +71,6 @@ class NativeSchedulerAutoConfigurationTest {
 
     @BeforeEach
     void startExistingImperativeTransactionFacility() {
-        assertThat(Framework.isInitialized()).isFalse();
         transactions = ImperativeTransactionFacility.open(300, new MetricRegistry());
     }
 

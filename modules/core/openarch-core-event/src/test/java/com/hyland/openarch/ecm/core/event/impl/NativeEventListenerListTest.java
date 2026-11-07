@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeEventListenerListTest {
 
@@ -45,7 +44,6 @@ class NativeEventListenerListTest {
         assertThat(post.getRetryCount()).isEqualTo(2);
         assertThat(post.getTransactionTimeout()).isEqualTo(60);
         assertThat(post.isSingleThreaded()).isTrue();
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test

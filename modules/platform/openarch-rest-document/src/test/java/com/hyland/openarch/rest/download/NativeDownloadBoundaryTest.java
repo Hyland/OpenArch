@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.download;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Path;
 
@@ -29,7 +28,6 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeDownloadBoundaryTest {
 
@@ -40,10 +38,7 @@ class NativeDownloadBoundaryTest {
                 services.getBeanProvider(BlobService.class), services.getBeanProvider(EventService.class),
                 services.getBeanProvider(TypeService.class), Path.of("."));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> manager.resolveXPathAndFilename("file:content", "repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> manager.resolveXPathAndFilename("file:content", "repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 }

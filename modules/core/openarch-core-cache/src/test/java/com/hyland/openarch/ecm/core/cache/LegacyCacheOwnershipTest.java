@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.cache;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -29,7 +28,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.BasicClusterService;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
@@ -50,7 +48,7 @@ class LegacyCacheOwnershipTest {
         bus.start();
         var metrics = new MetricRegistry();
         var owner = new AtomicReference<CacheServiceImpl>();
-        try (bus; var framework = mockStatic(Framework.class)) {
+        try (bus) {
             runner.withBean(ClusterService.class, () -> node)
                     .withBean(PubSubService.class, () -> bus, definition -> definition.setDestroyMethodName(""))
                     .withBean(MetricRegistry.class, () -> metrics)
@@ -66,7 +64,6 @@ class LegacyCacheOwnershipTest {
                         bus.publish(CacheServiceImpl.CACHE_INVAL_PUBSUB_TOPIC, "other:contributed/key");
                         assertThat(cache.get("key")).isNull();
                         assertThat(metrics.getMetrics()).isNotEmpty();
-                        framework.verifyNoInteractions();
                     });
             assertThat(metrics.getMetrics()).isEmpty();
             assertThat(owner.get().getCache("contributed")).isNull();

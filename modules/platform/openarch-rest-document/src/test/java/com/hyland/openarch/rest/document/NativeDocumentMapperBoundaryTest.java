@@ -34,7 +34,6 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeDocumentMapperBoundaryTest {
 
@@ -46,11 +45,10 @@ class NativeDocumentMapperBoundaryTest {
                 services.getBeanProvider(UserManager.class), services.getBeanProvider(EventService.class),
                 services.getBeanProvider(UploadHandlerCleaner.class));
 
-        try (var system = mockStatic(SystemPropertyValues.class); var legacy = mockStatic(Framework.class)) {
+        try (var system = mockStatic(SystemPropertyValues.class)) {
             system.when(() -> SystemPropertyValues.forOutput(document, REST)).thenReturn(Map.of(SYS_CREATOR, "user"));
             assertThatThrownBy(() -> mapper.documentModelToDocumentDTO(document))
                     .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
         }
     }
 }

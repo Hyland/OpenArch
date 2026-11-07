@@ -25,7 +25,6 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -50,7 +49,6 @@ public abstract class AbstractNativeMongoDBTest {
 
     @BeforeEach
     void startNativeTransaction() {
-        assertFalse(Framework.isInitialized());
         assertFalse(TransactionHelper.isTransactionActiveOrMarkedRollback());
         loginScope = login.loginSystem();
         transactionStarted = TransactionHelper.startTransaction();

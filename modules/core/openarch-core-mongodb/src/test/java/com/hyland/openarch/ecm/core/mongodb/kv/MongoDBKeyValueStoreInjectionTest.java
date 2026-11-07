@@ -37,7 +37,6 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueStoreDescriptor;
@@ -67,14 +66,12 @@ class MongoDBKeyValueStoreInjectionTest {
 
     @Test
     void initializesUsingTheInjectedServiceWithoutAFramework() {
-        assertThat(Framework.isInitialized()).isFalse();
         MongoDBKeyValueStore store = initialize(false);
         assertThat(store.coll).isSameAs(collection);
         verify(collection).createIndex(eq(new Document("ttl", 1.0)), any(IndexOptions.class));
         store.close();
         assertThat(store.coll).isNull();
         verify(mongoService, never()).getClient();
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test
@@ -122,7 +119,6 @@ class MongoDBKeyValueStoreInjectionTest {
                                           var service = context.getBean(KeyValueService.class);
                                           assertThat(service.getKeyValueStore("named")).isSameAs(provider.get());
                                           assertThat(provider.get().coll).isSameAs(collection);
-                                          assertThat(Framework.isInitialized()).isFalse();
                                       });
         assertThat(provider.get().coll).isNull();
         verify(mongoService, never()).getClient();

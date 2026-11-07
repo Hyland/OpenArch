@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -37,7 +36,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfigurati
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 class LegacyTransientStoreOwnershipTest {
@@ -50,26 +48,23 @@ class LegacyTransientStoreOwnershipTest {
     void firstLookupStartsTypedProvidersAndContextClosureShutsThemDown() {
         var providers = new ArrayList<TransientStoreProvider>();
         var owner = new AtomicReference<TransientStoreService>();
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withBean(KeyValueService.class, () -> mock(KeyValueService.class))
-                    .withBean(TransientStoreConfiguration.class, () -> new TransientStoreConfiguration(
-                            new TransientStoreConfig("default"), () -> {
-                                var provider = mock(TransientStoreProvider.class);
-                                providers.add(provider);
-                                return provider;
-                            })).run(context -> {
-                                assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class);
-                                assertThat(providers).isEmpty();
-                                owner.set(context.getBean(TransientStoreService.class));
-                                assertThat(context.getBean(TransientStoreService.class)).isSameAs(owner.get());
-                                assertThat(providers).hasSize(2);
-                                context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
-                                assertThat(providers).hasSize(2);
-                                owner.get().getStore("named");
-                                assertThat(providers).hasSize(3);
-                                framework.verifyNoInteractions();
-                            });
-        }
+        runner.withBean(KeyValueService.class, () -> mock(KeyValueService.class))
+                .withBean(TransientStoreConfiguration.class, () -> new TransientStoreConfiguration(
+                        new TransientStoreConfig("default"), () -> {
+                            var provider = mock(TransientStoreProvider.class);
+                            providers.add(provider);
+                            return provider;
+                        })).run(context -> {
+                            assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class);
+                            assertThat(providers).isEmpty();
+                            owner.set(context.getBean(TransientStoreService.class));
+                            assertThat(context.getBean(TransientStoreService.class)).isSameAs(owner.get());
+                            assertThat(providers).hasSize(2);
+                            context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
+                            assertThat(providers).hasSize(2);
+                            owner.get().getStore("named");
+                            assertThat(providers).hasSize(3);
+                        });
         for (var provider : providers) {
             verify(provider, times(1)).init(any());
             verify(provider, times(1)).shutdown();

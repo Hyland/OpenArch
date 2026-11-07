@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
@@ -76,7 +75,6 @@ import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
@@ -88,7 +86,6 @@ class NativeDocumentUploadIntegrationTest {
 
     @BeforeEach
     void assertRuntimeIsNotInitialized() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
@@ -96,87 +93,81 @@ class NativeDocumentUploadIntegrationTest {
     void committedAttachmentsRetainDocumentBytesAndReleaseUploadsWhileRollbackLeavesThemRetryable(@TempDir Path temp) {
         var usage = new ConcurrentLinkedQueue<String>();
         EventListener listener = event -> usage.add((String) event.getContext().getProperty(GenericEvent.DATA));
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(temp).withBean(EventListenerDescriptor.class,
-                    () -> new EventListenerDescriptor("native-upload-usage", 0, Set.of("generic-upload"), listener))
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        var handler = context.getBean(UploadHandler.class);
-                        var documents = context.getBean(DocumentManager.class);
-                        var sessions = context.getBean(CoreSessionAccess.class);
-                        try (var login = context.getBean(LoginService.class).loginSystem()) {
-                            TransactionHelper.runInTransaction(() -> {
-                                var session = sessions.getSession("native");
-                                var acl = new ACLImpl();
-                                acl.add(ACE.builder().user("native-reader").permission("Read").build());
-                                session.getRootDocument().setACL(acl, true);
-                                session.save();
-                            });
-                            var uploaded = upload(context.getBean(UploadService.class), handler, "attached content");
-                            var document = new AtomicReference<DocumentDTO>();
-                            TransactionHelper.runInTransaction(() -> document.set(documents.createDocument("native",
-                                    new PathRef("/"), input("attached", uploaded.getId()), true)));
-                            assertThat(document.get().getEffectiveAcl().stream()
-                                    .anyMatch(ace -> ace.user() != null && "native-reader".equals(ace.user().id())))
-                                    .isTrue();
-                            assertThat(handler.getUpload(uploaded.getId()).isReleased()).isTrue();
-                            TransactionHelper.runInTransaction(() -> {
-                                Blob blob = (Blob) sessions.getSession("native")
-                                        .getDocument(new IdRef(document.get().getId())).getPropertyValue(SYSFILE_BLOB);
-                                try {
-                                    assertThat(blob.getString()).isEqualTo("attached content");
-                                } catch (IOException e) {
-                                    throw new AssertionError(e);
-                                }
-                            });
-                            assertThat(usage).hasSize(1);
-                            var payload = context.getBean(ObjectMapper.class).readTree(usage.element());
-                            assertThat(payload.get("length").asLong()).isEqualTo("attached content".length());
-                            assertThat(payload.get("mimeType").asString()).isEqualTo("text/plain");
-                            var retryable = upload(context.getBean(UploadService.class), handler, "retryable content");
-                            TransactionHelper.startTransaction();
+        runner(temp).withBean(EventListenerDescriptor.class,
+                () -> new EventListenerDescriptor("native-upload-usage", 0, Set.of("generic-upload"), listener))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var handler = context.getBean(UploadHandler.class);
+                    var documents = context.getBean(DocumentManager.class);
+                    var sessions = context.getBean(CoreSessionAccess.class);
+                    try (var login = context.getBean(LoginService.class).loginSystem()) {
+                        TransactionHelper.runInTransaction(() -> {
+                            var session = sessions.getSession("native");
+                            var acl = new ACLImpl();
+                            acl.add(ACE.builder().user("native-reader").permission("Read").build());
+                            session.getRootDocument().setACL(acl, true);
+                            session.save();
+                        });
+                        var uploaded = upload(context.getBean(UploadService.class), handler, "attached content");
+                        var document = new AtomicReference<DocumentDTO>();
+                        TransactionHelper.runInTransaction(() -> document.set(documents.createDocument("native",
+                                new PathRef("/"), input("attached", uploaded.getId()), true)));
+                        assertThat(document.get().getEffectiveAcl().stream()
+                                .anyMatch(ace -> ace.user() != null && "native-reader".equals(ace.user().id())))
+                                .isTrue();
+                        assertThat(handler.getUpload(uploaded.getId()).isReleased()).isTrue();
+                        TransactionHelper.runInTransaction(() -> {
+                            Blob blob = (Blob) sessions.getSession("native")
+                                    .getDocument(new IdRef(document.get().getId())).getPropertyValue(SYSFILE_BLOB);
                             try {
-                                documents.createDocument("native", new PathRef("/"),
-                                        input("rolled-back", retryable.getId()), true);
-                            } finally {
-                                TransactionHelper.setTransactionRollbackOnly();
-                                TransactionHelper.commitOrRollbackTransaction();
+                                assertThat(blob.getString()).isEqualTo("attached content");
+                            } catch (IOException e) {
+                                throw new AssertionError(e);
                             }
-                            assertThat(handler.getUpload(retryable.getId()).isReleased()).isFalse();
-                            assertThat(handler.getUpload(retryable.getId()).getBlob().getString())
-                                    .isEqualTo("retryable content");
-                            TransactionHelper.runInTransaction(() -> documents.createDocument("native", new PathRef("/"),
-                                    input("retried", retryable.getId()), true));
-                            assertThat(handler.getUpload(retryable.getId()).isReleased()).isTrue();
+                        });
+                        assertThat(usage).hasSize(1);
+                        var payload = context.getBean(ObjectMapper.class).readTree(usage.element());
+                        assertThat(payload.get("length").asLong()).isEqualTo("attached content".length());
+                        assertThat(payload.get("mimeType").asString()).isEqualTo("text/plain");
+                        var retryable = upload(context.getBean(UploadService.class), handler, "retryable content");
+                        TransactionHelper.startTransaction();
+                        try {
+                            documents.createDocument("native", new PathRef("/"),
+                                    input("rolled-back", retryable.getId()), true);
+                        } finally {
+                            TransactionHelper.setTransactionRollbackOnly();
+                            TransactionHelper.commitOrRollbackTransaction();
                         }
-                    });
-            legacy.verifyNoInteractions();
-        }
+                        assertThat(handler.getUpload(retryable.getId()).isReleased()).isFalse();
+                        assertThat(handler.getUpload(retryable.getId()).getBlob().getString())
+                                .isEqualTo("retryable content");
+                        TransactionHelper.runInTransaction(() -> documents.createDocument("native", new PathRef("/"),
+                                input("retried", retryable.getId()), true));
+                        assertThat(handler.getUpload(retryable.getId()).isReleased()).isTrue();
+                    }
+                });
     }
 
     @Test
     void contextsSharingAThreadAndTransactionRegisterIndependentUploadReleaseTracking(@TempDir Path temp) {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner(temp.resolve("first")).run(first -> runner(temp.resolve("second")).run(second -> {
-                assertThat(first).hasNotFailed();
-                assertThat(second).hasNotFailed();
-                var firstHandler = first.getBean(UploadHandler.class);
-                var secondHandler = second.getBean(UploadHandler.class);
-                try (var login = first.getBean(LoginService.class).loginSystem()) {
-                    var firstUpload = upload(first.getBean(UploadService.class), firstHandler, "first content");
-                    var secondUpload = upload(second.getBean(UploadService.class), secondHandler, "second content");
-                    TransactionHelper.runInTransaction(() -> {
-                        first.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
-                                input("first", firstUpload.getId()), true);
-                        second.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
-                                input("second", secondUpload.getId()), true);
-                    });
-                    assertThat(firstHandler.getUpload(firstUpload.getId()).isReleased()).isTrue();
-                    assertThat(secondHandler.getUpload(secondUpload.getId()).isReleased()).isTrue();
-                }
-            }));
-            legacy.verifyNoInteractions();
-        }
+        runner(temp.resolve("first")).run(first -> runner(temp.resolve("second")).run(second -> {
+            assertThat(first).hasNotFailed();
+            assertThat(second).hasNotFailed();
+            var firstHandler = first.getBean(UploadHandler.class);
+            var secondHandler = second.getBean(UploadHandler.class);
+            try (var login = first.getBean(LoginService.class).loginSystem()) {
+                var firstUpload = upload(first.getBean(UploadService.class), firstHandler, "first content");
+                var secondUpload = upload(second.getBean(UploadService.class), secondHandler, "second content");
+                TransactionHelper.runInTransaction(() -> {
+                    first.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
+                            input("first", firstUpload.getId()), true);
+                    second.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
+                            input("second", secondUpload.getId()), true);
+                });
+                assertThat(firstHandler.getUpload(firstUpload.getId()).isReleased()).isTrue();
+                assertThat(secondHandler.getUpload(secondUpload.getId()).isReleased()).isTrue();
+            }
+        }));
     }
 
     private static Upload upload(UploadService service, UploadHandler handler, String content) throws Exception {

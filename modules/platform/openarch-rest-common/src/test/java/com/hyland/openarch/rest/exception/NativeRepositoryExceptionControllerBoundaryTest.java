@@ -16,14 +16,12 @@
 package com.hyland.openarch.rest.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeRepositoryExceptionControllerBoundaryTest {
 
@@ -32,10 +30,7 @@ class NativeRepositoryExceptionControllerBoundaryTest {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
         var controller = new RepositoryExceptionController(users);
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThat(controller.getUserManager()).isNull();
-            legacy.verifyNoInteractions();
-        }
+        assertThat(controller.getUserManager()).isNull();
     }
 
     @Test
@@ -44,12 +39,9 @@ class NativeRepositoryExceptionControllerBoundaryTest {
         var users = services.getBeanProvider(UserManager.class);
         var controller = new RepositoryExceptionController(users);
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThat(controller.getUserManager()).isNull();
-            var supplied = mock(UserManager.class);
-            services.addBean("users", supplied);
-            assertThat(controller.getUserManager()).isSameAs(supplied);
-            legacy.verifyNoInteractions();
-        }
+        assertThat(controller.getUserManager()).isNull();
+        var supplied = mock(UserManager.class);
+        services.addBean("users", supplied);
+        assertThat(controller.getUserManager()).isSameAs(supplied);
     }
 }

@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_IS_FOLDERISH;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
@@ -50,7 +49,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -75,7 +73,6 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.StringType;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
 import com.hyland.openarch.ecm.core.storage.State;
-import com.hyland.openarch.runtime.api.Framework;
 
 @SpringJUnitConfig(TestDBSDocument.DocumentModelConfiguration.class)
 public class TestDBSDocument {
@@ -90,8 +87,6 @@ public class TestDBSDocument {
 
     private SecurityPolicyService securityPolicyService;
 
-    private MockedStatic<Framework> legacy;
-
     @Configuration(proxyBeanMethods = false)
     @Import(NativeCoreModelTestConfiguration.class)
     static class DocumentModelConfiguration {
@@ -105,7 +100,6 @@ public class TestDBSDocument {
 
     @BeforeEach
     public void setUp() {
-        legacy = mockStatic(Framework.class);
         schemaManager = typeService.getDefaultSchemaManager();
         securityService = mock(SecurityService.class);
         securityPolicyService = mock(SecurityPolicyService.class);
@@ -116,15 +110,6 @@ public class TestDBSDocument {
         when(dbsSession.getSchemaManager()).thenReturn(schemaManager);
         when(dbsSession.getRepositoryName()).thenReturn("test");
         when(securityService.getSecurityPolicyService("test")).thenReturn(securityPolicyService);
-    }
-
-    @AfterEach
-    void verifyNativeAcquisition() {
-        try {
-            legacy.verifyNoInteractions();
-        } finally {
-            legacy.close();
-        }
     }
 
     @Test

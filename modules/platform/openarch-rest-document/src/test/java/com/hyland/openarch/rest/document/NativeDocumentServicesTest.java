@@ -19,7 +19,6 @@ import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,7 +53,6 @@ import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
@@ -66,7 +64,6 @@ class NativeDocumentServicesTest {
 
     @BeforeEach
     void assertRuntimeIsNotInitialized() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
@@ -91,55 +88,52 @@ class NativeDocumentServicesTest {
                 .withBean(ObjectMapper.class, ObjectMapper::new)
                 .withBean(EventListenerDescriptor.class,
                         () -> new EventListenerDescriptor("native-document-view", 0, Set.of(DOCUMENT_VIEWED), audit));
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                assertThat(context).hasNotFailed();
-                var manager = context.getBean(DocumentManager.class);
-                var id = new AtomicReference<String>();
-                try (var login = context.getBean(LoginService.class).loginSystem("native-actor")) {
-                    TransactionHelper.runInTransaction(() -> {
-                        var input = new DocumentDTO();
-                        input.setName("native-api");
-                        input.setPrimaryType("SysFolder");
-                        input.setTitle("Native");
-                        input.setProperties(new HashMap<>());
-                        var created = manager.createDocument("native", new PathRef("/"), input, true);
-                        assertThat(created.getCreator().id()).isEqualTo("native-actor");
-                        assertThat(created.getCreated()).isNotNull();
-                        assertThat(created.getRepository()).isEqualTo("native");
-                        id.set(created.getId());
-                    });
-                    var reference = new IdRef(id.get());
-                    TransactionHelper.runInTransaction(() -> {
-                        var input = new DocumentDTO();
-                        input.setTitle("Committed");
-                        input.setProperties(new HashMap<>());
-                        var changed = manager.updateDocument("native", reference, input,
-                                UpdateCondition.hxql("sys_title = 'Native'"), true);
-                        assertThat(changed.getTitle()).isEqualTo("Committed");
-                        assertThat(changed.getLastContributor().id()).isEqualTo("native-actor");
-                    });
-                    TransactionHelper.startTransaction();
-                    try {
-                        var input = new DocumentDTO();
-                        input.setTitle("Rolled back");
-                        input.setProperties(new HashMap<>());
-                        manager.updateDocument("native", reference, input, null, true);
-                    } finally {
-                        TransactionHelper.setTransactionRollbackOnly();
-                        TransactionHelper.commitOrRollbackTransaction();
-                    }
-                    TransactionHelper.runInTransaction(() -> {
-                        var read = manager.getDocument("native", reference, true, false);
-                        assertThat(read.getTitle()).isEqualTo("Committed");
-                        assertThat(read.getCreator().id()).isEqualTo("native-actor");
-                    });
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            var manager = context.getBean(DocumentManager.class);
+            var id = new AtomicReference<String>();
+            try (var login = context.getBean(LoginService.class).loginSystem("native-actor")) {
+                TransactionHelper.runInTransaction(() -> {
+                    var input = new DocumentDTO();
+                    input.setName("native-api");
+                    input.setPrimaryType("SysFolder");
+                    input.setTitle("Native");
+                    input.setProperties(new HashMap<>());
+                    var created = manager.createDocument("native", new PathRef("/"), input, true);
+                    assertThat(created.getCreator().id()).isEqualTo("native-actor");
+                    assertThat(created.getCreated()).isNotNull();
+                    assertThat(created.getRepository()).isEqualTo("native");
+                    id.set(created.getId());
+                });
+                var reference = new IdRef(id.get());
+                TransactionHelper.runInTransaction(() -> {
+                    var input = new DocumentDTO();
+                    input.setTitle("Committed");
+                    input.setProperties(new HashMap<>());
+                    var changed = manager.updateDocument("native", reference, input,
+                            UpdateCondition.hxql("sys_title = 'Native'"), true);
+                    assertThat(changed.getTitle()).isEqualTo("Committed");
+                    assertThat(changed.getLastContributor().id()).isEqualTo("native-actor");
+                });
+                TransactionHelper.startTransaction();
+                try {
+                    var input = new DocumentDTO();
+                    input.setTitle("Rolled back");
+                    input.setProperties(new HashMap<>());
+                    manager.updateDocument("native", reference, input, null, true);
+                } finally {
+                    TransactionHelper.setTransactionRollbackOnly();
+                    TransactionHelper.commitOrRollbackTransaction();
                 }
-                assertThat(viewed).containsExactly("native:" + id.get() + ":native-actor");
-                verify(users, atLeastOnce()).getPrincipal("native-actor");
-            });
-            legacy.verifyNoInteractions();
-        }
+                TransactionHelper.runInTransaction(() -> {
+                    var read = manager.getDocument("native", reference, true, false);
+                    assertThat(read.getTitle()).isEqualTo("Committed");
+                    assertThat(read.getCreator().id()).isEqualTo("native-actor");
+                });
+            }
+            assertThat(viewed).containsExactly("native:" + id.get() + ":native-actor");
+            verify(users, atLeastOnce()).getPrincipal("native-actor");
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

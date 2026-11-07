@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -41,7 +40,6 @@ import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
@@ -64,7 +62,7 @@ class VocabularyEntryResolverLoginTest {
             return entry;
         });
         var logins = new LoginServiceImpl(name -> new UserPrincipal(name, List.of(), false));
-        try (var legacy = mockStatic(Framework.class); var context = new AnnotationConfigApplicationContext()) {
+        try (var context = new AnnotationConfigApplicationContext()) {
             context.getEnvironment().getPropertySources()
                     .addFirst(new MapPropertySource("test", Map.of("openarch.runtime.mode", mode)));
             context.registerBean(VocabularyService.class, () -> service);
@@ -83,7 +81,6 @@ class VocabularyEntryResolverLoginTest {
             assertEquals(4, principals.size());
             assertSame(principals.get(0), principals.get(1));
             assertSame(principals.get(2), principals.get(3));
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -93,13 +90,12 @@ class VocabularyEntryResolverLoginTest {
         var failure = new IllegalStateException("directory unavailable");
         when(service.getVocabulary("test", "reference")).thenThrow(failure);
         var logins = new LoginServiceImpl(name -> new UserPrincipal(name, List.of(), false));
-        try (var legacy = mockStatic(Framework.class); var caller = logins.loginUser("caller")) {
+        try (var caller = logins.loginUser("caller")) {
             var principal = RepositoryPrincipal.getCurrent();
             var resolver = new VocabularyEntryResolver(() -> service, () -> logins);
             resolver.configure(Map.of("repository", "test", "vocabulary", "reference"));
             assertSame(failure, assertThrows(IllegalStateException.class, () -> resolver.fetch("123")));
             assertSame(principal, RepositoryPrincipal.getCurrent());
-            legacy.verifyNoInteractions();
         }
         assertNull(RepositoryPrincipal.getCurrent());
     }

@@ -16,7 +16,6 @@
 package com.hyland.openarch.opensearch.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,8 +28,6 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.MapPropertySource;
 
-import com.hyland.openarch.runtime.api.Framework;
-
 import tools.jackson.databind.ObjectMapper;
 
 class NativeOpenSearchIndexesTest {
@@ -40,32 +37,28 @@ class NativeOpenSearchIndexesTest {
             throws Exception {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
                 "{\"index.mapping.total_fields.limit\":\"${compatibility.fieldLimit:=1200}\"}");
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner()
-                    .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
-                    .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                        assertThat(context).hasNotFailed();
-                        assertThat(context.getBeanFactory().containsSingleton("documentsSearchIndex")).isFalse();
-                        legacy.verifyNoInteractions();
-                        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("supplied", Map.of(
-                                "nuxeo.config.dir", directory.toString(), "opensearch.indexName", "compatibility",
-                                "opensearch.indexNumberOfShards", "3", "compatibility.fieldLimit", "1900")));
-                        assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
-                        var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
-                        assertThat(documents.getName()).isEqualTo("compatibility");
-                        assertThat(documents.getNumberOfShards()).isEqualTo(3);
-                        assertThat(documents.getDynamicSettings()).contains("1900").doesNotContain("${");
-                        assertThat(documents.getIncludes()).containsExactly("sys_*");
-                        assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
-                        assertThat(context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class)
-                                .getRepositoryName()).isEqualTo("default_vocabularies");
-                        assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
-                                .getRepositoryName()).isEqualTo("default_configuration");
-                        assertThat(context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class)
-                                .getName()).isEqualTo("nuxeo_embeddings");
-                        legacy.verifyNoInteractions();
-                    });
-        }
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeanFactory().containsSingleton("documentsSearchIndex")).isFalse();
+                    context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("supplied", Map.of(
+                            "nuxeo.config.dir", directory.toString(), "opensearch.indexName", "compatibility",
+                            "opensearch.indexNumberOfShards", "3", "compatibility.fieldLimit", "1900")));
+                    assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
+                    var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
+                    assertThat(documents.getName()).isEqualTo("compatibility");
+                    assertThat(documents.getNumberOfShards()).isEqualTo(3);
+                    assertThat(documents.getDynamicSettings()).contains("1900").doesNotContain("${");
+                    assertThat(documents.getIncludes()).containsExactly("sys_*");
+                    assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
+                    assertThat(context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class)
+                            .getRepositoryName()).isEqualTo("default_vocabularies");
+                    assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
+                            .getRepositoryName()).isEqualTo("default_configuration");
+                    assertThat(context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class)
+                            .getName()).isEqualTo("nuxeo_embeddings");
+                });
     }
 
     @Test

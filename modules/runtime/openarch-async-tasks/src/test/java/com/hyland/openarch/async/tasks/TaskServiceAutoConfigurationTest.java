@@ -38,7 +38,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -69,7 +68,6 @@ class TaskServiceAutoConfigurationTest {
                   assertThat(task.getNodeId()).isEqualTo("native-node");
                   assertThat(service.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.SCHEDULED);
                   assertThat(service.getStatus(task.getTaskId()).isPublishedToTopic()).isTrue();
-                  assertThat(Framework.isInitialized()).isFalse();
               });
         assertThat(factory.runners.getFirst().stopped).isTrue();
     }
@@ -143,7 +141,6 @@ class TaskServiceAutoConfigurationTest {
                       assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
                       assertThat(status.getErrorMessage()).isEqualTo("native processor failed");
                       assertThat(status.getErrorCode()).isEqualTo(500);
-                      assertThat(Framework.isInitialized()).isFalse();
                   } finally {
                       allowProcessing.countDown();
                   }

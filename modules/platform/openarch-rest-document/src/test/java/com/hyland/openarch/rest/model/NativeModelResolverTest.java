@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
@@ -31,7 +30,6 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.types.constraints.ObjectResolverConstraint;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -46,22 +44,19 @@ class NativeModelResolverTest {
                 }}}}}
                 """, ContentModelDTO.class);
         var empty = mapper.readValue("{}", ContentModelDTO.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            for (int i = 0; i < 2; i++) {
-                var resolver = mock(ObjectResolver.class);
-                var resolvers = mock(ObjectResolverService.class);
-                when(resolvers.getResolver("owned", Map.of("validation", "false"))).thenReturn(resolver);
-                new ApplicationContextRunner().withUserConfiguration(ModelManager.class)
-                        .withBean(TypeService.class, () -> mock(TypeService.class))
-                        .withBean(ObjectResolverService.class, () -> resolvers)
-                        .withPropertyValues("openarch.runtime.mode=native").run(context -> {
-                            assertThat(context).hasNotFailed();
-                            var manager = context.getBean(ModelManager.class);
-                            assertResolver(manager.asSchemaManager(model), resolver);
-                            assertResolver(manager.createSchemaManager(empty, model, false), resolver);
-                        });
-            }
-            legacy.verifyNoInteractions();
+        for (int i = 0; i < 2; i++) {
+            var resolver = mock(ObjectResolver.class);
+            var resolvers = mock(ObjectResolverService.class);
+            when(resolvers.getResolver("owned", Map.of("validation", "false"))).thenReturn(resolver);
+            new ApplicationContextRunner().withUserConfiguration(ModelManager.class)
+                    .withBean(TypeService.class, () -> mock(TypeService.class))
+                    .withBean(ObjectResolverService.class, () -> resolvers)
+                    .withPropertyValues("openarch.runtime.mode=native").run(context -> {
+                        assertThat(context).hasNotFailed();
+                        var manager = context.getBean(ModelManager.class);
+                        assertResolver(manager.asSchemaManager(model), resolver);
+                        assertResolver(manager.createSchemaManager(empty, model, false), resolver);
+                    });
         }
     }
 

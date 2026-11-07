@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.Map;
 
@@ -44,7 +43,6 @@ import com.hyland.openarch.rest.model.validation.ModelValidator;
 import com.hyland.openarch.rest.security.SecurityPolicyAPI;
 import com.hyland.openarch.rest.security.SecurityPolicyConfigMapper;
 import com.hyland.openarch.rest.security.SecurityPolicyManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
@@ -56,45 +54,42 @@ class NativeConfigurationApisTest {
 
     @Test
     void modelPatchAndSecurityReadsWritesUseNativeServicesAndKeepRepositoryChecksAndHiddenPolicies() {
-        try (var legacy = mockStatic(Framework.class)) {
-            new ApplicationContextRunner().withUserConfiguration(Storage.class, ModelManager.class, ModelAPI.class,
-                    ModelValidator.class, SecurityPolicyManager.class, SecurityPolicyAPI.class,
-                    SecurityPolicyConfigMapper.class, ExternalUserRelationsSecurityPolicyAPI.class)
-                    .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class))
-                    .withBean(ObjectMapper.class, ObjectMapper::new).run(context -> {
-                        assertThat(context).hasNotFailed();
-                        var model = context.getBean(ModelAPI.class);
-                        assertThat(model.doGet("native").getStatusCode().value()).isEqualTo(200);
-                        assertThat(model.doGetV2("native").getBody()).isNotNull();
-                        var manager = context.getBean(ModelManager.class);
-                        String patch = "[{\"op\":\"add\",\"path\":\"/primaryTypes/NativeNote\","
-                                + "\"value\":{\"extends\":\"SysFolder\"}}]";
-                        manager.applyPatch("native", patch, true);
-                        assertThat(manager.getContentModel("native").primaryTypes()).doesNotContainKey("NativeNote");
-                        manager.applyPatch("native", patch, false);
-                        assertThat(manager.getContentModel("native").primaryTypes()).containsKey("NativeNote");
-                        try (var login = context.getBean(LoginService.class).loginSystem()) {
-                            TransactionHelper.runInTransaction(() -> {
-                                var session = context.getBean(CoreSessionAccess.class).getSession("native");
-                                var document = session.createDocumentModel("/", "native-note", "NativeNote");
-                                document.create();
-                                session.save();
-                                assertThat(document.getType()).isEqualTo("NativeNote");
-                            });
-                        }
-                        var security = context.getBean(SecurityPolicyAPI.class);
-                        assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
-                        assertThat(security.doGetV2("native")).isNotNull();
-                        context.getBean(SecurityPolicyManager.class).put("native", false, Map.of());
-                        assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
-                        assertThat(assertThrows(RepositoryException.class, () -> model.doGet("missing")).getStatusCode())
-                                .isEqualTo(404);
-                        var relations = context.getBean(ExternalUserRelationsSecurityPolicyAPI.class);
-                        assertThat(assertThrows(RepositoryException.class,
-                                () -> relations.doGet("native", "missing")).getStatusCode()).isEqualTo(404);
-                    });
-            legacy.verifyNoInteractions();
-        }
+        new ApplicationContextRunner().withUserConfiguration(Storage.class, ModelManager.class, ModelAPI.class,
+                ModelValidator.class, SecurityPolicyManager.class, SecurityPolicyAPI.class,
+                SecurityPolicyConfigMapper.class, ExternalUserRelationsSecurityPolicyAPI.class)
+                .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class))
+                .withBean(ObjectMapper.class, ObjectMapper::new).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var model = context.getBean(ModelAPI.class);
+                    assertThat(model.doGet("native").getStatusCode().value()).isEqualTo(200);
+                    assertThat(model.doGetV2("native").getBody()).isNotNull();
+                    var manager = context.getBean(ModelManager.class);
+                    String patch = "[{\"op\":\"add\",\"path\":\"/primaryTypes/NativeNote\","
+                            + "\"value\":{\"extends\":\"SysFolder\"}}]";
+                    manager.applyPatch("native", patch, true);
+                    assertThat(manager.getContentModel("native").primaryTypes()).doesNotContainKey("NativeNote");
+                    manager.applyPatch("native", patch, false);
+                    assertThat(manager.getContentModel("native").primaryTypes()).containsKey("NativeNote");
+                    try (var login = context.getBean(LoginService.class).loginSystem()) {
+                        TransactionHelper.runInTransaction(() -> {
+                            var session = context.getBean(CoreSessionAccess.class).getSession("native");
+                            var document = session.createDocumentModel("/", "native-note", "NativeNote");
+                            document.create();
+                            session.save();
+                            assertThat(document.getType()).isEqualTo("NativeNote");
+                        });
+                    }
+                    var security = context.getBean(SecurityPolicyAPI.class);
+                    assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
+                    assertThat(security.doGetV2("native")).isNotNull();
+                    context.getBean(SecurityPolicyManager.class).put("native", false, Map.of());
+                    assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
+                    assertThat(assertThrows(RepositoryException.class, () -> model.doGet("missing")).getStatusCode())
+                            .isEqualTo(404);
+                    var relations = context.getBean(ExternalUserRelationsSecurityPolicyAPI.class);
+                    assertThat(assertThrows(RepositoryException.class,
+                            () -> relations.doGet("native", "missing")).getStatusCode()).isEqualTo(404);
+                });
     }
 
     @Configuration(proxyBeanMethods = false)

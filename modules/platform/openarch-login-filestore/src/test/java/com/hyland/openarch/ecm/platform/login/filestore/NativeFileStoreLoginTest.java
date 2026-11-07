@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.platform.login.filestore;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,7 +38,6 @@ import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.ecm.platform.login.config.NativeLoginAutoConfiguration;
@@ -76,31 +74,28 @@ class NativeFileStoreLoginTest {
 
     @Test
     void bridgesAuthenticatedRequestsThroughTheActualFileStoreWithoutLegacyLookups() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.run(context -> {
-                var filter = context.getBean(RepositoryLoginFilter.class);
-                var manager = context.getBean(UserManager.class);
-                assertThat(context.getBean(AdministratorGroupsProvider.class)).isSameAs(manager);
-                var request = new MockHttpServletRequest("GET", "/");
-                var response = new MockHttpServletResponse();
-                var called = new AtomicBoolean();
-                authenticate("alice");
-                try {
-                    filter.doFilter(request, response, (req, res) -> {
-                        var principal = (RepositoryPrincipal) LoginContext.getCurrentPrincipal();
-                        assertThat(principal.getId()).isEqualTo(manager.getPrincipal("alice").getId());
-                        assertThat(request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE)).isEqualTo(true);
-                        called.set(true);
-                    });
-                    assertThat(called).isTrue();
-                    assertThat(response.getStatus()).isEqualTo(200);
-                    assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                } finally {
-                    SecurityContextHolder.clearContext();
-                }
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner.run(context -> {
+            var filter = context.getBean(RepositoryLoginFilter.class);
+            var manager = context.getBean(UserManager.class);
+            assertThat(context.getBean(AdministratorGroupsProvider.class)).isSameAs(manager);
+            var request = new MockHttpServletRequest("GET", "/");
+            var response = new MockHttpServletResponse();
+            var called = new AtomicBoolean();
+            authenticate("alice");
+            try {
+                filter.doFilter(request, response, (req, res) -> {
+                    var principal = (RepositoryPrincipal) LoginContext.getCurrentPrincipal();
+                    assertThat(principal.getId()).isEqualTo(manager.getPrincipal("alice").getId());
+                    assertThat(request.getAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE)).isEqualTo(true);
+                    called.set(true);
+                });
+                assertThat(called).isTrue();
+                assertThat(response.getStatus()).isEqualTo(200);
+                assertThat(LoginContext.getCurrentPrincipal()).isNull();
+            } finally {
+                SecurityContextHolder.clearContext();
+            }
+        });
     }
 
     @Test

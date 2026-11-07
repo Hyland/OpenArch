@@ -1,0 +1,63 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.ecm.core.test;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.jar.JarFile;
+import java.util.jar.JarInputStream;
+
+public final class NativeApplicationArchiveAssertions {
+
+    private static final String RUNTIME = "com/hyland/openarch/runtime/";
+
+    private static final Set<String> RETIRED_CLASSES = Set.of("RuntimeService", "RuntimeMessage",
+            "RuntimeMessageHandler", "RuntimeMessageHandlerImpl", "api/Framework", "api/BindingException",
+            "api/DefaultServiceProvider", "api/ServiceProvider", "api/SharedResourceLoader");
+
+    private NativeApplicationArchiveAssertions() {
+    }
+
+    public static void assertNoLegacyRuntime(Path archive) throws IOException {
+        try (var jar = new JarFile(archive.toFile())) {
+            for (var attribute : jar.getManifest().getMainAttributes().keySet()) {
+                assertFalse(attribute.toString().startsWith("Bundle-")
+                        || attribute.toString().equals("Repository-Component"),
+                        () -> archive + " publishes retired manifest attribute " + attribute);
+            }
+            for (var library : jar.stream().filter(entry -> entry.getName().startsWith("BOOT-INF/lib/")
+                    && entry.getName().endsWith(".jar")).toList()) {
+                assertFalse(Set.of("openarch-runtime-api-", "openarch-runtime-osgi-", "org.osgi.core-", "/guice-")
+                        .stream().anyMatch(library.getName()::contains),
+                        () -> archive + " contains retired runtime library " + library.getName());
+                try (var nested = new JarInputStream(jar.getInputStream(library))) {
+                    for (var entry = nested.getNextJarEntry(); entry != null; entry = nested.getNextJarEntry()) {
+                        var name = entry.getName();
+                        boolean retired = name.startsWith(RUNTIME + "model/")
+                                || name.startsWith(RUNTIME + "osgi/")
+                                || name.startsWith(RUNTIME + "test/runner/")
+                                || name.startsWith(RUNTIME + "mockito/")
+                                || RETIRED_CLASSES.stream().anyMatch(type -> name.equals(RUNTIME + type + ".class"));
+                        assertFalse(retired, () -> library.getName() + " contains retired runtime entry " + name);
+                    }
+                }
+            }
+        }
+    }
+}

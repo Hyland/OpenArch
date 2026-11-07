@@ -27,8 +27,8 @@ import org.junit.jupiter.api.Test;
 class LegacyHttpClientArchitectureTest {
 
     @Test
-    void frameworkPropertyAccessIsConfinedToLegacyAdapter() throws Exception {
-        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/runtime/httpclient");
+    void remainingRuntimeUtilitiesDoNotAcquireFrameworkProperties() throws Exception {
+        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/runtime");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
                     .filter(path -> {

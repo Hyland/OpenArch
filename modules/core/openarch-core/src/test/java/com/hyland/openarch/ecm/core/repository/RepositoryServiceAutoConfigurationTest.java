@@ -45,7 +45,6 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryStartupProperties;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -58,7 +57,7 @@ class RepositoryServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
                     RepositoryServiceAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader(Framework.class));
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
 
     @Test
     void createsBeforeInitializingAndClosesOwnedRepositoriesAndPool() {
@@ -84,7 +83,6 @@ class RepositoryServiceAutoConfigurationTest {
                   assertThat(service.getRepository("default")).isSameAs(repository);
                   assertThat(service.getPool().isClosed()).isFalse();
                   assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                  assertThat(Framework.isInitialized()).isFalse();
               });
         }
         assertThat(services.getFirst().getPool().isClosed()).isTrue();

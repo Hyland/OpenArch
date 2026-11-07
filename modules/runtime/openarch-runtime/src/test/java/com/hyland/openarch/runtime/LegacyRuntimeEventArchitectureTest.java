@@ -29,8 +29,8 @@ class LegacyRuntimeEventArchitectureTest {
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
 
     @Test
-    void trackerFrameworkAccessIsConfinedToLegacyEventAdapter() throws Exception {
-        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/runtime/trackers");
+    void remainingRuntimeUtilitiesDoNotAcquireFramework() throws Exception {
+        var sourceRoot = Path.of("src/main/java/com/hyland/openarch/runtime");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
                     .filter(file -> {
@@ -41,7 +41,7 @@ class LegacyRuntimeEventArchitectureTest {
                         }
                     })
                     .toList();
-            assertTrue(violations.isEmpty(), "Framework access in tracker classes: " + violations);
+            assertTrue(violations.isEmpty(), "Framework access in runtime utilities: " + violations);
         }
     }
 }

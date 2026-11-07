@@ -37,7 +37,6 @@ import com.hyland.openarch.async.tasks.executors.SetPropertiesBatchTaskProcessor
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -79,7 +78,7 @@ class DefaultTaskProcessorsAutoConfigurationTest {
             assertThat(LoginContext.getCurrentPrincipal().getName()).isEqualTo("user");
             return new DocumentModelListImpl();
         });
-        try (var framework = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
                     .thenAnswer(invocation -> {
                         invocation.<Runnable>getArgument(1).run();
@@ -94,7 +93,6 @@ class DefaultTaskProcessorsAutoConfigurationTest {
                         var definition = context.getBean("setPropertiesTask", TaskProcessorConfiguration.class);
                         ((SetPropertiesBatchTaskProcessor) definition.processor()).process(task);
                     });
-            framework.verifyNoInteractions();
         }
         verify(sessions, times(2)).getSession("repo");
         verify(sessions, times(2)).loginUserOrSystem("user");

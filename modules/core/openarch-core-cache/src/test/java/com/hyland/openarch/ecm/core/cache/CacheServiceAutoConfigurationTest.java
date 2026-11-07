@@ -31,7 +31,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
@@ -73,7 +72,6 @@ class CacheServiceAutoConfigurationTest {
                   cache.put("third", "three");
                   assertThat(cache.get("third")).isEqualTo("three");
                   assertThat(cache.keySet()).hasSize(2);
-                  assertThat(Framework.isInitialized()).isFalse();
               });
     }
 
@@ -119,7 +117,6 @@ class CacheServiceAutoConfigurationTest {
                   cache.put("two", "two");
                   bus.publish("cacheinval", "other:default-cache/__ALL__");
                   assertThat(cache.keySet()).isEmpty();
-                  assertThat(Framework.isInitialized()).isFalse();
               });
     }
 

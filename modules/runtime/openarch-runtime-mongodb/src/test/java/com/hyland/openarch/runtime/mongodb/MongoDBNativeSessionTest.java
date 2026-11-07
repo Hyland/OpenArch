@@ -39,7 +39,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
 import com.mongodb.client.ClientSession;
@@ -79,7 +78,6 @@ class MongoDBNativeSessionTest {
         synchronization.getValue().afterCompletion(Status.STATUS_COMMITTED);
         verify(session).close();
         assertThat(service.getCurrentSession()).isNull();
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test

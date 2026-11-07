@@ -30,13 +30,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 class RepositoryManagerAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader(Framework.class));
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
 
     @ParameterizedTest
     @ValueSource(strings = { "native", "legacy" })

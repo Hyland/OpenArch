@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_IS_TRASHED;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -25,7 +24,6 @@ import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.config.TrashServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -81,26 +79,22 @@ class TrashServiceAutoConfigurationTest {
         var fixture = new NativeTrashServiceTest.Fixture();
         when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
         var logins = new LoginServiceImpl(name -> () -> name);
-        try (var runtime = mockStatic(Framework.class)) {
-            runner.withPropertyValues("openarch.runtime.mode=legacy")
-                  .withBean(EventService.class, () -> fixture.events)
-                  .withBean(TaskService.class, () -> fixture.tasks)
-                  .withBean(LoginService.class, () -> logins)
-                  .withBean(CoreSessionService.class, () -> fixture.sessions).run(context -> {
-                      var service = context.getBean(TrashService.class);
-                      runtime.verifyNoInteractions();
-                      verifyNoInteractions(fixture.events, fixture.tasks);
-                      try (var caller = new LoginContext(fixture.principal)) {
-                          service.trashDocuments(List.of(fixture.document));
-                          verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, true);
-                          verify(fixture.events).fireEvent(argThat(event ->
-                                  event.getContext().getPrincipal() == fixture.principal));
-                          verify(fixture.tasks).submitTask(any());
-                          assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-                      }
-                      assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                      runtime.verifyNoInteractions();
-                  });
-        }
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+              .withBean(EventService.class, () -> fixture.events)
+              .withBean(TaskService.class, () -> fixture.tasks)
+              .withBean(LoginService.class, () -> logins)
+              .withBean(CoreSessionService.class, () -> fixture.sessions).run(context -> {
+                  var service = context.getBean(TrashService.class);
+                  verifyNoInteractions(fixture.events, fixture.tasks);
+                  try (var caller = new LoginContext(fixture.principal)) {
+                      service.trashDocuments(List.of(fixture.document));
+                      verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, true);
+                      verify(fixture.events).fireEvent(argThat(event ->
+                              event.getContext().getPrincipal() == fixture.principal));
+                      verify(fixture.tasks).submitTask(any());
+                      assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
+                  }
+                  assertThat(LoginContext.getCurrentPrincipal()).isNull();
+              });
     }
 }

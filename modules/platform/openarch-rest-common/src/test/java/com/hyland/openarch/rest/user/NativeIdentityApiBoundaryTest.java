@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.user;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,20 +24,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeIdentityApiBoundaryTest {
 
     @Test
     void nativeUserAndGroupApisRequireContextOwnedUserManager() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new UserAPI(users).getUserById("user"))
-                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
-            assertThatThrownBy(() -> new GroupAPI(users).getGroupById("group"))
-                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> new UserAPI(users).getUserById("user"))
+                .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+        assertThatThrownBy(() -> new GroupAPI(users).getGroupById("group"))
+                .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
     }
 
     @Test
@@ -51,11 +46,8 @@ class NativeIdentityApiBoundaryTest {
         var principal = new com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl("user");
         when(manager.getPrincipal("user")).thenReturn(principal);
         when(manager.searchGroupsByName("group")).thenReturn(java.util.List.of());
-        try (var legacy = mockStatic(Framework.class)) {
-            services.addBean("users", manager);
-            assertThat(userApi.getUserById("user")).isNotNull();
-            assertThat(groupApi.searchGroups("group")).isEmpty();
-            legacy.verifyNoInteractions();
-        }
+        services.addBean("users", manager);
+        assertThat(userApi.getUserById("user")).isNotNull();
+        assertThat(groupApi.searchGroups("group")).isEmpty();
     }
 }

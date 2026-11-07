@@ -15,9 +15,9 @@
  */
 package com.hyland.openarch.springboot.server;
 
+import static com.hyland.openarch.ecm.core.test.NativeApplicationArchiveAssertions.assertNoLegacyRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.Mockito.mockStatic;
 
 import java.net.URI;
 import java.io.IOException;
@@ -34,8 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -57,7 +55,6 @@ import com.hyland.openarch.ecm.core.cache.CacheService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -212,16 +209,7 @@ class NativeCommunityApplicationTest {
     }
 
     private static void assertRuntimeImplementationsExcluded(Path archive) throws IOException {
-        try (var jar = new JarFile(archive.toFile())) {
-            assertThat(jar.getManifest().getMainAttributes().getValue("Bundle-SymbolicName")).isNull();
-            assertThat(jar.getManifest().getMainAttributes().getValue("Bundle-ManifestVersion")).isNull();
-            assertThat(jar.stream().map(JarEntry::getName).filter(name -> name.startsWith("BOOT-INF/lib/"))
-                    .filter(name -> name.matches("BOOT-INF/lib/openarch-runtime-[0-9].*\\.jar")
-                            || name.contains("openarch-runtime-api") || name.contains("openarch-runtime-osgi")
-                            || name.contains("org.osgi.core")
-                            || name.matches("BOOT-INF/lib/guice-[0-9].*\\.jar")))
-                    .isEmpty();
-        }
+        assertNoLegacyRuntime(archive);
     }
 
     @Test
@@ -257,8 +245,7 @@ class NativeCommunityApplicationTest {
                 "--springdoc.api-docs.enabled=false", "--springdoc.swagger-ui.enabled=false"));
         String previousDatabaseProperty = System.getProperty("nuxeo.mongodb.dbname");
         var previousTransactionManager = RepositoryContainer.getTransactionManager();
-        try (var legacy = mockStatic(Framework.class);
-                var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
+        try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
             try (var context = new SpringApplicationBuilder(OpenArchApplication.class)
                     .run(properties.toArray(String[]::new))) {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
@@ -361,10 +348,8 @@ class NativeCommunityApplicationTest {
                     client.getDatabase(database).drop();
                 }
             }
-            legacy.verifyNoInteractions();
         }
         assertThat(RepositoryContainer.getTransactionManager()).isSameAs(previousTransactionManager);
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(System.getProperty("nuxeo.mongodb.dbname")).isEqualTo(previousDatabaseProperty);
     }
 
@@ -398,10 +383,7 @@ class NativeCommunityApplicationTest {
                 "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
                 "com.hyland.openarch.runtime.springboot",
                 "com.hyland.openarch.rest.config.ApplicationContextProvider",
-                "com.hyland.openarch.runtime.model");
-                var legacy = mockStatic(Framework.class);
-                var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create();
-                var context = new SpringApplicationBuilder(OpenArchApplication.class)
+                "com.hyland.openarch.runtime.model"); var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create(); var context = new SpringApplicationBuilder(OpenArchApplication.class)
                         .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
                         .run(properties.toArray(String[]::new))) {
             assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
@@ -424,8 +406,6 @@ class NativeCommunityApplicationTest {
                     client.getDatabase(database).drop();
                 }
             }
-            legacy.verifyNoInteractions();
         }
-        assertThat(Framework.isInitialized()).isFalse();
     }
 }

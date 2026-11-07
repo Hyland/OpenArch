@@ -17,12 +17,9 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-import com.hyland.openarch.runtime.api.Framework;
 
 class BlobDeleteScheduledJobTest {
 
@@ -37,20 +34,14 @@ class BlobDeleteScheduledJobTest {
 
     @Test
     void runRejectsMissingServiceRatherThanSilentlySkippingDeletion() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            assertThrows(NullPointerException.class, () -> new BlobDeleteScheduledJob(() -> null).run());
-            framework.verifyNoInteractions();
-        }
+        assertThrows(NullPointerException.class, () -> new BlobDeleteScheduledJob(() -> null).run());
     }
 
     @Test
     void suppliedOwnerIsDeferredAndDoesNotAcquireGlobally() {
         BlobService blobService = mock(BlobService.class);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            new BlobDeleteScheduledJob(() -> blobService).run();
+        new BlobDeleteScheduledJob(() -> blobService).run();
 
-            verify(blobService).deleteBlobsMarkedForDeletion();
-            framework.verifyNoInteractions();
-        }
+        verify(blobService).deleteBlobsMarkedForDeletion();
     }
 }

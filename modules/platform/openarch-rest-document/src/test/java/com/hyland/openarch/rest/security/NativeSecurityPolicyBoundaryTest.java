@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.security;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -25,7 +24,6 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -40,14 +38,11 @@ class NativeSecurityPolicyBoundaryTest {
         var relationsApi = new ExternalUserRelationsSecurityPolicyAPI(
                 services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(SecurityService.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(manager::getSecurityService)
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            assertThatThrownBy(policyApi::getRepositoryManager)
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            assertThatThrownBy(() -> relationsApi.doGet("repository", "policy"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(manager::getSecurityService)
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        assertThatThrownBy(policyApi::getRepositoryManager)
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        assertThatThrownBy(() -> relationsApi.doGet("repository", "policy"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 }

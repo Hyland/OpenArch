@@ -31,7 +31,6 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.model.exception.ModelValidationException;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -55,11 +54,6 @@ public class ModelValidatorTest {
 
     @Autowired
     ObjectMapper mapper;
-
-    @BeforeEach
-    void noRuntimeBootstrap() {
-        assertFalse(Framework.isInitialized());
-    }
 
     private static final String REPO_ID = "test";
 

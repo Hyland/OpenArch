@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -43,7 +42,6 @@ import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.runtime.kv.KeyValueService;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
@@ -78,7 +76,6 @@ class BlobServiceAutoConfigurationTest {
             assertThat(base.readBlob(info).getString()).isEqualTo("native content");
             assertThatThrownBy(() -> namespaced.readBlob(info)).isInstanceOf(java.io.IOException.class);
             assertThat(creations).hasValue(3);
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
@@ -89,7 +86,6 @@ class BlobServiceAutoConfigurationTest {
             assertThat(service.getBlobKeyReplacement("provider", "old")).isEqualTo("old");
             service.setBlobKeyReplacement("provider", "old", "new");
             assertThat(service.getBlobKeyReplacement("provider", "old")).isEqualTo("new");
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
@@ -121,7 +117,6 @@ class BlobServiceAutoConfigurationTest {
             service.deleteBlobsMarkedForDeletion();
             assertThat(deleted).containsExactlyInAnyOrder("provider:older", "provider:at-threshold");
             assertThat(store.getLong("provider:newer")).isEqualTo(threshold + 1);
-            assertThat(Framework.isInitialized()).isFalse();
         }
     }
 
@@ -184,44 +179,38 @@ class BlobServiceAutoConfigurationTest {
     void compatibilityBindingUsesTypedProvidersAndSuppliedKeyValues() {
         var provider = mock(BlobProvider.class);
         var service = new AtomicReference<BlobServiceImpl>();
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.blobmanager.delete.delay=2h")
-                    .withBean(BlobProviderConfiguration.class,
-                            () -> new BlobProviderConfiguration("default", () -> provider, Map.of()))
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        assertThat(context.getBeanFactory().containsSingleton("legacyBlobService")).isFalse();
-                        service.set(context.getBean(BlobServiceImpl.class));
-                        assertThat(context.getBean(BlobService.class)).isSameAs(service.get());
-                        context.getBean("legacyBlobStartup", ApplicationRunner.class).run(new DefaultApplicationArguments());
-                        org.mockito.Mockito.verifyNoInteractions(provider);
-                        service.get().setBlobKeyReplacement("default", "old", "new");
-                        assertThat(service.get().getBlobKeyReplacement("default", "old")).isEqualTo("new");
-                        service.get().markBlobForDeletion("default", "old");
-                        assertThat(context.getBean(KeyValueService.class).getKeyValueStore("blobToDelete")
-                                .getLong("default:old")).isNotNull();
-                        org.mockito.Mockito.verifyNoInteractions(provider);
-                        assertThat(service.get().getBlobProvider("default")).isSameAs(provider);
-                        framework.verifyNoInteractions();
-                    });
-            verify(provider, times(1)).close();
-            assertThatThrownBy(() -> service.get().getBlobProvider("default")).isInstanceOf(IllegalStateException.class);
-        }
+        runner.withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.blobmanager.delete.delay=2h")
+                .withBean(BlobProviderConfiguration.class,
+                        () -> new BlobProviderConfiguration("default", () -> provider, Map.of()))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeanFactory().containsSingleton("legacyBlobService")).isFalse();
+                    service.set(context.getBean(BlobServiceImpl.class));
+                    assertThat(context.getBean(BlobService.class)).isSameAs(service.get());
+                    context.getBean("legacyBlobStartup", ApplicationRunner.class).run(new DefaultApplicationArguments());
+                    org.mockito.Mockito.verifyNoInteractions(provider);
+                    service.get().setBlobKeyReplacement("default", "old", "new");
+                    assertThat(service.get().getBlobKeyReplacement("default", "old")).isEqualTo("new");
+                    service.get().markBlobForDeletion("default", "old");
+                    assertThat(context.getBean(KeyValueService.class).getKeyValueStore("blobToDelete")
+                            .getLong("default:old")).isNotNull();
+                    org.mockito.Mockito.verifyNoInteractions(provider);
+                    assertThat(service.get().getBlobProvider("default")).isSameAs(provider);
+                });
+        verify(provider, times(1)).close();
+        assertThatThrownBy(() -> service.get().getBlobProvider("default")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
     void compatibilityOverrideIsBoundWithoutStartingTheDefaultOwner() {
         var supplied = mock(BlobService.class);
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withPropertyValues("openarch.runtime.mode=legacy").withBean(BlobService.class, () -> supplied)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed().doesNotHaveBean("legacyBlobService")
-                                .doesNotHaveBean("legacyBlobStartup");
-                        assertThat(context.getBean(BlobService.class))
-                                .isSameAs(supplied);
-                        framework.verifyNoInteractions();
-                    });
-        }
+        runner.withPropertyValues("openarch.runtime.mode=legacy").withBean(BlobService.class, () -> supplied)
+                .run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean("legacyBlobService")
+                            .doesNotHaveBean("legacyBlobStartup");
+                    assertThat(context.getBean(BlobService.class))
+                            .isSameAs(supplied);
+                });
     }
 
     @Test

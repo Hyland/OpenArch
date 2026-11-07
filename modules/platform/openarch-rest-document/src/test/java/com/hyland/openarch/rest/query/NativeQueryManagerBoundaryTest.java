@@ -42,7 +42,6 @@ import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.rest.document.DocumentMapper;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
-import com.hyland.openarch.runtime.api.Framework;
 
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.MetricName;
@@ -67,7 +66,7 @@ class NativeQueryManagerBoundaryTest {
                 .withBean(RepositoryQueryManager.class)
                 .withBean(OpenSearchQueryManager.class)
                 .withBean(QueryAPI.class);
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner.run(first -> {
                 assertThat(first).hasNotFailed();
                 var session = first.getBean(CoreSessionAccess.class).getSession("repository");
@@ -86,7 +85,6 @@ class NativeQueryManagerBoundaryTest {
                 });
                 assertThat(counter.getCount()).isEqualTo(1);
             });
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
     }
@@ -100,12 +98,9 @@ class NativeQueryManagerBoundaryTest {
                 services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(TypeService.class),
                 services.getBeanProvider(EventService.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> manager.getResults(
-                    new DocumentQueryDTO("repository", "SELECT * FROM SysFolder", 10L, 0, List.of())))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> manager.getResults(
+                new DocumentQueryDTO("repository", "SELECT * FROM SysFolder", 10L, 0, List.of())))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 
     @Test
@@ -114,17 +109,14 @@ class NativeQueryManagerBoundaryTest {
         var api = new QueryAPI(mock(OpenSearchQueryManager.class), mock(RepositoryQueryManager.class),
                 mock(NamedQueryRegistry.class), services.getBeanProvider(CoreSessionAccess.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> api.getCoreSession("repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> api.getCoreSession("repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 
     @Test
     void nativeOpenSearchManagerRequiresContextOwnedMetrics() {
         var services = new StaticListableBeanFactory();
-        try (var legacy = mockStatic(Framework.class); var sharedMetrics = mockStatic(SharedMetricRegistries.class)) {
+        try (var sharedMetrics = mockStatic(SharedMetricRegistries.class)) {
             assertThatThrownBy(() -> new OpenSearchQueryManager(new QueryConfig(null, null, null, null, null),
                     mock(NamedQueryRegistry.class), mock(DocumentMapper.class),
                     services.getBeanProvider(EmbeddingChunkTextFetcher.class),
@@ -134,7 +126,6 @@ class NativeQueryManagerBoundaryTest {
                     services.getBeanProvider(TaskService.class), services.getBeanProvider(MetricRegistry.class),
                     services.getBeanProvider(SecurityService.class)))
                     .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
             sharedMetrics.verifyNoInteractions();
         }
     }

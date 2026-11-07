@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.model;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -27,7 +26,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,12 +39,9 @@ class NativeModelApiBoundaryTest {
         var api = new ModelAPI(mock(ModelManager.class), mock(ModelValidator.class), new ObjectMapper(),
                 services.getBeanProvider(RepositoryManager.class));
 
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> modelManager.getContentModel("repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            assertThatThrownBy(() -> api.doGet("repository"))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> modelManager.getContentModel("repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        assertThatThrownBy(() -> api.doGet("repository"))
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 }

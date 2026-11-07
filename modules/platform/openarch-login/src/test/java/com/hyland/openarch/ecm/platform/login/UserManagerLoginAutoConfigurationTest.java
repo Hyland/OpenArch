@@ -30,7 +30,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -41,7 +40,7 @@ class UserManagerLoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader(Framework.class))
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withPropertyValues("openarch.runtime.mode=native");
 
     @Test
@@ -93,16 +92,19 @@ class UserManagerLoginAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityPrincipalFactoryIsTypedWithoutInitializingNativeUserManagerOwnership() {
+    void compatibilityPrincipalFactoryUsesSuppliedSpringLoginOwnership() {
+        var manager = mock(UserManager.class);
         runner.withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(UserManager.class, () -> mock(UserManager.class))
+                .withBean(UserManager.class, () -> manager)
                 .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(PrincipalFactory.class);
+                    assertThat(context).hasNotFailed().hasSingleBean(PrincipalFactory.class)
+                            .hasSingleBean(LoginService.class);
                     assertThat(context.getBean(PrincipalFactory.class))
                             .isInstanceOf(LegacyUserManagerPrincipalFactory.class);
-                    assertThat(context).doesNotHaveBean(LoginService.class);
+                    org.mockito.Mockito.verifyNoInteractions(manager);
                     assertThatThrownBy(() -> context.getBean(PrincipalFactory.class).createPrincipal("owner"))
-                            .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                            .isInstanceOf(LoginException.class).hasMessage("principal owner does not exist");
+                    assertThat(LoginContext.getCurrentPrincipal()).isNull();
                 });
     }
 

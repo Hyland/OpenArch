@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
@@ -36,7 +35,6 @@ import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class AbstractSecurityPolicyTest {
 
@@ -68,12 +66,9 @@ public class AbstractSecurityPolicyTest {
     }
 
     private void build(Set<String> contentTypes, Set<String> permissions, String mixin) {
-        try (var legacy = mockStatic(Framework.class)) {
-            new SecurityPolicyServiceImpl(services, REPO_ID,
-                    Map.of(POLICY_NAME, new TestSecurityPolicyConfig(PROJECT_ID, contentTypes, permissions, mixin, false)),
-                    violations);
-            legacy.verifyNoInteractions();
-        }
+        new SecurityPolicyServiceImpl(services, REPO_ID,
+                Map.of(POLICY_NAME, new TestSecurityPolicyConfig(PROJECT_ID, contentTypes, permissions, mixin, false)),
+                violations);
     }
 
     @Test

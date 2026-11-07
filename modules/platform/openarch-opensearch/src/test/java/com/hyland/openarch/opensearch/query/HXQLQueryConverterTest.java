@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.INDEX;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.REST;
 import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.STORE;
@@ -43,7 +42,6 @@ import com.hyland.openarch.ecm.core.schema.dto.PrimaryTypeDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class HXQLQueryConverterTest {
 
@@ -90,15 +88,12 @@ public class HXQLQueryConverterTest {
         var nativeConverter = new HXQLQueryConverter(schemaManager, repository -> {
             throw new AssertionError("Unexpected policy lookup");
         }, clock);
-        try (var legacy = mockStatic(Framework.class)) {
-            var query = nativeConverter.toESQueryBuilder(
-                    HXQLParser.parse("SELECT * FROM SysContent WHERE sys_created < NOW('P1D')"), null)
-                                       .build().toQuery();
-            var range = query.bool().must().getFirst().constantScore().filter().range();
-            assertEquals("sys_created", range.field());
-            assertEquals("2024-02-01T12:00:00Z", range.lt().to(String.class));
-            legacy.verifyNoInteractions();
-        }
+        var query = nativeConverter.toESQueryBuilder(
+                HXQLParser.parse("SELECT * FROM SysContent WHERE sys_created < NOW('P1D')"), null)
+                                   .build().toQuery();
+        var range = query.bool().must().getFirst().constantScore().filter().range();
+        assertEquals("sys_created", range.field());
+        assertEquals("2024-02-01T12:00:00Z", range.lt().to(String.class));
     }
 
     @Test

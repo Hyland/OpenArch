@@ -51,7 +51,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreProperties;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 class TransientStoreAutoConfigurationTest {
@@ -85,7 +84,6 @@ class TransientStoreAutoConfigurationTest {
             assertThat(service.getStore("uploads")).isSameAs(store);
             assertThat(context.getBean(TransientStoreProperties.class).ttl()).isEqualTo(4320);
             assertThat(context.getBean(TransientStoreProperties.class).ttl2()).isEqualTo(10);
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 
@@ -180,7 +178,6 @@ class TransientStoreAutoConfigurationTest {
                                                          .hasMessageContaining("Invalid transient store name");
             assertThatThrownBy(() -> service.getStore("first/nested")).isInstanceOf(RuntimeException.class)
                                                                     .hasMessageContaining("Invalid transient store name");
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 

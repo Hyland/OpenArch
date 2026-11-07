@@ -72,7 +72,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.env.MockEnvironment;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.rest.upload.UriWithHeaders;
 import com.hyland.openarch.rest.upload.UploadExternalUriClient;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
@@ -93,10 +92,7 @@ public class UploadExternalUriClientTest {
     void springConstructionUsesEnvironmentBeforeFrameworkStarts() {
         HttpClientBuilder builder = Mockito.mock(HttpClientBuilder.class, Mockito.RETURNS_SELF);
         when(builder.build()).thenReturn(Mockito.mock(CloseableHttpClient.class));
-        try (var _ = Mockito.mockStatic(Framework.class);
-                MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class);
-                AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-            assertFalse(Framework.isInitialized());
+        try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class); AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             clients.when(HttpClients::custom).thenReturn(builder);
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("http", Map.of(
                     "hxpr.httpclient.retry.max-attempts", "5",
@@ -542,7 +538,6 @@ public class UploadExternalUriClientTest {
         assertEquals("Bearer token", capturedRequest.getFirstHeader("Authorization").getValue());
         assertNull(capturedRequest.getFirstHeader("comment"));
     }
-
 
     private UploadExternalUriClient getUploadExternalUriManager() {
         return new UploadExternalUriClient(Mockito.mock(CloseableHttpClient.class), environment::getProperty);

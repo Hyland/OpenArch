@@ -59,7 +59,6 @@ import com.hyland.openarch.ecm.core.event.impl.EventImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -137,7 +136,6 @@ class EventServiceAutoConfigurationTest {
                   service.fireEvent(inlineEvent("accepted"));
                   assertThat(observed).containsExactly("earlier", "later");
                   assertThat(service.isRunning()).isTrue();
-                  assertThat(Framework.isInitialized()).isFalse();
               });
     }
 

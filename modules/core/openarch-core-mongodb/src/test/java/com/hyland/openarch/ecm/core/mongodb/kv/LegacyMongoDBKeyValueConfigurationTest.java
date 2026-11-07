@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.mongodb.kv;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -29,7 +28,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
@@ -55,32 +53,26 @@ class LegacyMongoDBKeyValueConfigurationTest {
         when(database.getCollection("kv.named")).thenReturn(collection);
         var store = new AtomicReference<MongoDBKeyValueStore>();
         var resolutions = new AtomicInteger();
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withBean(MongoDBConnectionService.class, () -> {
-                resolutions.incrementAndGet();
-                return connection;
-            }, definition -> definition.setLazyInit(true)).run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(KeyValueStoreConfiguration.class);
-                assertThat(resolutions.get()).isZero();
-                store.set((MongoDBKeyValueStore) context.getBean(KeyValueService.class).getKeyValueStore("named"));
-                assertThat(store.get().coll).isSameAs(collection);
-                assertThat(resolutions.get()).isEqualTo(1);
-                framework.verifyNoInteractions();
-            });
-        }
+        runner.withBean(MongoDBConnectionService.class, () -> {
+            resolutions.incrementAndGet();
+            return connection;
+        }, definition -> definition.setLazyInit(true)).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(KeyValueStoreConfiguration.class);
+            assertThat(resolutions.get()).isZero();
+            store.set((MongoDBKeyValueStore) context.getBean(KeyValueService.class).getKeyValueStore("named"));
+            assertThat(store.get().coll).isSameAs(collection);
+            assertThat(resolutions.get()).isEqualTo(1);
+        });
         assertThat(store.get().coll).isNull();
     }
 
     @Test
     void applicationDefaultStoreSuppressesTheCompatibilityMongoFactory() {
-        try (var framework = mockStatic(Framework.class)) {
-            runner.withBean("defaultKeyValueStoreConfiguration", KeyValueStoreConfiguration.class,
-                    () -> new KeyValueStoreConfiguration("default", MemKeyValueStore::new)).run(context -> {
-                        assertThat(context).hasNotFailed().hasSingleBean(KeyValueStoreConfiguration.class);
-                        assertThat(context.getBean(KeyValueService.class).getKeyValueStore("named"))
-                                .isInstanceOf(MemKeyValueStore.class);
-                        framework.verifyNoInteractions();
-                    });
-        }
+        runner.withBean("defaultKeyValueStoreConfiguration", KeyValueStoreConfiguration.class,
+                () -> new KeyValueStoreConfiguration("default", MemKeyValueStore::new)).run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(KeyValueStoreConfiguration.class);
+                    assertThat(context.getBean(KeyValueService.class).getKeyValueStore("named"))
+                            .isInstanceOf(MemKeyValueStore.class);
+                });
     }
 }

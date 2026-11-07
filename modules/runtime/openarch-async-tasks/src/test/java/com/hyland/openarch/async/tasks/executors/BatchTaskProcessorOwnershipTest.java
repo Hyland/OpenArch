@@ -43,7 +43,6 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -68,7 +67,7 @@ class BatchTaskProcessorOwnershipTest {
         when(tasks.getStatus(task.getTaskId())).thenReturn(status);
         var processor = new RecordingProcessor(BatchTaskExecution.from(new TaskProcessorServices(() -> tasks, access)),
                 status);
-        try (var framework = mockStatic(Framework.class); var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
                     .thenAnswer(invocation -> {
                         Runnable operation = invocation.getArgument(1);
@@ -77,7 +76,6 @@ class BatchTaskProcessorOwnershipTest {
                     });
             processor.process(task);
             transactions.verify(() -> TransactionHelper.runInTransaction(eq(17), any(Runnable.class)), times(2));
-            framework.verifyNoInteractions();
         }
         assertThat(processor.batches).containsExactly(List.of("first", "second"), List.of("third"));
         assertThat(processor.sessions).containsExactly(session, session);
@@ -98,17 +96,13 @@ class BatchTaskProcessorOwnershipTest {
         var logins = new LoginServiceImpl(name -> new SystemPrincipal());
         RecordingProcessor processor;
         var sessions = mock(CoreSessionAccess.class);
-        try (var framework = mockStatic(Framework.class)) {
-            var execution = BatchTaskExecution.from(() -> tasks, () -> sessions);
-            processor = new RecordingProcessor(execution, status);
-            new SetPropertiesBatchTaskProcessor(execution);
-            new SetSystemPropertiesBatchTaskProcessor(execution);
-            new UpdateReadAclsBatchTaskProcessor(execution);
-            framework.verifyNoInteractions();
-        }
+        var execution = BatchTaskExecution.from(() -> tasks, () -> sessions);
+        processor = new RecordingProcessor(execution, status);
+        new SetPropertiesBatchTaskProcessor(execution);
+        new SetSystemPropertiesBatchTaskProcessor(execution);
+        new UpdateReadAclsBatchTaskProcessor(execution);
         when(tasks.getStatus(task.getTaskId())).thenReturn(status);
-        try (var legacy = mockStatic(Framework.class);
-                var transactions = mockStatic(TransactionHelper.class)) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
             when(sessions.loginUserOrSystem("user"))
                     .thenAnswer(_ -> logins.loginUserOrSystem("user"));
             transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
@@ -120,7 +114,6 @@ class BatchTaskProcessorOwnershipTest {
             processor.process(task);
             verify(sessions, times(2)).loginUserOrSystem("user");
             verify(tasks).getStatus(task.getTaskId());
-            legacy.verifyNoInteractions();
         }
         assertThat(processor.sessions).containsExactly(null, null);
         assertThat(status.getProcessed()).isEqualTo(3);

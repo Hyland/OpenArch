@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,6 +34,11 @@ class LegacyFeatureDeploymentArchitectureTest {
                     + "|@ExtendWith\\s*\\(\\s*FeaturesExtension\\.class\\b)");
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
+
+    private static final Pattern RETIRED_RUNTIME_IMPORT = Pattern.compile(
+            "(?m)^\\s*import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\."
+                    + "(?:model\\.|osgi\\.|api\\.(?:Framework|BindingException|DefaultServiceProvider|ServiceProvider|SharedResourceLoader)[;.]"
+                    + "|Runtime(?:Service|Message(?:Handler(?:Impl)?)?)[;.])");
 
     @Test
     void runtimeHarnessDependenciesAreConfinedToTheirOwnModule() throws Exception {
@@ -136,7 +142,7 @@ class LegacyFeatureDeploymentArchitectureTest {
     }
 
     @Test
-    void frameworkRuntimeAccessIsConfinedToLegacyAdaptersAndRuntimeBootstrap() throws Exception {
+    void frameworkRuntimeAccessIsRetiredFromAllProductionSources() throws Exception {
         Path repository = findRepositoryRoot();
         List<String> violations = new ArrayList<>();
 
@@ -144,26 +150,55 @@ class LegacyFeatureDeploymentArchitectureTest {
             try (var files = Files.walk(modules)) {
                 for (Path file : files.filter(path -> path.toString().endsWith(".java"))
                         .filter(LegacyFeatureDeploymentArchitectureTest::isJavaMainSource)
-                        .filter(path -> !isTestSupportModule(path))
                         .toList()) {
-                    if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()
-                            && !isLegacyAdapterOrRuntimeInfrastructure(repository.relativize(file))) {
+                    if (LEGACY_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
                         violations.add(repository.relativize(file).toString());
                     }
                 }
             }
         }
 
-        assertThat(violations).as("Framework/CoreInstance access belongs in a named Legacy adapter or runtime infrastructure")
+        assertThat(violations).as("Production code must use supplied Spring owners, not Framework/CoreInstance")
                 .isEmpty();
     }
 
-    private static boolean isLegacyAdapterOrRuntimeInfrastructure(Path path) {
-        String fileName = path.getFileName().toString();
-        String relativePath = path.toString().replace('\\', '/');
-        return fileName.startsWith("Legacy")
-                || relativePath.startsWith("community/modules/runtime/openarch-runtime/")
-                || relativePath.startsWith("community/modules/runtime/openarch-runtime-springboot/");
+    @Test
+    void retiredRuntimeTypesAreAbsentFromTheReceivingClasspath() {
+        var loader = getClass().getClassLoader();
+        for (String type : List.of("RuntimeService", "RuntimeMessage", "api.Framework", "api.ServiceProvider",
+                "api.SharedResourceLoader", "model.DefaultComponent", "model.ComponentManager",
+                "model.impl.ComponentRegistry", "model.impl.XMapContext", "osgi.OSGiRuntimeService")) {
+            var name = "com.hyland.openarch.runtime." + type;
+            assertThatExceptionOfType(ClassNotFoundException.class).as(name)
+                    .isThrownBy(() -> loader.loadClass(name));
+        }
+    }
+
+    @Test
+    void retiredRuntimeImportsAreAbsentFromProductionAndTestSources() throws Exception {
+        var repository = findRepositoryRoot();
+        List<String> violations = new ArrayList<>();
+        for (String root : List.of("community/modules", "modules", "community/server", "server")) {
+            try (var files = Files.walk(repository.resolve(root))) {
+                for (var file : files.filter(path -> path.toString().endsWith(".java"))
+                        .filter(path -> isJavaMainSource(path) || isJavaTestSource(path)).toList()) {
+                    if (RETIRED_RUNTIME_IMPORT.matcher(Files.readString(file)).find()) {
+                        violations.add(repository.relativize(file).toString());
+                    }
+                }
+            }
+        }
+        assertThat(violations).as("The retired Framework/component engine must not be reintroduced").isEmpty();
+    }
+
+    @Test
+    void runtimeUtilityArchiveDoesNotPublishComponentMetadata() throws Exception {
+        var module = findRepositoryRoot().resolve("community/modules/runtime/openarch-runtime");
+        assertThat(module.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(module.resolve("src/test/resources/ListenerExtension.xml")).doesNotExist();
+        assertThat(Files.readString(module.resolve("pom.xml")))
+                .doesNotContain("<manifest.file>", "<manifestFile>", "<groupId>org.osgi</groupId>")
+                .contains("<archive combine.self=\"override\" />");
     }
 
     private static Path findRepositoryRoot() {
@@ -198,12 +233,4 @@ class LegacyFeatureDeploymentArchitectureTest {
         return false;
     }
 
-    private static boolean isTestSupportModule(Path path) {
-        for (int index = 0; index < path.getNameCount(); index++) {
-            if (path.getName(index).toString().endsWith("-test")) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

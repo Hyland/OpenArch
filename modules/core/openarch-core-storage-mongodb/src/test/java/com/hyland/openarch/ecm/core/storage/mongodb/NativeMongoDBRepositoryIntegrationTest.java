@@ -55,7 +55,6 @@ import com.hyland.openarch.ecm.core.security.expr.ExpressionSecurityPolicyConfig
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -76,7 +75,6 @@ class NativeMongoDBRepositoryIntegrationTest {
 
     @BeforeEach
     void assertRuntimeIsNotInitialized() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
@@ -93,7 +91,7 @@ class NativeMongoDBRepositoryIntegrationTest {
 
     @Test
     void commitsAndRollsBackRealDocumentsInBothTransactionAndCacheModesWithoutRuntimeLookups() {
-        try (var legacy = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
             for (boolean nativeTransactions : new boolean[] { false, true }) {
                 for (boolean caching : new boolean[] { false, true }) {
                     String database = ownedDatabase("_" + nativeTransactions + "_" + caching);
@@ -125,28 +123,23 @@ class NativeMongoDBRepositoryIntegrationTest {
                     });
                 }
             }
-            legacy.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test
     void reloadsPersistedPolicyConfigurationInAFreshNativeContext() {
         String database = ownedDatabase("_configuration");
-        try (var legacy = mockStatic(Framework.class)) {
-            configured(database, false, false).run(context -> {
-                assertThat(context).hasNotFailed();
-                context.getBean(SecurityService.class).setSecurityPolicies("native", Map.of("custom",
-                        new ExpressionSecurityPolicyConfig(null, Set.of("SysFolder"), Set.of(READ), null, "true")));
-            });
-            configured(database, false, false).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBean(SecurityService.class).getSecurityPoliciesWithVersion("native")
-                                  .policies().getSecurityPolicyConfigMap()).containsKey("custom");
-            });
-            legacy.verifyNoInteractions();
-        }
+        configured(database, false, false).run(context -> {
+            assertThat(context).hasNotFailed();
+            context.getBean(SecurityService.class).setSecurityPolicies("native", Map.of("custom",
+                    new ExpressionSecurityPolicyConfig(null, Set.of("SysFolder"), Set.of(READ), null, "true")));
+        });
+        configured(database, false, false).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(SecurityService.class).getSecurityPoliciesWithVersion("native")
+                              .policies().getSecurityPolicyConfigMap()).containsKey("custom");
+        });
     }
 
     private ApplicationContextRunner configured(String database, boolean nativeTransactions, boolean caching) {

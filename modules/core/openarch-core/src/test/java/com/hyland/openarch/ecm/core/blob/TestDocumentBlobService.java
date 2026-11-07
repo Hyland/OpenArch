@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.Collections;
 import java.util.Map;
@@ -33,7 +32,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.MockedStatic;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -41,7 +39,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -58,11 +55,8 @@ public class TestDocumentBlobService {
 
     private AnnotationConfigApplicationContext context;
 
-    private MockedStatic<Framework> legacy;
-
     @BeforeEach
     public void startServices() {
-        legacy = mockStatic(Framework.class);
         start(null);
     }
 
@@ -102,12 +96,7 @@ public class TestDocumentBlobService {
 
     @AfterEach
     void stopServices() {
-        try {
-            context.close();
-            legacy.verifyNoInteractions();
-        } finally {
-            legacy.close();
-        }
+        context.close();
     }
 
     @Test

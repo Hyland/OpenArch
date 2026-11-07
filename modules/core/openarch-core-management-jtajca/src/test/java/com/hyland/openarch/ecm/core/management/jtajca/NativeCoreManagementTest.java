@@ -43,7 +43,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
@@ -58,7 +57,6 @@ class NativeCoreManagementTest {
 
     @BeforeEach
     void initializeExistingImperativeFacilityClassBeforeGlobalGuards() {
-        assertThat(Framework.isInitialized()).isFalse();
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 

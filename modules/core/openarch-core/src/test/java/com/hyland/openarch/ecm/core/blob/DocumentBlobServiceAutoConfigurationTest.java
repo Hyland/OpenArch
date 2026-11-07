@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,7 +35,6 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
 
@@ -89,27 +87,23 @@ class DocumentBlobServiceAutoConfigurationTest {
     @Test
     void compatibilityBindingStartsOnceWithoutAcquiringTheProviderOwner() {
         var blobs = mock(BlobService.class);
-        try (var framework = mockStatic(Framework.class)) {
-            new ApplicationContextRunner()
-                    .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class,
-                            DocumentBlobServiceAutoConfiguration.class))
-                    .withPropertyValues("openarch.runtime.mode=legacy")
-                    .withBean(Repository.class, () -> repository("default"))
-                    .withBean(BlobService.class, () -> blobs)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed();
-                        assertThat(context.getBeanFactory().containsSingleton("legacyDocumentBlobService")).isFalse();
-                        var service = context.getBean(DocumentBlobServiceImpl.class);
-                        assertThat(service.blobDispatcher).isSameAs(context.getBean(BlobDispatcher.class));
-                        assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
-                        context.getBean("legacyDocumentBlobStartup", ApplicationRunner.class)
-                                .run(new DefaultApplicationArguments());
-                        assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
-                        framework.verifyNoInteractions();
-                        assertThat(service.getBlobService()).isSameAs(blobs);
-                        framework.verifyNoInteractions();
-                    });
-        }
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class,
+                        DocumentBlobServiceAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(Repository.class, () -> repository("default"))
+                .withBean(BlobService.class, () -> blobs)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeanFactory().containsSingleton("legacyDocumentBlobService")).isFalse();
+                    var service = context.getBean(DocumentBlobServiceImpl.class);
+                    assertThat(service.blobDispatcher).isSameAs(context.getBean(BlobDispatcher.class));
+                    assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
+                    context.getBean("legacyDocumentBlobStartup", ApplicationRunner.class)
+                            .run(new DefaultApplicationArguments());
+                    assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
+                    assertThat(service.getBlobService()).isSameAs(blobs);
+                });
     }
 
     @Test

@@ -48,7 +48,6 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.jta.JtaTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 
 class RepositoryTransactionAutoConfigurationTest {
@@ -66,7 +65,6 @@ class RepositoryTransactionAutoConfigurationTest {
             assertThat(context.getBean(JtaTransactionManager.class).getTransactionManager()).isSameAs(manager);
             assertThat(context.getBean(RepositoryTransactionProperties.class).transactionTimeout()).isEqualTo(300);
             assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            assertThat(Framework.isInitialized()).isFalse();
         });
     }
 

@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.mockStatic;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 
@@ -60,7 +59,6 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.MongoDBRepositoriesProperties;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -78,45 +76,39 @@ class DefaultMongoDBRepositoriesTest {
 
     @Test
     void defaultDefinitionsRetainXmlNamesLabelsPoolsCachingAndPerRepositoryLimits() {
-        try (var legacy = mockStatic(Framework.class)) {
-            metadata.run(context -> {
-                assertThat(context).hasNotFailed();
-                assertThat(context.getBeansOfType(Repository.class)).containsOnlyKeys(
-                        "defaultRepository", "vocabulariesRepository", "configurationRepository");
-                var properties = context.getBean(MongoDBRepositoriesProperties.class);
-                for (String name : List.of("default", "default_vocabularies", "default_configuration")) {
-                    var descriptor = properties.descriptor(name, name.equals("default") ? 15728640 : 131072);
-                    assertThat(descriptor.label).isEqualTo("label." + name + ".repository");
-                    assertThat(descriptor.pool.getMinPoolSize()).isZero();
-                    assertThat(descriptor.pool.getMaxPoolSize()).isEqualTo(20);
-                    assertThat(descriptor.pool.getBlockingTimeoutMillis()).isEqualTo(100);
-                    assertThat(descriptor.isFulltextSearchDisabled()).isFalse();
-                    assertThat(descriptor.isFullTextStoredInBlob()).isFalse();
-                    assertThat(descriptor.getFulltextFieldSizeLimit()).isEqualTo(name.equals("default") ? 15728640 : 131072);
-                    assertThat(descriptor.isCacheEnabled()).isTrue();
-                    assertThat(descriptor.cacheMaxSize).isEqualTo(1000);
-                    assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(10);
-                    assertThat(descriptor.cacheTTL).isEqualTo(10);
-                    assertThat(descriptor.clusterInvalidatorClass).isEqualTo(DBSPubSubInvalidator.class);
-                }
-                assertThat(context.getBean("defaultRepository", Repository.class).getDefault()).isNull();
-            });
-            legacy.verifyNoInteractions();
-        }
+        metadata.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeansOfType(Repository.class)).containsOnlyKeys(
+                    "defaultRepository", "vocabulariesRepository", "configurationRepository");
+            var properties = context.getBean(MongoDBRepositoriesProperties.class);
+            for (String name : List.of("default", "default_vocabularies", "default_configuration")) {
+                var descriptor = properties.descriptor(name, name.equals("default") ? 15728640 : 131072);
+                assertThat(descriptor.label).isEqualTo("label." + name + ".repository");
+                assertThat(descriptor.pool.getMinPoolSize()).isZero();
+                assertThat(descriptor.pool.getMaxPoolSize()).isEqualTo(20);
+                assertThat(descriptor.pool.getBlockingTimeoutMillis()).isEqualTo(100);
+                assertThat(descriptor.isFulltextSearchDisabled()).isFalse();
+                assertThat(descriptor.isFullTextStoredInBlob()).isFalse();
+                assertThat(descriptor.getFulltextFieldSizeLimit()).isEqualTo(name.equals("default") ? 15728640 : 131072);
+                assertThat(descriptor.isCacheEnabled()).isTrue();
+                assertThat(descriptor.cacheMaxSize).isEqualTo(1000);
+                assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(10);
+                assertThat(descriptor.cacheTTL).isEqualTo(10);
+                assertThat(descriptor.clusterInvalidatorClass).isEqualTo(DBSPubSubInvalidator.class);
+            }
+            assertThat(context.getBean("defaultRepository", Repository.class).getDefault()).isNull();
+        });
     }
 
     @Test
     void compatibilityDefaultsUseSpringMetadataWithoutInitializingRuntimeBackends() {
-        try (var legacy = mockStatic(Framework.class)) {
-            metadata.withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
-                    .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                        assertThat(context).hasNotFailed().hasBean("defaultRepository")
-                                .hasBean("vocabulariesRepository").hasBean("configurationRepository");
-                        assertThat(context.getBean(RepositoryManager.class).getRepositoryNames())
-                                .containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
-                    });
-            legacy.verifyNoInteractions();
-        }
+        metadata.withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                    assertThat(context).hasNotFailed().hasBean("defaultRepository")
+                            .hasBean("vocabulariesRepository").hasBean("configurationRepository");
+                    assertThat(context.getBean(RepositoryManager.class).getRepositoryNames())
+                            .containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
+                });
     }
 
     @ParameterizedTest
@@ -153,8 +145,7 @@ class DefaultMongoDBRepositoriesTest {
         var configurations = new AtomicReference<ConfigurationService>();
         var services = mock(DBSRepositoryServices.class);
         var names = new ArrayList<String>();
-        try (var legacy = mockStatic(Framework.class);
-                var backends = mockConstruction(MongoDBRepository.class, (backend, construction) -> {
+        try (var backends = mockConstruction(MongoDBRepository.class, (backend, construction) -> {
                     assertThat(construction.arguments()).hasSize(5);
                     descriptor.set((MongoDBRepositoryDescriptor) construction.arguments().getFirst());
                     assertThat(construction.arguments().get(1)).isSameAs(services);
@@ -162,8 +153,7 @@ class DefaultMongoDBRepositoriesTest {
                     assertThat(construction.arguments().get(3)).isSameAs(configurations.get());
                     assertThat(construction.arguments().get(4)).isEqualTo(true);
                     names.add(descriptor.get().name);
-                });
-                var caches = mockConstruction(DBSCachingRepository.class, (cache, construction) -> {
+                }); var caches = mockConstruction(DBSCachingRepository.class, (cache, construction) -> {
                     assertThat(construction.arguments()).hasSize(2);
                     assertThat(construction.arguments().getFirst()).isSameAs(backends.constructed().getLast());
                     assertThat(construction.arguments().get(1)).isSameAs(descriptor.get());
@@ -182,7 +172,6 @@ class DefaultMongoDBRepositoriesTest {
             assertThat(names).containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
             assertThat(backends.constructed()).hasSize(3);
             assertThat(caches.constructed()).hasSize(3);
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -219,7 +208,7 @@ class DefaultMongoDBRepositoriesTest {
     void productionDefaultsBootAllThreeCachedRepositoriesAndRetainCommitRollbackAndClustering(boolean transactions) {
         String server = System.getProperty("native.mongodb.server");
         String database = "native_defaults_" + UUID.randomUUID().toString().replace("-", "");
-        try (var legacy = mockStatic(Framework.class)) {
+        try {
             new ApplicationContextRunner().withUserConfiguration(Authentication.class)
                     .withConfiguration(AutoConfigurations.of(NativeCoreServicesAutoConfiguration.class,
                             DefaultMongoDBRepositoriesAutoConfiguration.class,
@@ -270,7 +259,6 @@ class DefaultMongoDBRepositoriesTest {
                                     });
                                 }
                             });
-            legacy.verifyNoInteractions();
         } finally {
             try (var client = MongoClients.create(server)) {
                 client.getDatabase(database).drop();

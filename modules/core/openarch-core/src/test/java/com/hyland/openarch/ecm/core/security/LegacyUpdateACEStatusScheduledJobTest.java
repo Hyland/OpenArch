@@ -19,7 +19,6 @@ import static com.hyland.openarch.ecm.core.async.tasks.UpdateACEStatusTaskProces
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,7 +31,6 @@ import org.mockito.ArgumentCaptor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 
 class LegacyUpdateACEStatusScheduledJobTest {
 
@@ -42,18 +40,15 @@ class LegacyUpdateACEStatusScheduledJobTest {
         var repositories = mock(RepositoryManager.class);
         when(repositories.getRepositoryNames()).thenReturn(List.of("first", "second"));
 
-        try (var framework = mockStatic(Framework.class)) {
-            new UpdateACEStatusScheduledJob(() -> tasks, () -> repositories).run();
+        new UpdateACEStatusScheduledJob(() -> tasks, () -> repositories).run();
 
-            var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
-            verify(tasks, times(2)).submitTask(submitted.capture());
-            assertThat(submitted.getAllValues()).extracting(RepositoryTask::getTaskName)
-                    .containsExactly(UPDATE_ACE_STATUS_TASK_NAME, UPDATE_ACE_STATUS_TASK_NAME);
-            assertThat(submitted.getAllValues()).extracting(RepositoryTask::getRepository)
-                    .containsExactly("first", "second");
-            assertThat(submitted.getAllValues()).extracting(RepositoryTask::getUsername)
-                    .containsOnly(SYSTEM_USERNAME);
-            framework.verifyNoInteractions();
-        }
+        var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
+        verify(tasks, times(2)).submitTask(submitted.capture());
+        assertThat(submitted.getAllValues()).extracting(RepositoryTask::getTaskName)
+                .containsExactly(UPDATE_ACE_STATUS_TASK_NAME, UPDATE_ACE_STATUS_TASK_NAME);
+        assertThat(submitted.getAllValues()).extracting(RepositoryTask::getRepository)
+                .containsExactly("first", "second");
+        assertThat(submitted.getAllValues()).extracting(RepositoryTask::getUsername)
+                .containsOnly(SYSTEM_USERNAME);
     }
 }

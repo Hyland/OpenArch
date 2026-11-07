@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
 
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -30,7 +29,6 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 
 /**
@@ -46,13 +44,10 @@ public class TestBasicClusterService {
     }
 
     private void check(ApplicationContextRunner configuration, Consumer<ClusterService> assertions) {
-        try (var legacy = mockStatic(Framework.class)) {
-            configuration.run(context -> {
-                assertThat(context).hasNotFailed();
-                assertions.accept(context.getBean(ClusterService.class));
-            });
-            legacy.verifyNoInteractions();
-        }
+        configuration.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertions.accept(context.getBean(ClusterService.class));
+        });
     }
 
     @Test

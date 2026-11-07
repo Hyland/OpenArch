@@ -30,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
@@ -57,7 +56,6 @@ class RepositoryMongoDBAutoConfigurationTest {
                 var service = context.getBean(MongoDBConnectionService.class);
                 assertThat(service.getClient()).isSameAs(client);
                 assertThat(service.getDatabase()).isSameAs(database);
-                assertThat(Framework.isInitialized()).isFalse();
             });
             verify(client, times(1)).close();
             helper.verify(() -> MongoDBConnectionHelper.newMongoClient(any()), times(1));

@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.blob;
 import static com.hyland.openarch.ecm.core.blob.BlobGarbageCollectorTaskProcessor.BLOB_GC_TASK_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -26,22 +25,18 @@ import org.mockito.ArgumentCaptor;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
-import com.hyland.openarch.runtime.api.Framework;
 
 class LegacyBlobGarbageCollectorScheduledJobTest {
 
     @Test
     void resolvesSuppliedTaskServiceWithoutGlobalAcquisition() {
         var tasks = mock(TaskService.class);
-        try (var framework = mockStatic(Framework.class)) {
-            new BlobGarbageCollectorScheduledJob(() -> tasks).run();
+        new BlobGarbageCollectorScheduledJob(() -> tasks).run();
 
-            var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
-            verify(tasks, times(1)).submitTask(submitted.capture());
-            assertThat(submitted.getValue().getTaskName()).isEqualTo(BLOB_GC_TASK_NAME);
-            assertThat(submitted.getValue().getRepository()).isNull();
-            assertThat(submitted.getValue().getUsername()).isNull();
-            framework.verifyNoInteractions();
-        }
+        var submitted = ArgumentCaptor.forClass(RepositoryTask.class);
+        verify(tasks, times(1)).submitTask(submitted.capture());
+        assertThat(submitted.getValue().getTaskName()).isEqualTo(BLOB_GC_TASK_NAME);
+        assertThat(submitted.getValue().getRepository()).isNull();
+        assertThat(submitted.getValue().getUsername()).isNull();
     }
 }

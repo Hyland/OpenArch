@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
@@ -31,7 +30,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 public class TestEventServiceComponent {
@@ -42,21 +40,18 @@ public class TestEventServiceComponent {
                     "com.hyland.openarch.ecm.core.event.tx.bulk-executor.timeout=1");
 
     private void check(String mode, ContextConsumer<AssertableApplicationContext> assertions) {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner.withPropertyValues("test.listener.mode=" + mode).run(context -> {
-                assertThat(context).hasNotFailed();
-                assertTrue(TransactionHelper.startTransaction());
-                try {
-                    assertions.accept(context);
-                } finally {
-                    context.getBean(DummyPostCommitEventListener.class).releaseProcessing();
-                    if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-                        TransactionHelper.commitOrRollbackTransaction();
-                    }
+        runner.withPropertyValues("test.listener.mode=" + mode).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertTrue(TransactionHelper.startTransaction());
+            try {
+                assertions.accept(context);
+            } finally {
+                context.getBean(DummyPostCommitEventListener.class).releaseProcessing();
+                if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+                    TransactionHelper.commitOrRollbackTransaction();
                 }
-            });
-            legacy.verifyNoInteractions();
-        }
+            }
+        });
     }
 
     private static void nextTransaction() {

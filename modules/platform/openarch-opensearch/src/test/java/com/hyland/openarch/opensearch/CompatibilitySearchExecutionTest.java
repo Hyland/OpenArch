@@ -20,7 +20,6 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -36,7 +35,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
@@ -81,22 +79,19 @@ class CompatibilitySearchExecutionTest {
             return documents;
         });
         when(search.getIndexNameForRepository("repo")).thenReturn("repo-index");
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(TaskService.class, () -> tasks).withBean(CoreSessionAccess.class, () -> sessions)
-                    .withBean(OpenSearchService.class, () -> search).run(context -> {
-                        assertThat(context).hasNotFailed();
-                        verifyNoInteractions(tasks, sessions, search);
-                        var processor = (IndexingBatchTaskProcessor) context
-                                .getBean("bucketIndexing", TaskProcessorConfiguration.class).processor();
-                        processor.process(task);
-                        assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-                        assertThat(status.getProcessed()).isEqualTo(1);
-                        verify(search).syncSearchAndWriteAlias("repo-index");
-                        verify(tasks).setStatus(status);
-                        verify(session).save();
-                    });
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(TaskService.class, () -> tasks).withBean(CoreSessionAccess.class, () -> sessions)
+                .withBean(OpenSearchService.class, () -> search).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    verifyNoInteractions(tasks, sessions, search);
+                    var processor = (IndexingBatchTaskProcessor) context
+                            .getBean("bucketIndexing", TaskProcessorConfiguration.class).processor();
+                    processor.process(task);
+                    assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+                    assertThat(status.getProcessed()).isEqualTo(1);
+                    verify(search).syncSearchAndWriteAlias("repo-index");
+                    verify(tasks).setStatus(status);
+                    verify(session).save();
+                });
         verify(login).close();
     }
 
@@ -105,37 +100,40 @@ class CompatibilitySearchExecutionTest {
         var first = mock(OpenSearchService.class);
         var second = mock(OpenSearchService.class);
         var session = mock(CoreSession.class);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(OpenSearchService.class, () -> first).run(left ->
-                    runner().withBean(OpenSearchService.class, () -> second).run(right -> {
-                        TransactionHelper.runInTransaction(() -> {
-                            left.getBean(OpenSearchInlineListener.class).handleEvent(
-                                    new DocumentEventContext(session, null, document("repo", "same"))
-                                            .newEvent("documentCreated"));
-                            right.getBean(OpenSearchInlineListener.class).handleEvent(
-                                    new DocumentEventContext(session, null, document("other", "same"))
-                                            .newEvent("documentCreated"));
-                            OpenSearchInlineListener.useSyncIndexing.set(true);
-                        });
-                        ArgumentCaptor<List<IndexingCommand>> commands = ArgumentCaptor.captor();
-                        verify(first).runIndexingWorker(commands.capture());
-                        assertThat(commands.getValue()).hasSize(1).allMatch(IndexingCommand::isSync);
-                        assertThat(commands.getValue().getFirst().getRepositoryName()).isEqualTo("repo");
-                        verify(second).runIndexingWorker(commands.capture());
-                        assertThat(commands.getValue()).hasSize(1).allMatch(IndexingCommand::isSync);
-                        assertThat(commands.getValue().getFirst().getRepositoryName()).isEqualTo("other");
-                        clearInvocations(first, second);
-                        TransactionHelper.runInTransaction(() -> {
-                            left.getBean(OpenSearchInlineListener.class).handleEvent(
-                                    new DocumentEventContext(session, null, document("repo", "rollback"))
-                                            .newEvent("documentCreated"));
-                            TransactionHelper.setTransactionRollbackOnly();
-                        });
-                        verify(first, never()).runIndexingWorker(anyList());
-                        verify(second, never()).runIndexingWorker(anyList());
-                    }));
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(TaskService.class, () -> mock(TaskService.class))
+                .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                .withBean(OpenSearchService.class, () -> first).run(left ->
+                runner().withBean(TaskService.class, () -> mock(TaskService.class))
+                        .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                        .withBean(OpenSearchService.class, () -> second).run(right -> {
+                    assertThat(left).hasNotFailed();
+                    assertThat(right).hasNotFailed();
+                    TransactionHelper.runInTransaction(() -> {
+                        left.getBean(OpenSearchInlineListener.class).handleEvent(
+                                new DocumentEventContext(session, null, document("repo", "same"))
+                                        .newEvent("documentCreated"));
+                        right.getBean(OpenSearchInlineListener.class).handleEvent(
+                                new DocumentEventContext(session, null, document("other", "same"))
+                                        .newEvent("documentCreated"));
+                        OpenSearchInlineListener.useSyncIndexing.set(true);
+                    });
+                    ArgumentCaptor<List<IndexingCommand>> commands = ArgumentCaptor.captor();
+                    verify(first).runIndexingWorker(commands.capture());
+                    assertThat(commands.getValue()).hasSize(1).allMatch(IndexingCommand::isSync);
+                    assertThat(commands.getValue().getFirst().getRepositoryName()).isEqualTo("repo");
+                    verify(second).runIndexingWorker(commands.capture());
+                    assertThat(commands.getValue()).hasSize(1).allMatch(IndexingCommand::isSync);
+                    assertThat(commands.getValue().getFirst().getRepositoryName()).isEqualTo("other");
+                    clearInvocations(first, second);
+                    TransactionHelper.runInTransaction(() -> {
+                        left.getBean(OpenSearchInlineListener.class).handleEvent(
+                                new DocumentEventContext(session, null, document("repo", "rollback"))
+                                        .newEvent("documentCreated"));
+                        TransactionHelper.setTransactionRollbackOnly();
+                    });
+                    verify(first, never()).runIndexingWorker(anyList());
+                    verify(second, never()).runIndexingWorker(anyList());
+                }));
     }
 
     private ApplicationContextRunner runner() {

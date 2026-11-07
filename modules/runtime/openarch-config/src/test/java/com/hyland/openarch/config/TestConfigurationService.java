@@ -48,7 +48,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 import jakarta.inject.Inject;
 
@@ -258,7 +257,6 @@ public class TestConfigurationService {
 
     @BeforeEach
     public void before() {
-        assertFalse(Framework.isInitialized(), "configuration persistence tests must not start the legacy runtime");
         configurationService.registerConfigurationServiceIO(DUMMY_REPO, io);
     }
 

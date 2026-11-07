@@ -30,7 +30,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
@@ -45,7 +44,6 @@ class KeyValueAutoConfigurationTest {
 
     @Test
     void suppliesMemoryDefaultWithoutInitializingFramework() {
-        assertThat(Framework.isInitialized()).isFalse();
         runner.run(context -> {
             assertThat(context).hasSingleBean(KeyValueService.class).hasSingleBean(DefaultKeyValueService.class);
             KeyValueService service = context.getBean(KeyValueService.class);
@@ -54,9 +52,7 @@ class KeyValueAutoConfigurationTest {
             assertThat(first).isInstanceOf(MemKeyValueStore.class).isSameAs(service.getKeyValueStore("first"));
             first.put("key", "value");
             assertThat(second.getString("key")).isNull();
-            assertThat(Framework.isInitialized()).isFalse();
         });
-        assertThat(Framework.isInitialized()).isFalse();
     }
 
     @Test
@@ -66,7 +62,7 @@ class KeyValueAutoConfigurationTest {
                 "com.hyland.openarch.runtime.test")).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(KeyValueService.class);
                     assertThatExceptionOfType(ClassNotFoundException.class).isThrownBy(
-                            () -> context.getClassLoader().loadClass(Framework.class.getName()));
+                            () -> context.getClassLoader().loadClass("com.hyland.openarch.runtime.api.Framework"));
                     KeyValueStore store = context.getBean(KeyValueService.class).getKeyValueStore("store");
                     store.put("key", "value");
                     assertThat(store.getString("key")).isEqualTo("value");
