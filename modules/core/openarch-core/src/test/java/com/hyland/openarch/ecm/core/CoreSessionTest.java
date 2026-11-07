@@ -138,7 +138,7 @@ class CoreSessionTest {
     }
 
     @Test
-    void nativeFactoryResolvesDefaultMetadataAndReportsTheOwningPool() {
+    void factoryResolvesDefaultMetadataAndReportsTheOwningPool() {
         var fixture = new Fixture();
         var manager = new RepositoryManagerImpl(List.of(
                 new Repository("repo", "Repository", true, false, null, new PoolConfiguration())));

@@ -99,7 +99,7 @@ class SchemaAutoConfigurationTest {
     }
 
     @Test
-    void nativeSchemaAssemblyDoesNotRequireTheRuntimeApiPackage() throws Exception {
+    void createsSchemaAssembly() throws Exception {
         var model = resource(directory.resolve("runtime-api-free.json"), """
                 {"primaryTypes":{"SysContent":{}},"mixinTypes":{"RuntimeApiFree":{}}}
                 """, "runtime-api-free", false, 0);

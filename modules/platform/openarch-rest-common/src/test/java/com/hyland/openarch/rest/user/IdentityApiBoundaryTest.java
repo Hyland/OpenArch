@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 class IdentityApiBoundaryTest {
 
     @Test
-    void nativeUserAndGroupApisRequireContextOwnedUserManager() {
+    void userAndGroupApisRequireContextOwnedUserManager() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
         assertThatThrownBy(() -> new UserAPI(users).getUserById("user"))
                 .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);

@@ -104,7 +104,7 @@ class MemoryRepositoryIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "memory", "local" })
-    void storesAndRollsBackRealBlobsWithoutRuntimeLookup(String backend, @TempDir Path temporary,
+    void storesAndRollsBackRealBlobs(String backend, @TempDir Path temporary,
             @TempDir Path dataDirectory)
             throws Exception {
         for (boolean transactional : new boolean[] { false, true }) {
@@ -113,9 +113,9 @@ class MemoryRepositoryIntegrationTest {
             for (boolean caching : cacheOptions) {
                 runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
                         .withUserConfiguration(BlobAssembly.class)
-                        .withPropertyValues("nuxeo.tmp.dir=" + temporary, "native.blob.backend=" + backend,
+                        .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.blob.backend=" + backend,
                                 "native.blob.data=" + dataDirectory,
-                                "native.blob.transactional=" + transactional, "native.blob.cache=" + caching)
+                                "test.blob.transactional=" + transactional, "test.blob.cache=" + caching)
                         .run(context -> {
                             assertThat(context).hasNotFailed();
                             var session = context.getBean(CoreSessionService.class)
@@ -200,10 +200,10 @@ class MemoryRepositoryIntegrationTest {
     }
 
     @Test
-    void createsReadsUpdatesAndRollsBackAgainstARealMemoryBackendWithoutRuntimeLookups() {
+    void createsReadsUpdatesAndRollsBackAgainstARealMemoryBackend() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             for (boolean caching : new boolean[] { false, true }) {
-                runner.withPropertyValues("native.memory.cache=" + caching).run(context -> {
+                runner.withPropertyValues("test.memory.cache=" + caching).run(context -> {
                     assertThat(context).hasNotFailed();
                     var sessions = context.getBean(CoreSessionService.class);
                     CoreSession session = sessions.createCoreSession(null, new SystemPrincipal());
@@ -330,7 +330,7 @@ class MemoryRepositoryIntegrationTest {
     }
 
     @Test
-    void nativeTrashPropagatesToDescendantsThroughItsRealBackgroundProcessor() {
+    void trashPropagatesToDescendantsThroughItsRealBackgroundProcessor() {
         runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
                 DefaultTaskProcessorsAutoConfiguration.class, DocumentEventTasksAutoConfiguration.class,
                 CoreTaskProcessorsAutoConfiguration.class)).run(context -> {
@@ -358,7 +358,7 @@ class MemoryRepositoryIntegrationTest {
     }
 
     @Test
-    void nativeDeletionRemovesDeepDescendantsThroughItsRealBackgroundProcessor() {
+    void deletionRemovesDeepDescendantsThroughItsRealBackgroundProcessor() {
         runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
                 DefaultTaskProcessorsAutoConfiguration.class, CoreTaskProcessorsAutoConfiguration.class))
               .run(context -> {
@@ -391,7 +391,7 @@ class MemoryRepositoryIntegrationTest {
     static class MemoryAssembly {
         @Bean
         Repository memoryRepository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
-            boolean caching = environment.getProperty("native.memory.cache", Boolean.class, false);
+            boolean caching = environment.getProperty("test.memory.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
                 descriptor.name = "native";
@@ -415,15 +415,15 @@ class MemoryRepositoryIntegrationTest {
 
         @Bean
         BlobProviderConfiguration blobProvider(BlobStoreServices services, Environment environment) {
-            Supplier<? extends BlobProvider> factory = switch (environment.getProperty("native.blob.backend", "memory")) {
+            Supplier<? extends BlobProvider> factory = switch (environment.getProperty("test.blob.backend", "memory")) {
                 case "memory" -> () -> new InMemoryBlobProvider(services);
                 case "local" -> () -> new LocalBlobProvider(services,
                         Path.of(environment.getRequiredProperty("native.blob.data")));
                 default -> throw new IllegalArgumentException("Unknown native blob backend");
             };
             return new BlobProviderConfiguration("native", factory,
-                    Map.of("transactional", environment.getProperty("native.blob.transactional", "false"),
-                            "test-caching", environment.getProperty("native.blob.cache", "false")));
+                    Map.of("transactional", environment.getProperty("test.blob.transactional", "false"),
+                            "test-caching", environment.getProperty("test.blob.cache", "false")));
         }
     }
 }

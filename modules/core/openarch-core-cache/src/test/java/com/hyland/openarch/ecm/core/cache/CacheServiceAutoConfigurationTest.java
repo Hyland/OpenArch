@@ -75,7 +75,7 @@ class CacheServiceAutoConfigurationTest {
     }
 
     @Test
-    void nativeCacheAssemblyDoesNotRequireTheRuntimeApiPackage() {
+    void createsCacheAssembly() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ClusterNodeAutoConfiguration.class,
                         MetricsRegistryAutoConfiguration.class, PubSubAutoConfiguration.class,

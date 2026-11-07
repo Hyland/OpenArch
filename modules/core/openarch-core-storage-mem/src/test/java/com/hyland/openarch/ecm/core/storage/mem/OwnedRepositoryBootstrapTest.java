@@ -59,7 +59,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class OwnedRepositoryBootstrapTest {
 
     @Test
-    void contextBootstrapsOwnsAndStopsARealRepositoryAndImperativeFacilityWithoutLegacyTestActivation() {
+    void contextBootstrapsOwnsAndStopsARealRepositoryAndImperativeFacility() {
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
         new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                 SpringRepositoryTestConfiguration.class, Storage.class).run(context -> {

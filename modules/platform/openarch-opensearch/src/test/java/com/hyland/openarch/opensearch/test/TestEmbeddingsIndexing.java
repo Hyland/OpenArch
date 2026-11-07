@@ -376,7 +376,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
         parent.addMixin(MixinNames.SYS_HAS_EMBEDDINGS);
         parent.create();
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = parquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String childName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("nested_child_0");
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(), childName,
                 TypeConstants.SYS_EMBEDDINGS);
@@ -726,8 +726,8 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 5;
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "chunk-text-" + (i + 1));
+        Blob embeddingsBlob = parquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = parquetBlobGenerator().generateChunkTexts(count, i -> "chunk-text-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -764,7 +764,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
+        Blob embeddingsBlob = parquetBlobGenerator().generate(count, embType);
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
         emb.setPropertyValue(SYSEMB_EMBEDDINGS, embeddingsBlob);
@@ -798,7 +798,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 4;
 
-        ParquetBlobGenerator gen = runtimeFreeParquetBlobGenerator();
+        ParquetBlobGenerator gen = parquetBlobGenerator();
         Blob embeddingsBlob = gen.generateWithoutText(count, embType);
         Blob chunksBlob = gen.generateChunkTexts(count, i -> "notext-chunk-" + (i + 1));
 
@@ -838,7 +838,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 4;
 
-        ParquetBlobGenerator gen = runtimeFreeParquetBlobGenerator();
+        ParquetBlobGenerator gen = parquetBlobGenerator();
         Blob embeddingsBlob = gen.generate(count, embType);
         // Cover only the first two raw ids.
         Blob chunksBlob = gen.generateChunkTextsFromMap(Map.of(
@@ -872,8 +872,8 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "onprem-secret-" + (i + 1));
+        Blob embeddingsBlob = parquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = parquetBlobGenerator().generateChunkTexts(count, i -> "onprem-secret-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -913,8 +913,8 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 2;
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "should-never-be-read-" + i);
+        Blob embeddingsBlob = parquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = parquetBlobGenerator().generateChunkTexts(count, i -> "should-never-be-read-" + i);
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -941,8 +941,8 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix));
         int count = 3;
 
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(count, embType);
-        Blob chunksBlob = runtimeFreeParquetBlobGenerator().generateChunkTexts(count, i -> "cloud-text-" + (i + 1));
+        Blob embeddingsBlob = parquetBlobGenerator().generate(count, embType);
+        Blob chunksBlob = parquetBlobGenerator().generateChunkTexts(count, i -> "cloud-text-" + (i + 1));
 
         DocumentModel emb = session.createDocumentModel(parent.getPathAsString(),
                 SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childSuffix), TypeConstants.SYS_EMBEDDINGS);
@@ -977,7 +977,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
 
             // Generate a Parquet blob with 30 embeddings (30 * ~4KB = ~120KB)
             // This should trigger at least 3 batches with 35KB limit
-            Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(30, "test_type");
+            Blob embeddingsBlob = parquetBlobGenerator().generate(30, "test_type");
 
             String name = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("large_embeddings");
             DocumentModel emb = session.createDocumentModel(parent.getPathAsString(), name,
@@ -1030,7 +1030,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
     }
 
     void createEmbeddingsChildForParent(DocumentModel parent, String childName) throws IOException {
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = parquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childName);
         DocumentModel embDoc = session.createDocumentModel(
                 parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);
@@ -1041,7 +1041,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
 
     DocumentModel createParquetEmbeddingsChild(DocumentModel parent, String childNameSuffix, String embeddingsType,
             boolean withBlobRef) throws IOException {
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, embeddingsType, withBlobRef);
+        Blob embeddingsBlob = parquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, embeddingsType, withBlobRef);
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix(childNameSuffix);
         DocumentModel embDoc = session.createDocumentModel(parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);
         embDoc.setPropertyValue(SYSEMB_EMBEDDINGS, embeddingsBlob);
@@ -1057,7 +1057,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
 
         for (int i = 0; i < children; i++) {
             // Generate test embeddings with the specified children
-            Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+            Blob embeddingsBlob = parquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
 
             // Create a single embeddings document with the generated blob
             String name = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("child_" + i);
@@ -1083,7 +1083,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
         startTx();
     }
 
-    private static ParquetBlobGenerator runtimeFreeParquetBlobGenerator() {
+    private static ParquetBlobGenerator parquetBlobGenerator() {
         return new ParquetBlobGenerator() {
             @Override
             protected Blob newParquetBlob() throws IOException {
@@ -1179,7 +1179,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
         List<String> previousIds = getEmbeddingIdsForChild(parent, childIndex);
         try {
             String embeddingsType = SysEmbeddingsPolicies.getEmbeddingsTypeFromName(childName);
-            Blob blob = runtimeFreeParquetBlobGenerator().generateVariantUpdate(variant, EMBEDDINGS_PER_BLOB, embeddingsType);
+            Blob blob = parquetBlobGenerator().generateVariantUpdate(variant, EMBEDDINGS_PER_BLOB, embeddingsType);
             blob.setFilename(filename);
             blob.setMimeType(mimeType);
             if (log.isDebugEnabled()) {
@@ -1410,7 +1410,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
         parent.create();
 
         // Create one embeddings child
-        Blob embeddingsBlob = runtimeFreeParquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
+        Blob embeddingsBlob = parquetBlobGenerator().generate(EMBEDDINGS_PER_BLOB, "test_type");
         String embName = SysEmbeddingsPolicies.ensureEmbeddingsNamePrefix("child_0");
         DocumentModel embDoc = session.createDocumentModel(
                 parent.getPathAsString(), embName, TypeConstants.SYS_EMBEDDINGS);

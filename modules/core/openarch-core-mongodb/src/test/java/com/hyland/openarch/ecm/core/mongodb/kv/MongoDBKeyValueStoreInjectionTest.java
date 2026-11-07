@@ -124,7 +124,7 @@ class MongoDBKeyValueStoreInjectionTest {
     }
 
     @Test
-    void nativeConfigurationUsesMongoDBForTheDefaultStore() {
+    void configurationUsesMongoDBForTheDefaultStore() {
         when(mongoService.getDatabase()).thenReturn(database);
         when(database.getCollection("kv.default")).thenReturn(collection);
         new ApplicationContextRunner()

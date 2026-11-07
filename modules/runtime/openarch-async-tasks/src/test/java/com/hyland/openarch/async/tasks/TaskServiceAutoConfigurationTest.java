@@ -46,7 +46,7 @@ class TaskServiceAutoConfigurationTest {
                     TaskServiceAutoConfiguration.class));
 
     @Test
-    void ownsRunnersAndUsesInjectedServicesWithoutRuntimeBootstrap() {
+    void ownsRunnersAndUsesInjectedServices() {
         var factory = new RecordingFactory(false);
         var processor = new PassiveProcessor();
         runner.withPropertyValues("repository.clustering.id=native-node")

@@ -90,7 +90,7 @@ class MongoDBRepositoryIntegrationTest {
     }
 
     @Test
-    void commitsAndRollsBackRealDocumentsInBothTransactionAndCacheModesWithoutRuntimeLookups() {
+    void commitsAndRollsBackRealDocumentsInBothTransactionAndCacheModes() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             for (boolean nativeTransactions : new boolean[] { false, true }) {
                 for (boolean caching : new boolean[] { false, true }) {
@@ -145,7 +145,7 @@ class MongoDBRepositoryIntegrationTest {
     private ApplicationContextRunner configured(String database, boolean nativeTransactions, boolean caching) {
         return runner.withPropertyValues("nuxeo.mongodb.dbname=" + database,
                 MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + nativeTransactions,
-                "native.mongodb.cache=" + caching);
+                "test.mongodb.cache=" + caching);
     }
 
     private String ownedDatabase(String suffix) {
@@ -169,7 +169,7 @@ class MongoDBRepositoryIntegrationTest {
                 Environment environment) {
             boolean nativeTransactions = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP,
                     Boolean.class, false);
-            boolean caching = environment.getProperty("native.mongodb.cache", Boolean.class, false);
+            boolean caching = environment.getProperty("test.mongodb.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
                 var descriptor = new MongoDBRepositoryDescriptor();
                 descriptor.name = "native";

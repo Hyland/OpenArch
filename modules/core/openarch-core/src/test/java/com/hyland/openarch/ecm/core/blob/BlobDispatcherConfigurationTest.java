@@ -46,7 +46,7 @@ class BlobDispatcherConfigurationTest {
     }
 
     @Test
-    void beanOrderingControlsFirstMatchAndDefaultFallbackWithoutRuntime() {
+    void beanOrderingControlsFirstMatchAndDefaultFallback() {
         runner.withUserConfiguration(Routes.class).run(context -> {
             assertThat(context).hasNotFailed();
             var dispatcher = context.getBean(DefaultBlobDispatcher.class);

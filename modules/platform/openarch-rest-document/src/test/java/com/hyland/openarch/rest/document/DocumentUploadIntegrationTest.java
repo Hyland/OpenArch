@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
@@ -82,11 +83,22 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import tools.jackson.databind.ObjectMapper;
 
+import jakarta.transaction.TransactionManager;
+
 class DocumentUploadIntegrationTest {
 
+    private TransactionManager previousTransactionManager;
+
     @BeforeEach
-    void assertRuntimeIsNotInitialized() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+    void captureTransactionManager() {
+        previousTransactionManager = RepositoryContainer.getTransactionManager();
+        assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
+    }
+
+    @AfterEach
+    void preserveTransactionManagerOwnership() {
+        assertThat(RepositoryContainer.getTransactionManager()).isSameAs(previousTransactionManager);
+        assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
     }
 
     @Test
@@ -204,7 +216,7 @@ class DocumentUploadIntegrationTest {
 
     @Configuration(proxyBeanMethods = false)
     static class Storage {
-        @Bean
+        @Bean({ "transientBlobs", "defaultBlobProvider" })
         BlobProviderConfiguration transientBlobs(BlobStoreServices services) {
             return new BlobProviderConfiguration("default", () -> new InMemoryBlobProvider(services),
                     Map.of("transient", "true"));

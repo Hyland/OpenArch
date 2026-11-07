@@ -36,7 +36,7 @@ import tools.jackson.databind.ObjectMapper;
 class DocumentManagerBoundaryTest {
 
     @Test
-    void nativeDocumentManagerRequiresContextOwnedSessionAccess() {
+    void documentManagerRequiresContextOwnedSessionAccess() {
         var services = new StaticListableBeanFactory();
         var manager = new DocumentManager(mock(DocumentMapper.class), mock(ACLChangesHandler.class),
                 mock(UploadHandler.class), new ObjectMapper(), mock(UploadService.class),

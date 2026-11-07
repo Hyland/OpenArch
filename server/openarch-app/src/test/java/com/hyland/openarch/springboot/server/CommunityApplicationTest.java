@@ -67,7 +67,7 @@ import tools.jackson.databind.ObjectMapper;
 class CommunityApplicationTest {
 
     @Test
-    void nativeApplicationDoesNotManuallyImportModuleDiscoverableAutoConfigurations() throws Exception {
+    void applicationDoesNotManuallyImportModuleDiscoverableAutoConfigurations() throws Exception {
         var source = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/springboot/server/CommunityApplicationConfiguration.java"));
         assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
@@ -84,16 +84,16 @@ class CommunityApplicationTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
-    void runtimeFreeCommunityArchiveStartsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
+    @EnabledIfSystemProperty(named = "test.community.packaged.jar", matches = ".+")
+    void packagedCommunityApplicationStartsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
             throws Exception {
-        Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
+        Path archive = Path.of(System.getProperty("test.community.packaged.jar"));
         assertThat(archive).isAbsolute();
         assertRuntimeImplementationsExcluded(archive);
-        String mongo = System.getProperty("native.community.mongodb.server");
+        String mongo = System.getProperty("test.community.mongodb.server");
         Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
-                "Set native.community.mongodb.server to run the packaged application test");
-        String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
+                "Set test.community.mongodb.server to run the packaged application test");
+        String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "native_community_packaged_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "native-community-packaged-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
@@ -196,9 +196,9 @@ class CommunityApplicationTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
-    void nativeCommunityArchiveExcludesRuntimeImplementations() throws Exception {
-        Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
+    @EnabledIfSystemProperty(named = "test.community.packaged.jar", matches = ".+")
+    void communityArchiveExcludesRuntimeImplementations() throws Exception {
+        Path archive = Path.of(System.getProperty("test.community.packaged.jar"));
         assertThat(archive).isAbsolute();
         assertRuntimeImplementationsExcluded(archive);
     }
@@ -208,11 +208,11 @@ class CommunityApplicationTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "native.community.mongodb.server", matches = ".+")
-    void realCommunityApplicationBootsServesAuthenticatedDocumentsAndShutsDownWithoutRuntime(@TempDir Path directory)
+    @EnabledIfSystemProperty(named = "test.community.mongodb.server", matches = ".+")
+    void realCommunityApplicationBootsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
             throws Exception {
-        String mongo = System.getProperty("native.community.mongodb.server");
-        String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
+        String mongo = System.getProperty("test.community.mongodb.server");
+        String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "native_community_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "native-community-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
@@ -347,12 +347,12 @@ class CommunityApplicationTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "native.community.mongodb.server", matches = ".+")
-    void nativeCommunityContextStartsAndServesWithoutRuntimeImplementationClasses(@TempDir Path directory)
+    @EnabledIfSystemProperty(named = "test.community.mongodb.server", matches = ".+")
+    void communityContextStartsAndServes(@TempDir Path directory)
             throws Exception {
         assertThat(getClass().getClassLoader().getResource("com/hyland/openarch/osgi/OSGiAdapter.class")).isNull();
-        String mongo = System.getProperty("native.community.mongodb.server");
-        String search = System.getProperty("native.opensearch.endpoint", "http://localhost:9200");
+        String mongo = System.getProperty("test.community.mongodb.server");
+        String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "native_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "native-community-filtered-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");

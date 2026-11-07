@@ -37,7 +37,7 @@ import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreTasksAut
 class TransientStoreTasksAutoConfigurationTest {
 
     @Test
-    void contributesTheExistingGcTaskAndScheduleWithoutRuntimeLookup() {
+    void contributesTheExistingGcTaskAndSchedule() {
         var tasks = mock(TaskService.class);
         var stores = mock(TransientStoreService.class);
         runner(tasks, stores).run(context -> {

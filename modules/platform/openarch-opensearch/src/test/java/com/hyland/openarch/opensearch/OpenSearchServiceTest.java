@@ -60,9 +60,9 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class OpenSearchServiceTest {
 
     @Test
-    @EnabledIfSystemProperty(named = "native.opensearch.endpoint", matches = ".+")
-    void nativeServiceBootsRealIndexesAndRetainsDocumentIndexUpdateQueryAndDelete() throws Exception {
-        String endpoint = System.getProperty("native.opensearch.endpoint");
+    @EnabledIfSystemProperty(named = "test.opensearch.endpoint", matches = ".+")
+    void serviceBootsRealIndexesAndRetainsDocumentIndexUpdateQueryAndDelete() throws Exception {
+        String endpoint = System.getProperty("test.opensearch.endpoint");
         String prefix = "native-search-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         var tasks = mock(TaskService.class);

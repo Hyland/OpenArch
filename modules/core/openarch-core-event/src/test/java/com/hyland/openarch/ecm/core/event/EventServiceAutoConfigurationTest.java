@@ -97,7 +97,7 @@ class EventServiceAutoConfigurationTest {
     }
 
     @Test
-    void nativeEventServiceBootsWithoutTheRuntimeApiPackage() {
+    void createsEventService() {
         runner
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(EventService.class);

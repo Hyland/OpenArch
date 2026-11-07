@@ -45,7 +45,7 @@ class LocalBlobProviderTest {
     Path directory;
 
     @Test
-    void persistsBytesAndReopensTheExistingLayoutWithoutRuntimeOrEnvironmentLookup() {
+    void persistsBytesAndReopensTheExistingLayout() {
         var key = new AtomicReference<String>();
         runner().run(context -> {
             assertThat(context).hasNotFailed();

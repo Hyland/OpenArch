@@ -37,7 +37,7 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 class BlobStoreServicesAutoConfigurationTest {
 
     @Test
-    void bindsTemporaryStorageAndSubmitsDigestRequestsWithoutRuntimeEvents(@TempDir Path directory) {
+    void bindsTemporaryStorageAndSubmitsDigestRequests(@TempDir Path directory) {
         var tasks = mock(TaskService.class);
         var blobs = mock(BlobService.class);
         var temporary = directory.resolve("temporary");

@@ -87,7 +87,7 @@ class QueryManagerBoundaryTest {
     }
 
     @Test
-    void nativeQueryManagerRequiresContextOwnedSessionAccess() {
+    void queryManagerRequiresContextOwnedSessionAccess() {
         var services = new StaticListableBeanFactory();
         var manager = new RepositoryQueryManager(new QueryConfig(null, null, null, null, null),
                 mock(NamedQueryRegistry.class), mock(DocumentMapper.class),
@@ -101,7 +101,7 @@ class QueryManagerBoundaryTest {
     }
 
     @Test
-    void nativeQueryApiRequiresContextOwnedSessionAccess() {
+    void queryApiRequiresContextOwnedSessionAccess() {
         var services = new StaticListableBeanFactory();
         var api = new QueryAPI(mock(OpenSearchQueryManager.class), mock(RepositoryQueryManager.class),
                 mock(NamedQueryRegistry.class), services.getBeanProvider(CoreSessionAccess.class));
@@ -111,7 +111,7 @@ class QueryManagerBoundaryTest {
     }
 
     @Test
-    void nativeOpenSearchManagerRequiresContextOwnedMetrics() {
+    void openSearchManagerRequiresContextOwnedMetrics() {
         var services = new StaticListableBeanFactory();
         try (var sharedMetrics = mockStatic(SharedMetricRegistries.class)) {
             assertThatThrownBy(() -> new OpenSearchQueryManager(new QueryConfig(null, null, null, null, null),

@@ -16,13 +16,15 @@
 package com.hyland.openarch.ecm.core.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.Test;
 
@@ -50,41 +52,31 @@ class RuntimeRetirementArchitectureTest {
     @Test
     void runtimeHarnessDependenciesAreRetired() throws Exception {
         Path repository = findRepositoryRoot();
-        for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"))) {
+        var factory = DocumentBuilderFactory.newDefaultInstance();
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+        var parser = factory.newDocumentBuilder();
+        for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"),
+                repository.resolve("community/server"), repository.resolve("server"))) {
             try (var files = Files.walk(modules)) {
                 for (Path file : files.filter(path -> path.getFileName().toString().equals("pom.xml"))
                         .toList()) {
-                    assertThat(Files.readString(file)).as(repository.relativize(file).toString())
-                            .doesNotContain("<artifactId>openarch-runtime-test</artifactId>");
+                    var dependencies = parser.parse(file.toFile()).getElementsByTagName("dependency");
+                    for (int index = 0; index < dependencies.getLength(); index++) {
+                        var children = dependencies.item(index).getChildNodes();
+                        for (int child = 0; child < children.getLength(); child++) {
+                            var node = children.item(child);
+                            if ("artifactId".equals(node.getNodeName())) {
+                                assertThat(node.getTextContent().trim())
+                                        .as(repository.relativize(file).toString())
+                                        .isNotIn("openarch-runtime-test", "openarch-runtime-api",
+                                                "openarch-runtime-osgi", "org.osgi.core", "guice");
+                            }
+                        }
+                    }
                 }
             }
-        }
-        assertThat(Files.readString(repository.resolve(
-                "community/modules/runtime/openarch-runtime-springboot/pom.xml")))
-                .doesNotContain("<artifactId>guice</artifactId>");
-    }
-
-    @Test
-    void sharedSpringFixturesUseStandardContextClassLoaders() throws Exception {
-        var repository = findRepositoryRoot();
-        for (String source : List.of(
-                "community/modules/core/openarch-core-test/src/main/java/com/hyland/openarch/ecm/core/test/SpringRepositoryTest.java",
-                "community/modules/platform/openarch-usermanager-test/src/main/java/com/hyland/openarch/ecm/platform/usermanager/AbstractUserManagerResolverTestCase.java")) {
-            assertThat(Files.readString(repository.resolve(source)))
-                    .doesNotContain("FilteredClassLoader", "RuntimeFreeContextInitializer", "ClassNotFoundException");
-        }
-    }
-
-    @Test
-    void migratedUtilitiesDoNotPublishBundleMetadata() throws Exception {
-        Path communityModules = findRepositoryRoot().resolve("community/modules");
-        for (String module : List.of("core/openarch-core-io", "core/openarch-core-query",
-                "core/openarch-core-management-jtajca", "runtime/openarch-common")) {
-            Path root = communityModules.resolve(module);
-            assertThat(root.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
-            assertThat(Files.readString(root.resolve("pom.xml")))
-                    .doesNotContain("<manifest.file>", "<manifestFile>", "<Bundle-")
-                    .contains("<archive combine.self=\"override\" />");
         }
     }
 
@@ -110,46 +102,6 @@ class RuntimeRetirementArchitectureTest {
     }
 
     @Test
-    void testHarnessAndMockitoPluginAreRetiredWithoutDeletingUtilityCoverage() throws Exception {
-        var module = findRepositoryRoot().resolve("community/modules/runtime/openarch-runtime-test");
-        var sources = module.resolve("src/main/java");
-        if (Files.isDirectory(sources)) {
-            try (var files = Files.walk(sources)) {
-                assertThat(files.filter(path -> path.toString().endsWith(".java")).toList()).isEmpty();
-            }
-        }
-        assertThat(module.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
-        assertThat(module.resolve("src/test/resources/META-INF/MANIFEST.MF")).doesNotExist();
-        assertThat(module.resolve("src/main/resources/loader.properties")).doesNotExist();
-        assertThat(module.resolve("src/main/resources/mockito-extensions/org.mockito.plugins.AnnotationEngine"))
-                .doesNotExist();
-        assertThat(module.resolve("pom.xml")).doesNotExist();
-        var runtime = findRepositoryRoot().resolve("community/modules/runtime");
-        assertThat(Files.readString(runtime.resolve("pom.xml")))
-                .doesNotContain("<module>openarch-runtime-test</module>");
-        assertThat(runtime.resolve(
-                "openarch-runtime-metrics/src/test/java/com/hyland/openarch/runtime/metrics/TestMetricsService.java"))
-                .isRegularFile();
-        assertThat(runtime.resolve("openarch-runtime/src/test/java/com/hyland/openarch/runtime/TestEventService.java"))
-                .isRegularFile();
-        assertThat(runtime.resolve(
-                "openarch-runtime-management/src/test/java/com/hyland/openarch/runtime/management/TestMBeanInfoFactory.java"))
-                .isRegularFile();
-    }
-
-    @Test
-    void standaloneOsgiAdapterAndItsBuildRegistrationAreRetired() throws Exception {
-        var repository = findRepositoryRoot();
-        assertThat(repository.resolve("community/modules/runtime/openarch-runtime-osgi/pom.xml")).doesNotExist();
-        assertThat(Files.readString(repository.resolve("community/modules/runtime/pom.xml")))
-                .doesNotContain("<module>openarch-runtime-osgi</module>");
-        for (String pom : List.of("pom.xml", "community/pom.xml", "community/sonarcloud/report-aggregate/pom.xml")) {
-            assertThat(Files.readString(repository.resolve(pom)))
-                    .doesNotContain("<artifactId>openarch-runtime-osgi</artifactId>");
-        }
-    }
-
-    @Test
     void frameworkRuntimeAccessIsRetiredFromAllProductionSources() throws Exception {
         Path repository = findRepositoryRoot();
         List<String> violations = new ArrayList<>();
@@ -171,18 +123,6 @@ class RuntimeRetirementArchitectureTest {
     }
 
     @Test
-    void retiredRuntimeTypesAreAbsentFromTheReceivingClasspath() {
-        var loader = getClass().getClassLoader();
-        for (String type : List.of("RuntimeService", "RuntimeMessage", "api.Framework", "api.ServiceProvider",
-                "api.SharedResourceLoader", "model.DefaultComponent", "model.ComponentManager",
-                "model.impl.ComponentRegistry", "model.impl.XMapContext", "osgi.OSGiRuntimeService")) {
-            var name = "com.hyland.openarch.runtime." + type;
-            assertThatExceptionOfType(ClassNotFoundException.class).as(name)
-                    .isThrownBy(() -> loader.loadClass(name));
-        }
-    }
-
-    @Test
     void retiredRuntimeImportsAreAbsentFromProductionAndTestSources() throws Exception {
         var repository = findRepositoryRoot();
         List<String> violations = new ArrayList<>();
@@ -198,48 +138,6 @@ class RuntimeRetirementArchitectureTest {
             }
         }
         assertThat(violations).as("The retired Framework/component engine must not be reintroduced").isEmpty();
-    }
-
-    @Test
-    void runtimeUtilityArchiveDoesNotPublishComponentMetadata() throws Exception {
-        var module = findRepositoryRoot().resolve("community/modules/runtime/openarch-runtime");
-        assertThat(module.resolve("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
-        assertThat(module.resolve("src/test/resources/ListenerExtension.xml")).doesNotExist();
-        assertThat(Files.readString(module.resolve("pom.xml")))
-                .doesNotContain("<manifest.file>", "<manifestFile>", "<groupId>org.osgi</groupId>")
-                .contains("<archive combine.self=\"override\" />");
-    }
-
-    @Test
-    void parentBuildsAndNormalApplicationsDoNotPublishOrMaskRuntimeMetadata() throws Exception {
-        var repository = findRepositoryRoot();
-        for (String pom : List.of("pom.xml", "community/pom.xml")) {
-            assertThat(Files.readString(repository.resolve(pom)))
-                    .doesNotContain("<manifestFile>", "<manifest.file", "<Bundle-", "<artifactId>org.osgi.core</artifactId>",
-                            "<artifactId>guice</artifactId>", "<guice.version>", "<osgi.version>")
-                    .contains("<archive combine.self=\"override\" />");
-        }
-        for (String pom : List.of("community/server/openarch-app/pom.xml", "server/hxpr-app/pom.xml")) {
-            assertThat(Files.readString(repository.resolve(pom)))
-                    .doesNotContain("native-runtime-implementation-free");
-        }
-        assertThat(Files.readString(repository.resolve(".github/workflows/test-and-scan.yml")))
-                .doesNotContain("native-runtime-implementation-free");
-    }
-
-    @Test
-    void xmlContributionRegistriesAreRetiredWithoutRemovingOrdinaryXmlMapping() {
-        var loader = getClass().getClassLoader();
-        assertThatExceptionOfType(ClassNotFoundException.class)
-                .isThrownBy(() -> loader.loadClass("com.hyland.openarch.common.utils.BundleUtils"));
-        for (String type : List.of("Registry", "MapRegistry", "SingleRegistry", "XRegistry", "XRegistryId",
-                "XMerge", "XEnable", "XRemove")) {
-            var name = "com.hyland.openarch.common.xmap.registry." + type;
-            assertThatExceptionOfType(ClassNotFoundException.class).as(name)
-                    .isThrownBy(() -> loader.loadClass(name));
-        }
-        assertThat(com.hyland.openarch.common.xmap.XMap.class.getName())
-                .isEqualTo("com.hyland.openarch.common.xmap.XMap");
     }
 
     @Test

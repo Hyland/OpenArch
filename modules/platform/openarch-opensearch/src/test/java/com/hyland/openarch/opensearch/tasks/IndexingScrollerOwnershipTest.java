@@ -37,16 +37,15 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 class IndexingScrollerOwnershipTest {
 
     @Test
-    void nativeAndLegacyCallbacksRetainSyncAliasPostProcessingAndBatchIds() {
+    void bothConstructorsRetainSyncAliasPostProcessingAndBatchIds() {
         var task = new ScrollerTask.Builder("bucketIndexing", "SELECT * FROM SysContent", "repo", "user")
                 .withProperties(Map.of(PROPERTY_SYNC_ALIAS, true, PROPERTY_REINDEXING_COMMAND, true)).build();
-        for (boolean legacyMode : List.of(false, true)) {
+        for (boolean useServiceBundle : List.of(false, true)) {
             var tasks = mock(TaskService.class);
             var sessions = mock(CoreSessionAccess.class);
-            IndexingScrollerTaskProcessor processor = legacyMode
-                    ? new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions)
-                    : new IndexingScrollerTaskProcessor(
-                            new TaskProcessorServices(() -> tasks, sessions));
+            IndexingScrollerTaskProcessor processor = useServiceBundle
+                    ? new IndexingScrollerTaskProcessor(new TaskProcessorServices(() -> tasks, sessions))
+                    : new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions);
             processor.process(task, List.of(), 1);
             processor.process(task, List.of("doc"), 1);
             processor.handlePostProcessing(task);

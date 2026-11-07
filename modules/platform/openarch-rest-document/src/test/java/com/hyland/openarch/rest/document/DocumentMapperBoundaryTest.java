@@ -38,7 +38,7 @@ import com.hyland.openarch.rest.upload.handler.UploadHandler;
 class DocumentMapperBoundaryTest {
 
     @Test
-    void nativeDocumentMappingRequiresContextOwnedUserManager() {
+    void documentMappingRequiresContextOwnedUserManager() {
         var services = new StaticListableBeanFactory();
         var document = mock(DocumentModel.class);
         var mapper = new DocumentMapper(mock(UploadHandler.class), mock(ACLMapper.class),

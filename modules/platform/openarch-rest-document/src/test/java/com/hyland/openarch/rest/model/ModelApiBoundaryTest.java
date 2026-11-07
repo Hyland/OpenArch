@@ -32,7 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 class ModelApiBoundaryTest {
 
     @Test
-    void nativeModelServicesRequireContextOwnedTypeAndRepositoryManagers() {
+    void lServicesRequireContextOwnedTypeAndRepositoryManagers() {
         var services = new StaticListableBeanFactory();
         var modelManager = new ModelManager(services.getBeanProvider(TypeService.class),
                 services.getBeanProvider(ObjectResolverService.class));

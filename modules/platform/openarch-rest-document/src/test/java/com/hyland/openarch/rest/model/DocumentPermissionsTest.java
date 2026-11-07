@@ -47,7 +47,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class DocumentPermissionsTest {
 
     @Test
-    void nativePermissionApisRetainInheritedAclEffectivePermissionsUserSanitizationAndAuthorization() {
+    void permissionApisRetainInheritedAclEffectivePermissionsUserSanitizationAndAuthorization() {
         var users = mock(UserManager.class);
         when(users.getPrincipals(anyList())).thenAnswer(invocation -> {
             List<String> names = invocation.getArgument(0);

@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 class SecurityPolicyBoundaryTest {
 
     @Test
-    void nativePolicyApisRequireContextOwnedRepositoryAndSecurityServices() {
+    void policyApisRequireContextOwnedRepositoryAndSecurityServices() {
         var services = new StaticListableBeanFactory();
         var manager = new SecurityPolicyManager(services.getBeanProvider(SecurityService.class));
         var policyApi = new SecurityPolicyAPI(mock(SecurityPolicyManager.class), new ObjectMapper(),

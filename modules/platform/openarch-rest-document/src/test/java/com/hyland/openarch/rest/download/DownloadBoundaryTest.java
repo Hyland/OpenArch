@@ -32,7 +32,7 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 class DownloadBoundaryTest {
 
     @Test
-    void nativeDownloadManagerRequiresContextOwnedTypeService() {
+    void downloadManagerRequiresContextOwnedTypeService() {
         var services = new StaticListableBeanFactory();
         var manager = new DownloadManager(new MockHttpServletRequest(), services.getBeanProvider(CoreSessionAccess.class),
                 services.getBeanProvider(BlobService.class), services.getBeanProvider(EventService.class),

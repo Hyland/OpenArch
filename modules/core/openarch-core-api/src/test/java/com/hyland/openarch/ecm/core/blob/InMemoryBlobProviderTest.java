@@ -51,7 +51,7 @@ class InMemoryBlobProviderTest {
     @Test
     void writesReadsCopiesAndProtectsKeysWithAndWithoutCaching() throws Exception {
         for (boolean caching : new boolean[] { false, true }) {
-            runner().withPropertyValues("native.blob.cache=" + caching).run(context -> {
+            runner().withPropertyValues("test.blob.cache=" + caching).run(context -> {
                 assertThat(context).hasNotFailed();
                 var service = context.getBean(BlobService.class);
                 var provider = service.getBlobProvider("default");
@@ -76,7 +76,7 @@ class InMemoryBlobProviderTest {
     }
 
     @Test
-    void emulatedLocalFilesUseTheReceivingTemporaryDirectoryWithoutRuntimeTracking() {
+    void emulatedLocalFilesUseTheReceivingTemporaryDirectory() {
         runner().run(context -> {
             var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
                     true, true, context.getBean(BlobStoreServices.class));
@@ -154,7 +154,7 @@ class InMemoryBlobProviderTest {
         @Bean
         BlobProviderConfiguration blobProvider(BlobStoreServices services, Environment environment) {
             return new BlobProviderConfiguration("default", () -> new InMemoryBlobProvider(services),
-                    Map.of("test-caching", environment.getProperty("native.blob.cache", "false")));
+                    Map.of("test-caching", environment.getProperty("test.blob.cache", "false")));
         }
     }
 }

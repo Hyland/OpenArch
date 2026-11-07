@@ -30,7 +30,7 @@ import com.hyland.openarch.ecm.core.model.InternalSession;
 class RetentionAccessPolicyTest {
 
     @Test
-    void preservesGovernanceComplianceAndExplicitTestOverrideRulesWithoutRuntimeReads() {
+    void preservesGovernanceComplianceAndExplicitTestOverrideRules() {
         var principal = mock(RepositoryPrincipal.class);
         when(principal.isAdministrator()).thenReturn(true);
         assertThat(RetentionAccessPolicy.DEFAULT.canDeleteUndeletable(principal)).isFalse();

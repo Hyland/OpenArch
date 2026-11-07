@@ -38,6 +38,7 @@ runs:
         -f "$MODULE_PATH" \
         -Dnuxeo.mongodb.server=$MONGODB_HOST:$MONGODB_PORT \
         -Dnuxeo.mongodb.dbname=unittests \
+        -Dtest.community.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
         -Pcoverage \
         -Dcoverage.reporting.outputDirectory=${COVERAGE_OUTPUT_DIRECTORY} \
         ${SKIP_ENFORCER}

@@ -49,7 +49,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class BatchTaskProcessorOwnershipTest {
 
     @Test
-    void nativePartitionsUseInjectedScopesAndCompleteAfterPostProcessing() throws Exception {
+    void partitionsUseInjectedScopesAndCompleteAfterPostProcessing() throws Exception {
         var tasks = mock(TaskService.class);
         var access = mock(CoreSessionAccess.class);
         var session = mock(CoreSession.class);

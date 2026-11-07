@@ -49,7 +49,7 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 class TrashServiceTest {
 
     @Test
-    void preservesPrivilegedWritesEventsAndDescendantSubmissionWithoutLegacyLookups() {
+    void preservesPrivilegedWritesEventsAndDescendantSubmission() {
         var fixture = new Fixture();
         when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
         try (var caller = new LoginContext(fixture.principal)) {

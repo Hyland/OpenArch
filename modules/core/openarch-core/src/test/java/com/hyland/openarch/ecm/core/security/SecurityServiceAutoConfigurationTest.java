@@ -57,7 +57,7 @@ class SecurityServiceAutoConfigurationTest {
             .withBean(TypeService.class, () -> mock(TypeService.class));
 
     @Test
-    void nativeSecurityServiceBootsWithoutTheRuntimeApiPackage() {
+    void createsSecurityService() {
         runner
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(SecurityService.class);
@@ -66,7 +66,7 @@ class SecurityServiceAutoConfigurationTest {
     }
 
     @Test
-    void preservesTheExactCommunityPermissionHierarchyWithoutLegacyLookups() {
+    void preservesTheExactCommunityPermissionHierarchy() {
         runner.run(context -> {
             var service = context.getBean(SecurityService.class);
             assertThat(service.getAllPermissions()).containsExactlyInAnyOrder(CREATE_CHILD, CREATE_VERSION,

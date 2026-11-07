@@ -83,7 +83,7 @@ public class HXQLQueryConverterTest {
     }
 
     @Test
-    void nativeNowUsesTheSuppliedClockWithoutRuntimeAcquisition() {
+    void nowUsesTheSuppliedClock() {
         Clock clock = Clock.fixed(Instant.parse("2024-01-31T12:00:00Z"), ZoneOffset.UTC);
         var nativeConverter = new HXQLQueryConverter(schemaManager, repository -> {
             throw new AssertionError("Unexpected policy lookup");

@@ -189,9 +189,9 @@ class DefaultMongoDBRepositoriesTest {
 
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
-    @EnabledIfSystemProperty(named = "native.mongodb.server", matches = ".+")
+    @EnabledIfSystemProperty(named = "test.mongodb.server", matches = ".+")
     void productionDefaultsBootAllThreeCachedRepositoriesAndRetainCommitRollbackAndClustering(boolean transactions) {
-        String server = System.getProperty("native.mongodb.server");
+        String server = System.getProperty("test.mongodb.server");
         String database = "native_defaults_" + UUID.randomUUID().toString().replace("-", "");
         try {
             new ApplicationContextRunner().withUserConfiguration(Authentication.class)

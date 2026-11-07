@@ -55,7 +55,7 @@ class ImperativeTransactionAutoConfigurationTest {
             AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class));
 
     @Test
-    void nativeTransactionsUseTheSuppliedRegistryWithoutInitializingSharedMetrics() {
+    void transactionsUseTheSuppliedRegistryWithoutInitializingSharedMetrics() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             for (int contextIndex = 0; contextIndex < 2; contextIndex++) {
                 var metrics = new MetricRegistry();
@@ -80,7 +80,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void nativeFacilityStartsWithoutRuntimeApi() {
+    void facilityStartsApi() {
         runner
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -90,7 +90,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void ownsTheExistingHelperFacilityWithoutRuntimePropertyAcquisitionAndCommitsRealXaResources() {
+    void ownsTheExistingHelperFacilityAndCommitsRealXaResources() {
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
         runner.withPropertyValues("nuxeo.db.transactiontimeout=42").run(context -> {
             assertThat(context).hasNotFailed();

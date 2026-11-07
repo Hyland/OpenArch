@@ -153,7 +153,7 @@ public class RepositoryLoginFilterTest {
     }
 
     @Test
-    void nativeModeUsesTheInjectedLoginService() throws Exception {
+    void usesTheInjectedLoginService() throws Exception {
         ObjectProvider<LoginService> loginServices = mock(ObjectProvider.class);
         LoginService loginService = mock(LoginService.class);
         LoginContext loginContext = mock(LoginContext.class);

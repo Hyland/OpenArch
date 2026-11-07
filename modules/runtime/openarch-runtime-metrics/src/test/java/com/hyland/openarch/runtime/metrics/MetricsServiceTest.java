@@ -41,7 +41,7 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 class MetricsServiceTest {
 
     @Test
-    void contextsOwnIndependentInstanceCountersWithoutRuntimeOrSharedRegistry() {
+    void contextsOwnIndependentInstanceCounters() {
         var runner = new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class));
         try (var shared = mockStatic(SharedMetricRegistries.class)) {

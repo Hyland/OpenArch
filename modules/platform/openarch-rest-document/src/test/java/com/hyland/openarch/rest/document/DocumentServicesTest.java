@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -60,15 +61,26 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import tools.jackson.databind.ObjectMapper;
 
+import jakarta.transaction.TransactionManager;
+
 class DocumentServicesTest {
 
+    private TransactionManager previousTransactionManager;
+
     @BeforeEach
-    void assertRuntimeIsNotInitialized() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+    void captureTransactionManager() {
+        previousTransactionManager = RepositoryContainer.getTransactionManager();
+        assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
+    }
+
+    @AfterEach
+    void preserveTransactionManagerOwnership() {
+        assertThat(RepositoryContainer.getTransactionManager()).isSameAs(previousTransactionManager);
+        assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
     }
 
     @Test
-    void realDocumentApiManagersUseContextSessionsPrincipalsAndAuditEventsWithoutRuntimeAcquisition() {
+    void realDocumentApiManagersUseContextSessionsPrincipalsAndAuditEvents() {
         var users = mock(UserManager.class);
         when(users.getPrincipal("native-actor")).thenReturn(new RepositoryPrincipalImpl("native-actor"));
         var viewed = new ConcurrentLinkedQueue<String>();

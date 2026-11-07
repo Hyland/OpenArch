@@ -58,7 +58,7 @@ class FileStoreLoginTest {
     }
 
     @Test
-    void bridgesAuthenticatedRequestsThroughTheActualFileStoreWithoutLegacyLookups() {
+    void bridgesAuthenticatedRequestsThroughTheActualFileStore() {
         runner.run(context -> {
             var filter = context.getBean(RepositoryLoginFilter.class);
             var manager = context.getBean(UserManager.class);

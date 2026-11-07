@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 import tools.jackson.databind.ObjectMapper;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
-@TestPropertySource(properties = "native.test.repository.fulltext.enabled=true")
+@TestPropertySource(properties = "test.repository.fulltext.enabled=true")
 public class TestFulltextConfiguration extends SpringRepositoryTest {
 
     private static final String TEST_REPO = "test";

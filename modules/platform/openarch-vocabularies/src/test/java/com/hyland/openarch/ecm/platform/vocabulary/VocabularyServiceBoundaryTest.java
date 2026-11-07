@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
 class VocabularyServiceBoundaryTest {
 
     @Test
-    void nativeServiceRequiresContextOwnedSessionAccess() {
+    void serviceRequiresContextOwnedSessionAccess() {
         var beans = new StaticListableBeanFactory();
         var service = new VocabularyService(mock(InternalVocabularyMapper.class),
                 beans.getBeanProvider(CoreSessionAccess.class));

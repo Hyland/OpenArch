@@ -35,7 +35,7 @@ class SpringRuntimeConfigurationTest {
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
 
     @Test
-    void springOwnsReadinessWithoutRuntimeEngineOrModeSelection() {
+    void springOwnsReadiness() {
         runner.run(context -> {
             assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
                     .hasSingleBean(MetricRegistry.class);

@@ -159,9 +159,9 @@ public class SpringRepositoryTestConfiguration {
         RepositoryFactory factory = () -> {
             var descriptor = new MongoDBRepositoryDescriptor();
             descriptor.name = name;
-            descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
+            descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
                     Boolean.class, false);
-            descriptor.fulltextStoredInBlob = environment.getProperty("native.test.repository.fulltext.stored-in-blob",
+            descriptor.fulltextStoredInBlob = environment.getProperty("test.repository.fulltext.stored-in-blob",
                     Boolean.class, false);
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
                     environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
@@ -174,9 +174,9 @@ public class SpringRepositoryTestConfiguration {
         RepositoryFactory factory = () -> {
             var descriptor = new MemRepositoryDescriptor();
             descriptor.name = name;
-            descriptor.isFulltextDisabled = !environment.getProperty("native.test.repository.fulltext.enabled",
+            descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
                     Boolean.class, false);
-            descriptor.fulltextStoredInBlob = environment.getProperty("native.test.repository.fulltext.stored-in-blob",
+            descriptor.fulltextStoredInBlob = environment.getProperty("test.repository.fulltext.stored-in-blob",
                     Boolean.class, false);
             return new MemRepository(descriptor, services.getObject());
         };

@@ -48,7 +48,7 @@ class LoginAutoConfigurationTest {
     }
 
     @Test
-    void createsScopedLoginServiceWithoutRuntimeImplementation() {
+    void createsScopedLoginService() {
         runner.run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
             var login = context.getBean(LoginService.class);

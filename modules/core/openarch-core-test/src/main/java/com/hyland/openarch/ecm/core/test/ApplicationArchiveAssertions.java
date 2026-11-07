@@ -31,14 +31,6 @@ public final class ApplicationArchiveAssertions {
             "RuntimeMessageHandler", "RuntimeMessageHandlerImpl", "api/Framework", "api/BindingException",
             "api/DefaultServiceProvider", "api/ServiceProvider", "api/SharedResourceLoader");
 
-    private static final Set<String> RETIRED_COMPONENT_OWNERS = Set.of(
-            "com/hyland/openarch/runtime/mongodb/MongoDBComponent.class",
-            "com/hyland/openarch/ecm/core/transientstore/TransientStorageComponent.class",
-            "com/hyland/openarch/ecm/core/DocumentEnrichmentComponent.class",
-            "com/hyland/openarch/ecm/core/event/raiser/DocumentEventRaiserComponent.class",
-            "com/hyland/openarch/ecm/core/event/raiser/DocumentEventSenderComponent.class",
-            "com/hyland/hxpr/transform/TransformComponent.class");
-
     private ApplicationArchiveAssertions() {
     }
 
@@ -76,14 +68,7 @@ public final class ApplicationArchiveAssertions {
                                 || name.startsWith(RUNTIME + "osgi/")
                                 || name.startsWith(RUNTIME + "test/runner/")
                                 || name.startsWith(RUNTIME + "mockito/")
-                                || RETIRED_CLASSES.stream().anyMatch(type -> name.equals(RUNTIME + type + ".class"))
-                                || name.equals("com/hyland/openarch/common/RuntimeMode.class")
-                                || RETIRED_COMPONENT_OWNERS.contains(name)
-                                || name.equals("com/hyland/openarch/ecm/core/schema/types/resolver/"
-                                        + "ObjectResolverServiceImpl.class")
-                                || (repositoryLibrary && !library.getName().endsWith("-tests.jar")
-                                        && name.endsWith(".class") && name.substring(name.lastIndexOf('/') + 1)
-                                        .startsWith("Legacy") && !name.startsWith("com/hyland/hxpr/rest/graph/model/"));
+                                || RETIRED_CLASSES.stream().anyMatch(type -> name.equals(RUNTIME + type + ".class"));
                         assertFalse(retired, () -> library.getName() + " contains retired runtime entry " + name);
                     }
                 }

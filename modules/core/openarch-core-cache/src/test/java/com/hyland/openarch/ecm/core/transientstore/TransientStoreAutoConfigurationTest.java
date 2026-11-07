@@ -87,7 +87,7 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
-    void nativeTransientStoreAssemblyDoesNotRequireTheRuntimeApiPackage() {
+    void createsTransientStoreAssembly() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(TransientStoreService.class);

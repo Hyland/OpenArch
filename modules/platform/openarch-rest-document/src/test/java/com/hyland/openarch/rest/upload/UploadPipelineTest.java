@@ -160,7 +160,7 @@ class UploadPipelineTest {
     }
 
     @Test
-    void nativeUriUploadsUseSpringSchemeHostAndHeaderPolicyAndOwnTheDownloadedTemporaryFile(@TempDir Path temporary,
+    void uriUploadsUseSpringSchemeHostAndHeaderPolicyAndOwnTheDownloadedTemporaryFile(@TempDir Path temporary,
             @TempDir Path data) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/content", exchange -> {
@@ -210,7 +210,7 @@ class UploadPipelineTest {
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
                 TransientStoreAutoConfiguration.class))
                 .withUserConfiguration(UploadHandlerConfig.class, UploadServiceImpl.class, Storage.class)
-                .withPropertyValues("nuxeo.tmp.dir=" + temporary, "native.upload.backend=" + backend,
+                .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.upload.backend=" + backend,
                         "native.upload.data=" + data);
     }
 
@@ -224,7 +224,7 @@ class UploadPipelineTest {
 
         @Bean("uploadTransientStoreDefinition")
         TransientStoreConfiguration uploadStore(Environment environment) {
-            if ("file".equals(environment.getProperty("native.upload.backend"))) {
+            if ("file".equals(environment.getProperty("test.upload.backend"))) {
                 return new TransientStoreConfiguration(new TransientStoreConfig("default"),
                         () -> new SimpleTransientStore(Path.of(environment.getRequiredProperty("native.upload.data"))));
             }

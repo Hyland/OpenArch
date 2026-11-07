@@ -32,13 +32,13 @@ import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfigurati
 class ConfigurationPersistenceAutoConfigurationTest {
 
     @Test
-    void nativePersistenceIsRegisteredAsABootAutoConfiguration() {
+    void persistenceIsRegisteredAsABootAutoConfiguration() {
         var candidates = ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader()).getCandidates();
         assertTrue(candidates.contains(ConfigurationPersistenceAutoConfiguration.class.getName()));
     }
 
     @Test
-    void nativeConfigurationPersistenceDoesNotRequireTheRuntimeApiPackage() {
+    void createsConfigurationPersistenceService() {
         var context = new AnnotationConfigApplicationContext();
         try (context) {
             context.register(ConfigurationPersistenceAutoConfiguration.class);

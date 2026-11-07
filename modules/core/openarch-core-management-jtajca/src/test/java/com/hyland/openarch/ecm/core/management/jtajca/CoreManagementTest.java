@@ -60,7 +60,7 @@ class CoreManagementTest {
     }
 
     @Test
-    void nativeSpringJmxExportsRealSessionPoolAndTransactionMonitorsAndReleasesThem() throws Exception {
+    void springJmxExportsRealSessionPoolAndTransactionMonitorsAndReleasesThem() throws Exception {
         var server = MBeanServerFactory.newMBeanServer("native");
         var sessionName = new ObjectName(CoreSessionMonitor.NAME);
         var transactionName = new ObjectName(TransactionMonitor.NAME);
