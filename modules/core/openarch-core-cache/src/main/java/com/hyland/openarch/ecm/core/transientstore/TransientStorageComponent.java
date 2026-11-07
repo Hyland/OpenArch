@@ -22,8 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
@@ -47,27 +45,11 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
 
     protected Map<String, TransientStoreProvider> stores = new HashMap<>();
 
-    public static final String EP_STORE = "store";
-
     public static final String DEFAULT_STORE_NAME = "default";
 
     private final Map<String, TransientStoreConfiguration> configurations;
 
-    private final Function<String, Optional<TransientStoreConfig>> legacyDescriptor;
-
-    private final Supplier<Collection<TransientStoreConfig>> legacyDescriptors;
-
-    private final Consumer<String> legacyWarning;
-
     private boolean closed;
-
-    protected TransientStorageComponent(Function<String, Optional<TransientStoreConfig>> legacyDescriptor,
-            Supplier<Collection<TransientStoreConfig>> legacyDescriptors, Consumer<String> legacyWarning) {
-        configurations = null;
-        this.legacyDescriptor = Objects.requireNonNull(legacyDescriptor);
-        this.legacyDescriptors = Objects.requireNonNull(legacyDescriptors);
-        this.legacyWarning = Objects.requireNonNull(legacyWarning);
-    }
 
     public TransientStorageComponent(Collection<TransientStoreConfiguration> configurations) {
         var byName = new HashMap<String, TransientStoreConfiguration>();
@@ -77,22 +59,15 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
             }
         }
         this.configurations = Map.copyOf(byName);
-        legacyDescriptor = null;
-        legacyDescriptors = null;
-        legacyWarning = null;
     }
 
     private Optional<TransientStoreConfig> descriptor(String name) {
-        if (configurations == null) {
-            return legacyDescriptor.apply(name);
-        }
         var configuration = configurations.get(name);
         return configuration == null ? Optional.empty() : Optional.of(configuration.descriptor());
     }
 
     private Collection<TransientStoreConfig> descriptors() {
-        return configurations == null ? legacyDescriptors.get()
-                : configurations.values().stream().map(TransientStoreConfiguration::descriptor).toList();
+        return configurations.values().stream().map(TransientStoreConfiguration::descriptor).toList();
     }
 
     private void checkOpen() {
@@ -124,7 +99,7 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
             if (factory != null) {
                 provider = Objects.requireNonNull(factory.get(), "Transient store factory returned null: " + name);
             } else {
-                if (configurations != null && descriptor.implClass == null
+                if (descriptor.implClass == null
                         && (descriptor.getDataDir() == null || descriptor.getDataDir().isBlank())) {
                     throw new RepositoryException(
                             "Native transient store requires a provider factory or explicit implementation/path: " + name);
@@ -156,9 +131,6 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
     }
 
     private Supplier<? extends TransientStoreProvider> factory(String name, TransientStoreConfig descriptor) {
-        if (configurations == null) {
-            return null;
-        }
         var configuration = configurations.get(name);
         if (configuration != null && configuration.factory() != null) {
             return configuration.factory();
@@ -173,15 +145,7 @@ public class TransientStorageComponent implements TransientStoreService, AutoClo
     protected TransientStoreConfig getDefaultDescriptor() {
         Optional<TransientStoreConfig> descriptor = descriptor(DEFAULT_STORE_NAME);
         if (descriptor.isEmpty()) {
-            if (configurations != null) {
-                throw new IllegalStateException("Missing configuration for default transient store");
-            }
-            // TODO make this a hard error
-            String message = "Missing configuration for default transient store, using in-memory";
-            log.warn(message);
-            legacyWarning.accept(message);
-            // use in-memory store
-            return new TransientStoreConfig(DEFAULT_STORE_NAME);
+            throw new IllegalStateException("Missing configuration for default transient store");
         }
         return descriptor.get();
     }

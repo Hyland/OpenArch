@@ -100,9 +100,11 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
-    void nativeTransientStoreIsNotSelectedInLegacyMode() {
+    void compatibilityModeDefersItsSpringTransientStoreOwner() {
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean(TransientStoreService.class);
+            assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class);
+            assertThat(context.getSourceApplicationContext().getBeanFactory()
+                    .containsSingleton("legacyTransientStoreService")).isFalse();
         });
     }
 

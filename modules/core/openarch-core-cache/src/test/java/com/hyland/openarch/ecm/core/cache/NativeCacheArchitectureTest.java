@@ -27,13 +27,11 @@ import org.junit.jupiter.api.Test;
 class NativeCacheArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyTransientStorageComponent.java",
             "LegacyTransientStorageGCScheduledJob.java",
             "LegacyTransientStorageGCTaskProcessor.java",
             "LegacyKeyValueBlobTransientStore.java");
 
-    private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyTransientStoreServiceComponent.java");
+    private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"

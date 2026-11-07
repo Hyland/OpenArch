@@ -18,11 +18,13 @@ package com.hyland.openarch.ecm.core.transientstore.keyvalueblob;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
+import java.util.Objects;
 
-/** Component-runtime service adapter for the legacy XML provider. */
+/** Defers the remaining legacy blob owner while using the supplied Spring key/value service. */
 public class LegacyKeyValueBlobTransientStore extends KeyValueBlobTransientStore {
 
-    public LegacyKeyValueBlobTransientStore() {
-        super(() -> Framework.getService(KeyValueService.class), () -> Framework.getService(BlobService.class));
+    public LegacyKeyValueBlobTransientStore(KeyValueService keyValues) {
+        super(() -> keyValues, () -> Framework.getService(BlobService.class));
+        Objects.requireNonNull(keyValues);
     }
 }

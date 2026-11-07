@@ -18,20 +18,12 @@ package com.hyland.openarch.ecm.core.transientstore.api;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.hyland.openarch.common.xmap.XMap;
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeMap;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
 
 /**
- * {@link XMap} descriptor for representing the Configuration of a {@link TransientStore}
+ * Initialization parameters for a {@link TransientStore}.
  *
  * @since 7.2
  */
-@XObject("store")
-@XRegistry
 public class TransientStoreConfig {
 
     public static final int DEFAULT_TARGET_MAX_SIZE_MB = -1;
@@ -42,31 +34,22 @@ public class TransientStoreConfig {
 
     public static final int DEFAULT_SECOND_LEVEL_TTL = 10;
 
-    @XNode("@name")
-    @XRegistryId
     public String name;
 
-    @XNode("@path")
     protected String path;
 
     // target size that ideally should never be exceeded
-    @XNode("targetMaxSizeMB")
     protected Integer targetMaxSizeMB;
 
     // size that must never be exceeded
-    @XNode("absoluteMaxSizeMB")
     protected Integer absoluteMaxSizeMB;
 
-    @XNode("firstLevelTTL")
     protected Integer firstLevelTTL;
 
-    @XNode("secondLevelTTL")
     protected Integer secondLevelTTL;
 
-    @XNode("@class")
     public Class<? extends TransientStoreProvider> implClass;
 
-    @XNodeMap(value = "property", key = "@name", type = HashMap.class, componentType = String.class, nullByDefault = true)
     protected Map<String, String> properties = new HashMap<>();
 
     public TransientStoreConfig() {
