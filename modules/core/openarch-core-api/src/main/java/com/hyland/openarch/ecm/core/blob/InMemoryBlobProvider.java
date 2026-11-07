@@ -34,9 +34,6 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
 
     private Path ownedCacheDirectory;
 
-    public InMemoryBlobProvider() {
-    }
-
     public InMemoryBlobProvider(BlobStoreServices services) {
         super(services);
     }
@@ -58,13 +55,8 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
             store = new TransactionalBlobStore(blobProviderId, store, transientStore, services);
         }
         if (config.getBooleanProperty("test-caching")) { // for tests
-            CachingConfiguration cachingConfiguration;
-            if (services == null) {
-                cachingConfiguration = new CachingConfiguration(null, properties);
-            } else {
-                ownedCacheDirectory = Files.createTempDirectory(services.temporaryDirectory(), "nxbincache.");
-                cachingConfiguration = new CachingConfiguration(null, properties, ownedCacheDirectory);
-            }
+            ownedCacheDirectory = Files.createTempDirectory(services.temporaryDirectory(), "nxbincache.");
+            CachingConfiguration cachingConfiguration = new CachingConfiguration(null, properties, ownedCacheDirectory);
             store = new CachingBlobStore(blobProviderId, "Cache", store, cachingConfiguration, services);
         }
         return store;

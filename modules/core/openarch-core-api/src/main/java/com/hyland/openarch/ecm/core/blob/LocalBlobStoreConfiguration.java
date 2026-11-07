@@ -23,9 +23,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
-import com.hyland.openarch.common.Environment;
 import com.hyland.openarch.common.xmap.XMap;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
 
 /**
@@ -58,16 +56,10 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
 
     private final Path dataDirectory;
 
-    public LocalBlobStoreConfiguration(Map<String, String> properties) throws IOException {
-        this(properties, null);
-    }
-
-    /**
-     * Uses an explicit data directory and already-resolved properties; a null directory selects the legacy environment.
-     */
+    /** Uses an explicit data directory and already-resolved properties. */
     public LocalBlobStoreConfiguration(Map<String, String> properties, Path dataDirectory) throws IOException {
         super(null, properties);
-        this.dataDirectory = dataDirectory;
+        this.dataDirectory = java.util.Objects.requireNonNull(dataDirectory);
         Path base = getStorageBase();
         storageDir = base.resolve(DATA);
         tmpDir = base.resolve(TMP);
@@ -82,9 +74,6 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
      */
     public Path getStorageBase() {
         String path = getProperty(PROP_PATH, DEFAULT_PATH);
-        if (dataDirectory == null) {
-            path = LegacyCoreApiRuntimeServices.expandVars(path);
-        }
         path = path.trim();
         Path base;
         if (path.startsWith("/") || path.startsWith("\\") || path.contains("://") || path.contains(":\\")
@@ -93,8 +82,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
             base = Paths.get(path);
         } else {
             // relative
-            Path home = dataDirectory == null ? Environment.getDefault().getData().toPath() : dataDirectory;
-            base = home.resolve(path).normalize();
+            base = dataDirectory.resolve(path).normalize();
         }
         // take namespace into account
         String namespace = getProperty(BlobProviderDescriptor.NAMESPACE);

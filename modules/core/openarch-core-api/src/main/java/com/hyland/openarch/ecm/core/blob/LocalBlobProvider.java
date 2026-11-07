@@ -36,10 +36,6 @@ public class LocalBlobProvider extends BlobStoreBlobProvider {
 
     private final Path dataDirectory;
 
-    public LocalBlobProvider() {
-        dataDirectory = null;
-    }
-
     public LocalBlobProvider(BlobStoreServices services, Path dataDirectory) {
         super(services);
         this.dataDirectory = Objects.requireNonNull(dataDirectory);
@@ -47,8 +43,7 @@ public class LocalBlobProvider extends BlobStoreBlobProvider {
 
     @Override
     protected BlobStore getBlobStore(String blobProviderId, Map<String, String> properties) throws IOException {
-        config = dataDirectory == null ? new LocalBlobStoreConfiguration(properties)
-                : new LocalBlobStoreConfiguration(properties, dataDirectory);
+        config = new LocalBlobStoreConfiguration(properties, dataDirectory);
         log.debug("Registering blob provider '{}' using directory: {}", blobProviderId, config.storageDir.getParent());
         KeyStrategy keyStrategy = getKeyStrategy();
         PathStrategy pathStrategy;

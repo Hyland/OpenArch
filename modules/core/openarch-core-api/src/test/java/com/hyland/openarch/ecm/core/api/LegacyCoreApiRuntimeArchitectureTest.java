@@ -115,6 +115,19 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 assertThat(source).as(name)
                         .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
             }
+
+        }
+    }
+
+    @Test
+    void blobProvidersAndLocalConfigurationRequireSuppliedOwners() throws Exception {
+        for (var name : Set.of("LocalBlobProvider.java", "InMemoryBlobProvider.java", "BlobStoreBlobProvider.java",
+                "LocalBlobStoreConfiguration.java")) {
+            var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob", name));
+            assertThat(source).as(name).doesNotContain("services == null", "dataDirectory == null",
+                    "LegacyCoreApiRuntimeServices", "Environment.getDefault()");
+            String type = name.substring(0, name.length() - ".java".length());
+            assertThat(source).as(name).doesNotContain(type + "()");
         }
     }
 }
