@@ -26,11 +26,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XEnable;
-import com.hyland.openarch.common.xmap.registry.XMerge;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
-import com.hyland.openarch.common.xmap.registry.XRemove;
 import org.w3c.dom.Element;
 
 /**
@@ -49,18 +44,6 @@ public class XAnnotatedObject {
     final List<XAnnotatedMember> members;
 
     Sorter sorter;
-
-    protected boolean hasRegistry;
-
-    protected XAnnotatedMember registryId;
-
-    protected XAnnotatedMember merge;
-
-    protected XAnnotatedMember remove;
-
-    protected XAnnotatedMember enable;
-
-    protected boolean compatWarnOnMerge;
 
     public XAnnotatedObject(XMap xmap, Class<?> klass, XObject xob) {
         try {
@@ -126,110 +109,6 @@ public class XAnnotatedObject {
         }
 
         return ctx.pop();
-    }
-
-    /**
-     * Returns true if a {@link XRegistry} annotation was resolved on this object.
-     *
-     * @since 11.5
-     */
-    public boolean hasRegistry() {
-        return hasRegistry;
-    }
-
-    /**
-     * Sets whether a {@link XRegistry} annotation was resolved on this object.
-     *
-     * @since 11.5
-     */
-    public void setHasRegistry(boolean hasRegistry) {
-        this.hasRegistry = hasRegistry;
-    }
-
-    /**
-     * Returns the {@link XRegistryId} annotation that was resolved for this object.
-     *
-     * @since 11.5
-     */
-    public XAnnotatedMember getRegistryId() {
-        return registryId;
-    }
-
-    /**
-     * Sets the {@link XRegistryId} annotation for this object.
-     *
-     * @since 11.5
-     */
-    public void setRegistryId(XAnnotatedMember registryId) {
-        this.registryId = registryId;
-    }
-
-    /**
-     * Returns the {@link XMerge} annotation that was resolved for this object.
-     *
-     * @since 11.5
-     */
-    public XAnnotatedMember getMerge() {
-        return merge;
-    }
-
-    /**
-     * Sets the {@link XMerge} annotation for this object.
-     *
-     * @since 11.5
-     */
-    public void setMerge(XAnnotatedMember merge) {
-        this.merge = merge;
-    }
-
-    /**
-     * Returns the {@link XRemove} annotation that was resolved for this object.
-     *
-     * @since 11.5
-     */
-    public XAnnotatedMember getRemove() {
-        return remove;
-    }
-
-    /**
-     * Sets the {@link XRemove} annotation for this object.
-     *
-     * @since 11.5
-     */
-    public void setRemove(XAnnotatedMember remove) {
-        this.remove = remove;
-    }
-
-    /**
-     * Returns the {@link XEnable} annotation that was resolved for this object.
-     *
-     * @since 11.5
-     */
-    public XAnnotatedMember getEnable() {
-        return enable;
-    }
-
-    /**
-     * Sets the {@link XEnable} annotation for this object.
-     *
-     * @since 11.5
-     */
-    public void setEnable(XAnnotatedMember enable) {
-        this.enable = enable;
-    }
-
-    /**
-     * @since 11.5
-     */
-    public boolean getCompatWarnOnMerge() {
-        return compatWarnOnMerge;
-    }
-
-    /**
-     * @since 11.5
-     */
-    public void setCompatWarnOnMerge(boolean compatWarnOnMerge) {
-        this.compatWarnOnMerge = compatWarnOnMerge;
     }
 
 }

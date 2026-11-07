@@ -40,6 +40,13 @@ class LegacyFeatureDeploymentArchitectureTest {
                     + "(?:model\\.|osgi\\.|api\\.(?:Framework|BindingException|DefaultServiceProvider|ServiceProvider|SharedResourceLoader)[;.]"
                     + "|Runtime(?:Service|Message(?:Handler(?:Impl)?)?)[;.])");
 
+    private static final Pattern RETIRED_COMPONENT_XML = Pattern.compile(
+            "(?m)^\\s*<(?:component|extension-point|extension)(?:\\s|>)");
+
+    private static final Pattern RETIRED_ENGINE_IMPORT = Pattern.compile(
+            "(?m)^\\s*import\\s+(?:static\\s+)?(?:org\\.osgi\\.|com\\.google\\.inject\\."
+                    + "|com\\.hyland\\.openarch\\.common\\.xmap\\.registry\\.)");
+
     @Test
     void runtimeHarnessDependenciesAreConfinedToTheirOwnModule() throws Exception {
         Path repository = findRepositoryRoot();
@@ -182,7 +189,8 @@ class LegacyFeatureDeploymentArchitectureTest {
             try (var files = Files.walk(repository.resolve(root))) {
                 for (var file : files.filter(path -> path.toString().endsWith(".java"))
                         .filter(path -> isJavaMainSource(path) || isJavaTestSource(path)).toList()) {
-                    if (RETIRED_RUNTIME_IMPORT.matcher(Files.readString(file)).find()) {
+                    var source = Files.readString(file);
+                    if (RETIRED_RUNTIME_IMPORT.matcher(source).find() || RETIRED_ENGINE_IMPORT.matcher(source).find()) {
                         violations.add(repository.relativize(file).toString());
                     }
                 }
@@ -199,6 +207,60 @@ class LegacyFeatureDeploymentArchitectureTest {
         assertThat(Files.readString(module.resolve("pom.xml")))
                 .doesNotContain("<manifest.file>", "<manifestFile>", "<groupId>org.osgi</groupId>")
                 .contains("<archive combine.self=\"override\" />");
+    }
+
+    @Test
+    void parentBuildsAndNormalApplicationsDoNotPublishOrMaskRuntimeMetadata() throws Exception {
+        var repository = findRepositoryRoot();
+        for (String pom : List.of("pom.xml", "community/pom.xml")) {
+            assertThat(Files.readString(repository.resolve(pom)))
+                    .doesNotContain("<manifestFile>", "<manifest.file", "<Bundle-", "<artifactId>org.osgi.core</artifactId>",
+                            "<artifactId>guice</artifactId>", "<guice.version>", "<osgi.version>")
+                    .contains("<archive combine.self=\"override\" />");
+        }
+        for (String pom : List.of("community/server/openarch-app/pom.xml", "server/hxpr-app/pom.xml")) {
+            assertThat(Files.readString(repository.resolve(pom)))
+                    .doesNotContain("native-runtime-implementation-free");
+        }
+        assertThat(Files.readString(repository.resolve(".github/workflows/test-and-scan.yml")))
+                .doesNotContain("native-runtime-implementation-free");
+    }
+
+    @Test
+    void xmlContributionRegistriesAreRetiredWithoutRemovingOrdinaryXmlMapping() {
+        var loader = getClass().getClassLoader();
+        assertThatExceptionOfType(ClassNotFoundException.class)
+                .isThrownBy(() -> loader.loadClass("com.hyland.openarch.common.utils.BundleUtils"));
+        for (String type : List.of("Registry", "MapRegistry", "SingleRegistry", "XRegistry", "XRegistryId",
+                "XMerge", "XEnable", "XRemove")) {
+            var name = "com.hyland.openarch.common.xmap.registry." + type;
+            assertThatExceptionOfType(ClassNotFoundException.class).as(name)
+                    .isThrownBy(() -> loader.loadClass(name));
+        }
+        assertThat(com.hyland.openarch.common.xmap.XMap.class.getName())
+                .isEqualTo("com.hyland.openarch.common.xmap.XMap");
+    }
+
+    @Test
+    void componentXmlAndBundleManifestsAreRetiredFromProductionAndTestResources() throws Exception {
+        var repository = findRepositoryRoot();
+        List<String> violations = new ArrayList<>();
+        for (String root : List.of("community/modules", "modules", "community/server", "server")) {
+            try (var files = Files.walk(repository.resolve(root))) {
+                for (var file : files.filter(Files::isRegularFile)
+                        .filter(path -> path.toString().contains("/src/"))
+                        .filter(path -> path.toString().endsWith(".xml")
+                                || path.getFileName().toString().equals("MANIFEST.MF")).toList()) {
+                    var source = Files.readString(file);
+                    if (RETIRED_COMPONENT_XML.matcher(source).find()
+                            || file.getFileName().toString().equals("MANIFEST.MF")
+                                    && (source.contains("Bundle-") || source.contains("Repository-Component"))) {
+                        violations.add(repository.relativize(file).toString());
+                    }
+                }
+            }
+        }
+        assertThat(violations).as("Spring/JUnit composition must not revive component XML or bundle manifests").isEmpty();
     }
 
     private static Path findRepositoryRoot() {

@@ -40,7 +40,6 @@
 
     <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
     <classifier.name>none</classifier.name>
-    <manifest.file />
     <distribution-repository.url>https://example.com</distribution-repository.url>
     <buildnumber-maven-plugin.version>3.4.0</buildnumber-maven-plugin.version>
     <parent-core-deploy.skip>false</parent-core-deploy.skip>
@@ -83,11 +82,9 @@
     <classgraph.version>6.0.2</classgraph.version>
     <metrics-bom.version>5.0.8</metrics-bom.version>
     <jackson-bom.version>3.3.0</jackson-bom.version>
-    <osgi.version>4.3.1</osgi.version>
     <jakarta.enterprise.cdi.version>5.0.0</jakarta.enterprise.cdi.version>
     <hamcrest.version>3.0</hamcrest.version>
     <geronimo-transaction.version>4.0.0</geronimo-transaction.version>
-    <guice.version>7.0.0</guice.version>
     <asm.version>9.11.1</asm.version>
     <concurrent.version>1.3.4</concurrent.version>
     <guava.version>33.8.0-jre</guava.version>
@@ -1041,19 +1038,9 @@
         <type>pom</type>
       </dependency>
       <dependency>
-        <groupId>org.osgi</groupId>
-        <artifactId>org.osgi.core</artifactId>
-        <version>${osgi.version}</version>
-      </dependency>
-      <dependency>
         <groupId>jakarta.enterprise</groupId>
         <artifactId>jakarta.enterprise.cdi-api</artifactId>
         <version>${jakarta.enterprise.cdi.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.google.inject</groupId>
-        <artifactId>guice</artifactId>
-        <version>${guice.version}</version>
       </dependency>
       <dependency>
         <groupId>com.google.guava</groupId>
@@ -1387,13 +1374,7 @@
           <artifactId>maven-jar-plugin</artifactId>
           <version>${maven-jar-plugin.version}</version>
           <configuration>
-            <archive>
-              <manifestFile>${manifest.file}</manifestFile>
-              <manifestEntries>
-                <Bundle-Version>${project.version}-t${buildNumber}</Bundle-Version>
-                <Bundle-ManifestVersion>2</Bundle-ManifestVersion>
-              </manifestEntries>
-            </archive>
+            <archive combine.self="override" />
           </configuration>
         </plugin>
         <plugin>

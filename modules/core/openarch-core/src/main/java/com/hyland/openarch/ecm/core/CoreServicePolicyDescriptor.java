@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core;
 
 import com.hyland.openarch.common.xmap.annotation.XNode;
 import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
 
 /**
  * Descriptor for Core Service versionRemovalPolicy extension point configuration.
@@ -26,7 +25,6 @@ import com.hyland.openarch.common.xmap.registry.XRegistry;
  * @author Florent Guillaume
  */
 @XObject("policy")
-@XRegistry
 public class CoreServicePolicyDescriptor {
 
     @XNode("@class")

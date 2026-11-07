@@ -20,13 +20,10 @@ import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 
 import com.hyland.openarch.common.collections.PrimitiveArrays;
 import com.hyland.openarch.common.xmap.annotation.XNodeList;
-import com.hyland.openarch.common.xmap.registry.XMerge;
-import com.hyland.openarch.common.xmap.registry.XRemove;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -46,10 +43,6 @@ public class XAnnotatedList extends XAnnotatedMember {
 
     protected boolean isNullByDefault;
 
-    protected XAnnotatedReference merge;
-
-    protected XAnnotatedReference remove;
-
     protected XAnnotatedList(XAccessor setter) {
         super(setter);
     }
@@ -65,33 +58,10 @@ public class XAnnotatedList extends XAnnotatedMember {
         isNullByDefault = anno.nullByDefault();
     }
 
-    /**
-     * Sets the {@link XMerge} annotation that was resolved for this list.
-     *
-     * @since 11.5
-     */
-    public void setMerge(XAnnotatedReference merge) {
-        this.merge = merge;
-    }
-
-    /**
-     * Sets the {@link XRemove} annotation that was resolved for this list.
-     *
-     * @since 11.5
-     */
-    public void setRemove(XAnnotatedReference remove) {
-        this.remove = remove;
-    }
-
     @Override
     public void process(Context ctx, Element element, Object existing) {
-        if (remove != null && Boolean.TRUE.equals(remove.getValue(ctx, element))) {
-            setValue(ctx.getObject(), convertList(Collections.emptyList()));
-            return;
-        }
         List<Object> initList = new ArrayList<>();
-        if (existing != null
-                && (!hasValue(ctx, element) || merge == null || Boolean.TRUE.equals(merge.getValue(ctx, element)))) {
+        if (existing != null) {
             Object[] currentListValue = getCurrentListValue(existing);
             if (currentListValue != null) {
                 initList.addAll(Arrays.asList(currentListValue));

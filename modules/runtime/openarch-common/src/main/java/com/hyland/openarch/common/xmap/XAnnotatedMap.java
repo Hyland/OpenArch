@@ -16,7 +16,6 @@
 
 package com.hyland.openarch.common.xmap;
 
-import java.util.Collections;
 import java.util.Map;
 
 import com.hyland.openarch.common.xmap.annotation.XNodeMap;
@@ -52,13 +51,8 @@ public class XAnnotatedMap extends XAnnotatedList {
 
     @Override
     public void process(Context ctx, Element element, Object existing) {
-        if (remove != null && Boolean.TRUE.equals(remove.getValue(ctx, element))) {
-            setValue(ctx.getObject(), convertMap(Collections.emptyMap()));
-            return;
-        }
         Map<String, Object> initMap = getInitMap();
-        if (existing != null
-                && (!hasValue(ctx, element) || merge == null || Boolean.TRUE.equals(merge.getValue(ctx, element)))) {
+        if (existing != null) {
             Map<String, ?> map = getCurrentMapValue(existing);
             if (map != null) {
                 initMap.putAll(map);

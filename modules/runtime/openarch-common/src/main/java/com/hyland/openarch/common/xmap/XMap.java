@@ -47,14 +47,6 @@ import com.hyland.openarch.common.xmap.annotation.XNodeMap;
 import com.hyland.openarch.common.xmap.annotation.XNodes;
 import com.hyland.openarch.common.xmap.annotation.XObject;
 import com.hyland.openarch.common.xmap.annotation.XParent;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
-import com.hyland.openarch.common.xmap.registry.Registry;
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
-import com.hyland.openarch.common.xmap.registry.XEnable;
-import com.hyland.openarch.common.xmap.registry.XMerge;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
-import com.hyland.openarch.common.xmap.registry.XRemove;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -77,22 +69,11 @@ import org.xml.sax.SAXException;
  * is the mappable object containing the current object as a field
  * </ul>
  * <p>
- * The following registry-related annotations are also taken into account:
- * <ul>
- * <li>{@link XRegistry} Mark an object to be pushed to a {@link Registry}
- * <li>{@link XRegistryId} Map an XML node to an identifier to be used by a registry
- * <li>{@link XMerge} Control the object merge behavior in the target registry
- * <li>{@link XEnable} Control the object enablement behavior in the target registry
- * <li>{@link XRemove } Control the object removal behavior in the target registry
- * </ul>
- * <p>
  * The mapping is done in 2 steps:
  * <ul>
  * <li>The XML file is loaded as a DOM document
  * <li>The DOM document is parsed and the nodes mapping is resolved
  * </ul>
- * Registries hold additional logic to process DOM elements, applying merge/enablement/removal on-the-fly when
- * retrieving contributed objects.
  */
 public class XMap {
 
@@ -194,7 +175,6 @@ public class XMap {
             if (xob != null) {
                 xao = new XAnnotatedObject(this, klass, xob);
                 objects.put(xao.klass, xao);
-                scanObjectRegistryAnnotations(xao, xao.klass);
                 scanClass(xao, xao.klass);
                 String key = xob.value();
                 if (key.length() > 0) {
@@ -205,27 +185,6 @@ public class XMap {
         return xao;
     }
 
-    /**
-     * Resolves the registry for given object.
-     * <p>
-     * The registry is resolved thanks to the {@link XRegistry} and {@link XRegistryId} annotations resolved for this
-     * object.
-     * <p>
-     * Returns null if not annotation is found.
-     *
-     * @since 11.5
-     */
-    public Registry getRegistry(XAnnotatedObject xObject) {
-        if (xObject == null || !xObject.hasRegistry()) {
-            return null;
-        }
-        if (xObject.getRegistryId() != null) {
-            return new MapRegistry();
-        } else {
-            return new SingleRegistry();
-        }
-    }
-
     private void scanClass(XAnnotatedObject xob, Class<?> klass) {
         Field[] fields = klass.getDeclaredFields();
         for (Field field : fields) {
@@ -234,12 +193,6 @@ public class XMap {
                 XAccessor setter = new XFieldAccessor(field);
                 XAnnotatedMember member = createMember(anno, setter);
                 xob.addMember(member);
-                if (anno instanceof XNode xNode) {
-                    scanMemberRegistryAnnotations(xob, xNode, field);
-                }
-                if (member instanceof XAnnotatedList xAnnotatedList) {
-                    scanMergeAnnotations(field, xAnnotatedList);
-                }
             }
         }
 
@@ -255,77 +208,12 @@ public class XMap {
                 XAccessor setter = new XMethodAccessor(method, klass);
                 XAnnotatedMember xm = createMember(anno, setter);
                 xob.addMember(xm);
-                if (anno instanceof XNode xNode) {
-                    scanMemberRegistryAnnotations(xob, xNode, method);
-                }
             }
         }
 
         // scan superClass annotations
         if (klass.getSuperclass() != null) {
             scanClass(xob, klass.getSuperclass());
-        }
-    }
-
-    private void scanObjectRegistryAnnotations(XAnnotatedObject xob, Class<?> klass) {
-        XRegistry xReg = klass.getAnnotation(XRegistry.class);
-        xob.setHasRegistry(xReg != null);
-        XRegistryId xregistryId = klass.getAnnotation(XRegistryId.class);
-        if (xregistryId != null) {
-            String[] idValue = xregistryId.value();
-            if (idValue.length == 1) {
-                xob.setRegistryId(new XAnnotatedReference(this, String.class, idValue[0], xregistryId.fallback(),
-                        xregistryId.defaultAssignment()));
-            } else {
-                xob.setRegistryId(new XAnnotatedMembers(this, null, idValue, xregistryId.separator(),
-                        xregistryId.defaultAssignment()));
-            }
-        }
-        if (xReg != null) {
-            if (xReg.merge()) {
-                xob.setMerge(new XAnnotatedReference(this, XMerge.MERGE, null, true));
-            }
-            if (xReg.enable()) {
-                xob.setEnable(new XAnnotatedReference(this, XEnable.ENABLE, null, true));
-            }
-            if (xReg.remove()) {
-                xob.setRemove(new XAnnotatedReference(this, XRemove.REMOVE, null, false));
-            }
-            if (xReg.compatWarnOnMerge()) {
-                xob.setCompatWarnOnMerge(true);
-            }
-        }
-    }
-
-    private void scanMemberRegistryAnnotations(XAnnotatedObject xob, XNode annotation, AnnotatedElement ae) {
-        if (xob.getRegistryId() == null && ae.isAnnotationPresent(XRegistryId.class)) {
-            xob.setRegistryId(new XAnnotatedReference(this, String.class, annotation.value(), annotation.fallback(),
-                    annotation.defaultAssignment()));
-        }
-        if (xob.getMerge() == null && ae.isAnnotationPresent(XMerge.class)) {
-            XMerge merge = ae.getAnnotation(XMerge.class);
-            xob.setMerge(new XAnnotatedReference(this, annotation.value(), annotation.fallback(),
-                    merge.defaultAssignment()));
-        }
-        if (xob.getEnable() == null && ae.isAnnotationPresent(XEnable.class)) {
-            xob.setEnable(new XAnnotatedReference(this, annotation.value(), annotation.fallback(),
-                    ae.getAnnotation(XEnable.class).defaultAssignment()));
-        }
-        if (xob.getRemove() == null && ae.isAnnotationPresent(XRemove.class)) {
-            xob.setRemove(new XAnnotatedReference(this, annotation.value(), annotation.fallback(),
-                    ae.getAnnotation(XRemove.class).defaultAssignment()));
-        }
-    }
-
-    private void scanMergeAnnotations(AnnotatedElement ae, XAnnotatedList member) {
-        if (ae.isAnnotationPresent(XMerge.class)) {
-            XMerge merge = ae.getAnnotation(XMerge.class);
-            member.setMerge(new XAnnotatedReference(this, merge.value(), merge.fallback(), merge.defaultAssignment()));
-        }
-        if (ae.isAnnotationPresent(XRemove.class)) {
-            XRemove remove = ae.getAnnotation(XRemove.class);
-            member.setRemove(
-                    new XAnnotatedReference(this, remove.value(), remove.fallback(), remove.defaultAssignment()));
         }
     }
 
@@ -567,42 +455,6 @@ public class XMap {
      */
     public XAnnotatedObject getObject(Class<?> klass) {
         return objects.get(klass);
-    }
-
-    /**
-     * Registers contributions with given tag on given registry.
-     *
-     * @since 11.5
-     */
-    public void register(Registry registry, Context ctx, Element root, String tag) {
-        if (registry == null || registry.isNull()) {
-            return;
-        }
-        String name = root.getNodeName();
-        XAnnotatedObject xob = roots.get(name);
-        if (xob != null) {
-            registry.register(ctx, xob, root, tag);
-        } else {
-            Node p = root.getFirstChild();
-            while (p != null) {
-                if (p.getNodeType() == Node.ELEMENT_NODE) {
-                    register(registry, ctx, (Element) p, tag);
-                }
-                p = p.getNextSibling();
-            }
-        }
-    }
-
-    /**
-     * Unregisters contributions with given tag on given registry.
-     *
-     * @since 11.5
-     */
-    public void unregister(Registry registry, String tag) {
-        if (registry == null || registry.isNull()) {
-            return;
-        }
-        registry.unregister(tag);
     }
 
     protected static Annotation checkMemberAnnotation(AnnotatedElement ae) {

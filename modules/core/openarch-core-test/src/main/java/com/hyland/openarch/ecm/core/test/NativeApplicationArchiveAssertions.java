@@ -47,9 +47,23 @@ public final class NativeApplicationArchiveAssertions {
                         .stream().anyMatch(library.getName()::contains),
                         () -> archive + " contains retired runtime library " + library.getName());
                 try (var nested = new JarInputStream(jar.getInputStream(library))) {
+                    var manifest = nested.getManifest();
+                    if (manifest != null) {
+                        assertFalse(manifest.getMainAttributes().containsKey(
+                                new java.util.jar.Attributes.Name("Repository-Component")),
+                                () -> library.getName() + " publishes component registrations");
+                        if (library.getName().startsWith("BOOT-INF/lib/openarch-")
+                                || library.getName().startsWith("BOOT-INF/lib/hxpr-")) {
+                            assertFalse(manifest.getMainAttributes().keySet().stream()
+                                    .anyMatch(key -> key.toString().startsWith("Bundle-")),
+                                    () -> library.getName() + " publishes retired bundle metadata");
+                        }
+                    }
                     for (var entry = nested.getNextJarEntry(); entry != null; entry = nested.getNextJarEntry()) {
                         var name = entry.getName();
                         boolean retired = name.startsWith(RUNTIME + "model/")
+                                || name.startsWith("com/hyland/openarch/common/xmap/registry/")
+                                || name.equals("com/hyland/openarch/common/utils/BundleUtils.class")
                                 || name.startsWith(RUNTIME + "osgi/")
                                 || name.startsWith(RUNTIME + "test/runner/")
                                 || name.startsWith(RUNTIME + "mockito/")

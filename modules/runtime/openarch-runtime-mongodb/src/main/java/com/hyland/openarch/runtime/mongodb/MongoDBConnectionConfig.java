@@ -17,8 +17,6 @@ package com.hyland.openarch.runtime.mongodb;
 
 import com.hyland.openarch.common.xmap.annotation.XNode;
 import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
 
 /**
  * Descriptor to retrieve connection information to MongoDB.
@@ -26,11 +24,9 @@ import com.hyland.openarch.common.xmap.registry.XRegistryId;
  * @since 9.1
  */
 @XObject("connection")
-@XRegistry
 public class MongoDBConnectionConfig {
 
     @XNode("@id")
-    @XRegistryId
     public String id;
 
     @XNode("server")

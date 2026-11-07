@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.storage.dbs;
 
 import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 
 /**
@@ -29,7 +28,6 @@ public class DBSRepositoryDescriptor {
     public static final int FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT = 15 * 1024 * 1024; // 15MB
 
     @XNode("@name")
-    @XRegistryId
     public String name;
 
     @XNode("@label")
