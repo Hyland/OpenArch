@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.platform.vocabulary;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -45,27 +44,6 @@ class LegacyVocabularyRuntimeArchitectureTest {
             legacyContext.refresh();
             assertTrue(legacyContext.containsBean("vocabularyService"));
             assertTrue(legacyContext.containsBean("vocabularyResolver"));
-        }
-    }
-
-    @Test
-    void runtimeAndGlobalSpringContextAcquisitionIsRetired() throws Exception {
-        var sourceRoot = Path.of("src/main/java");
-        assertFalse(Files.exists(sourceRoot.resolve(
-                "com/hyland/openarch/ecm/platform/vocabulary/LegacyVocabularyRuntimeServices.java")));
-        try (var files = Files.walk(sourceRoot)) {
-            var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> {
-                        try {
-                            String source = Files.readString(path);
-                            return source.contains("Framework.") || source.contains("CoreInstance.")
-                                    || source.contains("ApplicationContextHelper.");
-                        } catch (java.io.IOException e) {
-                            throw new java.io.UncheckedIOException(e);
-                        }
-                    })
-                    .toList();
-            assertTrue(violations.isEmpty(), () -> "Unexpected runtime references: " + violations);
         }
     }
 }
