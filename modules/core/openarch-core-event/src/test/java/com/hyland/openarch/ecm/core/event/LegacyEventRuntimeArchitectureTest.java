@@ -38,7 +38,6 @@ class LegacyEventRuntimeArchitectureTest {
             "ReconnectedEventBundleImpl.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyEventServiceComponent.java",
             "LegacySchedulerServiceComponent.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
@@ -67,9 +66,11 @@ class LegacyEventRuntimeArchitectureTest {
     }
 
     @Test
-    void eventServiceXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+    void eventServiceXmlNoLongerOwnsServiceLifecycle() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/EventService.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.event.LegacyEventServiceComponent");
+        assertThat(descriptor).doesNotContain("<implementation", "<service>", "<provide");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/LegacyEventServiceComponent.java"))
+                .doesNotExist();
     }
 
     @Test

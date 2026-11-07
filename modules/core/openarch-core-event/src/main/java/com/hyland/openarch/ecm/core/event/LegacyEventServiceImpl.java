@@ -20,12 +20,12 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistry;
 import com.hyland.openarch.ecm.core.event.impl.LegacyPostCommitEventExecutor;
 
 /** Provides legacy extension-registry and property behavior to the XML service wrapper. */
-final class LegacyEventServiceImpl extends EventServiceImpl {
+public final class LegacyEventServiceImpl extends EventServiceImpl {
 
     private static final String SHUTDOWN_TIMEOUT_PROPERTY =
             "com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis";
 
-    LegacyEventServiceImpl() {
+    public LegacyEventServiceImpl() {
         super(new EventListenerList(), new LegacyPostCommitEventExecutor(), DEFAULT_SHUTDOWN_TIMEOUT);
     }
 

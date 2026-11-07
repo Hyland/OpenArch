@@ -4,12 +4,6 @@
     Event service
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.event.LegacyEventServiceComponent"/>
-
-  <service>
-    <provide interface="com.hyland.openarch.ecm.core.event.EventService"/>
-  </service>
-
   <extension-point name="listener">
     <documentation>
       Extension point defining event listeners.

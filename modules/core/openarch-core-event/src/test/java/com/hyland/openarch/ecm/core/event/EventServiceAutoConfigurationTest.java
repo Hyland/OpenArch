@@ -105,8 +105,11 @@ class EventServiceAutoConfigurationTest {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains(EventServiceAutoConfiguration.class.getName());
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context ->
-                assertThat(context).hasNotFailed().doesNotHaveBean(EventService.class));
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.containsBean("legacyEventService")).isTrue();
+            assertThat(context.getBeanFactory().containsSingleton("legacyEventService")).isFalse();
+        });
     }
 
     @Test

@@ -23,7 +23,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.ecm.core.event.LegacyEventServiceImpl;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
@@ -32,11 +37,11 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class EventServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(EventService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @EnableConfigurationProperties(EventExecutionProperties.class)
     static class DefaultEventServiceConfiguration {
 
@@ -74,5 +79,29 @@ public class EventServiceAutoConfiguration {
                 }
             };
         }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnMissingBean(EventService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    static class CompatibilityEventServiceConfiguration {
+
+        @Bean(initMethod = "start", destroyMethod = "close")
+        @Lazy
+        LegacyEventServiceImpl legacyEventService() {
+            return new LegacyEventServiceImpl();
+        }
+
+        @Bean
+        @Order(-190)
+        ApplicationRunner initializeCompatibilityEvents(ObjectProvider<EventService> events) {
+            return arguments -> events.getObject();
+        }
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<EventService> legacyEventServiceBinding(ObjectProvider<EventService> events) {
+        return new LegacyServiceBinding<>(EventService.class, events::getObject);
     }
 }
