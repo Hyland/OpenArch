@@ -18,18 +18,15 @@ package com.hyland.openarch.ecm.core.model;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IterableQueryResult;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.PartialList;
 import com.hyland.openarch.ecm.core.api.ScrollResult;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
 import com.hyland.openarch.ecm.core.api.lock.LockManager;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
@@ -166,7 +163,7 @@ public interface InternalSession {
     void removeDocument(String id, RepositoryPrincipal principal);
 
     /**
-     * INTERNAL framework property allowing deletion of undeletable documents. Should only be used in tests.
+     * INTERNAL deployment property allowing deletion of undeletable documents. Should only be used in tests.
      * <p>
      * Note that even when this is set, a low-level blob provider may still disallow blob removal.
      *
@@ -223,28 +220,6 @@ public interface InternalSession {
      * Gets the schema manager for this session.
      */
     SchemaManager getSchemaManager();
-
-    /**
-     * Can undeletable documents be deleted. Undeletable documents are documents under legal hold or retention.They are
-     * deletable only if on of these conditions is true:
-     * <ul>
-     * <li>{@link InternalSession#PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS} is true for unit tests purpose</li>
-     * <li>Retention is active in governance mode and the principal is member of
-     * {@link SecurityConstants#RECORDS_CLEANER_GROUP}</li>
-     * </ul>
-     *
-     * @param principal the OpenArch principal
-     * @return {@code true} if undeletable documents can be deleted, {@code false} otherwise
-     * @since 11.5
-     */
-    public static boolean canDeleteUndeletable(RepositoryPrincipal principal) {
-        if (LegacyCoreApiRuntimeServices.isBooleanPropertyTrue(PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS)) {
-            return true;
-        }
-        Objects.requireNonNull(principal);
-        boolean compliance = LegacyCoreApiRuntimeServices.isBooleanPropertyTrue(PROP_RETENTION_COMPLIANCE_MODE_ENABLED);
-        return new RetentionAccessPolicy(false, compliance).canDeleteUndeletable(principal);
-    }
 
     List<String> getDirtyBinariesPaths(String id);
 

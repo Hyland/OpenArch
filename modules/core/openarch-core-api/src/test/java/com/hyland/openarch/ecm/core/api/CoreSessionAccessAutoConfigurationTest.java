@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -33,36 +32,28 @@ class CoreSessionAccessAutoConfigurationTest {
 
     @Test
     void compatibilityDependenciesAreDeferredAndSuppliedServicesTakePrecedence() {
-        try (var legacy = mockStatic(LegacyCoreApiRuntimeServices.class)) {
-            var sessions = mock(CoreSessionService.class);
-            var logins = new LoginServiceImpl(name -> () -> name);
-            runner().withPropertyValues("openarch.runtime.mode=legacy")
-                    .withBean(CoreSessionService.class, () -> sessions)
-                    .withBean(LoginService.class, () -> logins).run(context -> {
+        var sessions = mock(CoreSessionService.class);
+        var logins = new LoginServiceImpl(name -> () -> name);
+        runner().withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(CoreSessionService.class, () -> sessions)
+                .withBean(LoginService.class, () -> logins).run(context -> {
                 assertThat(context).hasNotFailed();
                 var access = context.getBean(CoreSessionAccess.class);
-                legacy.verifyNoInteractions();
                 try (var login = access.loginUserOrSystem("owner")) {
                     assertThat(login.getPrincipal().getName()).isEqualTo("owner");
                 }
                 access.getSystemSession("repository");
-                legacy.verifyNoInteractions();
             });
-        }
     }
 
     @Test
     void compatibilityLoginWithoutASpringBeanFailsInsteadOfAcquiringAGlobalService() {
-        try (var legacy = mockStatic(LegacyCoreApiRuntimeServices.class)) {
-            runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                assertThat(context).hasNotFailed();
-                var access = context.getBean(CoreSessionAccess.class);
-                legacy.verifyNoInteractions();
-                assertThatThrownBy(() -> access.loginUserOrSystem("owner"))
-                        .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
-                legacy.verifyNoInteractions();
-            });
-        }
+        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed();
+            var access = context.getBean(CoreSessionAccess.class);
+            assertThatThrownBy(() -> access.loginUserOrSystem("owner"))
+                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+        });
     }
 
     @Test
@@ -78,6 +69,7 @@ class CoreSessionAccessAutoConfigurationTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(CoreSessionAccessAutoConfiguration.class));
     }
 }

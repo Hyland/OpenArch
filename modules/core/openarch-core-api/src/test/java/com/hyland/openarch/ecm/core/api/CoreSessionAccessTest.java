@@ -18,14 +18,12 @@ package com.hyland.openarch.ecm.core.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
@@ -35,11 +33,21 @@ class CoreSessionAccessTest {
     void requiresAnExplicitCallerAndDoesNotInventATestModePrincipal() {
         var sessions = mock(CoreSessionService.class);
         var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> () -> name));
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> access.getSession("repo")).isInstanceOf(RepositoryException.class)
-                    .hasMessageContaining("login() missing");
-            legacy.verifyNoInteractions();
-        }
+        assertThatThrownBy(() -> access.getSession("repo")).isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("login() missing");
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void systemAccessForwardsDefaultRepositoryResolutionAndRetainsTheOrigin() {
+        var sessions = mock(CoreSessionService.class);
+        var session = mock(CoreSession.class);
+        when(sessions.createCoreSession(null, new SystemPrincipal("origin"))).thenReturn(session);
+        var access = new CoreSessionAccess(() -> sessions, () -> {
+            throw new AssertionError("Explicit system session access does not acquire a login");
+        });
+        assertThat(access.getSystemSession(null, "origin")).isSameAs(session);
+        verify(sessions).createCoreSession(null, new SystemPrincipal("origin"));
     }
 
     @Test
@@ -50,7 +58,7 @@ class CoreSessionAccessTest {
         when(caller.getId()).thenReturn("caller");
         when(sessions.createCoreSession("repo", new SystemPrincipal("caller"))).thenReturn(systemSession);
         var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> caller));
-        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(caller)) {
+        try (var login = new LoginContext(caller)) {
             assertThatThrownBy(() -> access.doPrivileged("repo", session -> {
                 assertThat(session).isSameAs(systemSession);
                 assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
@@ -59,7 +67,6 @@ class CoreSessionAccessTest {
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
             access.getSession("repo");
             verify(sessions).createCoreSession("repo", caller);
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -72,7 +79,7 @@ class CoreSessionAccessTest {
         when(borrowed.getPrincipal()).thenReturn(administrator);
         var caller = mock(RepositoryPrincipal.class);
         var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> caller));
-        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(caller)) {
+        try (var login = new LoginContext(caller)) {
             assertThatThrownBy(() -> access.doPrivileged(borrowed, session -> {
                 assertThat(session).isSameAs(borrowed);
                 assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
@@ -80,7 +87,6 @@ class CoreSessionAccessTest {
             })).hasMessage("borrowed operation failed");
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
             verifyNoInteractions(sessions);
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -97,7 +103,7 @@ class CoreSessionAccessTest {
         var worker = mock(RepositoryPrincipal.class);
         when(worker.getId()).thenReturn("worker");
         var access = new CoreSessionAccess(() -> sessions, () -> new LoginServiceImpl(name -> worker));
-        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(worker)) {
+        try (var login = new LoginContext(worker)) {
             String result = access.doPrivilegedResult(borrowed, session -> {
                 assertThat(session).isSameAs(privileged);
                 assertThat(RepositoryPrincipal.getCurrent().getActingId()).isEqualTo("owner");
@@ -105,7 +111,6 @@ class CoreSessionAccessTest {
             });
             assertThat(result).isEqualTo("result");
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(worker);
-            legacy.verifyNoInteractions();
         }
     }
 
@@ -121,13 +126,12 @@ class CoreSessionAccessTest {
         var access = new CoreSessionAccess(() -> sessions, () -> {
             throw new AssertionError("A privileged caller does not need another login");
         });
-        try (var legacy = mockStatic(Framework.class); var login = new LoginContext(caller)) {
+        try (var login = new LoginContext(caller)) {
             access.doPrivileged(borrowed, session -> {
                 assertThat(session).isSameAs(borrowed);
                 assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller);
             });
             verifyNoInteractions(sessions);
-            legacy.verifyNoInteractions();
         }
     }
 }

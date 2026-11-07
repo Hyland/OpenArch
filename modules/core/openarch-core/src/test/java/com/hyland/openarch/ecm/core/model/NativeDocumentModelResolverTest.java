@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -35,7 +34,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -69,13 +67,10 @@ class NativeDocumentModelResolverTest {
         when(session.getDocument(ref)).thenReturn(document);
         var resolver = new DocumentModelResolver(() -> access);
         resolver.configure(Map.of());
-        try (var legacy = mockStatic(CoreInstance.class)) {
-            assertSame(document, resolver.fetch("repository:document"));
-            assertSame(document, resolver.fetch("document"));
-            verify(access).getSession("repository");
-            verify(access).getSession(null);
-            legacy.verifyNoInteractions();
-        }
+        assertSame(document, resolver.fetch("repository:document"));
+        assertSame(document, resolver.fetch("document"));
+        verify(access).getSession("repository");
+        verify(access).getSession(null);
     }
 
     @Test
@@ -89,12 +84,9 @@ class NativeDocumentModelResolverTest {
         when(session.getDocument(ref)).thenReturn(document);
         var resolver = new DocumentModelResolver(() -> access);
         resolver.configure(Map.of());
-        try (var legacy = mockStatic(CoreInstance.class)) {
-            assertSame(document, resolver.fetch("repository:document", session));
-            assertSame(document, resolver.fetch("document", session));
-            verifyNoInteractions(access);
-            legacy.verifyNoInteractions();
-        }
+        assertSame(document, resolver.fetch("repository:document", session));
+        assertSame(document, resolver.fetch("document", session));
+        verifyNoInteractions(access);
     }
 
     @ParameterizedTest

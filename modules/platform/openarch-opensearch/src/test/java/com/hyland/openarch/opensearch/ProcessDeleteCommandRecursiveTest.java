@@ -21,27 +21,26 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -49,7 +48,8 @@ import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.opensearch.io.EmbeddingsParser;
+import io.dropwizard.metrics5.MetricRegistry;
 import org.opensearch.client.opensearch._types.query_dsl.TermQuery;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.BulkResponse;
@@ -82,12 +82,20 @@ public class ProcessDeleteCommandRecursiveTest {
 
     private OpenSearchClient client;
 
+    private CoreSessionAccess sessions;
+
     private IndexingCommand cmd;
 
     @BeforeEach
     public void setUp() {
-        service = mock(OpenSearchServiceImpl.class, CALLS_REAL_METHODS);
         client = mock(OpenSearchClient.class);
+        sessions = mock(CoreSessionAccess.class);
+        service = spy(new OpenSearchServiceImpl(new MetricRegistry(), Map::of, () -> client,
+                name -> null, sessions, () -> {
+                    throw new AssertionError("Delete command fixtures must not acquire task services");
+                }, mock(EmbeddingsParser.class), () -> {
+                    throw new AssertionError("Delete command fixtures must not acquire chunk writers");
+                }));
 
         doReturn(client).when(service).getClient();
         doReturn(INDEX).when(service).getWriteIndexForRepository(REPO);
@@ -367,54 +375,46 @@ public class ProcessDeleteCommandRecursiveTest {
 
     @Test
     public void movedOut_documentNotInRepository_false() {
-        try (MockedStatic<CoreInstance> core = mockStatic(CoreInstance.class)) {
-            CoreSession session = coreSession(core);
-            when(session.exists(new IdRef("child-1"))).thenReturn(false);
+        CoreSession session = coreSession();
+        when(session.exists(new IdRef("child-1"))).thenReturn(false);
 
-            assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
-        }
+        assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
     }
 
     @Test
     public void movedOut_documentStillUnderDeletedOne_false() {
         // removal of large subtrees is asynchronous: the descendant can still be in the repository, and
         // nothing else removes it from the index
-        try (MockedStatic<CoreInstance> core = mockStatic(CoreInstance.class)) {
-            CoreSession session = coreSession(core);
-            documentWithAncestors(session, "child-1", List.of("root", DOC_ID, "parent"));
+        CoreSession session = coreSession();
+        documentWithAncestors(session, "child-1", List.of("root", DOC_ID, "parent"));
 
-            assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
-        }
+        assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
     }
 
     @Test
     public void movedOut_documentMovedElsewhere_true() {
-        try (MockedStatic<CoreInstance> core = mockStatic(CoreInstance.class)) {
-            CoreSession session = coreSession(core);
-            documentWithAncestors(session, "child-1", List.of("root", "other-folder"));
+        CoreSession session = coreSession();
+        documentWithAncestors(session, "child-1", List.of("root", "other-folder"));
 
-            assertTrue(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
-        }
+        assertTrue(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
     }
 
     @Test
     public void movedOut_documentRemovedInTheMeantime_false() {
-        try (MockedStatic<CoreInstance> core = mockStatic(CoreInstance.class)) {
-            CoreSession session = coreSession(core);
-            when(session.exists(new IdRef("child-1"))).thenReturn(true);
-            when(session.getDocument(new IdRef("child-1"))).thenThrow(new DocumentNotFoundException("child-1"));
+        CoreSession session = coreSession();
+        when(session.exists(new IdRef("child-1"))).thenReturn(true);
+        when(session.getDocument(new IdRef("child-1"))).thenThrow(new DocumentNotFoundException("child-1"));
 
-            assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
-        }
+        assertFalse(service.isMovedOutOfDeletedDocument(REPO, "child-1", DOC_ID));
     }
 
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
-    private CoreSession coreSession(MockedStatic<CoreInstance> core) {
+    private CoreSession coreSession() {
         CoreSession session = mock(CoreSession.class);
-        core.when(() -> CoreInstance.getCoreSessionSystem(REPO)).thenReturn(session);
+        when(sessions.getSystemSession(REPO)).thenReturn(session);
         return session;
     }
 
@@ -429,10 +429,7 @@ public class ProcessDeleteCommandRecursiveTest {
         Method method = OpenSearchServiceImpl.class.getDeclaredMethod("processDeleteCommandRecursive",
                 IndexingCommand.class);
         method.setAccessible(true);
-        try (MockedStatic<Framework> runtime = mockStatic(Framework.class)) {
-            runtime.when(Framework::isTestModeSet).thenReturn(false);
-            method.invoke(service, cmd);
-        }
+        method.invoke(service, cmd);
     }
 
     private SearchResponse<DocumentDTO> emptySearchResponse() {

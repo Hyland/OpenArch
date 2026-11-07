@@ -17,17 +17,17 @@ package com.hyland.openarch.ecm.core.api.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.config.RetentionAccessPolicyAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalSession;
-import com.hyland.openarch.runtime.api.Framework;
 
 class RetentionAccessPolicyTest {
 
@@ -35,20 +35,19 @@ class RetentionAccessPolicyTest {
     void preservesGovernanceComplianceAndExplicitTestOverrideRulesWithoutRuntimeReads() {
         var principal = mock(RepositoryPrincipal.class);
         when(principal.isAdministrator()).thenReturn(true);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertThat(RetentionAccessPolicy.DEFAULT.canDeleteUndeletable(principal)).isFalse();
-            when(principal.isMemberOf(SecurityConstants.RECORDS_CLEANER_GROUP)).thenReturn(true);
-            assertThat(RetentionAccessPolicy.DEFAULT.canDeleteUndeletable(principal)).isTrue();
-            assertThat(new RetentionAccessPolicy(false, true).canDeleteUndeletable(principal)).isFalse();
-            assertThat(new RetentionAccessPolicy(true, true).canDeleteUndeletable(null)).isTrue();
-            legacy.verifyNoInteractions();
-        }
+        assertThat(RetentionAccessPolicy.DEFAULT.canDeleteUndeletable(principal)).isFalse();
+        when(principal.isMemberOf(SecurityConstants.RECORDS_CLEANER_GROUP)).thenReturn(true);
+        assertThat(RetentionAccessPolicy.DEFAULT.canDeleteUndeletable(principal)).isTrue();
+        assertThat(new RetentionAccessPolicy(false, true).canDeleteUndeletable(principal)).isFalse();
+        assertThat(new RetentionAccessPolicy(true, true).canDeleteUndeletable(null)).isTrue();
     }
 
-    @Test
-    void bindsTheExistingDeploymentPropertyNames() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void bindsTheExistingDeploymentPropertyNames(String mode) {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(RetentionAccessPolicyAutoConfiguration.class))
-                .withPropertyValues(InternalSession.PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS + "=true",
+                .withPropertyValues("openarch.runtime.mode=" + mode,
+                        InternalSession.PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS + "=true",
                         InternalSession.PROP_RETENTION_COMPLIANCE_MODE_ENABLED + "=true").run(context -> {
                             var policy = context.getBean(RetentionAccessPolicy.class);
                             assertThat(policy.allowDeleteUndeletableDocuments()).isTrue();

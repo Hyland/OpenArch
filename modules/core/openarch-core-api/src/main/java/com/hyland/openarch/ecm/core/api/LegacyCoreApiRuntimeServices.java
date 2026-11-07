@@ -17,12 +17,8 @@ package com.hyland.openarch.ecm.core.api;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Path;
 
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.api.login.LoginService;
 
 /** Provides Framework services for core API compatibility paths. */
 public final class LegacyCoreApiRuntimeServices {
@@ -30,44 +26,8 @@ public final class LegacyCoreApiRuntimeServices {
     private LegacyCoreApiRuntimeServices() {
     }
 
-    public static CoreSessionService coreSessions() {
-        return Framework.getService(CoreSessionService.class);
-    }
-
-    public static LoginService logins() {
-        return Framework.getService(LoginService.class);
-    }
-
-    public static CoreSession coreSession(String repositoryName) {
-        return CoreInstance.getCoreSession(repositoryName);
-    }
-
-    public static String defaultRepositoryName() {
-        return Framework.getService(RepositoryManager.class).getDefaultRepositoryName();
-    }
-
-    public static boolean isTestMode() {
-        return Framework.isTestModeSet();
-    }
-
-    public static LoginContext loginSystem(String originatingUserId) {
-        return Framework.loginSystem(originatingUserId);
-    }
-
-    public static void doPrivileged(Runnable operation) {
-        Framework.doPrivileged(operation);
-    }
-
     public static String property(String name) {
         return Framework.getProperty(name);
-    }
-
-    public static boolean isBooleanPropertyTrue(String name) {
-        return Framework.isBooleanPropertyTrue(name);
-    }
-
-    public static String expandVars(String value) {
-        return Framework.expandVars(value);
     }
 
     public static File createTempFile(String prefix, String suffix) throws IOException {
@@ -78,11 +38,4 @@ public final class LegacyCoreApiRuntimeServices {
         Framework.trackFile(file, marker);
     }
 
-    public static Path createTempDirectory(String prefix) throws IOException {
-        return Framework.createTempDirectory(prefix);
-    }
-
-    public static Path createTempFilePath(String prefix, String suffix) throws IOException {
-        return Framework.createTempFilePath(prefix, suffix);
-    }
 }

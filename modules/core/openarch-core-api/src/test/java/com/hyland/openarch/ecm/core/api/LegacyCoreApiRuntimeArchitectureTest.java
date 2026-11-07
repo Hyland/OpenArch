@@ -51,6 +51,18 @@ class LegacyCoreApiRuntimeArchitectureTest {
         }
     }
 
+    @Test
+    void globalSessionAndRetentionEntryPointsAreRetired() throws Exception {
+        for (var name : Set.of("CoreInstance.java", "UnrestrictedSessionRunner.java")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/api", name)).doesNotExist();
+        }
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/model/InternalSession.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "canDeleteUndeletable(");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/api/LegacyCoreApiRuntimeServices.java")))
+                .doesNotContain("getService", "loginSystem", "doPrivileged", "isTestMode", "isBooleanPropertyTrue");
+    }
+
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java");
 
