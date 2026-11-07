@@ -18,27 +18,20 @@ package com.hyland.openarch.rest.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import java.nio.file.Path;
 
 class ApplicationContextProviderTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(ApplicationContextProvider.class);
-
     @Test
-    void isNotRegisteredByDefault() {
-        runner.run(context -> assertThat(context).doesNotHaveBean(ApplicationContextProvider.class));
+    void staticRestContextProviderIsRetired() {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/rest/config/ApplicationContextProvider.java"))
+                .doesNotExist();
     }
 
     @Test
-    void registersOnlyInExplicitLegacyMode() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasSingleBean(ApplicationContextProvider.class));
-    }
-
-    @Test
-    void doesNotRegisterInNativeMode() {
-        runner.withPropertyValues("openarch.runtime.mode=native")
-                .run(context -> assertThat(context).doesNotHaveBean(ApplicationContextProvider.class));
+    void staticRuntimeContextHelperIsRetired() {
+        assertThat(Path.of(
+                "../openarch-spring-context/src/main/java/com/hyland/openarch/runtime/springboot/framework/ApplicationContextHelper.java"))
+                .doesNotExist();
     }
 }

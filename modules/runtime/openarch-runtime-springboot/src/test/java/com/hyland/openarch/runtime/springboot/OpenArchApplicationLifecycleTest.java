@@ -19,20 +19,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.AfterEach;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.ContextRefreshedEvent;
-import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 
 class OpenArchApplicationLifecycleTest {
 
-    @AfterEach
-    void clearCompatibilityContext() {
-        ApplicationContextHelper.setApplicationContext(null);
+    @Test
+    void compatibilityBootstrapDoesNotPublishGlobalContextsOrReinjectSpringServices() throws Exception {
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/springboot/OpenArchApplication.java")))
+                .doesNotContain("ApplicationContextHelper", "ApplicationContextAware", "Framework.getService",
+                        "setApplicationContexts", "getComponentManager().getServices()");
     }
 
     @Test

@@ -59,7 +59,6 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
-import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.ecm.platform.vocabulary.VocabularyService;
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
@@ -274,8 +273,7 @@ class NativeCommunityApplicationTest {
                 assertThat(scheduler.getMetaData().isJobStoreSupportsPersistence()).isTrue();
                 assertThat(scheduler.getMetaData().isJobStoreClustered()).isTrue();
                 assertThat(scheduler.getMetaData().getJobStoreClass()).isEqualTo(MongoDBJobStore.class);
-                try (var login = context.getBean(LoginService.class).loginSystem();
-                        var globals = mockStatic(ApplicationContextHelper.class)) {
+                try (var login = context.getBean(LoginService.class).loginSystem()) {
                     TransactionHelper.runInTransaction(() -> {
                         var vocabularies = context.getBean(VocabularyService.class);
                         vocabularies.createVocabulary("default", new CreateVocabulary("native-colors"));
@@ -286,7 +284,6 @@ class NativeCommunityApplicationTest {
                         assertThat(entry.getLabel()).isEqualTo("Blue");
                         assertThat(resolver.fetch("missing")).isNull();
                     });
-                    globals.verifyNoInteractions();
                 }
                 int port = ((WebServerApplicationContext) context).getWebServer().getPort();
                 String root = "http://127.0.0.1:" + port;

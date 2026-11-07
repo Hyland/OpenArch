@@ -32,7 +32,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,13 +53,11 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.LegacyRuntimeStatus;
 import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
-import com.hyland.openarch.runtime.springboot.framework.ApplicationContextHelper;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.osgi.framework.BundleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
@@ -140,7 +137,7 @@ public class OpenArchApplication implements LegacyRuntimeStatus {
                         }
                     });
 
-            setApplicationContexts(applicationContext);
+            setRuntimeServiceProvider(applicationContext);
 
             long finishedTime = System.currentTimeMillis();
             Double duration = (finishedTime - startTime) / 1000.0;
@@ -151,25 +148,6 @@ public class OpenArchApplication implements LegacyRuntimeStatus {
         } catch (BundleException e) {
             log.error("Exception during OpenArch startup", e);
         }
-    }
-
-    public static void setApplicationContexts(ApplicationContext applicationContext) {
-        setRuntimeServiceProvider(applicationContext);
-        if (Framework.isInitialized()) {
-            Arrays.stream(Framework.getRuntime().getComponentManager().getServices()).map(service -> {
-                try {
-                    return (Object) Framework.getService(Class.forName(service));
-                } catch (ClassNotFoundException e) {
-                    return null;
-                }
-            })
-                  .filter(ApplicationContextAware.class::isInstance)
-                  .map(ApplicationContextAware.class::cast)
-                  .forEach(service -> service.setApplicationContext(applicationContext));
-        }
-        // Not all OSGI components are accessible via Framework.getService() so we have a helper class for those
-        // instances
-        ApplicationContextHelper.setApplicationContext(applicationContext);
     }
 
     public static void setRuntimeServiceProvider(ApplicationContext applicationContext) {
@@ -314,7 +292,7 @@ public class OpenArchApplication implements LegacyRuntimeStatus {
             start(event.getApplicationContext());
             owningContext = event.getApplicationContext();
         }
-        setApplicationContexts(event.getApplicationContext());
+        setRuntimeServiceProvider(event.getApplicationContext());
     }
 
     @EventListener(ContextClosedEvent.class)
