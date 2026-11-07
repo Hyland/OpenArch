@@ -1,1 +1,2 @@
+com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration
 com.hyland.openarch.runtime.mongodb.quartz.config.NativeMongoQuartzAutoConfiguration

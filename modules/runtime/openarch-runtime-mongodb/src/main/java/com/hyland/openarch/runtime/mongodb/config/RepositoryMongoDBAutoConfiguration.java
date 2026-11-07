@@ -19,18 +19,21 @@ import jakarta.transaction.TransactionManager;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 /**
- * Explicitly imported native MongoDB infrastructure. The connection service is the single client owner and uses the
+ * Native MongoDB infrastructure. The connection service is the single client owner and uses the
  * application's JTA manager, not an independent MongoDB transaction manager.
  */
-@AutoConfiguration(after = RepositoryTransactionAutoConfiguration.class)
+@AutoConfiguration(after = { RepositoryTransactionAutoConfiguration.class, ImperativeTransactionAutoConfiguration.class })
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ConditionalOnMissingBean(MongoDBConnectionService.class)
 @EnableConfigurationProperties(RepositoryMongoDBProperties.class)
 public class RepositoryMongoDBAutoConfiguration {

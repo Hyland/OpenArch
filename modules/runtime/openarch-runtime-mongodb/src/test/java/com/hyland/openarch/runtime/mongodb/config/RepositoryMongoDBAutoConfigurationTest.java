@@ -129,4 +129,12 @@ class RepositoryMongoDBAutoConfigurationTest {
             assertThat(context.getBean(MongoDBConnectionService.class)).isSameAs(service);
         });
     }
+
+    @Test
+    void doesNotCreateNativeInfrastructureInLegacyMode() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(RepositoryMongoDBAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(MongoDBConnectionService.class));
+    }
 }
