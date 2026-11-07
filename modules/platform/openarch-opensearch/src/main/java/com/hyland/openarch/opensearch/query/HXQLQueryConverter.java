@@ -107,14 +107,14 @@ public final class HXQLQueryConverter {
 
     public HXQLQueryConverter(SchemaManager schemaManager,
             java.util.function.Function<String, SecurityPolicyService> policies) {
-        this(schemaManager, policies, Clock.systemUTC());
+        this(schemaManager, policies, null);
     }
 
     public HXQLQueryConverter(SchemaManager schemaManager,
             java.util.function.Function<String, SecurityPolicyService> policies, Clock queryClock) {
         this.schemaManager = schemaManager;
-        this.policies = java.util.Objects.requireNonNull(policies);
-        this.queryClock = java.util.Objects.requireNonNull(queryClock);
+        this.policies = Objects.requireNonNull(policies);
+        this.queryClock = queryClock;
     }
 
     public ObjectBuilder<? extends QueryVariant> toESQueryBuilder(final Statement hxqlQuery, final CoreSession session) {

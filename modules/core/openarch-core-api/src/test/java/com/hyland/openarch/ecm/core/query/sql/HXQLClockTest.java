@@ -17,7 +17,7 @@ package com.hyland.openarch.ecm.core.query.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mockStatic;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -26,20 +26,25 @@ import java.time.ZonedDateTime;
 
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.runtime.api.Framework;
-
 class HXQLClockTest {
+
+    @Test
+    void nullClockUsesUtcSystemClock() {
+        var before = Instant.now();
+        var value = HXQL.nowPlusPeriodAndDuration(null, null);
+        var after = Instant.now();
+        assertEquals(ZoneOffset.UTC, value.getZone());
+        assertTrue(!value.toInstant().isBefore(before));
+        assertTrue(!value.toInstant().isAfter(after));
+    }
 
     @Test
     void explicitClockRetainsCalendarPeriodDurationAndInvalidInputSemantics() {
         Clock clock = Clock.fixed(Instant.parse("2024-01-31T12:00:00Z"), ZoneOffset.UTC);
-        try (var legacy = mockStatic(Framework.class)) {
-            assertEquals(ZonedDateTime.parse("2024-01-31T12:00:00Z"), HXQL.nowPlusPeriodAndDuration(null, clock));
-            assertEquals(ZonedDateTime.parse("2024-02-29T12:00:00Z"), HXQL.nowPlusPeriodAndDuration("P1M", clock));
-            assertEquals(ZonedDateTime.parse("2024-01-31T13:00:00Z"), HXQL.nowPlusPeriodAndDuration("PT1H", clock));
-            assertEquals(ZonedDateTime.parse("2024-01-31T11:00:00Z"), HXQL.nowPlusPeriodAndDuration("-PT1H", clock));
-            assertThrows(IllegalArgumentException.class, () -> HXQL.nowPlusPeriodAndDuration("invalid", clock));
-            legacy.verifyNoInteractions();
-        }
+        assertEquals(ZonedDateTime.parse("2024-01-31T12:00:00Z"), HXQL.nowPlusPeriodAndDuration(null, clock));
+        assertEquals(ZonedDateTime.parse("2024-02-29T12:00:00Z"), HXQL.nowPlusPeriodAndDuration("P1M", clock));
+        assertEquals(ZonedDateTime.parse("2024-01-31T13:00:00Z"), HXQL.nowPlusPeriodAndDuration("PT1H", clock));
+        assertEquals(ZonedDateTime.parse("2024-01-31T11:00:00Z"), HXQL.nowPlusPeriodAndDuration("-PT1H", clock));
+        assertThrows(IllegalArgumentException.class, () -> HXQL.nowPlusPeriodAndDuration("invalid", clock));
     }
 }

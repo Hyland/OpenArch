@@ -22,13 +22,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Collection;
+import java.util.Objects;
 
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.api.security.Access;
-import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 
 /**
@@ -43,18 +41,11 @@ public class ACLImpl extends ArrayList<ACE> implements ACL {
     }
 
     @Override
-    public boolean blockInheritance(String username) {
-        if (this.contains(ACE.BLOCK)) {
-            return false;
-        }
-        return blockInheritanceWithAdministrators(username, getAdminEverythingACES());
-    }
-
-    @Override
     public boolean blockInheritance(String username, Collection<String> administratorGroups) {
         if (this.contains(ACE.BLOCK)) {
             return false;
         }
+        Objects.requireNonNull(administratorGroups, "Administrator groups are required");
         List<ACE> administrators = administratorGroups.stream()
                 .map(group -> ACE.builder().group(group).permission(SecurityConstants.EVERYTHING).build()).toList();
         return blockInheritanceWithAdministrators(username, administrators);
@@ -99,16 +90,6 @@ public class ACLImpl extends ArrayList<ACE> implements ACL {
             super.add(ace);
         }
         return true;
-    }
-
-    protected List<ACE> getAdminEverythingACES() {
-        List<ACE> aces = new ArrayList<>();
-        AdministratorGroupsProvider provider = LegacyCoreApiRuntimeServices.administratorGroups();
-        List<String> administratorsGroups = provider.getAdministratorsGroups();
-        for (String adminGroup : administratorsGroups) {
-            aces.add(ACE.builder().group(adminGroup).permission(SecurityConstants.EVERYTHING).build());
-        }
-        return aces;
     }
 
     @Override

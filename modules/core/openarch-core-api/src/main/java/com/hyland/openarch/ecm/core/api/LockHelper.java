@@ -19,6 +19,7 @@ package com.hyland.openarch.ecm.core.api;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -40,33 +41,17 @@ public class LockHelper {
     }
 
     /**
-     * Runs a {@link Runnable} atomically, in a cluster-wide critical section.
-     *
-     * @param key the key used to determine atomicity
-     * @param runnable the runnable
-     */
-    public static void doAtomically(String key, Runnable runnable) throws ConcurrentUpdateException {
-        doAtomically(key, () -> {
-            runnable.run();
-            return null;
-        });
-    }
-
-    /**
      * Runs a {@link Supplier} atomically, in a cluster-wide critical section.
      *
+     * @param kvStore the receiving key/value store used for cluster-wide locks
      * @param key the key used to determine atomicity
      * @param supplier the supplier
      * @return the result of the function
      */
-    public static <R> R doAtomically(String key, Supplier<R> supplier) throws ConcurrentUpdateException {
-
-        KeyValueStore kvStore = LegacyCoreApiRuntimeServices.keyValues().getKeyValueStore(DOCUMENT_LOCK);
-        return doAtomically(kvStore, key, supplier);
-    }
-
     public static <R> R doAtomically(KeyValueStore kvStore, String key, Supplier<R> supplier)
             throws ConcurrentUpdateException {
+        Objects.requireNonNull(kvStore, "Lock key/value store is required");
+        Objects.requireNonNull(supplier, "Atomic operation is required");
         try {
             if (tryLock(key, kvStore)) {
                 try {

@@ -26,6 +26,31 @@ import org.junit.jupiter.api.Test;
 
 class LegacyCoreApiRuntimeArchitectureTest {
 
+    @Test
+    void atomicLockHelpersRequireTheirSuppliedStore() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/LockHelper.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "doAtomically(String key");
+    }
+
+    @Test
+    void queryDateMathDoesNotReadGlobalTestProperties() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/query/sql/HXQL.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "TEST_HXQL_NOW");
+    }
+
+    @Test
+    void aclBlockingRequiresSuppliedAdministratorGroups() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/security/impl/ACLImpl.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "getAdminEverythingACES",
+                        "blockInheritance(String username)");
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/api/security/ACL.java")))
+                .doesNotContain("blockInheritance(String userId);");
+        for (var source : java.util.List.of("api/security/TestACL.java", "query/sql/HXQLClockTest.java")) {
+            assertThat(Files.readString(Path.of("src/test/java/com/hyland/openarch/ecm/core", source)))
+                    .doesNotContain("Framework", "mockStatic");
+        }
+    }
+
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java");
 

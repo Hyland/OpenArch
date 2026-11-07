@@ -140,7 +140,7 @@ public class TestHXQLConversion extends NativeRepositoryTest {
     public void setUp() {
         oss.initIndexes(true);
         nxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager(),
-                repository -> security.getSecurityPolicyService(repository), Clock.systemUTC());
+                repository -> security.getSecurityPolicyService(repository));
     }
 
     protected void buildDocs() throws Exception {

@@ -15,13 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.query.sql;
 
-import java.time.ZoneOffset;
 import java.time.Clock;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 
 import com.hyland.openarch.common.utils.PeriodAndDuration;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * This defines the constants for HXQL queries.
@@ -29,15 +27,6 @@ import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
  * @author Florent Guillaume
  */
 public class HXQL {
-
-    /**
-     * Property containing the test value of the current date for {@link #nowPlusPeriodAndDuration}.
-     * <p>
-     * Only for tests, not a public API.
-     *
-     * @since 11.1
-     */
-    public static final String TEST_HXQL_NOW = "test.hxql.now";
 
     // constant utility class
     private HXQL() {
@@ -93,31 +82,9 @@ public class HXQL {
         return s.replace("\\", "\\\\").replace("'", "\\\'").replace("\n", "\\n").replace("\r", "\\r");
     }
 
-    /**
-     * Returns the current dateTime to which the period and duration (if present) has been added.
-     *
-     * @param periodAndDurationText the period and duration as text, or {@code null}
-     * @return the current dateTime to which the period and duration has been added
-     * @throws IllegalArgumentException if the period and duration cannot be parsed
-     * @since 11.1
-     */
-    // also used by HXQLQueryConverter
-    public static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText) {
-        ZonedDateTime now;
-        if (LegacyCoreApiRuntimeServices.property(TEST_HXQL_NOW) != null) {
-            now = ZonedDateTime.parse(LegacyCoreApiRuntimeServices.property(TEST_HXQL_NOW));
-        } else {
-            now = ZonedDateTime.now(ZoneOffset.UTC);
-        }
-        return nowPlusPeriodAndDuration(periodAndDurationText, now);
-    }
-
     /** Evaluates NOW against the receiving clock without consulting runtime properties. */
     public static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText, Clock clock) {
-        return nowPlusPeriodAndDuration(periodAndDurationText, ZonedDateTime.now(clock));
-    }
-
-    private static ZonedDateTime nowPlusPeriodAndDuration(String periodAndDurationText, ZonedDateTime now) {
+        ZonedDateTime now = ZonedDateTime.now(clock == null ? Clock.systemUTC() : clock);
         if (periodAndDurationText == null) {
             return now;
         } else {

@@ -19,8 +19,8 @@ package com.hyland.openarch.ecm.core.api.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mockStatic;
 import static com.hyland.openarch.ecm.core.api.security.Access.GRANT;
 import static com.hyland.openarch.ecm.core.api.security.Access.UNKNOWN;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYTHING;
@@ -30,34 +30,19 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ_W
 import java.util.List;
 import java.util.Set;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
-import com.hyland.openarch.runtime.api.Framework;
 
 public class TestACL {
 
     private static final List<String> ADMINISTRATORS = List.of("theAdministrators");
 
-    private MockedStatic<Framework> legacy;
-
     private ACL acl;
 
     @BeforeEach
     public void setUp() {
-        legacy = mockStatic(Framework.class);
         acl = new ACLImpl();
-    }
-
-    @AfterEach
-    public void tearDown() {
-        try {
-            legacy.verifyNoInteractions();
-        } finally {
-            legacy.close();
-        }
     }
 
     private Access getAccess(ACL acl, String principal, String permission) {
@@ -272,20 +257,17 @@ public class TestACL {
         assertEquals(ACE.builder().group("second").permission(EVERYTHING).build(), acl.get(2));
         assertEquals(ACE.BLOCK, acl.get(3));
         assertFalse(acl.blockInheritance("john", List.of("different")));
+        assertFalse(acl.blockInheritance("john", null));
         assertEquals(4, acl.size());
     }
 
     @Test
-    void legacyAdministratorHookRetainsTheSameEntryOrdering() {
-        ACL legacyAcl = new ACLImpl() {
-            @Override
-            protected List<ACE> getAdminEverythingACES() {
-                return List.of(ACE.builder().group("theAdministrators").permission(EVERYTHING).build());
-            }
-        };
-        assertTrue(legacyAcl.blockInheritance("john"));
-        assertTrue(acl.blockInheritance("john", ADMINISTRATORS));
-        assertEquals(acl, legacyAcl);
+    void missingAdministratorGroupsFailBeforeChangingTheAcl() {
+        var existing = ACE.builder().user("john").permission(READ).build();
+        acl.add(existing);
+        var failure = assertThrows(NullPointerException.class, () -> acl.blockInheritance("john", null));
+        assertEquals("Administrator groups are required", failure.getMessage());
+        assertEquals(List.of(existing), acl);
     }
 
 }

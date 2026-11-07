@@ -478,8 +478,7 @@ public abstract class MongoDBAbstractQueryBuilder {
                 periodAndDurationText = ((StringLiteral) func.args().get(0)).value();
             }
             try {
-                ZonedDateTime dateTime = queryClock == null ? HXQL.nowPlusPeriodAndDuration(periodAndDurationText)
-                        : HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
+                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
                 return dateTime.toInstant();
             } catch (IllegalArgumentException e) {
                 throw new QueryParseException(e);
