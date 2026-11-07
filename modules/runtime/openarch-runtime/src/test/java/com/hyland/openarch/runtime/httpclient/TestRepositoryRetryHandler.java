@@ -26,7 +26,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.io.IOException;
@@ -42,7 +41,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CyclicBarrier;
-import java.util.function.Function;
 import java.util.function.IntPredicate;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -74,7 +72,6 @@ import org.mockito.MockedStatic;
 
 import com.sun.net.httpserver.HttpServer;
 
-import com.hyland.openarch.runtime.api.Framework;
 
 public class TestRepositoryRetryHandler {
 
@@ -131,7 +128,8 @@ public class TestRepositoryRetryHandler {
             HttpClientBuilder builder = mock(HttpClientBuilder.class);
             try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
                 clients.when(HttpClients::custom).thenReturn(builder);
-                assertEquals(builder, retryResponses ? HttpClientHelper.custom() : HttpClientHelper.customWithoutRetryResponses());
+                assertEquals(builder, retryResponses ? HttpClientBuilderFactory.custom()
+                        : HttpClientBuilderFactory.customWithoutRetryResponses(null));
                 verify(builder).setRetryHandler(any(RepositoryRetryHandler.class));
                 verify(builder).setDefaultRequestConfig(any(RequestConfig.class));
                 verify(builder).setMaxConnTotal(50);
@@ -143,7 +141,7 @@ public class TestRepositoryRetryHandler {
     }
 
     @Test
-    public void readsRetryTimeoutAndPoolPropertiesFromFramework() {
+    public void readsRetryTimeoutAndPoolPropertiesFromReceivingOwner() {
         Map<String, String> properties = Map.of(
                 "hxpr.httpclient.retry.max-attempts", "1",
                 "hxpr.httpclient.retry.base-delay-ms", "7",
@@ -153,15 +151,10 @@ public class TestRepositoryRetryHandler {
                 "hxpr.httpclient.timeout.socket", "3000",
                 "hxpr.httpclient.pool.max-total", "80",
                 "hxpr.httpclient.pool.max-per-route", "40");
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(Framework::isInitialized).thenReturn(true);
-            framework.when(() -> Framework.getProperty(anyString()))
-                    .thenAnswer(invocation -> properties.get(invocation.getArgument(0)));
-            HttpClientBuilder builder = mock(HttpClientBuilder.class);
-            try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
-                clients.when(HttpClients::custom).thenReturn(builder);
-                HttpClientHelper.custom();
-            }
+        HttpClientBuilder builder = mock(HttpClientBuilder.class);
+        try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
+            clients.when(HttpClients::custom).thenReturn(builder);
+            HttpClientBuilderFactory.custom(properties::get);
             ArgumentCaptor<RepositoryRetryHandler> handler = ArgumentCaptor.forClass(RepositoryRetryHandler.class);
             verify(builder).setRetryHandler(handler.capture());
             assertEquals(7, handler.getValue().getRetryInterval(1));
@@ -180,14 +173,10 @@ public class TestRepositoryRetryHandler {
     public void rejectsNonPositivePoolProperties() {
         for (String property : new String[] { "hxpr.httpclient.pool.max-total", "hxpr.httpclient.pool.max-per-route" }) {
             for (String value : new String[] { "0", "-1" }) {
-                try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-                    framework.when(Framework::isInitialized).thenReturn(true);
-                    framework.when(() -> Framework.getProperty(anyString()))
-                            .thenAnswer(invocation -> property.equals(invocation.getArgument(0)) ? value : null);
-                    try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
-                        clients.when(HttpClients::custom).thenReturn(mock(HttpClientBuilder.class));
-                        assertThrows(IllegalArgumentException.class, HttpClientHelper::custom);
-                    }
+                try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
+                    clients.when(HttpClients::custom).thenReturn(mock(HttpClientBuilder.class));
+                    assertThrows(IllegalArgumentException.class,
+                            () -> HttpClientBuilderFactory.custom(Map.of(property, value)::get));
                 }
             }
         }
@@ -200,8 +189,7 @@ public class TestRepositoryRetryHandler {
                 "hxpr.httpclient.pool.max-total", "20",
                 "hxpr.httpclient.pool.max-per-route", "10");
         HttpClientBuilder builder = mock(HttpClientBuilder.class);
-        try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class);
-                MockedStatic<Framework> framework = mockStatic(Framework.class)) {
+        try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
             clients.when(HttpClients::custom).thenReturn(builder);
             HttpClientBuilderFactory.custom(properties::get);
             ArgumentCaptor<RequestConfig> config = ArgumentCaptor.forClass(RequestConfig.class);
@@ -209,26 +197,20 @@ public class TestRepositoryRetryHandler {
             assertEquals(1234, config.getValue().getConnectTimeout());
             verify(builder).setMaxConnTotal(20);
             verify(builder).setMaxConnPerRoute(10);
-            framework.verifyNoInteractions();
         }
     }
 
     @Test
-    public void nullLegacyPropertyLookupUsesFrameworkSettings() {
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class);
-                MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
-            framework.when(Framework::isInitialized).thenReturn(true);
-            framework.when(() -> Framework.getProperty(anyString()))
-                    .thenAnswer(invocation -> "hxpr.httpclient.timeout.connect".equals(invocation.getArgument(0))
-                            ? "1234" : null);
+    public void nullPropertyLookupUsesDocumentedDefaults() {
+        try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
             HttpClientBuilder builder = mock(HttpClientBuilder.class);
             clients.when(HttpClients::custom).thenReturn(builder);
 
-            HttpClientHelper.custom((Function<String, String>) null);
+            HttpClientBuilderFactory.custom(null);
 
             ArgumentCaptor<RequestConfig> config = ArgumentCaptor.forClass(RequestConfig.class);
             verify(builder).setDefaultRequestConfig(config.capture());
-            assertEquals(1234, config.getValue().getConnectTimeout());
+            assertEquals(5000, config.getValue().getConnectTimeout());
         }
     }
 

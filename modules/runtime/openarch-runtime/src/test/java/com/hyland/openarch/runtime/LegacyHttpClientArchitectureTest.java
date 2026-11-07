@@ -21,13 +21,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 class LegacyHttpClientArchitectureTest {
-
-    private static final Set<String> LEGACY_ADAPTERS = Set.of("LegacyRuntimeHttpClientProperties.java");
 
     @Test
     void frameworkPropertyAccessIsConfinedToLegacyAdapter() throws Exception {
@@ -41,10 +38,17 @@ class LegacyHttpClientArchitectureTest {
                             throw new UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !LEGACY_ADAPTERS.contains(path.getFileName().toString()))
                     .toList();
             assertTrue(violations.isEmpty(), "Unexpected Framework access in HTTP client package: " + violations);
         }
+    }
+
+    @Test
+    void ownerlessCompatibilityHttpFactoriesAreRetired() {
+        assertTrue(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/httpclient/HttpClientHelper.java")));
+        assertTrue(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/httpclient/LegacyRuntimeHttpClientProperties.java")));
     }
 
     private static boolean containsFrameworkAccess(String source) {
