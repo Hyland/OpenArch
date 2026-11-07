@@ -27,9 +27,8 @@ import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 /**
  * Contract used to parse an embeddings {@link Blob} and build a collection of {@link EmbeddingOSDTO}.
  * <p>
- * A single implementation can be contributed through the <code>embeddingsParser</code> extension point.
- * If none is contributed or the contributed implementation is disabled / fails to instantiate, the
- * runtime will transparently fall back to {@link #newParser()}.
+ * Supply a single implementation as a Spring bean. If none is supplied, the owning auto-configuration
+ * registers {@link #newParser()}; multiple implementations or a failed bean initialization fail explicitly.
  * </p>
  */
 public interface EmbeddingsParser {
@@ -48,7 +47,7 @@ public interface EmbeddingsParser {
      * @param repositoryName the repository name owning the parent document
      * @param parentDocId the parent document id
      * @param embeddingsType logical type/category of the embeddings
-     * @return a collection of parsed embeddings (never {@code null}); empty for {@link #newParser()}
+     * @return a collection of parsed embeddings (never {@code null})
      */
     Collection<EmbeddingModel> parse(Blob blob, String repositoryName, String parentDocId, String embeddingsType);
 

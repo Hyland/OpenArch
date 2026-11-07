@@ -15,13 +15,13 @@
  */
 package com.hyland.openarch.opensearch;
 
-import java.util.Map;
+import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.opensearch.config.EmbeddingsParserDescriptor;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 
 /**
@@ -35,38 +35,21 @@ public class EmbeddingsParserLoader {
         // utility class
     }
 
-    /** Loads the parser from the contributed parser descriptors. */
-    public static EmbeddingsParser load(Map<String, EmbeddingsParserDescriptor> descriptors) {
-        if (descriptors == null || descriptors.isEmpty()) {
+    /** Selects a supplied parser without reflective construction or primary-bean ambiguity suppression. */
+    public static EmbeddingsParser load(List<EmbeddingsParser> parsers) {
+        Objects.requireNonNull(parsers);
+        if (parsers.isEmpty()) {
             log.debug("No EmbeddingsParser contributions registered; using default parser");
             return EmbeddingsParser.newParser();
         }
 
-        if (descriptors.size() > 1) {
-            // should never occur: tests should ensure only one contribution is active
-            String classes = descriptors.values().stream().map(d -> d.getParserClass().getName()).collect(Collectors.joining(", "));
+        if (parsers.size() > 1) {
+            String classes = parsers.stream().map(parser -> parser.getClass().getName()).collect(Collectors.joining(", "));
             throw new RepositoryException("Multiple EmbeddingsParser contributions found (" + classes + "). Exactly one parser is supported at this stage.");
         }
 
-        if (descriptors.size() == 1) {
-            // should only occur from test contributions
-            EmbeddingsParserDescriptor desc = descriptors.values().iterator().next();
-            EmbeddingsParser parser = newParser(desc);
-            log.info("Using EmbeddingsParser implementation: {}", parser.getClass().getName());
-
-            return parser;
-        }
-
-        return EmbeddingsParser.newParser();
-    }
-
-    private static EmbeddingsParser newParser(EmbeddingsParserDescriptor desc) {
-        try {
-            EmbeddingsParser parser = desc.newInstance();
-            log.debug("Registered EmbeddingsParser: {}", desc.getParserClass().getName());
-            return parser;
-        } catch (RuntimeException e) {
-            throw new RepositoryException("Failed to instantiate EmbeddingsParser: " + desc.getParserClass().getName(), e);
-        }
+        EmbeddingsParser parser = parsers.getFirst();
+        log.info("Using EmbeddingsParser implementation: {}", parser.getClass().getName());
+        return parser;
     }
 }

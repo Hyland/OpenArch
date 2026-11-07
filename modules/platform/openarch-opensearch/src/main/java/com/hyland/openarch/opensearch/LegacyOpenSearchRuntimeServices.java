@@ -16,10 +16,11 @@
 package com.hyland.openarch.opensearch;
 
 import java.util.function.Function;
+import java.nio.file.Path;
 
+import com.hyland.openarch.common.Environment;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import io.dropwizard.metrics5.MetricRegistry;
@@ -39,17 +40,12 @@ public final class LegacyOpenSearchRuntimeServices {
         return Framework.getProperty(name);
     }
 
-    public static String expandVariables(String value) {
-        return Framework.expandVars(value);
-    }
-
     public static boolean isTestModeSet() {
         return Framework.isTestModeSet();
     }
 
-    public static int getRepositoryComponentStartedOrder() {
-        return Framework.getRuntime().getComponent(RepositoryManager.REPOSITORY_COMPONENT_NAME)
-                .getApplicationStartedOrder();
+    public static Path getConfigurationDirectory() {
+        return Environment.getDefault().getConfig().toPath();
     }
 
     public static CoreSession getCoreSession(String repository) {

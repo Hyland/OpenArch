@@ -59,6 +59,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.BooleanSupplier;
 
 import java.io.IOException;
 
@@ -78,7 +79,6 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.BatchUtils;
 import com.hyland.openarch.ecm.core.api.BulkIndexingException;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
@@ -95,10 +95,8 @@ import com.hyland.openarch.opensearch.api.OpenSearchIndexStoreStats;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
 import com.hyland.openarch.opensearch.api.OpenSearchScrollResult;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
-import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
-import com.hyland.openarch.opensearch.config.EmbeddingsParserDescriptor;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.core.OpenSearchResultSetImpl;
 import com.hyland.openarch.opensearch.fetcher.Fetcher;
@@ -228,8 +226,6 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     private final Supplier<Map<String, OpenSearchIndexConfig>> indexDefinitions;
 
-    private final Supplier<Map<String, EmbeddingsParserDescriptor>> parserDescriptors;
-
     private final Supplier<OpenSearchClient> clients;
 
     private final Function<String, String> properties;
@@ -242,40 +238,30 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     private final Supplier<OnPremChunkTextWriter> chunkWriters;
 
+    private final BooleanSupplier testMode;
+
     private boolean started;
-
-    public OpenSearchServiceImpl() {
-        this(Map::of, Map::of);
-    }
-
-    public OpenSearchServiceImpl(Supplier<Map<String, OpenSearchIndexConfig>> indexes,
-            Supplier<Map<String, EmbeddingsParserDescriptor>> parsers) {
-        this(LegacyOpenSearchRuntimeServices.getMetricRegistry(), indexes, parsers,
-                null, null, null, null, null, null);
-    }
 
     public OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
             Supplier<OpenSearchClient> clients, Function<String, String> properties,
             CoreSessionAccess sessions, Supplier<TaskService> tasks, EmbeddingsParser parser,
             Supplier<OnPremChunkTextWriter> chunkWriters) {
-        this(registry, indexes, Map::of, Objects.requireNonNull(clients), Objects.requireNonNull(properties),
-                Objects.requireNonNull(sessions), Objects.requireNonNull(tasks), Objects.requireNonNull(parser),
-                Objects.requireNonNull(chunkWriters));
+        this(registry, indexes, clients, properties, sessions, tasks, parser, chunkWriters, () -> false);
     }
 
-    private OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
-            Supplier<Map<String, EmbeddingsParserDescriptor>> parsers, Supplier<OpenSearchClient> clients,
+    public OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
+            Supplier<OpenSearchClient> clients,
             Function<String, String> properties, CoreSessionAccess sessions, Supplier<TaskService> tasks,
-            EmbeddingsParser parser, Supplier<OnPremChunkTextWriter> chunkWriters) {
+            EmbeddingsParser parser, Supplier<OnPremChunkTextWriter> chunkWriters, BooleanSupplier testMode) {
         metrics = Objects.requireNonNull(registry);
         indexDefinitions = Objects.requireNonNull(indexes);
-        parserDescriptors = Objects.requireNonNull(parsers);
-        this.clients = clients;
-        this.properties = properties;
-        this.sessions = sessions;
-        this.tasks = tasks;
-        this.parser = parser;
-        this.chunkWriters = chunkWriters;
+        this.clients = Objects.requireNonNull(clients);
+        this.properties = Objects.requireNonNull(properties);
+        this.sessions = Objects.requireNonNull(sessions);
+        this.tasks = Objects.requireNonNull(tasks);
+        this.parser = Objects.requireNonNull(parser);
+        this.chunkWriters = Objects.requireNonNull(chunkWriters);
+        this.testMode = Objects.requireNonNull(testMode);
         indexTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "index"));
         deleteTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "delete"));
         bulkIndexTimer = registry.timer(
@@ -302,9 +288,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         writeIndexNames.clear();
         includeSourceFields = null;
         excludeSourceFields = null;
-        // embeddings parser now loaded inside EmbeddingsIndexer
-        embeddingsIndexer = parser == null ? new EmbeddingsIndexer(this)
-                : new EmbeddingsIndexer(this, metrics, parser, chunkWriters, properties);
+        embeddingsIndexer = new EmbeddingsIndexer(this, metrics, parser, chunkWriters, properties);
         try {
             connect();
             initializeIndexes();
@@ -353,21 +337,20 @@ public class OpenSearchServiceImpl implements OpenSearchService {
     }
 
     String property(String name, String defaultValue) {
-        String value = properties == null ? LegacyOpenSearchRuntimeServices.getProperty(name) : properties.apply(name);
+        String value = properties.apply(name);
         return value == null ? defaultValue : value;
     }
 
     private boolean isTestMode() {
-        return properties == null && LegacyOpenSearchRuntimeServices.isTestModeSet();
+        return testMode.getAsBoolean();
     }
 
     private TaskService getTasks() {
-        return tasks == null ? LegacyOpenSearchRuntimeServices.getService(TaskService.class) : tasks.get();
+        return tasks.get();
     }
 
     private CoreSession getSystemSession(String repository) {
-        return sessions == null ? LegacyOpenSearchRuntimeServices.getSystemCoreSession(repository)
-                : sessions.getSystemSession(repository);
+        return sessions.getSystemSession(repository);
     }
 
     void processStackedCommands() {
@@ -386,7 +369,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
             return;
         }
         log.info("Connecting to OpenSearch");
-        client = clients == null ? new OpenSearchRestClientFactory().create() : clients.get();
+        client = Objects.requireNonNull(clients.get(), "OpenSearch client factory returned null");
         try {
             checkClusterHealth();
             log.info("OpenSearch Connected");
@@ -1738,9 +1721,14 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         return getClient().getIndexStoreStats(indexNames.values());
     }
 
-    // package-private helper for same-package parser loading/indexing access to parser contributions
-    Map<String, EmbeddingsParserDescriptor> getEmbeddingsParserDescriptors() { // NOSONAR
-        return parserDescriptors.get();
+    static Map<String, OpenSearchIndexConfig> indexDefinitions(List<OpenSearchIndexConfig> indexes) {
+        var result = new LinkedHashMap<String, OpenSearchIndexConfig>();
+        indexes.stream().filter(OpenSearchIndexConfig::isEnabled).forEach(definition -> {
+            if (result.putIfAbsent(definition.getName(), definition) != null) {
+                throw new IllegalArgumentException("Duplicate OpenSearch index definition: " + definition.getName());
+            }
+        });
+        return result;
     }
 
 }

@@ -21,72 +21,88 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Function;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.util.PropertyPlaceholderHelper;
 
-/** Native equivalents of the four default index contributions and their module-relative JSON resources. */
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
+
+/** Typed equivalents of the four default index contributions and their module-relative JSON resources. */
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class DefaultOpenSearchIndexesAutoConfiguration {
 
     @Bean
+    @Lazy
     @ConditionalOnMissingBean(name = "documentsSearchIndex")
-    OpenSearchIndexConfig documentsSearchIndex(Environment environment,
-            @Value("${nuxeo.config.dir:${nuxeo.server.dir:nxserver}/config}") Path directory) {
-        return index(environment, directory, "", "default", "nuxeo", false);
+    OpenSearchIndexConfig documentsSearchIndex(Environment environment) {
+        return index(environment, "", "default", "nuxeo", false);
     }
 
     @Bean
+    @Lazy
     @ConditionalOnMissingBean(name = "vocabulariesSearchIndex")
-    OpenSearchIndexConfig vocabulariesSearchIndex(Environment environment,
-            @Value("${nuxeo.config.dir:${nuxeo.server.dir:nxserver}/config}") Path directory) {
-        return index(environment, directory, "vocabularies.", "default_vocabularies", "nuxeo_vocabularies", false);
+    OpenSearchIndexConfig vocabulariesSearchIndex(Environment environment) {
+        return index(environment, "vocabularies.", "default_vocabularies", "nuxeo_vocabularies", false);
     }
 
     @Bean
+    @Lazy
     @ConditionalOnMissingBean(name = "configurationSearchIndex")
-    OpenSearchIndexConfig configurationSearchIndex(Environment environment,
-            @Value("${nuxeo.config.dir:${nuxeo.server.dir:nxserver}/config}") Path directory) {
-        return index(environment, directory, "configuration.", "default_configuration", "nuxeo_configuration", false);
+    OpenSearchIndexConfig configurationSearchIndex(Environment environment) {
+        return index(environment, "configuration.", "default_configuration", "nuxeo_configuration", false);
     }
 
     @Bean
+    @Lazy
     @ConditionalOnMissingBean(name = "embeddingsSearchIndex")
-    OpenSearchIndexConfig embeddingsSearchIndex(Environment environment,
-            @Value("${nuxeo.config.dir:${nuxeo.server.dir:nxserver}/config}") Path directory) {
-        return index(environment, directory, "embeddings.", "default", "nuxeo_embeddings", true);
+    OpenSearchIndexConfig embeddingsSearchIndex(Environment environment) {
+        return index(environment, "embeddings.", "default", "nuxeo_embeddings", true);
     }
 
-    private OpenSearchIndexConfig index(Environment environment, Path directory, String prefix, String repository,
+    private OpenSearchIndexConfig index(Environment environment, String prefix, String repository,
             String defaultName, boolean embeddings) {
+        boolean legacy = "legacy".equals(environment.getProperty("openarch.runtime.mode"));
+        Function<String, String> properties = legacy ? name -> {
+            String value = LegacyOpenSearchRuntimeServices.getProperty(name);
+            return value == null ? environment.getProperty(name) : value;
+        } : environment::getProperty;
+        Path directory = legacy ? LegacyOpenSearchRuntimeServices.getConfigurationDirectory()
+                : Path.of(environment.getProperty("nuxeo.config.dir",
+                        environment.getProperty("nuxeo.server.dir", "nxserver") + "/config"));
         String type = embeddings ? "embeddings" : "doc";
         String base = "opensearch-" + type;
-        return new OpenSearchIndexConfig(environment.getProperty("opensearch." + prefix + "indexName", defaultName),
-                repository, type, environment.getProperty("opensearch.manageAlias.enabled", Boolean.class, false),
-                environment.getProperty("opensearch." + prefix + "writeAlias"),
-                environment.getProperty("opensearch." + prefix + "indexNumberOfShards", Integer.class, 1),
-                content(base + "-settings.json", directory, environment),
-                content(base + "-dynamic-settings.json", directory, environment),
-                content(base + "-mapping.json", directory, environment),
+        return new OpenSearchIndexConfig(property(properties, "opensearch." + prefix + "indexName", defaultName),
+                repository, type, legacy
+                        ? Boolean.parseBoolean(property(properties, "opensearch.manageAlias.enabled", "false"))
+                        : environment.getProperty("opensearch.manageAlias.enabled", Boolean.class, false),
+                properties.apply("opensearch." + prefix + "writeAlias"),
+                Integer.valueOf(property(properties, "opensearch." + prefix + "indexNumberOfShards", "1")),
+                content(base + "-settings.json", directory, properties),
+                content(base + "-dynamic-settings.json", directory, properties),
+                content(base + "-mapping.json", directory, properties),
                 new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
     }
 
-    private String content(String name, Path directory, Environment environment) {
+    private String property(Function<String, String> properties, String name, String defaultValue) {
+        String value = properties.apply(name);
+        return value == null ? defaultValue : value;
+    }
+
+    private String content(String name, Path directory, Function<String, String> properties) {
         Path file = directory.resolve(name);
         Resource resource = Files.exists(file) ? new FileSystemResource(file)
                 : new ClassPathResource(name, OpenSearchIndexConfig.class.getClassLoader());
         try {
             return new PropertyPlaceholderHelper("${", "}", ":=", null, false)
-                    .replacePlaceholders(resource.getContentAsString(UTF_8), environment::getProperty);
+                    .replacePlaceholders(resource.getContentAsString(UTF_8), properties::apply);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot load OpenSearch resource: " + resource, e);
         }

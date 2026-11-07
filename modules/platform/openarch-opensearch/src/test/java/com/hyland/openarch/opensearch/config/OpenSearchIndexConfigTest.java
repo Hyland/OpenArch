@@ -27,8 +27,7 @@ public class OpenSearchIndexConfigTest {
 
     @Test
     public void shouldKeepSettingsWhenNumberOfShardsIsNotConfigured() {
-        OpenSearchIndexConfig config = new OpenSearchIndexConfig();
-        config.settings = "{\"number_of_shards\":2}";
+        OpenSearchIndexConfig config = config("test", null, "{\"number_of_shards\":2}");
 
         assertThat(config.getSettings()).isSameAs(config.settings);
         assertThat(config.getNumberOfShards()).isNull();
@@ -36,9 +35,7 @@ public class OpenSearchIndexConfigTest {
 
     @Test
     public void shouldOverrideNumberOfShards() {
-        OpenSearchIndexConfig config = new OpenSearchIndexConfig();
-        config.settings = "{\"number_of_shards\":1,\"number_of_replicas\":0}";
-        config.numberOfShards = 3;
+        OpenSearchIndexConfig config = config("test", 3, "{\"number_of_shards\":1,\"number_of_replicas\":0}");
 
         JsonNode settings = OpenSearchIndexConfig.MAPPER.readTree(config.getSettings());
 
@@ -49,10 +46,7 @@ public class OpenSearchIndexConfigTest {
 
     @Test
     public void shouldRejectNonPositiveNumberOfShards() {
-        OpenSearchIndexConfig config = new OpenSearchIndexConfig();
-        config.name = "invalid-shards";
-        config.settings = "{}";
-        config.numberOfShards = 0;
+        OpenSearchIndexConfig config = config("invalid-shards", 0, "{}");
 
         assertThatIllegalArgumentException().isThrownBy(config::getSettings)
                                             .withMessage(
@@ -61,10 +55,7 @@ public class OpenSearchIndexConfigTest {
 
     @Test
     public void shouldRejectSettingsThatAreNotAJsonObject() {
-        OpenSearchIndexConfig config = new OpenSearchIndexConfig();
-        config.name = "array-settings";
-        config.settings = "[]";
-        config.numberOfShards = 1;
+        OpenSearchIndexConfig config = config("array-settings", 1, "[]");
 
         assertThatIllegalArgumentException().isThrownBy(config::getSettings)
                                             .withMessageContaining(
@@ -74,14 +65,16 @@ public class OpenSearchIndexConfigTest {
 
     @Test
     public void shouldRejectMalformedSettings() {
-        OpenSearchIndexConfig config = new OpenSearchIndexConfig();
-        config.name = "malformed-settings";
-        config.settings = "{";
-        config.numberOfShards = 1;
+        OpenSearchIndexConfig config = config("malformed-settings", 1, "{");
 
         assertThatIllegalArgumentException().isThrownBy(config::getSettings)
                                             .withMessage(
                                                     "Cannot override number_of_shards for index: malformed-settings")
                                             .withCauseInstanceOf(JacksonException.class);
+    }
+
+    private OpenSearchIndexConfig config(String name, Integer shards, String settings) {
+        return new OpenSearchIndexConfig(name, "default", "doc", false, shards, settings, "{}", "{}",
+                new String[] { "sys_*" }, new String[] { "sys_fulltextBinary" });
     }
 }

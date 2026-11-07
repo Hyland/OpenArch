@@ -64,15 +64,20 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class NativeOpenSearchServiceTest {
 
     @Test
-    void nativeSearchContributionsAreNotSelectedInLegacyMode() {
+    void legacyModeUsesTypedDefaultsWithoutSelectingTheNativeBackend() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(
                 NativeOpenSearchAutoConfiguration.class, NativeSearchIndexingAutoConfiguration.class,
                 DefaultOpenSearchIndexesAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(OpenSearchService.class)
-                        .hasSingleBean(OpenSearchInlineListener.class)
-                        .doesNotHaveBean(OpenSearchIndexConfig.class));
+                .run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean(OpenSearchService.class)
+                            .hasSingleBean(OpenSearchInlineListener.class);
+                    for (String bean : List.of("documentsSearchIndex", "vocabulariesSearchIndex",
+                            "configurationSearchIndex", "embeddingsSearchIndex")) {
+                        assertThat(context.getBeanFactory().containsBeanDefinition(bean)).isTrue();
+                        assertThat(context.getBeanFactory().containsSingleton(bean)).isFalse();
+                    }
+                });
     }
 
     @Test

@@ -95,13 +95,6 @@ public class EmbeddingsIndexer {
 
     private final Function<String, String> properties;
 
-    EmbeddingsIndexer(OpenSearchServiceImpl service) {
-        this(service, LegacyOpenSearchRuntimeServices.getMetricRegistry(),
-                EmbeddingsParserLoader.load(service.getEmbeddingsParserDescriptors()),
-                () -> LegacyOpenSearchRuntimeServices.getService(OnPremChunkTextWriter.class),
-                LegacyOpenSearchRuntimeServices::getProperty);
-    }
-
     EmbeddingsIndexer(OpenSearchServiceImpl service, MetricRegistry metrics, EmbeddingsParser parser,
             Supplier<OnPremChunkTextWriter> writers, Function<String, String> properties) {
         this.service = service;

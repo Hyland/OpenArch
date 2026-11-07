@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.opensearch;
 
-import java.util.LinkedHashMap;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -64,19 +63,13 @@ public class NativeOpenSearchAutoConfiguration {
         OpenSearchServiceImpl openSearchService(MetricRegistry metrics, ObjectProvider<OpenSearchIndexConfig> indexes,
                 @org.springframework.beans.factory.annotation.Qualifier("openSearchClientFactory")
                 Supplier<OpenSearchClient> clients, Environment environment, CoreSessionAccess sessions,
-                ObjectProvider<TaskService> tasks, EmbeddingsParser parser, ObjectProvider<OnPremChunkTextWriter> writers,
+                ObjectProvider<TaskService> tasks, ObjectProvider<EmbeddingsParser> parsers,
+                ObjectProvider<OnPremChunkTextWriter> writers,
                 RepositoryService repositories) {
-            Supplier<java.util.Map<String, OpenSearchIndexConfig>> definitions = () -> {
-                var result = new LinkedHashMap<String, OpenSearchIndexConfig>();
-                indexes.orderedStream().filter(OpenSearchIndexConfig::isEnabled).forEach(definition -> {
-                    if (result.putIfAbsent(definition.getName(), definition) != null) {
-                        throw new IllegalArgumentException("Duplicate OpenSearch index definition: " + definition.getName());
-                    }
-                });
-                return result;
-            };
-            return new OpenSearchServiceImpl(metrics, definitions, clients, environment::getProperty,
-                    sessions, tasks::getObject, parser, writers::getIfAvailable);
+            return new OpenSearchServiceImpl(metrics,
+                    () -> OpenSearchServiceImpl.indexDefinitions(indexes.orderedStream().toList()),
+                    clients, environment::getProperty, sessions, tasks::getObject,
+                    EmbeddingsParserLoader.load(parsers.orderedStream().toList()), writers::getIfAvailable);
         }
 
         @Bean

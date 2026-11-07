@@ -67,7 +67,7 @@ class LegacyOpenSearchRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToLegacyOpenSearchComponent() throws Exception {
+    void componentRuntimeInheritanceIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -78,23 +78,29 @@ class LegacyOpenSearchRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("LegacyOpenSearchServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
     }
 
     @Test
-    void serviceXmlTargetsTheNamedLegacyComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/opensearch-service.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.opensearch.LegacyOpenSearchServiceComponent");
+    void serviceAndIndexXmlAreRetiredInFavorOfTypedSpringOwnership() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/opensearch-service.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/opensearch-config.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/opensearch/LegacyOpenSearchServiceComponent.java"))
+                .doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/opensearch/config/EmbeddingsParserDescriptor.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/opensearch/OpenSearchServiceImpl.java")))
+                .doesNotContain("LegacyOpenSearchRuntimeServices", "parserDescriptors", "public OpenSearchServiceImpl()");
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/opensearch/config/OpenSearchIndexConfig.java")))
+                .doesNotContain("xmap", "LegacyOpenSearchRuntimeServices", "Environment.getDefault()");
     }
 
     @Test
     void indexingListenerXmlIsRetired() throws Exception {
         assertThat(Path.of("src/main/resources/OSGI-INF/listener-contrib.xml")).doesNotExist();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("listener-contrib.xml");
     }
 
     @Test

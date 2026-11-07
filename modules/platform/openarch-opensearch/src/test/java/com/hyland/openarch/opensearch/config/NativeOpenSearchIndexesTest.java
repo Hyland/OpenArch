@@ -16,6 +16,7 @@
 package com.hyland.openarch.opensearch.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,9 +27,64 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
+
 import tools.jackson.databind.ObjectMapper;
 
 class NativeOpenSearchIndexesTest {
+
+    @Test
+    void compatibilityDefaultsAreDeferredAndUseBootstrapPropertiesAndConfigurationDirectory(@TempDir Path directory)
+            throws Exception {
+        Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
+                "{\"index.mapping.total_fields.limit\":\"${compatibility.fieldLimit:=1200}\"}");
+        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+            new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
+                    .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBeanFactory().containsSingleton("documentsSearchIndex")).isFalse();
+                        legacy.verifyNoInteractions();
+                        legacy.when(LegacyOpenSearchRuntimeServices::getConfigurationDirectory).thenReturn(directory);
+                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("opensearch.indexName"))
+                                .thenReturn("compatibility");
+                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("opensearch.indexNumberOfShards"))
+                                .thenReturn("3");
+                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("compatibility.fieldLimit"))
+                                .thenReturn("1900");
+                        assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
+                        var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
+                        assertThat(documents.getName()).isEqualTo("compatibility");
+                        assertThat(documents.getNumberOfShards()).isEqualTo(3);
+                        assertThat(documents.getDynamicSettings()).contains("1900").doesNotContain("${");
+                        assertThat(documents.getIncludes()).containsExactly("sys_*");
+                        assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
+                        assertThat(context.getBean("vocabulariesSearchIndex", OpenSearchIndexConfig.class)
+                                .getRepositoryName()).isEqualTo("default_vocabularies");
+                        assertThat(context.getBean("configurationSearchIndex", OpenSearchIndexConfig.class)
+                                .getRepositoryName()).isEqualTo("default_configuration");
+                        assertThat(context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class)
+                                .getName()).isEqualTo("nuxeo_embeddings");
+                    });
+        }
+    }
+
+    @Test
+    void applicationCanReplaceANamedDefaultWithTypedDisabledOrExternallyManagedMetadata() {
+        var documents = new OpenSearchIndexConfig("external", "default", "doc", false, null, "{}", "{}", "{}",
+                new String[] { "sys_*" }, new String[0]);
+        documents.setEnabled(false);
+        documents.setCreate(false);
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
+                .withBean("documentsSearchIndex", OpenSearchIndexConfig.class, () -> documents).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("documentsSearchIndex")).isSameAs(documents);
+                    assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
+                    assertThat(documents.mustCreate()).isFalse();
+                    assertThat(documents.isEnabled()).isFalse();
+                });
+    }
 
     @Test
     void explicitWriteAliasCanBeConfiguredForDefaultIndex() {

@@ -17,33 +17,27 @@ package com.hyland.openarch.opensearch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.when;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
-import com.hyland.openarch.opensearch.config.EmbeddingsParserDescriptor;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser;
 
 class EmbeddingsParserLoaderTest {
 
     @Test
-    void loadShouldReturnDefaultParserWhenContributionsAreNull() {
-        EmbeddingsParser parser = EmbeddingsParserLoader.load(null);
-
-        assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
+    void loadRejectsMissingOwnerCollection() {
+        assertThatThrownBy(() -> EmbeddingsParserLoader.load(null)).isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void loadShouldReturnDefaultParserWhenNoContributionIsRegistered() {
-        EmbeddingsParser parser = EmbeddingsParserLoader.load(Map.of());
+        EmbeddingsParser parser = EmbeddingsParserLoader.load(List.of());
 
         assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
     }
@@ -51,33 +45,21 @@ class EmbeddingsParserLoaderTest {
     @Test
     void loadShouldReturnContributedParserWhenSingleContributionIsRegistered() {
         ContributedEmbeddingsParser expected = new ContributedEmbeddingsParser();
-        Map<String, EmbeddingsParserDescriptor> descriptors = Map.of(
-                "test", descriptor(ContributedEmbeddingsParser.class, expected));
-
-        EmbeddingsParser parserFromService = EmbeddingsParserLoader.load(descriptors);
+        EmbeddingsParser parserFromService = EmbeddingsParserLoader.load(List.of(expected));
 
         assertThat(parserFromService).isSameAs(expected);
     }
 
     @Test
     void loadShouldThrowWhenMultipleContributionsAreRegistered() {
-        Map<String, EmbeddingsParserDescriptor> descriptors = Map.of(
-                "first", descriptor(ContributedEmbeddingsParser.class, new ContributedEmbeddingsParser()),
-                "second", descriptor(AnotherContributedEmbeddingsParser.class, new AnotherContributedEmbeddingsParser()));
+        List<EmbeddingsParser> parsers = List.of(new ContributedEmbeddingsParser(),
+                new AnotherContributedEmbeddingsParser());
 
-        assertThatThrownBy(() -> EmbeddingsParserLoader.load(descriptors)).isInstanceOf(RepositoryException.class)
+        assertThatThrownBy(() -> EmbeddingsParserLoader.load(parsers)).isInstanceOf(RepositoryException.class)
                                                                          .hasMessageContaining("Multiple EmbeddingsParser contributions found")
                                                                          .hasMessageContaining(ContributedEmbeddingsParser.class.getName())
                                                                          .hasMessageContaining(AnotherContributedEmbeddingsParser.class.getName())
                                                                          .hasMessageContaining("Exactly one parser is supported at this stage");
-    }
-
-    private static EmbeddingsParserDescriptor descriptor(Class<? extends EmbeddingsParser> parserClass,
-            EmbeddingsParser parserInstance) {
-        EmbeddingsParserDescriptor descriptor = Mockito.mock(EmbeddingsParserDescriptor.class);
-        Mockito.doReturn(parserClass).when(descriptor).getParserClass();
-        when(descriptor.newInstance()).thenReturn(parserInstance);
-        return descriptor;
     }
 
     public static class ContributedEmbeddingsParser implements EmbeddingsParser {

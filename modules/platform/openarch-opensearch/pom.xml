@@ -8,10 +8,6 @@
   <artifactId>openarch-opensearch</artifactId>
   <name>OpenArch OpenSearch Connector implementation</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
