@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -32,7 +33,6 @@ import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.types.CompositeType;
@@ -73,16 +73,11 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
      * @param violations the violations to fill
      */
     protected AbstractSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
-    protected AbstractSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         this.repositoryName = repositoryName;
         this.name = name;
         this.config = config;
-        this.services = services;
+        this.services = Objects.requireNonNull(services);
         checkName(violations);
         checkMixin(violations);
         checkContentTypes(violations);
@@ -150,16 +145,15 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
     }
 
     private SecurityService getSecurityService() {
-        return services == null ? LegacySecurityServices.security() : services.security();
+        return services.security();
     }
 
     protected boolean canDeleteUndeletable(RepositoryPrincipal principal) {
-        return services == null ? InternalSession.canDeleteUndeletable(principal)
-                : services.retention().canDeleteUndeletable(principal);
+        return services.retention().canDeleteUndeletable(principal);
     }
 
     protected ConfigurationService getPolicyConfigurationService() {
-        return services == null ? LegacySecurityServices.configurations() : services.configurations();
+        return services.configurations();
     }
 
     protected boolean isNotBlankValue(Type type, String fieldName, String value, // NOSONAR ignore type is always the same
@@ -269,7 +263,7 @@ public abstract class AbstractSecurityPolicy implements SecurityPolicy {
      * deliberately not cached, as the content model may change.
      */
     protected SchemaManager getSchemaManager() {
-        TypeService types = services == null ? LegacySecurityServices.types() : services.types();
+        TypeService types = services.types();
         return types.getSchemaManager(repositoryName);
     }
 

@@ -75,11 +75,6 @@ public class ExternalUserRelationsSecurityPolicy extends AbstractSecurityPolicy
     private String docEmployeeIdProperty;
 
     public ExternalUserRelationsSecurityPolicy(String repositoryName, String name,
-            ExternalUserRelationsSecurityPolicyConfig config, List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
-    public ExternalUserRelationsSecurityPolicy(String repositoryName, String name,
             ExternalUserRelationsSecurityPolicyConfig config, List<ValidationViolation> violations,
             SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);

@@ -67,12 +67,6 @@ public class SecurityLevelSecurityPolicyConfig extends AbstractSecurityPolicyCon
 
     @Override
     public SecurityLevelSecurityPolicy newSecurityPolicy(String repositoryName, String name,
-            List<ValidationViolation> violations) {
-        return new SecurityLevelSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
-    public SecurityLevelSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         return new SecurityLevelSecurityPolicy(repositoryName, name, this, violations, services);
     }

@@ -100,12 +100,6 @@ class SecurityPolicyServiceImplUnitTest {
 
             @Override
             public SecurityPolicy newSecurityPolicy(String repositoryName, String name,
-                    List<ValidationViolation> violations) {
-                return policy;
-            }
-
-            @Override
-            public SecurityPolicy newSecurityPolicy(String repositoryName, String name,
                     List<ValidationViolation> violations, SecurityPolicyServices services) {
                 return policy;
             }

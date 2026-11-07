@@ -16,27 +16,13 @@
 package com.hyland.openarch.ecm.core.security;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.runtime.api.Framework;
 
-/** Provides Framework services for legacy security policies. */
+/** Defers collaborators still owned by legacy task and repository services. */
 public final class LegacySecurityServices {
 
     private LegacySecurityServices() {
-    }
-
-    public static SecurityService security() {
-        return Framework.getService(SecurityService.class);
-    }
-
-    public static ConfigurationService configurations() {
-        return Framework.getService(ConfigurationService.class);
-    }
-
-    public static TypeService types() {
-        return Framework.getService(TypeService.class);
     }
 
     public static TaskService tasks() {

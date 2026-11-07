@@ -38,15 +38,6 @@ public class RetentionSecurityPolicy extends AbstractSecurityPolicy {
 
     private static final String RETENTION_POLICY_NAME = "retention";
 
-    public RetentionSecurityPolicy(String repositoryName, RetentionSecurityPolicyConfig config) {
-        this(repositoryName, RETENTION_POLICY_NAME, config, null);
-    }
-
-    public RetentionSecurityPolicy(String repositoryName, String name, RetentionSecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
     public RetentionSecurityPolicy(String repositoryName, String name, RetentionSecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);

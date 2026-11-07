@@ -108,7 +108,7 @@ class LegacyCoreRuntimeArchitectureTest {
 
     @Test
     void repositoryPoliciesAndAclDenormalizationRequireExplicitOwnership() throws Exception {
-        for (var name : List.of("SecurityPolicyServiceImpl", "ACLDenormalizer")) {
+        for (var name : List.of("SecurityPolicyServiceImpl", "ACLDenormalizer", "AbstractSecurityPolicy")) {
             assertThat(Files.readString(Path.of(
                     "src/main/java/com/hyland/openarch/ecm/core/security/" + name + ".java")))
                     .doesNotContain("LegacySecurityServices", "services == null", "taskService == null");

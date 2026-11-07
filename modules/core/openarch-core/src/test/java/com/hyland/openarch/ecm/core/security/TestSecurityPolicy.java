@@ -30,11 +30,6 @@ public class TestSecurityPolicy extends AbstractSecurityPolicy {
     public static final String TEST_ENGINE = "test";
 
     public TestSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        super(repositoryName, name, config, violations);
-    }
-
-    public TestSecurityPolicy(String repositoryName, String name, SecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);
     }

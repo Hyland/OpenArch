@@ -47,11 +47,6 @@ public class ACLSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
     }
 
     @Override
-    public ACLSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
-        return new ACLSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
     public ACLSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
             SecurityPolicyServices services) {
         return new ACLSecurityPolicy(repositoryName, name, this, violations, services);

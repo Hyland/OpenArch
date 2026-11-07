@@ -44,12 +44,6 @@ public class UserAttributeExpressionSecurityPolicyConfig extends AbstractSecurit
 
     @Override
     public UserAttributeExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
-            List<ValidationViolation> violations) {
-        return new UserAttributeExpressionSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
-    public UserAttributeExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         return new UserAttributeExpressionSecurityPolicy(repositoryName, name, this, violations, services);
     }

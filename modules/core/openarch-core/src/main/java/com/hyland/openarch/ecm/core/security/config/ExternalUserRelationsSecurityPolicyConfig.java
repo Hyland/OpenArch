@@ -86,12 +86,6 @@ public class ExternalUserRelationsSecurityPolicyConfig extends AbstractSecurityP
 
     @Override
     public ExternalUserRelationsSecurityPolicy newSecurityPolicy(String repositoryName, String name,
-            List<ValidationViolation> violations) {
-        return new ExternalUserRelationsSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
-    public ExternalUserRelationsSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         return new ExternalUserRelationsSecurityPolicy(repositoryName, name, this, violations, services);
     }

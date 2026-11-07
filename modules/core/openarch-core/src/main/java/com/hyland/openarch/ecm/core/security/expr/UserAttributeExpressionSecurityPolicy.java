@@ -47,16 +47,6 @@ public class UserAttributeExpressionSecurityPolicy extends AbstractSecurityPolic
 
     private static final String USER_ATTRIBUTE_EXPRESSION_POLICY_NAME = "userAttributeExpression";
 
-    public UserAttributeExpressionSecurityPolicy(String repositoryName,
-            UserAttributeExpressionSecurityPolicyConfig config) {
-        this(repositoryName, USER_ATTRIBUTE_EXPRESSION_POLICY_NAME, config, null);
-    }
-
-    public UserAttributeExpressionSecurityPolicy(String repositoryName, String name,
-            UserAttributeExpressionSecurityPolicyConfig config, List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
     public UserAttributeExpressionSecurityPolicy(String repositoryName, String name,
             UserAttributeExpressionSecurityPolicyConfig config, List<ValidationViolation> violations,
             SecurityPolicyServices services) {

@@ -46,15 +46,6 @@ public class ACLSecurityPolicy extends AbstractSecurityPolicy {
 
     private static final String ACL_POLICY_NAME = "acl";
 
-    public ACLSecurityPolicy(String repositoryName, ACLSecurityPolicyConfig config) {
-        this(repositoryName, ACL_POLICY_NAME, config, null);
-    }
-
-    public ACLSecurityPolicy(String repositoryName, String name, ACLSecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
     public ACLSecurityPolicy(String repositoryName, String name, ACLSecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);

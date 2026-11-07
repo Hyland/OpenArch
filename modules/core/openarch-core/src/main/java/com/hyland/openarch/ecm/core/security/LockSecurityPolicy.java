@@ -58,15 +58,6 @@ public class LockSecurityPolicy extends AbstractSecurityPolicy {
         return TRUE.equals(ignore);
     }
 
-    public LockSecurityPolicy(String repositoryName, LockSecurityPolicyConfig config) {
-        this(repositoryName, LOCK_POLICY_NAME, config, null);
-    }
-
-    public LockSecurityPolicy(String repositoryName, String name, LockSecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
     public LockSecurityPolicy(String repositoryName, String name, LockSecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);

@@ -38,13 +38,21 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.Predicate;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.ACLSecurityPolicyConfig;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 
 class ACLSecurityPolicyBehaviorTest {
 
     private static final String REPO = "repo";
 
     private static ACLSecurityPolicy newPolicy(List<ValidationViolation> violations) {
-        return new ACLSecurityPolicy(REPO, "acl", new ACLSecurityPolicyConfig(), violations);
+        return new ACLSecurityPolicy(REPO, "acl", new ACLSecurityPolicyConfig(), violations, services());
+    }
+
+    private static SecurityPolicyServices services() {
+        return new SecurityPolicyServices(mock(SecurityService.class), mock(TypeService.class),
+                mock(ConfigurationService.class), () -> mock(TaskService.class));
     }
 
     private static RepositoryPrincipal principal(boolean administrator) {
@@ -66,7 +74,7 @@ class ACLSecurityPolicyBehaviorTest {
     void wrongPolicyNameProducesViolation() {
         List<ValidationViolation> violations = new ArrayList<>();
 
-        new ACLSecurityPolicy(REPO, "not-acl", new ACLSecurityPolicyConfig(), violations);
+        new ACLSecurityPolicy(REPO, "not-acl", new ACLSecurityPolicyConfig(), violations, services());
 
         assertFalse(violations.isEmpty());
     }

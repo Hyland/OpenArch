@@ -29,6 +29,11 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
+import com.hyland.openarch.ecm.core.security.SecurityService;
 
 /**
  * Unit tests for the non-expression branches of {@link UserAttributeExpressionSecurityPolicy}. The policy is built with
@@ -40,7 +45,9 @@ class UserAttributeExpressionSecurityPolicyTest {
         UserAttributeExpressionSecurityPolicyConfig config = new UserAttributeExpressionSecurityPolicyConfig(
                 UserAttributeExpressionSecurityPolicy.USER_ATTRIBUTE_EXPRESSION_ENGINE_NAME, null, Set.of(),
                 Set.of(EVERYTHING), null);
-        return new UserAttributeExpressionSecurityPolicy("repo", config);
+        var services = new SecurityPolicyServices(mock(SecurityService.class), mock(TypeService.class),
+                mock(ConfigurationService.class), () -> mock(TaskService.class));
+        return config.newSecurityPolicy("repo", "userAttributeExpression", null, services);
     }
 
     @Test

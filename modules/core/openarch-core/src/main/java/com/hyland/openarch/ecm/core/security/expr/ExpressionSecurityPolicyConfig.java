@@ -63,12 +63,6 @@ public class ExpressionSecurityPolicyConfig extends AbstractSecurityPolicyConfig
 
     @Override
     public ExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
-            List<ValidationViolation> violations) {
-        return new ExpressionSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
-    public ExpressionSecurityPolicy newSecurityPolicy(String repositoryName, String name,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         return new ExpressionSecurityPolicy(repositoryName, name, this, violations, services);
     }

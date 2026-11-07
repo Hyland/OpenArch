@@ -27,6 +27,7 @@ import java.util.SortedSet;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.SecurityPolicy;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
 public class AbstractSecurityPolicyConfigTest {
 
@@ -43,7 +44,7 @@ public class AbstractSecurityPolicyConfigTest {
 
         @Override
         public SecurityPolicy newSecurityPolicy(String repositoryName, String name,
-                List<ValidationViolation> violations) {
+                List<ValidationViolation> violations, SecurityPolicyServices services) {
             return null;
         }
     }

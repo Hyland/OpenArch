@@ -51,11 +51,6 @@ public class ExpressionSecurityPolicy extends AbstractSecurityPolicy {
     private final Expr expr;
 
     public ExpressionSecurityPolicy(String repositoryName, String name, ExpressionSecurityPolicyConfig config,
-            List<ValidationViolation> violations) {
-        this(repositoryName, name, config, violations, null);
-    }
-
-    public ExpressionSecurityPolicy(String repositoryName, String name, ExpressionSecurityPolicyConfig config,
             List<ValidationViolation> violations, SecurityPolicyServices services) {
         super(repositoryName, name, config, violations, services);
         expressionString = getExpression();

@@ -49,11 +49,6 @@ public class RetentionSecurityPolicyConfig extends AbstractSecurityPolicyConfig 
     }
 
     @Override
-    public RetentionSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
-        return new RetentionSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
     public RetentionSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
             SecurityPolicyServices services) {
         return new RetentionSecurityPolicy(repositoryName, name, this, violations, services);

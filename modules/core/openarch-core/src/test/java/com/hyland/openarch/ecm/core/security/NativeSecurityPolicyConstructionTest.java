@@ -19,6 +19,7 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.DELETE
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -73,6 +74,8 @@ class NativeSecurityPolicyConstructionTest {
             if (policy instanceof Configurable<?> configurable) {
                 assertThat(configurable.getConfigurationService()).isSameAs(services.configurations());
             }
+            assertThatThrownBy(() -> configuration.newSecurityPolicy("repo", name, new ArrayList<>(), null))
+                    .isInstanceOf(NullPointerException.class);
         });
     }
 

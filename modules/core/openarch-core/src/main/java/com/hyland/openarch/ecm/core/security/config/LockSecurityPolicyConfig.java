@@ -47,11 +47,6 @@ public class LockSecurityPolicyConfig extends AbstractSecurityPolicyConfig {
     }
 
     @Override
-    public LockSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations) {
-        return new LockSecurityPolicy(repositoryName, name, this, violations);
-    }
-
-    @Override
     public LockSecurityPolicy newSecurityPolicy(String repositoryName, String name, List<ValidationViolation> violations,
             SecurityPolicyServices services) {
         return new LockSecurityPolicy(repositoryName, name, this, violations, services);
