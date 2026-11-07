@@ -19,27 +19,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.context.support.GenericApplicationContext;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.services.event.ListenerDescriptor;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
-import com.hyland.openarch.runtime.trackers.concurrent.ThreadEvent;
-import com.hyland.openarch.runtime.trackers.files.FileEvent;
 
 class LegacyRuntimeEventsOwnershipTest {
-
-    @TempDir
-    Path directory;
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner().withUserConfiguration(LegacyRuntimeServicesConfiguration.class);
@@ -75,31 +65,18 @@ class LegacyRuntimeEventsOwnershipTest {
     }
 
     @Test
-    void springReadyAndCloseOwnStartupAndThreadFileCleanup() throws Exception {
-        var startup = Files.createTempFile(directory, "startup", ".tmp");
-        var thread = Files.createTempFile(directory, "thread", ".tmp");
-        var afterClose = Files.createTempFile(directory, "after", ".tmp");
-        var events = new EventService();
-        runner().withPropertyValues("openarch.runtime.files.track-threads=true")
-                .withBean(EventService.class, () -> events).run(context -> {
-                    events.sendEvent(FileEvent.onFile(this, startup.toFile(), this));
-                    try (var child = new GenericApplicationContext()) {
-                        child.refresh();
-                        context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0],
-                                child, Duration.ZERO));
-                        assertThat(startup).exists();
-                    }
-                    context.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0],
-                            context.getSourceApplicationContext(), Duration.ZERO));
-                    assertThat(startup).doesNotExist();
-                    events.sendEvent(ThreadEvent.onEnter(this, false));
-                    events.sendEvent(FileEvent.onFile(this, thread.toFile(), this));
-                    events.sendEvent(ThreadEvent.onLeave(this));
-                    assertThat(thread).doesNotExist();
-                });
-        events.sendEvent(ThreadEvent.onEnter(this, false));
-        events.sendEvent(FileEvent.onFile(this, afterClose.toFile(), this));
-        assertThat(afterClose).exists();
+    void unusedRuntimeFileTrackingInfrastructureIsRetired() throws Exception {
+        runner().run(context -> assertThat(context).hasNotFailed()
+                .doesNotHaveBean("legacyFileEventTracker").doesNotHaveBean("legacyFileTrackerReady"));
+        var root = Path.of("../openarch-runtime/src/main/java/com/hyland/openarch/runtime");
+        for (var source : List.of("services/event/LegacyRuntimeEventServices.java",
+                "trackers/files/LegacyFileEventTracker.java", "trackers/files/FileEvent.java",
+                "trackers/files/FileEventHandler.java", "trackers/files/FileEventListener.java",
+                "trackers/concurrent/ThreadEvent.java", "trackers/concurrent/ThreadEventHandler.java",
+                "trackers/concurrent/ThreadEventListener.java")) {
+            assertThat(root.resolve(source)).doesNotExist();
+        }
+        assertThat(Files.readString(root.resolve("api/Framework.java"))).doesNotContain("trackFile(");
     }
 
     @Test

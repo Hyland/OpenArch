@@ -41,8 +41,6 @@ import com.hyland.openarch.runtime.RuntimeService;
 import com.hyland.openarch.runtime.RuntimeServiceException;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.trackers.files.FileEvent;
-import com.hyland.openarch.runtime.trackers.files.LegacyFileEventTracker;
 
 /**
  * This class is the main entry point to a OpenArch runtime application.
@@ -483,15 +481,6 @@ public final class Framework {
             v = System.getProperty(propName);
         }
         return Boolean.parseBoolean(v);
-    }
-
-    /**
-     * @see LegacyFileEventTracker
-     * @param file the file to delete
-     * @param marker the marker Object
-     */
-    public static void trackFile(File file, Object marker) {
-        FileEvent.onFile(Framework.class, file, marker).send();
     }
 
     /**

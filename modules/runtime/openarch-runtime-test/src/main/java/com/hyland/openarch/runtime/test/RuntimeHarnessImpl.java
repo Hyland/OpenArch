@@ -48,7 +48,6 @@ import com.hyland.openarch.runtime.RuntimeServiceException;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.ServiceProvider;
 import com.hyland.openarch.runtime.services.event.EventService;
-import com.hyland.openarch.runtime.trackers.files.LegacyFileEventTracker;
 import com.hyland.openarch.runtime.model.RuntimeContext;
 import com.hyland.openarch.runtime.osgi.OSGiRuntimeService;
 import com.hyland.openarch.runtime.test.runner.RuntimeHarness;
@@ -97,8 +96,6 @@ public class RuntimeHarnessImpl implements RuntimeHarness {
     protected URL[] urls; // classpath urls, used for bundles lookup
 
     protected File workingDir;
-
-    private LegacyFileEventTracker files;
 
     protected RuntimeHarnessImpl() {
     }
@@ -156,7 +153,6 @@ public class RuntimeHarnessImpl implements RuntimeHarness {
         boolean txFinished = false;
         try {
             osgi.fireFrameworkEvent(new FrameworkEvent(FrameworkEvent.STARTED, runtimeBundle, null));
-            files.start();
             txFinished = true;
         } finally {
             if (!txFinished) {
@@ -200,9 +196,6 @@ public class RuntimeHarnessImpl implements RuntimeHarness {
         try {
             initOsgiRuntime();
             var events = new EventService();
-            files = new LegacyFileEventTracker(events,
-                    Boolean.parseBoolean(System.getProperty("openarch.runtime.files.track-threads", "false")));
-            files.activate();
             runtime.setServiceProvider(new ServiceProvider() {
                 @Override
                 public <T> T getService(Class<T> serviceClass) {
@@ -376,10 +369,6 @@ public class RuntimeHarnessImpl implements RuntimeHarness {
                 Thread.currentThread().interrupt();
                 throw new RuntimeServiceException("Interrupted during shutdown", cause);
             }
-        }
-        if (files != null) {
-            files.close();
-            files = null;
         }
     }
 
