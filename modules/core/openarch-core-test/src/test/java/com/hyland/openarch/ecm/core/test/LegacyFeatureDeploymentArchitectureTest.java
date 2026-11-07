@@ -35,6 +35,18 @@ class LegacyFeatureDeploymentArchitectureTest {
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
 
     @Test
+    void sharedNativeFixtureGuardsDoNotLinkToFramework() throws Exception {
+        var repository = findRepositoryRoot();
+        for (String source : List.of(
+                "community/modules/core/openarch-core-test/src/main/java/com/hyland/openarch/ecm/core/test/NativeRepositoryTest.java",
+                "community/modules/platform/openarch-usermanager-test/src/main/java/com/hyland/openarch/ecm/platform/usermanager/AbstractUserManagerResolverTestCase.java")) {
+            assertThat(Files.readString(repository.resolve(source)))
+                    .doesNotContain("import com.hyland.openarch.runtime.api.Framework;", "Framework.isInitialized()")
+                    .contains("RuntimeFreeContextInitializer", "ClassNotFoundException.class", "new FilteredClassLoader(");
+        }
+    }
+
+    @Test
     void migratedUtilitiesDoNotPublishBundleMetadata() throws Exception {
         Path communityModules = findRepositoryRoot().resolve("community/modules");
         for (String module : List.of("core/openarch-core-io", "core/openarch-core-query",
