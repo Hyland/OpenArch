@@ -27,6 +27,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTask> {
 
@@ -34,19 +35,19 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
 
     private static final Logger log = LoggerFactory.getLogger(ComputeDigestTaskProcessor.class);
 
-    private final TaskProcessorServices services;
+    private final Supplier<TaskService> tasks;
 
     private final BiFunction<String, String, ComputeDigestHelper> digests;
 
-    protected ComputeDigestTaskProcessor() {
-        services = null;
-        digests = null;
+    public ComputeDigestTaskProcessor(Supplier<TaskService> tasks,
+            BiFunction<String, String, ComputeDigestHelper> digests) {
+        this.tasks = Objects.requireNonNull(tasks);
+        this.digests = Objects.requireNonNull(digests);
     }
 
     public ComputeDigestTaskProcessor(TaskProcessorServices services,
             BiFunction<String, String, ComputeDigestHelper> digests) {
-        this.services = Objects.requireNonNull(services);
-        this.digests = Objects.requireNonNull(digests);
+        this(Objects.requireNonNull(services).tasks(), digests);
     }
 
     protected ComputeDigestHelper getComputeDigestHelper(ComputeDigestTask task) {
@@ -55,7 +56,7 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
+        return tasks.get();
     }
 
     @Override

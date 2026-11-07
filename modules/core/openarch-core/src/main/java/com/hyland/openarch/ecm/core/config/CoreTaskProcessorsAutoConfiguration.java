@@ -39,12 +39,8 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
-import com.hyland.openarch.ecm.core.async.tasks.LegacyCleanupOrphansTaskProcessor;
-import com.hyland.openarch.ecm.core.async.tasks.LegacyUpdateACEStatusTaskProcessor;
 import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.ecm.core.async.tasks.LegacyComputeDigestTaskProcessor;
-import com.hyland.openarch.ecm.core.blob.LegacyBlobGarbageCollectorTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -113,20 +109,26 @@ public class CoreTaskProcessorsAutoConfiguration {
 
         @Bean("cleanupOrphansTask")
         @ConditionalOnMissingBean(name = "cleanupOrphansTask")
-        TaskProcessorConfiguration<CleanupOrphansTask> cleanupOrphansTask() {
-            return new TaskProcessorConfiguration<>(new LegacyCleanupOrphansTaskProcessor());
+        TaskProcessorConfiguration<CleanupOrphansTask> cleanupOrphansTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<CoreSessionAccess> sessions) {
+            return new TaskProcessorConfiguration<>(new CleanupOrphansTaskProcessor(
+                    () -> new TaskProcessorServices(tasks::getObject, sessions.getObject())));
         }
 
         @Bean("updateAceStatusTask")
         @ConditionalOnMissingBean(name = "updateAceStatusTask")
-        TaskProcessorConfiguration<RepositoryTask> updateAceStatusTask() {
-            return new TaskProcessorConfiguration<>(new LegacyUpdateACEStatusTaskProcessor());
+        TaskProcessorConfiguration<RepositoryTask> updateAceStatusTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<CoreSessionAccess> sessions) {
+            return new TaskProcessorConfiguration<>(new UpdateACEStatusTaskProcessor(
+                    () -> new TaskProcessorServices(tasks::getObject, sessions.getObject())));
         }
 
         @Bean("blobGarbageCollectorTask")
         @ConditionalOnMissingBean(name = "blobGarbageCollectorTask")
-        TaskProcessorConfiguration<RepositoryTask> blobGarbageCollectorTask() {
-            return new TaskProcessorConfiguration<>(new LegacyBlobGarbageCollectorTaskProcessor());
+        TaskProcessorConfiguration<RepositoryTask> blobGarbageCollectorTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<DocumentBlobService> blobs) {
+            return new TaskProcessorConfiguration<>(new BlobGarbageCollectorTaskProcessor(tasks::getObject,
+                    blobs::getObject));
         }
 
         @Bean("retentionExpiredTask")
@@ -139,8 +141,13 @@ public class CoreTaskProcessorsAutoConfiguration {
 
         @Bean("computeDigestTask")
         @ConditionalOnMissingBean(name = "computeDigestTask")
-        TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask() {
-            return new TaskProcessorConfiguration<>(new LegacyComputeDigestTaskProcessor());
+        TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask(ObjectProvider<TaskService> tasks,
+                ObjectProvider<BlobService> blobs, ObjectProvider<RepositoryManager> repositories,
+                ObjectProvider<CoreSessionAccess> sessions,
+                @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+            return new TaskProcessorConfiguration<>(new ComputeDigestTaskProcessor(tasks::getObject,
+                    (provider, key) -> new ComputeDigestHelper(provider, key, blobs.getObject(),
+                            repositories.getObject(), sessions.getObject(), temporaryDirectory)));
         }
     }
 }

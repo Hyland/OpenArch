@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphansTask> {
 
@@ -42,27 +43,28 @@ public class CleanupOrphansTaskProcessor implements TaskProcessor<CleanupOrphans
 
     public static final String SEARCH_QUERY = "SELECT sys_id, sys_parentId FROM SysContent WHERE sys_isTrashed = FALSE AND sysver_isVersion = FALSE";
 
-    private final TaskProcessorServices services;
+    private final Supplier<TaskProcessorServices> services;
 
-    protected CleanupOrphansTaskProcessor() {
-        services = null;
-    }
-
-    public CleanupOrphansTaskProcessor(TaskProcessorServices services) {
+    public CleanupOrphansTaskProcessor(Supplier<TaskProcessorServices> services) {
         this.services = Objects.requireNonNull(services);
     }
 
+    public CleanupOrphansTaskProcessor(TaskProcessorServices services) {
+        this(() -> services);
+        Objects.requireNonNull(services);
+    }
+
     protected LoginContext loginSystem() {
-        return Objects.requireNonNull(services, "Task processor services are not configured").sessions().loginSystem();
+        return services.get().sessions().loginSystem();
     }
 
     protected CoreSession getSystemSession(String repositoryName) {
-        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+        return services.get().sessions()
                 .getSystemSession(repositoryName);
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
+        return services.get().tasks().get();
     }
 
     @Override

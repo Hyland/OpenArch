@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
@@ -104,27 +105,28 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
 
     protected int batchSize = DEFAULT_BATCH_SIZE;
 
-    private final TaskProcessorServices services;
+    private final Supplier<TaskProcessorServices> services;
 
-    protected UpdateACEStatusTaskProcessor() {
-        services = null;
-    }
-
-    public UpdateACEStatusTaskProcessor(TaskProcessorServices services) {
+    public UpdateACEStatusTaskProcessor(Supplier<TaskProcessorServices> services) {
         this.services = Objects.requireNonNull(services);
     }
 
+    public UpdateACEStatusTaskProcessor(TaskProcessorServices services) {
+        this(() -> services);
+        Objects.requireNonNull(services);
+    }
+
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
+        return services.get().tasks().get();
     }
 
     protected LoginContext loginUserOrSystem(String username) throws javax.security.auth.login.LoginException {
-        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+        return services.get().sessions()
                 .loginUserOrSystem(username);
     }
 
     protected CoreSession getSession(String repositoryName) {
-        return Objects.requireNonNull(services, "Task processor services are not configured").sessions()
+        return services.get().sessions()
                 .getSession(repositoryName);
     }
 

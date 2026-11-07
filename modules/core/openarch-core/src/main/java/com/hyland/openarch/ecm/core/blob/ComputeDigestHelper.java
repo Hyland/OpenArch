@@ -66,15 +66,6 @@ public class ComputeDigestHelper {
     private final CoreSessionAccess sessions;
     private final Path temporaryDirectory;
 
-    public ComputeDigestHelper(String blobProviderId, String key) {
-        this.blobProviderId = blobProviderId;
-        this.key = key;
-        blobs = null;
-        repositories = null;
-        sessions = null;
-        temporaryDirectory = null;
-    }
-
     public ComputeDigestHelper(String blobProviderId, String key, BlobService blobs, RepositoryManager repositories,
             CoreSessionAccess sessions, Path temporaryDirectory) {
         this.blobProviderId = Objects.requireNonNull(blobProviderId);

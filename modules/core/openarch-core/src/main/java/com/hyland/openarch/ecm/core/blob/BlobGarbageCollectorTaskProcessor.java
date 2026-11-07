@@ -26,6 +26,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Task processor running the blob garbage collector.
@@ -42,26 +43,26 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
     /** Whether to actually delete the garbage collected blobs. */
     static boolean DELETE = true;
 
-    private final TaskProcessorServices services;
+    private final Supplier<TaskService> tasks;
 
-    private final DocumentBlobService blobs;
+    private final Supplier<DocumentBlobService> blobs;
 
-    protected BlobGarbageCollectorTaskProcessor() {
-        services = null;
-        blobs = null;
-    }
-
-    public BlobGarbageCollectorTaskProcessor(TaskProcessorServices services, DocumentBlobService blobs) {
-        this.services = Objects.requireNonNull(services);
+    public BlobGarbageCollectorTaskProcessor(Supplier<TaskService> tasks, Supplier<DocumentBlobService> blobs) {
+        this.tasks = Objects.requireNonNull(tasks);
         this.blobs = Objects.requireNonNull(blobs);
     }
 
+    public BlobGarbageCollectorTaskProcessor(TaskProcessorServices services, DocumentBlobService blobs) {
+        this(Objects.requireNonNull(services).tasks(), () -> blobs);
+        Objects.requireNonNull(blobs);
+    }
+
     protected DocumentBlobService getDocumentBlobService() {
-        return Objects.requireNonNull(blobs, "Document blob service is not configured");
+        return Objects.requireNonNull(blobs.get(), "Document blob service is not configured");
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(services, "Task processor services are not configured").tasks().get();
+        return tasks.get();
     }
 
     @Override

@@ -44,8 +44,57 @@ import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
+import com.hyland.openarch.runtime.api.Framework;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import static org.mockito.Mockito.mockStatic;
 
 class NativeMaintenanceTaskProcessorTest {
+
+    @Test
+    void suppliedMaintenanceOwnersResolveOnlyOnExecution() {
+        var fixture = new Fixture();
+        var resolutions = new AtomicInteger();
+        Supplier<TaskProcessorServices> services = () -> {
+            resolutions.incrementAndGet();
+            return fixture.services;
+        };
+        var cleanup = new CleanupOrphansTaskProcessor(services);
+        var aces = new UpdateACEStatusTaskProcessor(services);
+        assertThat(resolutions.get()).isZero();
+        assertThat(cleanup.getTaskService()).isSameAs(fixture.tasks);
+        assertThat(aces.getTaskService()).isSameAs(fixture.tasks);
+        assertThat(resolutions.get()).isEqualTo(2);
+    }
+
+    @Test
+    void suppliedDigestAndGarbageCollectionOwnersPreserveCompletion() {
+        var fixture = new Fixture();
+        var helper = mock(ComputeDigestHelper.class);
+        var blobs = mock(DocumentBlobService.class);
+        var resolutions = new AtomicInteger();
+        Supplier<TaskService> tasks = () -> {
+            resolutions.incrementAndGet();
+            return fixture.tasks;
+        };
+        var gc = new BlobGarbageCollectorTaskProcessor(tasks, () -> blobs);
+        var digest = new ComputeDigestTaskProcessor(tasks, (provider, key) -> helper);
+        assertThat(resolutions.get()).isZero();
+        var task = mock(RepositoryTask.class);
+        when(task.getTaskId()).thenReturn("task");
+        var digestTask = mock(ComputeDigestTask.class);
+        when(digestTask.getTaskId()).thenReturn("task");
+        try (var framework = mockStatic(Framework.class)) {
+            gc.process(task);
+            digest.process(digestTask);
+            framework.verifyNoInteractions();
+        }
+        verify(blobs).garbageCollectBinaries(true);
+        verify(helper).computeAndReplaceDigest();
+        assertThat(resolutions.get()).isEqualTo(2);
+        assertThat(fixture.status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        assertThat(fixture.status.getProcessed()).isEqualTo(1);
+    }
 
     @Test
     void garbageCollectionUsesInjectedServicesAndReportsCompletion() {

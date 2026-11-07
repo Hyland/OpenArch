@@ -30,18 +30,13 @@ class LegacyCoreRuntimeArchitectureTest {
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
             "LegacyBlobGarbageCollectorScheduledJob.java",
-            "LegacyBlobGarbageCollectorTaskProcessor.java",
             "LegacyTrashRuntimeServices.java",
             "LegacySecurityServices.java",
-            "LegacyComputeDigestHelper.java",
             "LegacyRepositoryRuntimeServices.java",
             "LegacyBlobDeleteScheduledJob.java",
-            "LegacyUpdateACEStatusTaskProcessor.java",
             "LegacyDocumentModelResolver.java",
             "LegacyDBSRuntimeServices.java",
-            "LegacyComputeDigestTaskProcessor.java",
-            "LegacyDeltaConfiguration.java",
-            "LegacyCleanupOrphansTaskProcessor.java");
+            "LegacyDeltaConfiguration.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 

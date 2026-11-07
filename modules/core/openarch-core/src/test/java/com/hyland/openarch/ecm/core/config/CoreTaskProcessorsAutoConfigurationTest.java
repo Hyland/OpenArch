@@ -40,11 +40,7 @@ class CoreTaskProcessorsAutoConfigurationTest {
                             .allSatisfy(definition -> {
                                 assertThat(definition.bucketSize()).isEqualTo(100);
                                 assertThat(definition.batchSize()).isEqualTo(25);
-                                if (definition.name().equals("deletion") || definition.name().equals("retentionExpired")) {
-                                    assertThat(definition.processor().getClass().getSimpleName()).doesNotStartWith("Legacy");
-                                } else {
-                                    assertThat(definition.processor().getClass().getSimpleName()).startsWith("Legacy");
-                                }
+                                assertThat(definition.processor().getClass().getSimpleName()).doesNotStartWith("Legacy");
                             });
                 });
     }
