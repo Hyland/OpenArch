@@ -26,10 +26,6 @@ import org.junit.jupiter.api.Test;
 
 class LegacySchemaRuntimeArchitectureTest {
 
-    private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacySchemaRuntimeServices.java",
-            "LegacySchemaAutoConfiguration.java");
-
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
                     + "Framework\\.|LegacySchemaRuntimeServices\\.)");
@@ -43,10 +39,8 @@ class LegacySchemaRuntimeArchitectureTest {
         var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core/schema");
         try (var files = Files.walk(sourceRoot)) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (FRAMEWORK_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Framework access in %s", file)
-                            .isIn(LEGACY_ADAPTERS);
-                }
+                assertThat(FRAMEWORK_ACCESS.matcher(Files.readString(file)).find())
+                        .as("Framework access in %s", file).isFalse();
                 assertThat(COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find())
                         .as("Component runtime access in %s", file).isFalse();
             }

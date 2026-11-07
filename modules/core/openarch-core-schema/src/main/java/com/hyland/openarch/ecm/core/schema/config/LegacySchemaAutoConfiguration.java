@@ -27,12 +27,11 @@ import org.springframework.context.annotation.Lazy;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.schema.LegacySchemaRuntimeServices;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.TypeServiceImpl;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
-/** Defers compatibility configuration acquisition until the legacy runtime has registered its services. */
+/** Initializes the compatibility schema through the Spring-owned persistence and resolver services. */
 @AutoConfiguration(after = ObjectResolverAutoConfiguration.class)
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
 public class LegacySchemaAutoConfiguration {
@@ -41,9 +40,8 @@ public class LegacySchemaAutoConfiguration {
     @Lazy
     @ConditionalOnMissingBean(TypeService.class)
     TypeServiceImpl legacyTypeService(ObjectProvider<ContentModelResource> resources,
-            ObjectProvider<ConfigurationService> configurationServices, ObjectResolverService objectResolvers) {
-        return new TypeServiceImpl(resources.stream().toList(),
-                configurationServices.getIfAvailable(LegacySchemaRuntimeServices::configuration), objectResolvers);
+            ConfigurationService configurationService, ObjectResolverService objectResolvers) {
+        return new TypeServiceImpl(resources.stream().toList(), configurationService, objectResolvers);
     }
 
     @Bean

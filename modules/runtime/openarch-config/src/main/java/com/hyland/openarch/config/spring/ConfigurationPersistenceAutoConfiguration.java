@@ -19,18 +19,26 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.ObjectProvider;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationServiceImpl;
 
-/** Explicit native assembly of repository configuration persistence, distinct from deployment property binding. */
+/** Repository configuration persistence, distinct from deployment property binding. */
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class ConfigurationPersistenceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(ConfigurationService.class)
     public ConfigurationServiceImpl configurationService() {
         return new ConfigurationServiceImpl();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<ConfigurationService> legacyConfigurationServiceBinding(
+            ObjectProvider<ConfigurationService> service) {
+        return new LegacyServiceBinding<>(ConfigurationService.class, service::getObject);
     }
 }

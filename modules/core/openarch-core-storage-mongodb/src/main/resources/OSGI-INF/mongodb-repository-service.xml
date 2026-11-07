@@ -2,7 +2,6 @@
 <component name="com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryService">
 
   <require>com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryService</require>
-  <require>com.hyland.openarch.config.ConfigurationService</require>
 
   <documentation>
     Manages MongoDB repositories.
