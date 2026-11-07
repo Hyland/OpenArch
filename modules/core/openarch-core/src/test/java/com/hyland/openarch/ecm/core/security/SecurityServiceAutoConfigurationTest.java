@@ -37,6 +37,9 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -45,6 +48,7 @@ import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationServiceImpl;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
@@ -67,9 +71,10 @@ class SecurityServiceAutoConfigurationTest {
                 });
     }
 
-    @Test
-    void preservesTheExactCommunityPermissionHierarchyWithoutLegacyLookups() {
-        runner.run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void preservesTheExactCommunityPermissionHierarchyWithoutLegacyLookups(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
             var service = context.getBean(SecurityService.class);
             assertThat(service.getAllPermissions()).containsExactlyInAnyOrder(CREATE_CHILD, CREATE_VERSION,
                     DELETE, DELETE_CHILD, MANAGE_LOCK, MANAGE_RETENTION, MANAGE_SECURITY, READ, READ_VERSION,
@@ -85,9 +90,11 @@ class SecurityServiceAutoConfigurationTest {
         });
     }
 
-    @Test
-    void supportsExplicitDefaultReplacementAndNewPermissionDefinitions() {
-        runner.withBean("custom", PermissionConfiguration.class, () -> new PermissionConfiguration("Custom"))
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void supportsExplicitDefaultReplacementAndNewPermissionDefinitions(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+              .withBean("custom", PermissionConfiguration.class, () -> new PermissionConfiguration("Custom"))
               .withBean("readOverride", PermissionConfiguration.class,
                       () -> new PermissionConfiguration(READ, List.of("Custom"))).run(context -> {
                   var service = context.getBean(SecurityService.class);
@@ -156,6 +163,40 @@ class SecurityServiceAutoConfigurationTest {
                                          assertThat(context).hasSingleBean(SecurityService.class);
                                          assertThat(context.getBean(SecurityService.class)).isSameAs(supplied);
                                      });
+    }
+
+    @Test
+    void compatibilityBindingAndStartupRetainSpringLifecycleOwnership() {
+        var configuration = new TrackingConfigurationService();
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+              .withBean(ConfigurationService.class, () -> configuration).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(configuration.registered).isEmpty();
+                  assertThat(context.getBeanFactory().containsSingleton("legacySecurityService")).isFalse();
+                  var binding = (LegacyServiceBinding<?>) context.getBean("legacySecurityServiceBinding");
+                  assertThat(binding.serviceType()).isEqualTo(SecurityService.class);
+                  assertThat(configuration.registered).isEmpty();
+                  var service = (SecurityService) binding.resolve();
+                  assertThat(service.getAllPermissions()).contains(READ, WRITE);
+                  assertThat(configuration.registered).containsExactly("security");
+                  context.getBean("legacySecurityStartup", ApplicationRunner.class).run(null);
+                  assertThat(binding.resolve()).isSameAs(service);
+                  assertThat(context.getBean(SecurityService.class)).isSameAs(service);
+              });
+        assertThat(configuration.registered).isEmpty();
+    }
+
+    @Test
+    void compatibilityBindingsRespectApplicationOverridesWithoutStartingTheDefault() {
+        var supplied = mock(SecurityService.class);
+        new ApplicationContextRunner().withPropertyValues("openarch.runtime.mode=legacy")
+                .withConfiguration(AutoConfigurations.of(SecurityServiceAutoConfiguration.class))
+                .withBean(SecurityService.class, () -> supplied).run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(SecurityService.class);
+                    assertThat(context).doesNotHaveBean("legacySecurityService").doesNotHaveBean("legacySecurityStartup");
+                    var binding = (LegacyServiceBinding<?>) context.getBean("legacySecurityServiceBinding");
+                    assertThat(binding.resolve()).isSameAs(supplied);
+                });
     }
 
     static class TrackingConfigurationService extends ConfigurationServiceImpl {

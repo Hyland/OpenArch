@@ -29,7 +29,6 @@ class LegacyCoreRuntimeArchitectureTest {
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
             "LegacyBlobGarbageCollectorScheduledJob.java",
-            "LegacySecurityServiceImpl.java",
             "LegacyBlobGarbageCollectorTaskProcessor.java",
             "LegacyTrashServiceImpl.java",
             "LegacySecurityServices.java",
@@ -50,7 +49,6 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyDocumentBlobServiceComponent.java",
-            "LegacySecurityServiceComponent.java",
             "LegacyTrashServiceComponent.java",
             "DBSRepositoryService.java",
             "LegacyRepositoryServiceComponent.java");
@@ -101,9 +99,12 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void securityXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/SecurityService.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.security.LegacySecurityServiceComponent");
+    void securityXmlAndImplicitServiceAcquisitionAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/SecurityService.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/permissions-contrib.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/security/SecurityServiceImpl.java")))
+                .doesNotContain("LegacySecurityServices", "services == null", "SecurityServiceImpl()");
     }
 
     @Test

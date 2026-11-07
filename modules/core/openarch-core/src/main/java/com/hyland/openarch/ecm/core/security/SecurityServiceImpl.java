@@ -80,11 +80,6 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
 
     private boolean started;
 
-    public SecurityServiceImpl() {
-        configuredPermissions = null;
-        services = null;
-    }
-
     public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
             TypeService types, Supplier<TaskService> tasks) {
         this(permissions, configurations, types, tasks, RetentionAccessPolicy.DEFAULT);
@@ -112,19 +107,17 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         computePermissionGroups(permissions);
         started = true;
         ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
+        try {
+            configService.registerConfigurable(this);
+        } catch (RuntimeException | Error e) {
             try {
-                configService.registerConfigurable(this);
-            } catch (RuntimeException | Error e) {
-                try {
-                    stop();
-                } catch (RuntimeException | Error cleanup) {
-                    if (cleanup != e) {
-                        e.addSuppressed(cleanup);
-                    }
+                stop();
+            } catch (RuntimeException | Error cleanup) {
+                if (cleanup != e) {
+                    e.addSuppressed(cleanup);
                 }
-                throw e;
             }
+            throw e;
         }
     }
 
@@ -152,15 +145,13 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         }
         securityPolicyServices.clear();
         ConfigurationService configService = getConfigurationService();
-        if (configService != null) {
-            try {
-                configService.unregisterConfigurable(this);
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else if (e != failure) {
-                    failure.addSuppressed(e);
-                }
+        try {
+            configService.unregisterConfigurable(this);
+        } catch (RuntimeException e) {
+            if (failure == null) {
+                failure = e;
+            } else if (e != failure) {
+                failure.addSuppressed(e);
             }
         }
         if (failure != null) {
@@ -170,11 +161,11 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
 
     @Override
     public ConfigurationService getConfigurationService() {
-        return services == null ? LegacySecurityServices.configurations() : services.configurations();
+        return services.configurations();
     }
 
     protected Map<String, PermissionConfiguration> getPermissionConfigurations() {
-        return java.util.Objects.requireNonNull(configuredPermissions, "Permission configuration is not configured");
+        return configuredPermissions;
     }
 
     // check that all included permissions are defined
@@ -273,8 +264,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
 
     @Override
     public SecurityPolicyService getSecurityPolicyService(String repositoryName) {
-        return securityPolicyServices.computeIfAbsent(repositoryName, k -> services == null
-                ? new SecurityPolicyServiceImpl(this, k) : new SecurityPolicyServiceImpl(services, k));
+        return securityPolicyServices.computeIfAbsent(repositoryName, k -> new SecurityPolicyServiceImpl(services, k));
     }
 
     @Override
@@ -384,9 +374,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         Map<String, SecurityPolicyConfig> config = AbstractSecurityPolicyConfig.toSecurityPolicyConfigMap(
                 MAPPER.writeValueAsString(map));
         List<ValidationViolation> violations = new ArrayList<>();
-        SecurityPolicyService service = services == null
-                ? new SecurityPolicyServiceImpl(this, repositoryName, config, violations)
-                : new SecurityPolicyServiceImpl(services, repositoryName, config, violations);
+        SecurityPolicyService service = new SecurityPolicyServiceImpl(services, repositoryName, config, violations);
         logViolations(violations);
         return service;
     }

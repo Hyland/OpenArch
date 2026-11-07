@@ -26,13 +26,17 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.config.ConfigurationService;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 
 /**
  * Unit tests for the pure principal-expansion logic of {@link SecurityServiceImpl}.
  */
 class SecurityServiceImplTest {
 
-    private final SecurityServiceImpl service = new SecurityServiceImpl();
+    private final SecurityServiceImpl service = new SecurityServiceImpl(List.of(), mock(ConfigurationService.class),
+            mock(TypeService.class), () -> mock(TaskService.class));
 
     @Test
     void expandPrincipalIncludesUserGroupsEveryoneAndExternalMappings() {
