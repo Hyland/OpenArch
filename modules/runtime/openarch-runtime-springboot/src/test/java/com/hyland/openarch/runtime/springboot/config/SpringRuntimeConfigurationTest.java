@@ -20,11 +20,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.env.StandardEnvironment;
 
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import io.dropwizard.metrics5.MetricRegistry;
@@ -33,12 +30,6 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 class SpringRuntimeConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withInitializer(context -> {
-                context.getEnvironment().getPropertySources()
-                        .remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-                context.getEnvironment().getPropertySources()
-                        .remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-            })
             .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
             .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
@@ -49,15 +40,6 @@ class SpringRuntimeConfigurationTest {
             assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
                     .hasSingleBean(MetricRegistry.class).doesNotHaveBean("openArchRuntimeApplication")
                     .doesNotHaveBean("springRuntimeServiceProvider");
-        });
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy", "unknown", "NATIVE", "" })
-    void rejectsRemovedRuntimeModeRatherThanSilentlyChangingBehavior(String value) {
-        runner.withPropertyValues("openarch.runtime.mode=" + value).run(context -> {
-            assertThat(context).hasFailed().getFailure().hasRootCauseMessage(
-                    "openarch.runtime.mode is no longer supported; remove it. Spring is the only runtime.");
         });
     }
 

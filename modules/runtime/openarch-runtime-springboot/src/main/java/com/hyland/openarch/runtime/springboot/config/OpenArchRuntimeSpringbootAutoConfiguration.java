@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
-import org.springframework.beans.factory.InitializingBean;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -23,7 +22,6 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -46,16 +44,6 @@ import org.springframework.boot.health.contributor.Health;
         RepositoryLoginFilter.class,
 })
 public class OpenArchRuntimeSpringbootAutoConfiguration {
-
-    @Bean
-    InitializingBean springRuntimeConfiguration(Environment environment) {
-        return () -> {
-            if (environment.containsProperty("openarch.runtime.mode")) {
-                throw new IllegalStateException(
-                        "openarch.runtime.mode is no longer supported; remove it. Spring is the only runtime.");
-            }
-        };
-    }
 
     @Bean(name = "openArchApplicationHealthIndicator")
     HealthIndicator nativeApplicationHealth(ApplicationAvailability availability) {
