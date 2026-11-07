@@ -108,11 +108,6 @@
       <artifactId>resilience4j-timelimiter</artifactId>
     </dependency>
     <dependency>
-      <groupId>com.google.inject</groupId>
-      <artifactId>guice</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter-api</artifactId>
       <scope>test</scope>
@@ -125,12 +120,6 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <!-- openarch-runtime-test -->
-    <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime-test</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

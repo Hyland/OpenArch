@@ -35,6 +35,24 @@ class LegacyFeatureDeploymentArchitectureTest {
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile("(?:Framework|CoreInstance)\\s*\\.");
 
     @Test
+    void runtimeHarnessDependenciesAreConfinedToTheirOwnModule() throws Exception {
+        Path repository = findRepositoryRoot();
+        for (Path modules : List.of(repository.resolve("community/modules"), repository.resolve("modules"))) {
+            try (var files = Files.walk(modules)) {
+                for (Path file : files.filter(path -> path.getFileName().toString().equals("pom.xml"))
+                        .filter(path -> !path.getParent().getFileName().toString().equals("openarch-runtime-test"))
+                        .toList()) {
+                    assertThat(Files.readString(file)).as(repository.relativize(file).toString())
+                            .doesNotContain("<artifactId>openarch-runtime-test</artifactId>");
+                }
+            }
+        }
+        assertThat(Files.readString(repository.resolve(
+                "community/modules/runtime/openarch-runtime-springboot/pom.xml")))
+                .doesNotContain("<artifactId>guice</artifactId>");
+    }
+
+    @Test
     void sharedNativeFixtureGuardsDoNotLinkToFramework() throws Exception {
         var repository = findRepositoryRoot();
         for (String source : List.of(
