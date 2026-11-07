@@ -16,21 +16,29 @@
 package com.hyland.openarch.springboot.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ReadinessState;
 
 class LegacyRuntimeStartupListenerTest {
 
-    private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(LegacyRuntimeStartupListener.class);
+    @Test
+    void obsoleteRuntimeStartupListenerIsRetired() {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/springboot/server/LegacyRuntimeStartupListener.java"))
+                .doesNotExist();
+    }
 
     @Test
-    void onlyRegistersForExplicitLegacyMode() {
-        contextRunner.withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasSingleBean(LegacyRuntimeStartupListener.class));
-        contextRunner.withPropertyValues("openarch.runtime.mode=native")
-                .run(context -> assertThat(context).doesNotHaveBean(LegacyRuntimeStartupListener.class));
-        contextRunner.run(context -> assertThat(context).doesNotHaveBean(LegacyRuntimeStartupListener.class));
+    void greetingTracksReceivingApplicationReadinessWithoutARuntimeStatusOwner() {
+        var availability = mock(ApplicationAvailability.class);
+        var controller = new GreetingResourceController(availability);
+        when(availability.getReadinessState()).thenReturn(ReadinessState.ACCEPTING_TRAFFIC);
+        assertThat(controller.hello(null)).isEqualTo("Hello anonymous! Application status is: started");
+        when(availability.getReadinessState()).thenReturn(ReadinessState.REFUSING_TRAFFIC);
+        assertThat(controller.hello(null)).isEqualTo("Hello anonymous! Application status is: none");
     }
 }

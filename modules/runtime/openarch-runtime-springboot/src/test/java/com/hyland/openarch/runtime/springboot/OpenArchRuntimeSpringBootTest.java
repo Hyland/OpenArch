@@ -16,50 +16,58 @@
 package com.hyland.openarch.runtime.springboot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
-import com.hyland.openarch.runtime.model.ComponentManager;
-import com.hyland.openarch.runtime.springboot.config.OpenArchApplicationConfiguration;
-import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
-import com.hyland.openarch.runtime.springboot.mock.IMockComponent;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-@SpringBootTest(classes = { OpenArchApplicationConfiguration.class })
-@ImportAutoConfiguration(KeyValueAutoConfiguration.class)
-@TestPropertySource(locations = { "classpath:application.properties" }, properties = "openarch.runtime.mode=legacy")
+@SpringJUnitConfig(OpenArchRuntimeSpringBootTest.ReceivingConfiguration.class)
+@TestPropertySource(locations = "classpath:application.properties")
 public class OpenArchRuntimeSpringBootTest {
 
-    @BeforeAll
-    static void stopPreviousBootstrap() throws Exception {
-        SpringBootFrameworkLoader.stop();
-    }
+    private static final String PREVIOUS_PROPERTY = System.getProperty("component.property.value");
 
     @Autowired
     KeyValueService keyValueService;
 
+    @Autowired
+    ConfiguredOwners owners;
+
     @Test
-    public void testMockComponent() {
-        ComponentManager cm = Framework.getRuntime().getComponentManager();
-        assertNotNull(cm);
-        assertNotNull(cm.getComponent("com.hyland.openarch.runtime.springboot.MockComponent"));
-        IMockComponent comp = Framework.getService(IMockComponent.class);
-        assertNotNull(comp);
-        assertSame(keyValueService, comp.getKeyValueServiceAtActivation());
-        assertSame(keyValueService, Framework.getService(KeyValueService.class));
-        assertEquals("Set by application.properties", comp.getPropertyValue());
-        assertEquals("Set by application.properties Reference", comp.getReferencePropertyValue());
-        assertEquals("Set by application.properties Reference", comp.getReferenceProperty2Value());
-        // check that sys source prop references are still resolved
-        assertEquals(System.getProperty("java.specification.version"), comp.getSysPropertyValue());
+    public void typedSpringFixtureReceivesItsOwnersAndResolvedPropertiesWithoutGlobalPublication() {
+        assertSame(keyValueService, owners.keyValues());
+        assertEquals("Set by application.properties", owners.value());
+        assertEquals("Set by application.properties Reference", owners.reference());
+        assertEquals("Set by application.properties Reference", owners.derivedReference());
+        assertEquals(System.getProperty("java.specification.version"), owners.systemValue());
+        assertEquals(PREVIOUS_PROPERTY, System.getProperty("component.property.value"));
     }
 
+    record ConfiguredOwners(KeyValueService keyValues, String value, String reference, String derivedReference,
+            String systemValue) {
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @Import(KeyValueAutoConfiguration.class)
+    static class ReceivingConfiguration {
+
+        @Bean
+        @ConditionalOnProperty(name = "mock.component.enabled", havingValue = "true")
+        ConfiguredOwners configuredOwners(KeyValueService keyValues,
+                @Value("${component.property.value:Default Prop value}") String value,
+                @Value("${component.property.reference.value}") String reference,
+                @Value("${component.property.value} Reference") String derivedReference,
+                @Value("${java.specification.version}") String systemValue) {
+            return new ConfiguredOwners(keyValues, value, reference, derivedReference, systemValue);
+        }
+    }
 }

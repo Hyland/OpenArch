@@ -24,7 +24,6 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.springboot.OpenArchApplication;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -69,11 +68,28 @@ class NativeRuntimeModeTest {
     void doesNotConfigureOrStartTheLegacyRuntimeByDefault() {
         applicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                .withUserConfiguration(OpenArchApplicationConfiguration.class)
+                .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+                .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context).doesNotHaveBean(OpenArchApplication.class);
+                    assertThat(context).doesNotHaveBean("openArchRuntimeApplication");
                     assertThat(context).doesNotHaveBean(SpringRuntimeServiceProvider.class);
+                });
+    }
+
+    @Test
+    void compatibilityAssemblyNoLongerStartsAnOsgiRuntime() {
+        applicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
+                        "com.hyland.openarch.runtime.api.Framework", "com.hyland.openarch.runtime.model"))
+                .withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(ApplicationAvailability.class, () -> mock(ApplicationAvailability.class))
+                .withBean(PrincipalFactory.class, () -> name -> () -> name).run(context -> {
+                    assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
+                            .doesNotHaveBean("openArchRuntimeApplication")
+                            .doesNotHaveBean(SpringRuntimeServiceProvider.class);
                 });
     }
 

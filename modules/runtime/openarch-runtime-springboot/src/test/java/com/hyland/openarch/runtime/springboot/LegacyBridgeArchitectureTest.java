@@ -27,12 +27,9 @@ import org.junit.jupiter.api.Test;
 
 class LegacyBridgeArchitectureTest {
 
-    private static final Set<String> FRAMEWORK_ADAPTERS = Set.of(
-            "OpenArchApplication.java");
+    private static final Set<String> FRAMEWORK_ADAPTERS = Set.of();
 
-    private static final Set<String> OSGI_ADAPTERS = Set.of(
-            "OpenArchApplication.java",
-            "SpringBootFrameworkLoader.java");
+    private static final Set<String> OSGI_ADAPTERS = Set.of();
 
     private static final Set<String> METRICS_ADAPTERS = Set.of();
 
@@ -43,7 +40,7 @@ class LegacyBridgeArchitectureTest {
 
     @Test
     void osgiTypesAreConfinedToLegacyBootstrapAdapters() throws IOException {
-        assertAccessConfinedTo(OSGI_ADAPTERS, "org\\.osgi\\.", "OSGiRuntimeService");
+        assertAccessConfinedTo(OSGI_ADAPTERS, "org\\.osgi\\.", "com\\.hyland\\.openarch\\.osgi\\.", "OSGiRuntimeService");
     }
 
     @Test
@@ -67,6 +64,17 @@ class LegacyBridgeArchitectureTest {
     @Test
     void springBootBridgeDoesNotPublishOsgiBundleMetadata() {
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+    }
+
+    @Test
+    void applicationBootstrapAndItsXmlFixturesAreRetired() {
+        for (var source : Set.of("OpenArchApplication.java", "application/loader/SpringBootFrameworkLoader.java",
+                "osgi/SpringBootNestedJarBundleFile.java",
+                "config/OpenArchApplicationConfiguration.java", "actuator/OpenArchApplicationHealthIndicator.java")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/springboot", source)).doesNotExist();
+        }
+        assertThat(Path.of("src/test/resources/OSGI-INF/test-component.xml")).doesNotExist();
+        assertThat(Path.of("src/test/resources/META-INF/MANIFEST.MF")).doesNotExist();
     }
 
     private static void assertAccessConfinedTo(Set<String> allowedFiles, String... patterns) throws IOException {

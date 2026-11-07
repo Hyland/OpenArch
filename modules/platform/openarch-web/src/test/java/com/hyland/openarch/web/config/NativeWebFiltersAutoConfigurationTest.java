@@ -38,13 +38,13 @@ class NativeWebFiltersAutoConfigurationTest {
     }
 
     @Test
-    void leavesFilterOwnershipToTheLegacyBridgeInLegacyMode() {
+    void suppliesTheSameReceivingRequestFiltersInLegacyAssemblyMode() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(NativeWebFiltersAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
                 .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(RepositoryLoginFilter.class)
-                        .doesNotHaveBean(TransactionFilter.class));
+                        .hasSingleBean(RepositoryLoginFilter.class)
+                        .hasSingleBean(TransactionFilter.class));
     }
 
     @Test

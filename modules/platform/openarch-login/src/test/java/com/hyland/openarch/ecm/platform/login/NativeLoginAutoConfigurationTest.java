@@ -80,10 +80,10 @@ class NativeLoginAutoConfigurationTest {
     }
 
     @Test
-    void doesNotConfigureNativeLoginServiceInLegacyMode() {
+    void suppliesAReceivingLoginServiceInLegacyAssemblyMode() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(LoginService.class));
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(LoginService.class));
     }
 }

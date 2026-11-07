@@ -16,14 +16,12 @@
 package com.hyland.openarch.springboot.server;
 
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 
-/** Explicit native community distribution assembly; no manifest/component discovery is performed. */
+/** Explicit Spring community distribution assembly; no manifest/component discovery is performed. */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration(NativeCoreServicesAutoConfiguration.class)
 public class NativeCommunityApplicationConfiguration {
 }

@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
-import com.hyland.openarch.runtime.springboot.actuator.OpenArchApplicationHealthIndicator;
 import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
@@ -25,7 +24,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.health.contributor.HealthIndicator;
@@ -43,11 +41,9 @@ import org.springframework.boot.health.contributor.Health;
 @EnableAspectJAutoProxy
 @EnableRetry
 @Import({
-        OpenArchApplicationConfiguration.class,
         Resilience4jDropwizardMetricsConfiguration.class,
         TransactionFilter.class,
         RepositoryLoginFilter.class,
-        OpenArchApplicationHealthIndicator.class,
 })
 public class OpenArchRuntimeSpringbootAutoConfiguration {
 
@@ -57,7 +53,6 @@ public class OpenArchRuntimeSpringbootAutoConfiguration {
     }
 
     @Bean(name = "openArchApplicationHealthIndicator")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     HealthIndicator nativeApplicationHealth(ApplicationAvailability availability) {
         return () -> availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
                 ? Health.up().build() : Health.down().build();

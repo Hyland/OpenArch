@@ -46,8 +46,6 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mockito.MockProvider;
-import com.hyland.openarch.runtime.springboot.OpenArchApplication;
-import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
 import com.hyland.openarch.runtime.springboot.config.LegacyRuntimeServicesConfiguration;
 import com.hyland.openarch.runtime.test.RuntimeHarnessImpl;
 import com.hyland.openarch.runtime.test.runner.ServiceProvider;
@@ -67,7 +65,6 @@ public class LegacyRuntimeServicesTest {
 
     @BeforeEach
     void startHarness() throws Exception {
-        SpringBootFrameworkLoader.stop();
         harness = new RuntimeHarnessImpl(getClass());
         harness.start();
         harness.fireFrameworkStarted();
@@ -140,7 +137,7 @@ public class LegacyRuntimeServicesTest {
     void routesLegacyLookupToAnApplicationProvidedService() {
         runner.withUserConfiguration(ApplicationService.class).run(context -> {
             try {
-                OpenArchApplication.setRuntimeServiceProvider(context);
+                Framework.getRuntime().setServiceProvider(context.getBean(SpringRuntimeServiceProvider.class));
                 KeyValueService service = context.getBean(KeyValueService.class);
                 assertThat(service).isInstanceOf(DefaultKeyValueService.class)
                                    .isSameAs(Framework.getService(KeyValueService.class));
@@ -177,7 +174,7 @@ public class LegacyRuntimeServicesTest {
     void resolvesExplicitSpringBindingThroughRealFrameworkWithoutEagerConstruction() {
         runner.withUserConfiguration(BoundService.class).run(context -> {
             try {
-                OpenArchApplication.setRuntimeServiceProvider(context);
+                Framework.getRuntime().setServiceProvider(context.getBean(SpringRuntimeServiceProvider.class));
                 var resolutions = context.getBean(AtomicInteger.class);
                 assertThat(resolutions.get()).isZero();
                 var service = Framework.getService(Runnable.class);
@@ -208,7 +205,7 @@ public class LegacyRuntimeServicesTest {
     private void withBridge(Consumer<AssertableApplicationContext> test) {
         runner.run(context -> {
             try {
-                OpenArchApplication.setRuntimeServiceProvider(context);
+                Framework.getRuntime().setServiceProvider(context.getBean(SpringRuntimeServiceProvider.class));
                 test.accept(context);
             } finally {
                 Framework.getRuntime().setServiceProvider(null);
