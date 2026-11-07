@@ -27,7 +27,6 @@ import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
-import com.hyland.openarch.ecm.core.storage.dbs.LegacyDBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
@@ -72,13 +71,8 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
         var descriptor = properties.descriptor(name, fulltextLimit);
         boolean transactionsEnabled = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class,
                 false);
-        RepositoryFactory factory;
-        if ("legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
-            factory = () -> new LegacyDBSCachingRepository(new MongoDBRepository(descriptor), descriptor);
-        } else {
-            factory = () -> new DBSCachingRepository(new MongoDBRepository(descriptor, services.getObject(),
-                    connections.getObject(), configurations, transactionsEnabled), descriptor);
-        }
+        RepositoryFactory factory = () -> new DBSCachingRepository(new MongoDBRepository(descriptor, services.getObject(),
+                connections.getObject(), configurations, transactionsEnabled), descriptor);
         return new Repository(name, descriptor.label, descriptor.isDefault(), descriptor.isHeadless(), factory,
                 descriptor.pool);
     }

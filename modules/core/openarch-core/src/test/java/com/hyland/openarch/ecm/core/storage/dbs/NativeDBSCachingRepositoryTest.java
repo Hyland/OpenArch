@@ -41,6 +41,15 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 class NativeDBSCachingRepositoryTest {
 
     @Test
+    void missingRepositoryOwnersFailWithoutAcquiringSharedMetrics() {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
+            assertThatThrownBy(() -> new DBSCachingRepository(mock(DBSRepository.class), descriptor()))
+                    .isInstanceOf(NullPointerException.class).hasMessage("DBS repository services must be supplied");
+            shared.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void retainsContextAffinityAndRemovesOnlyItsOwnRepositoryMetrics() {
         var fixture = new NativeDBSConstructionTest.Fixture();
         var other = mock(DBSRepository.class);

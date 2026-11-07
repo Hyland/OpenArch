@@ -27,6 +27,18 @@ import org.junit.jupiter.api.Test;
 
 class LegacyCoreRuntimeArchitectureTest {
 
+    @Test
+    void cachedRepositoriesHaveNoRuntimeOwnerOrReflectiveInvalidatorFallback() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs/LegacyDBSCachingRepository.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/storage/dbs/DBSCachingRepository.java")))
+                .doesNotContain("LegacyDBSRuntimeServices", "legacyClusterService", "getDeclaredConstructor");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/storage/dbs/DBSPubSubInvalidator.java")))
+                .doesNotContain("public DBSPubSubInvalidator()");
+    }
+
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
             "LegacyDocumentModelResolver.java",

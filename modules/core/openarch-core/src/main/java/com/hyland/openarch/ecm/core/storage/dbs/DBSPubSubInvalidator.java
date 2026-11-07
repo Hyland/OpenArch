@@ -27,9 +27,6 @@ import com.hyland.openarch.runtime.pubsub.PubSubService;
  */
 public class DBSPubSubInvalidator extends AbstractPubSubInvalidationsAccumulator<DBSInvalidationsList> implements DBSClusterInvalidator {
 
-    public DBSPubSubInvalidator() {
-    }
-
     public DBSPubSubInvalidator(PubSubService pubSubService) {
         super(pubSubService);
     }

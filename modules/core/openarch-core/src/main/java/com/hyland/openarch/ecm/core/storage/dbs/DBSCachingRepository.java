@@ -81,31 +81,23 @@ public class DBSCachingRepository implements DBSRepository {
 
     private final Supplier<DBSClusterInvalidator> invalidatorFactory;
 
-    private final Supplier<ClusterService> legacyClusterService;
-
     private ClusterService clusterService;
 
     private boolean closed;
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
-        this(repository, descriptor, null, null);
+        this(repository, descriptor, null);
     }
 
     public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
             Supplier<DBSClusterInvalidator> invalidatorFactory) {
-        this(repository, descriptor, invalidatorFactory, null);
-    }
-
-    protected DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
-            Supplier<DBSClusterInvalidator> invalidatorFactory, Supplier<ClusterService> legacyClusterService) {
         this.repository = repository;
         this.descriptor = descriptor;
         this.invalidatorFactory = invalidatorFactory;
-        this.legacyClusterService = legacyClusterService;
-        var services = repository.getServices();
-        registry = services == null ? LegacyDBSRuntimeServices.metrics() : services.metrics();
+        var services = Objects.requireNonNull(repository.getServices(), "DBS repository services must be supplied");
+        registry = services.metrics();
         try {
-            clusterService = services == null ? getLegacyClusterService() : services.cluster();
+            clusterService = services.cluster();
             if (supportsTransactions()) {
                 // Each connection will have its own cache.
                 cache = null;
@@ -247,13 +239,6 @@ public class DBSCachingRepository implements DBSRepository {
         }
     }
 
-    private ClusterService getLegacyClusterService() {
-        if (legacyClusterService == null) {
-            throw new RepositoryException("Legacy cluster service lookup requires the legacy repository adapter");
-        }
-        return Objects.requireNonNull(legacyClusterService.get(), "Cluster service must not be null");
-    }
-
     protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryDescriptor descriptor) {
         if (invalidatorFactory != null) {
             return Objects.requireNonNull(invalidatorFactory.get(), "Cluster invalidator must not be null");
@@ -264,17 +249,10 @@ public class DBSCachingRepository implements DBSRepository {
                     "Unable to get cluster invalidator class from descriptor whereas clustering is enabled");
         }
         var services = getServices();
-        if (services != null) {
-            if (klass == DBSPubSubInvalidator.class) {
-                return new DBSPubSubInvalidator(services.pubSub().get());
-            }
-            throw new RepositoryException("Native cluster invalidators require an injected factory: " + klass.getName());
+        if (klass == DBSPubSubInvalidator.class) {
+            return new DBSPubSubInvalidator(services.pubSub().get());
         }
-        try {
-            return klass.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new RepositoryException(e);
-        }
+        throw new RepositoryException("Cluster invalidators require an injected factory: " + klass.getName());
     }
 
     @Override

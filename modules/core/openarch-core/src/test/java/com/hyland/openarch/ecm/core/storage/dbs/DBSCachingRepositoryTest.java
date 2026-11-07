@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,14 +31,9 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.Lock;
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /**
  * Unit tests for {@link DBSCachingRepository} construction (cache init, cluster/invalidator wiring) and its delegation
@@ -111,22 +105,21 @@ class DBSCachingRepositoryTest {
     }
 
     @Test
-    void clusterInvalidatorInstantiationFailureWrapsInRepositoryException() {
-        DBSRepository legacyBackend = mock(DBSRepository.class);
-        when(legacyBackend.supportsTransactions()).thenReturn(true);
-        when(legacyBackend.getName()).thenReturn("cachingRepoTestC");
+    void suppliedClusterInvalidatorFailurePreservesTheErrorAndClosesTheBackend() {
+        var fixture = new NativeDBSConstructionTest.Fixture();
+        when(fixture.repository.supportsTransactions()).thenReturn(true);
+        when(fixture.repository.getName()).thenReturn("cachingRepoTestC");
         DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
         descriptor.name = "cachingRepoTestC";
         descriptor.cacheTTL = 1L;
         descriptor.cacheMaxSize = 100L;
         descriptor.cacheConcurrencyLevel = 1;
         descriptor.clusterInvalidatorClass = FailingClusterInvalidator.class;
-        ClusterService clusterService = mock(ClusterService.class);
-        when(clusterService.isEnabled()).thenReturn(true);
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(ClusterService.class)).thenReturn(clusterService);
-            assertThrows(RepositoryException.class, () -> new LegacyDBSCachingRepository(legacyBackend, descriptor));
-        }
+        when(fixture.services.cluster().isEnabled()).thenReturn(true);
+        var failure = assertThrows(IllegalStateException.class,
+                () -> new DBSCachingRepository(fixture.repository, descriptor, FailingClusterInvalidator::new));
+        assertEquals("cannot instantiate", failure.getMessage());
+        verify(fixture.repository).shutdown();
     }
 
     @Test
@@ -198,7 +191,7 @@ class DBSCachingRepositoryTest {
         }
     }
 
-    /** A cluster invalidator whose construction fails, to exercise the reflective-failure path. */
+    /** A cluster invalidator whose supplied factory fails. */
     public static class FailingClusterInvalidator implements DBSClusterInvalidator {
 
         public FailingClusterInvalidator() {

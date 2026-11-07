@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,7 +56,7 @@ import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
-import com.hyland.openarch.ecm.core.storage.dbs.LegacyDBSCachingRepository;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.MongoDBRepositoriesProperties;
@@ -143,24 +145,36 @@ class DefaultMongoDBRepositoriesTest {
                 });
     }
 
-    @Test
-    void compatibilityFactoriesCaptureDescriptorsAndPreserveBackendAndCacheConstructionWithoutARegistry() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void factoriesCaptureDescriptorsAndLateSuppliedOwnersWithoutARegistry(String mode) {
         var descriptor = new AtomicReference<MongoDBRepositoryDescriptor>();
+        var connections = new AtomicReference<MongoDBConnectionService>();
+        var configurations = new AtomicReference<ConfigurationService>();
+        var services = mock(DBSRepositoryServices.class);
         var names = new ArrayList<String>();
         try (var legacy = mockStatic(Framework.class);
                 var backends = mockConstruction(MongoDBRepository.class, (backend, construction) -> {
-                    assertThat(construction.arguments()).hasSize(1);
+                    assertThat(construction.arguments()).hasSize(5);
                     descriptor.set((MongoDBRepositoryDescriptor) construction.arguments().getFirst());
+                    assertThat(construction.arguments().get(1)).isSameAs(services);
+                    assertThat(construction.arguments().get(2)).isSameAs(connections.get());
+                    assertThat(construction.arguments().get(3)).isSameAs(configurations.get());
+                    assertThat(construction.arguments().get(4)).isEqualTo(true);
                     names.add(descriptor.get().name);
                 });
-                var caches = mockConstruction(LegacyDBSCachingRepository.class, (cache, construction) -> {
+                var caches = mockConstruction(DBSCachingRepository.class, (cache, construction) -> {
                     assertThat(construction.arguments()).hasSize(2);
                     assertThat(construction.arguments().getFirst()).isSameAs(backends.constructed().getLast());
                     assertThat(construction.arguments().get(1)).isSameAs(descriptor.get());
                 })) {
-            metadata.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            metadata.withPropertyValues("openarch.runtime.mode=" + mode,
+                    MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=true").run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(backends.constructed()).isEmpty();
+                connections.set(context.getBean(MongoDBConnectionService.class));
+                configurations.set(context.getBean(ConfigurationService.class));
+                context.getBeanFactory().registerSingleton("receivingDBSRepositoryServices", services);
                 for (var repository : context.getBeansOfType(Repository.class).values()) {
                     assertThat(repository.getRepositoryFactory().call()).isSameAs(caches.constructed().getLast());
                 }
@@ -172,6 +186,19 @@ class DefaultMongoDBRepositoriesTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void missingExecutionOwnersFailOnlyOnFactoryUseBeforeBackendConstruction(String mode) {
+        try (var backends = mockConstruction(MongoDBRepository.class)) {
+            metadata.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThatThrownBy(() -> context.getBean("defaultRepository", Repository.class)
+                        .getRepositoryFactory().call()).isInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("DBSRepositoryServices");
+                assertThat(backends.constructed()).isEmpty();
+            });
+        }
+    }
     @Test
     void additionalSpringRepositoryContributionsComposeWithMongoDBDefaults() {
         var additional = new Repository("custom", "Custom Repository", false, false, () -> null, null);
