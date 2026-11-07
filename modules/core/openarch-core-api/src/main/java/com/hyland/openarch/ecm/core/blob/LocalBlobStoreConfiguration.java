@@ -58,7 +58,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
 
     /** Uses an explicit data directory and already-resolved properties. */
     public LocalBlobStoreConfiguration(Map<String, String> properties, Path dataDirectory) throws IOException {
-        super(null, properties);
+        super(properties);
         this.dataDirectory = java.util.Objects.requireNonNull(dataDirectory);
         Path base = getStorageBase();
         storageDir = base.resolve(DATA);
@@ -66,7 +66,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
         Files.createDirectories(storageDir);
         Files.createDirectories(tmpDir);
         descriptor = getDescriptor(base.resolve(CONFIG_FILE), true);
-        digestConfiguration = new DigestConfiguration(null, properties);
+        digestConfiguration = new DigestConfiguration(properties);
     }
 
     /**

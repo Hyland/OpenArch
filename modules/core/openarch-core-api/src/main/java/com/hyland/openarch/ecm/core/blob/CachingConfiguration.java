@@ -15,13 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 import com.hyland.openarch.common.utils.SizeUtils;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Configuration for a cache.
@@ -50,18 +49,14 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
 
     public final long minAge;
 
-    public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
-        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices.createTempDirectory("nxbincache."));
-    }
-
-    public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir) {
-        this(systemPropertyPrefix, properties, dir, LegacyCoreApiRuntimeServices::property);
+    public CachingConfiguration(Map<String, String> properties, Path dir) {
+        this(null, properties, dir, name -> null);
     }
 
     public CachingConfiguration(String systemPropertyPrefix, Map<String, String> properties, Path dir,
             Function<String, String> deploymentProperties) {
         super(systemPropertyPrefix, properties, deploymentProperties);
-        this.dir = dir;
+        this.dir = Objects.requireNonNull(dir);
         String maxSizeProp = getProperty(CACHE_SIZE_PROPERTY, DEFAULT_CACHE_SIZE);
         String maxCountProp = getProperty(CACHE_COUNT_PROPERTY, DEFAULT_CACHE_COUNT);
         String minAgeProp = getProperty(CACHE_MIN_AGE_PROPERTY, DEFAULT_CACHE_MIN_AGE);
@@ -71,8 +66,8 @@ public class CachingConfiguration extends PropertyBasedConfiguration {
     }
 
     public CachingConfiguration(Path dir, long maxSize, long maxCount, long minAge) {
-        super(null, null);
-        this.dir = dir;
+        super(Map.of());
+        this.dir = Objects.requireNonNull(dir);
         this.maxSize = maxSize;
         this.maxCount = maxCount;
         this.minAge = minAge;

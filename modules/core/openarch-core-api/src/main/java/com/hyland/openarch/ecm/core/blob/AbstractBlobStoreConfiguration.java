@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Basic configuration for a blob store.
@@ -30,8 +29,8 @@ public abstract class AbstractBlobStoreConfiguration extends PropertyBasedConfig
 
     public final String namespace;
 
-    protected AbstractBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property);
+    protected AbstractBlobStoreConfiguration(Map<String, String> properties) {
+        this(null, properties, name -> null);
     }
 
     protected AbstractBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,

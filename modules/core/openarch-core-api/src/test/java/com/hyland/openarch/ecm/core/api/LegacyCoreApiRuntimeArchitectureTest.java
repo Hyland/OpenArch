@@ -130,4 +130,14 @@ class LegacyCoreApiRuntimeArchitectureTest {
             assertThat(source).as(name).doesNotContain(type + "()");
         }
     }
+
+    @Test
+    void blobPropertyHelpersDoNotAcquireRuntimePropertiesOrTemporaryDirectories() throws Exception {
+        for (var name : Set.of("PropertyBasedConfiguration.java", "AbstractBlobStoreConfiguration.java",
+                "DigestConfiguration.java", "CachingConfiguration.java")) {
+            var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob", name));
+            assertThat(source).as(name).doesNotContain("LegacyCoreApiRuntimeServices", "Framework",
+                    "Environment.getDefault()");
+        }
+    }
 }

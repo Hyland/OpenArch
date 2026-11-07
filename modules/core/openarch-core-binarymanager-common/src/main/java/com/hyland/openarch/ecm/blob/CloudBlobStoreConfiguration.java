@@ -19,11 +19,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 
 import org.apache.commons.io.FileUtils;
 
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.ecm.core.blob.AbstractBlobStoreConfiguration;
 import com.hyland.openarch.ecm.core.blob.CachingConfiguration;
 import com.hyland.openarch.ecm.core.blob.DigestConfiguration;
@@ -55,21 +55,14 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
 
     private final Path ownedCacheDirectory;
 
-    protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties) throws IOException {
-        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property, null);
-    }
-
     protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
             Function<String, String> deploymentProperties, Path temporaryDirectory) throws IOException {
         super(systemPropertyPrefix, properties, deploymentProperties);
 
         digestConfiguration = new DigestConfiguration(systemPropertyPrefix, properties, deploymentProperties);
-        ownedCacheDirectory = temporaryDirectory == null ? null
-                : Files.createTempDirectory(temporaryDirectory, "nxbincache.");
-        Path cache = ownedCacheDirectory == null ? LegacyCoreApiRuntimeServices.createTempDirectory("nxbincache.")
-                : ownedCacheDirectory;
+        ownedCacheDirectory = Files.createTempDirectory(Objects.requireNonNull(temporaryDirectory), "nxbincache.");
         try {
-            cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties, cache,
+            cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties, ownedCacheDirectory,
                     deploymentProperties);
             directDownloadExpire = parseDirectDownloadExpire();
             directUploadExpire = parseDirectUploadExpire();
@@ -84,9 +77,7 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
     }
 
     protected void closeCache() throws IOException {
-        if (ownedCacheDirectory != null) {
-            FileUtils.deleteDirectory(ownedCacheDirectory.toFile());
-        }
+        FileUtils.deleteDirectory(ownedCacheDirectory.toFile());
     }
 
     protected long parseDirectDownloadExpire() {

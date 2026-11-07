@@ -40,8 +40,8 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
 
     @Override
     protected BlobStore getBlobStore(String blobProviderId, Map<String, String> properties) throws IOException {
-        digestConfiguration = new DigestConfiguration(null, properties);
-        PropertyBasedConfiguration config = new PropertyBasedConfiguration(null, properties);
+        digestConfiguration = new DigestConfiguration(properties);
+        PropertyBasedConfiguration config = new PropertyBasedConfiguration(properties);
         KeyStrategy keyStrategy = getKeyStrategy();
         BlobStore store = new InMemoryBlobStore(blobProviderId, "mem", config, keyStrategy, services);
         if (isTransactional()) {
@@ -56,7 +56,7 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
         }
         if (config.getBooleanProperty("test-caching")) { // for tests
             ownedCacheDirectory = Files.createTempDirectory(services.temporaryDirectory(), "nxbincache.");
-            CachingConfiguration cachingConfiguration = new CachingConfiguration(null, properties, ownedCacheDirectory);
+            CachingConfiguration cachingConfiguration = new CachingConfiguration(properties, ownedCacheDirectory);
             store = new CachingBlobStore(blobProviderId, "Cache", store, cachingConfiguration, services);
         }
         return store;

@@ -19,7 +19,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Configuration for the digest.
@@ -41,13 +40,13 @@ public class DigestConfiguration extends PropertyBasedConfiguration {
     public final boolean digestAsync;
 
     public DigestConfiguration(String digestAlgorithm) {
-        super(null, null);
+        super(Map.of());
         this.digestAlgorithm = digestAlgorithm;
         digestAsync = false;
     }
 
-    public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties) {
-        this(systemPropertyPrefix, properties, LegacyCoreApiRuntimeServices::property);
+    public DigestConfiguration(Map<String, String> properties) {
+        this(null, properties, name -> null);
     }
 
     public DigestConfiguration(String systemPropertyPrefix, Map<String, String> properties,
