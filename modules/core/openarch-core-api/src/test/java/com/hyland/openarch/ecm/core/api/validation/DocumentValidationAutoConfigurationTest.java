@@ -21,22 +21,34 @@ import static org.mockito.Mockito.mock;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.validation.config.LegacyDocumentValidationBridgeAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class DocumentValidationAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(DocumentValidationAutoConfiguration.class));
+            AutoConfigurations.of(DocumentValidationAutoConfiguration.class,
+                    LegacyDocumentValidationBridgeAutoConfiguration.class));
 
-    @Test
-    void enablesDocumentCreateAndSaveValidationByDefault() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void enablesDocumentCreateAndSaveValidationByDefault(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     var service = context.getBean(DocumentValidationService.class);
+                    if ("legacy".equals(mode)) {
+                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+                    } else {
+                        assertThat(context).doesNotHaveBean(LegacyServiceBinding.class);
+                    }
                     assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
                     assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
                     assertThat(service.isActivated("unknown", null)).isFalse();

@@ -42,26 +42,26 @@ public interface DocumentValidationService {
     }
 
     /**
-     * Spring-native contexts contribute {@link ValidationActivation} beans to activate validation by context.
-     * Legacy applications contribute to component "com.hyland.openarch.ecm.core.api.DocumentValidationService"
-     * with extension point "activations", as illustrated below.
+     * Contribute {@link ValidationActivation} Spring beans to activate validation by context.
+     * Create and save validation are enabled by default; a contribution for either context overrides its default.
      * <p>
      * Example :
      * </p>
      *
      * <pre>
      * {@code
-     * <extension target="com.hyland.openarch.ecm.core.api.DocumentValidationService" point="activations">
-     *   <validation context="CoreSession.saveDocument" activated="false" />
-     * </extension>
+     * @Bean
+     * ValidationActivation disableSaveValidation() {
+     *     return new ValidationActivation(DocumentValidationService.CTX_SAVEDOC, false);
+     * }
      * }
      * </pre>
      * <p>
      * Here are some available context :
      * </p>
      * <ul>
-     * <li>CoreSession.createDocument</li>
-     * <li>CoreSession.saveDocument</li>
+     * <li>{@link #CTX_CREATEDOC}</li>
+     * <li>{@link #CTX_SAVEDOC}</li>
      * </ul>
      *
      * @param context A string representation of the context, where validation service should be activated.

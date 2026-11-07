@@ -32,8 +32,7 @@ class LegacyCoreApiRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyBlobServiceComponent.java",
-            "LegacyRepositoryManagerComponent.java",
-            "LegacyDocumentValidationComponent.java");
+            "LegacyRepositoryManagerComponent.java");
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -62,10 +61,15 @@ class LegacyCoreApiRuntimeArchitectureTest {
     }
 
     @Test
-    void legacyValidationXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/DocumentValidationService.xml"));
-        assertThat(descriptor)
-                .contains("com.hyland.openarch.ecm.core.api.validation.LegacyDocumentValidationComponent");
+    void validationXmlAndActivationDescriptorAreRetired() throws Exception {
+        for (var descriptor : java.util.List.of("DocumentValidationService.xml",
+                "DocumentValidationService-activation.xml")) {
+            assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF", descriptor))).isTrue();
+            assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                    .doesNotContain(descriptor);
+        }
+        assertThat(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/api/validation/DocumentValidationDescriptor.java"))).isTrue();
     }
 
     @Test
