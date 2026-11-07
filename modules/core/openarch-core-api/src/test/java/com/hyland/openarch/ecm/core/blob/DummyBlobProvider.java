@@ -28,7 +28,6 @@ import java.util.function.Supplier;
 
 import org.apache.commons.io.IOUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * Dummy storage in memory.
@@ -50,7 +49,9 @@ public class DummyBlobProvider extends AbstractBlobProvider {
     private final Supplier<BlobService> blobServices;
 
     public DummyBlobProvider() {
-        blobServices = null;
+        this(() -> {
+            throw new IllegalStateException("Cross-provider reads require a supplied BlobService");
+        });
     }
 
     public DummyBlobProvider(Supplier<BlobService> blobServices) {
@@ -136,8 +137,7 @@ public class DummyBlobProvider extends AbstractBlobProvider {
              */
             @Override
             public InputStream getStream() throws IOException {
-                BlobService blobService = blobServices == null ? Framework.getService(BlobService.class)
-                        : blobServices.get();
+                BlobService blobService = blobServices.get();
                 // use another blob provider from which we can extract byte ranges
                 BlobProvider blobProvider = blobService.getBlobProvider(MEMWITHBYTERANGE);
                 InputStream stream = blobProvider.getStream(subkey, byteRange);

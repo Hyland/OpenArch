@@ -30,7 +30,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -44,7 +43,6 @@ import org.bson.conversions.Bson;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -58,7 +56,6 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.LongType;
 import com.hyland.openarch.ecm.core.storage.State.ListDiff;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSTransactionState.ConditionalUpdates;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 import com.mongodb.MongoException;
@@ -76,6 +73,8 @@ public class TestMongoDBConnection {
     protected Bson filter;
 
     protected UpdateResult updateResult;
+
+    protected MongoDBConnectionService sessionService;
 
     protected static final String VERSION_FIELD = "sysemb_chunksVersion";
 
@@ -103,58 +102,46 @@ public class TestMongoDBConnection {
     public void testSessionCommitLifecycle() {
         ClientSession session = mock(ClientSession.class);
         when(repository.supportsTransactions()).thenReturn(true);
-        try (var _ = mockSession(session)) {
-            connection = new MongoDBConnection(repository, false);
-
-            connection.begin();
-            assertTrue(connection.transactionStarted);
-            assertSame(session, connection.clientSession);
-
-            connection.commit();
-            assertFalse(connection.transactionStarted);
-            assertNull(connection.clientSession);
-
-            connection.close();
-            // the MongoDB commit and close of the shared session are left to the enclosing transaction
-            verifyNoInteractions(session);
-        }
+        connection = connectionWithSession(session);
+        connection.begin();
+        assertTrue(connection.transactionStarted);
+        assertSame(session, connection.clientSession);
+        connection.commit();
+        assertFalse(connection.transactionStarted);
+        assertNull(connection.clientSession);
+        connection.close();
+        // the MongoDB commit and close of the shared session are left to the enclosing transaction
+        verifyNoInteractions(session);
+        verify(sessionService).getOrCreateSession();
     }
 
     @Test
     public void testSessionRollbackLifecycle() {
         ClientSession session = mock(ClientSession.class);
         when(repository.supportsTransactions()).thenReturn(true);
-        try (var _ = mockSession(session)) {
-            connection = new MongoDBConnection(repository, false);
-
-            connection.begin();
-            assertSame(session, connection.clientSession);
-
-            connection.rollback();
-            assertFalse(connection.transactionStarted);
-            assertNull(connection.clientSession);
-
-            connection.close();
-            // the MongoDB abort and close of the shared session are left to the enclosing transaction
-            verifyNoInteractions(session);
-        }
+        connection = connectionWithSession(session);
+        connection.begin();
+        assertSame(session, connection.clientSession);
+        connection.rollback();
+        assertFalse(connection.transactionStarted);
+        assertNull(connection.clientSession);
+        connection.close();
+        // the MongoDB abort and close of the shared session are left to the enclosing transaction
+        verifyNoInteractions(session);
+        verify(sessionService).getOrCreateSession();
     }
 
     @Test
     public void testNoSessionWhenNotSupported() {
         ClientSession session = mock(ClientSession.class);
         when(repository.supportsTransactions()).thenReturn(false);
-        try (var _ = mockSession(session)) {
-            connection = new MongoDBConnection(repository, false);
-
-            connection.begin();
-            assertFalse(connection.transactionStarted);
-            assertNull(connection.clientSession);
-
-            connection.commit();
-            connection.close();
-            verifyNoInteractions(session);
-        }
+        connection = connectionWithSession(session);
+        connection.begin();
+        assertFalse(connection.transactionStarted);
+        assertNull(connection.clientSession);
+        connection.commit();
+        connection.close();
+        verifyNoInteractions(session, sessionService);
     }
 
     @Test
@@ -163,17 +150,13 @@ public class TestMongoDBConnection {
         // a deployment may support sessions without supporting transactions, in which case the undo log is used
         when(repository.supportsSessions()).thenReturn(true);
         when(repository.supportsTransactions()).thenReturn(false);
-        try (var _ = mockSession(session)) {
-            connection = new MongoDBConnection(repository, false);
-
-            connection.begin();
-            assertFalse(connection.transactionStarted);
-            assertNull(connection.clientSession);
-
-            connection.commit();
-            connection.close();
-            verifyNoInteractions(session);
-        }
+        connection = connectionWithSession(session);
+        connection.begin();
+        assertFalse(connection.transactionStarted);
+        assertNull(connection.clientSession);
+        connection.commit();
+        connection.close();
+        verifyNoInteractions(session, sessionService);
     }
 
     @Test
@@ -334,12 +317,10 @@ public class TestMongoDBConnection {
         verify(connection, never()).countDocuments(any(Bson.class), any(CountOptions.class));
     }
 
-    /** Mocks the {@link MongoDBConnectionService} so that it hands out the given session. */
-    protected MockedStatic<Framework> mockSession(ClientSession session) {
-        MongoDBConnectionService mongoService = mock(MongoDBConnectionService.class);
-        when(mongoService.getOrCreateSession()).thenReturn(session);
-        MockedStatic<Framework> framework = mockStatic(Framework.class);
-        framework.when(() -> Framework.getService(MongoDBConnectionService.class)).thenReturn(mongoService);
-        return framework;
+    protected MongoDBConnection connectionWithSession(ClientSession session) {
+        sessionService = mock(MongoDBConnectionService.class);
+        when(sessionService.getOrCreateSession()).thenReturn(session);
+        when(repository.getConnectionService()).thenReturn(sessionService);
+        return new MongoDBConnection(repository, false);
     }
 }

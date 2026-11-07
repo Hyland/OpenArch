@@ -22,22 +22,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.runtime.api.Framework;
 
 /**
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
 // XXX: Second blob testcase -> merge it with the other one ?
 public class TestBlob2 {
+
+    @TempDir
+    Path directory;
 
     @Test
     public void testStringContentSource() throws Exception {
@@ -53,16 +57,11 @@ public class TestBlob2 {
 
     @Test
     public void testFileContentSource() throws Exception {
-        File file = Framework.createTempFile("~test_content_source", ".txt");
-        file.deleteOnExit();
-        FileWriter out = new FileWriter(file);
-        out.write("some content");
-        out.close();
+        File file = Files.writeString(directory.resolve("content.txt"), "some content", UTF_8).toFile();
 
         Blob blob = Blobs.createBlob(file, "text/plain", "UTF-8");
         checkBlob(blob);
 
-        file.delete();
     }
 
     private static void checkBlob(Blob blob) throws IOException {
