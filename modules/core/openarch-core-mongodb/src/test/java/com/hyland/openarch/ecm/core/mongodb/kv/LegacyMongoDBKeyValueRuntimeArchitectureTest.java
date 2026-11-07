@@ -29,14 +29,12 @@ class LegacyMongoDBKeyValueRuntimeArchitectureTest {
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.)");
 
     @Test
-    void runtimeAccessIsConfinedToLegacyAdapters() throws Exception {
+    void storeProductionCodeDoesNotAcquireRuntimeServices() throws Exception {
         var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core/mongodb/kv");
         try (var files = Files.walk(sourceRoot)) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Runtime access in %s", file)
-                            .isEqualTo("LegacyMongoDBKeyValueRuntimeServices.java");
-                }
+                assertThat(RUNTIME_ACCESS.matcher(Files.readString(file)).find())
+                        .as("Runtime access in %s", file).isFalse();
             }
         }
     }

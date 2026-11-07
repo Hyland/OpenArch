@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,7 @@ class LegacyMongoDBKeyValueConfigurationTest {
             .withPropertyValues("openarch.runtime.mode=legacy");
 
     @Test
-    void defersRuntimeConnectionUntilStoreCreationAndClosesTheSpringOwnedProvider() {
+    void defersSpringConnectionUntilStoreCreationAndClosesTheSpringOwnedProvider() {
         var connection = mock(MongoDBConnectionService.class);
         var database = mock(MongoDatabase.class);
         @SuppressWarnings("unchecked")
@@ -53,14 +54,18 @@ class LegacyMongoDBKeyValueConfigurationTest {
         when(connection.getDatabase()).thenReturn(database);
         when(database.getCollection("kv.named")).thenReturn(collection);
         var store = new AtomicReference<MongoDBKeyValueStore>();
+        var resolutions = new AtomicInteger();
         try (var framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(MongoDBConnectionService.class)).thenReturn(connection);
-            runner.run(context -> {
+            runner.withBean(MongoDBConnectionService.class, () -> {
+                resolutions.incrementAndGet();
+                return connection;
+            }, definition -> definition.setLazyInit(true)).run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(KeyValueStoreConfiguration.class);
-                framework.verifyNoInteractions();
+                assertThat(resolutions.get()).isZero();
                 store.set((MongoDBKeyValueStore) context.getBean(KeyValueService.class).getKeyValueStore("named"));
                 assertThat(store.get().coll).isSameAs(collection);
-                framework.verify(() -> Framework.getService(MongoDBConnectionService.class));
+                assertThat(resolutions.get()).isEqualTo(1);
+                framework.verifyNoInteractions();
             });
         }
         assertThat(store.get().coll).isNull();

@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.mongodb.kv.config;
 
 import java.util.Map;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -24,7 +25,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
-import com.hyland.openarch.ecm.core.mongodb.kv.LegacyMongoDBKeyValueRuntimeServices;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -48,9 +48,10 @@ public class MongoDBKeyValueAutoConfiguration {
     @Bean(name = "defaultKeyValueStoreConfiguration")
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
-    KeyValueStoreConfiguration legacyDefaultKeyValueStoreConfiguration() {
+    KeyValueStoreConfiguration legacyDefaultKeyValueStoreConfiguration(
+            ObjectProvider<MongoDBConnectionService> connection) {
         return new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID,
-                LegacyMongoDBKeyValueRuntimeServices::createStore, null,
+                () -> new MongoDBKeyValueStore(connection.getObject()), null,
                 Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
     }
 }

@@ -40,8 +40,8 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoDatabase;
 
 /**
- * Owns a MongoDB client and its transaction-bound sessions. The historical class name is retained during migration;
- * legacy component registration is handled by {@link LegacyMongoDBConnectionComponent}.
+ * Owns a MongoDB client and its transaction-bound sessions. Spring manages both native and compatibility instances;
+ * the historical class name is retained during migration.
  *
  * @since 9.1
  */
@@ -58,7 +58,7 @@ public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable
     private final TransactionManager transactionManager;
 
     /**
-     * Legacy construction path; native contexts supply configuration and their own transaction manager.
+     * Compatibility construction for callers using TransactionHelper. Spring factories supply explicit collaborators.
      */
     public MongoDBComponent() {
         configuration = MongoDBConnectionHelper::getMongoClientConfig;
