@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfigurati
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
-import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.LegacyKeyValueBlobTransientStore;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Spring transient-store assembly; scheduling and GC task registration remain separate concerns. */
@@ -62,8 +61,9 @@ public class TransientStoreAutoConfiguration {
     @ConditionalOnMissingBean(TransientStoreService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     TransientStorageComponent legacyTransientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
-            TransientStoreProperties properties, KeyValueService keyValueService) {
-        return createService(configurations, properties, () -> new LegacyKeyValueBlobTransientStore(keyValueService));
+            TransientStoreProperties properties, KeyValueService keyValueService, ObjectProvider<BlobService> blobs) {
+        return createService(configurations, properties,
+                () -> new KeyValueBlobTransientStore(() -> keyValueService, blobs::getObject));
     }
 
     private TransientStorageComponent createService(ObjectProvider<TransientStoreConfiguration> configurations,

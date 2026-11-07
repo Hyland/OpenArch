@@ -51,7 +51,7 @@ import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConf
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
-import com.hyland.openarch.rest.upload.handler.LegacyDefaultUploadHandler;
+import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -149,19 +149,19 @@ class NativeUploadStoreConfigurationTest {
     }
 
     @Test
-    void legacyUploadHandlerResolvesItsStoreThroughTheCompatibilityAdapter(@TempDir Path directory) throws Exception {
+    void legacyUploadHandlerResolvesItsDeferredSuppliedStore(@TempDir Path directory) throws Exception {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
         try (var legacy = mockStatic(LegacyRestDocumentRuntimeServices.class)) {
-            legacy.when(() -> LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class))
-                    .thenReturn(stores);
-            var serviceProvider = new StaticListableBeanFactory().getBeanProvider(TransientStoreService.class);
+            var services = new StaticListableBeanFactory();
+            var serviceProvider = services.getBeanProvider(TransientStoreService.class);
             var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
                     new MockEnvironment().withProperty("openarch.runtime.mode", "legacy"));
-            assertThat(handler).isInstanceOf(LegacyDefaultUploadHandler.class);
+            assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
+            services.addBean("stores", stores);
             assertThat(handler.getTransientStore()).isSameAs(store);
-            legacy.verify(() -> LegacyRestDocumentRuntimeServices.getService(TransientStoreService.class));
+            legacy.verifyNoInteractions();
         }
     }
 

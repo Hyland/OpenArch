@@ -53,9 +53,9 @@ public class DefaultUploadHandler implements UploadHandler {
         this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
     }
 
-    protected DefaultUploadHandler(Supplier<TransientStoreService> stores, Path temporaryDirectory) {
+    public DefaultUploadHandler(Supplier<TransientStoreService> stores, Path temporaryDirectory) throws IOException {
         this.stores = Objects.requireNonNull(stores);
-        this.temporaryDirectory = temporaryDirectory;
+        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
     }
 
     @Override

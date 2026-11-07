@@ -25,18 +25,18 @@ import org.junit.jupiter.api.Test;
 class NativeTransientStoreArchitectureTest {
 
     @Test
-    void runtimeLookupsRemainInLegacyAdaptersAndXmlTargetsThoseAdapters() throws Exception {
+    void runtimeLookupsAndXmlRegistrationAreRetired() throws Exception {
         try (var files = Files.walk(Path.of("src/main/java/com/hyland/openarch/ecm/core/transientstore"))) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (Files.readString(file).contains("Framework")) {
-                    assertThat(file.getFileName().toString()).as("Runtime lookup in %s", file)
-                            .startsWith("Legacy");
-                }
+                assertThat(Files.readString(file)).as("Runtime lookup in %s", file).doesNotContain("Framework");
             }
         }
         assertThat(Path.of("src/main/resources/OSGI-INF/transientstore-config.xml")).doesNotExist();
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Path.of("src/main/resources/OSGI-INF/transientstore-service.xml")).doesNotExist();
+        assertThat(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/transientstore/keyvalueblob/LegacyKeyValueBlobTransientStore.java"))
+                        .doesNotExist();
         var schedules = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/transientstore/config/TransientStoreTasksAutoConfiguration.java"));
         assertThat(schedules).doesNotContain("LegacyTransientStorageGCScheduledJob", "LegacyTransientStorageGCTaskProcessor")

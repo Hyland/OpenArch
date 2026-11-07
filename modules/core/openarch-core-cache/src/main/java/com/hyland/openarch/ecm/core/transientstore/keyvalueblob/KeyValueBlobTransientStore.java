@@ -172,7 +172,7 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
 
     private final Supplier<BlobService> blobService;
 
-    protected KeyValueBlobTransientStore(Supplier<KeyValueService> keyValueService,
+    public KeyValueBlobTransientStore(Supplier<KeyValueService> keyValueService,
             Supplier<BlobService> blobService) {
         this.keyValueService = Objects.requireNonNull(keyValueService);
         this.blobService = Objects.requireNonNull(blobService);

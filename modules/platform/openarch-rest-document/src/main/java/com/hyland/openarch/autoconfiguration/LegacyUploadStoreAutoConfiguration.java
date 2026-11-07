@@ -23,7 +23,9 @@ import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
-import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.LegacyKeyValueBlobTransientStore;
+import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import org.springframework.beans.factory.ObjectProvider;
 import com.hyland.openarch.rest.upload.config.UploadStoreProperties;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
@@ -36,8 +38,8 @@ public class LegacyUploadStoreAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "uploadTransientStoreDefinition")
     TransientStoreConfiguration uploadTransientStoreDefinition(UploadStoreProperties properties,
-            KeyValueService keyValues) {
+            KeyValueService keyValues, ObjectProvider<BlobService> blobs) {
         return new TransientStoreConfiguration(NativeUploadStoreAutoConfiguration.descriptor(properties),
-                () -> new LegacyKeyValueBlobTransientStore(keyValues));
+                () -> new KeyValueBlobTransientStore(() -> keyValues, blobs::getObject));
     }
 }
