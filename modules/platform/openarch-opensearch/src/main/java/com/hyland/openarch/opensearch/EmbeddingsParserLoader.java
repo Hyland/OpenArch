@@ -26,7 +26,7 @@ import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 
 /**
  * Utility for loading the embeddings parser with validation that exactly one parser is registered.
- * Throws RepositoryException if multiple parsers are found; falls back to the default if none are registered.
+ * Throws RepositoryException if no receiving parser or multiple parsers are found.
  */
 public class EmbeddingsParserLoader {
     private static final Logger log = LogManager.getLogger(EmbeddingsParserLoader.class);
@@ -39,8 +39,7 @@ public class EmbeddingsParserLoader {
     public static EmbeddingsParser load(List<EmbeddingsParser> parsers) {
         Objects.requireNonNull(parsers);
         if (parsers.isEmpty()) {
-            log.debug("No EmbeddingsParser contributions registered; using default parser");
-            return EmbeddingsParser.newParser();
+            throw new RepositoryException("A receiving EmbeddingsParser bean is required");
         }
 
         if (parsers.size() > 1) {

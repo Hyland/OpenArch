@@ -26,7 +26,6 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
-import com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser;
 
 class EmbeddingsParserLoaderTest {
 
@@ -36,10 +35,9 @@ class EmbeddingsParserLoaderTest {
     }
 
     @Test
-    void loadShouldReturnDefaultParserWhenNoContributionIsRegistered() {
-        EmbeddingsParser parser = EmbeddingsParserLoader.load(List.of());
-
-        assertThat(parser).isInstanceOf(ParquetEmbeddingsParser.class);
+    void loadRejectsMissingReceivingParserInsteadOfCreatingAnOwnerlessDefault() {
+        assertThatThrownBy(() -> EmbeddingsParserLoader.load(List.of()))
+                .isInstanceOf(RepositoryException.class).hasMessage("A receiving EmbeddingsParser bean is required");
     }
 
     @Test

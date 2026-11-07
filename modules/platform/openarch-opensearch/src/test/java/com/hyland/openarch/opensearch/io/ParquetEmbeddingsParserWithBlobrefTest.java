@@ -21,16 +21,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.common.utils.IdUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 
 public class ParquetEmbeddingsParserWithBlobrefTest {
+
+    @TempDir
+    Path directory;
 
     private static final ClassLoader classLoader = ParquetEmbeddingsParserWithBlobrefTest.class.getClassLoader();
 
@@ -44,7 +49,7 @@ public class ParquetEmbeddingsParserWithBlobrefTest {
         Blob blob = Blobs.createBlob(parquetFile);
         assertNotNull(blob, "The blob must not be null");
 
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
         String parentId = UUID.randomUUID().toString();
         String embeddingsType = "amazon-titan-text-embeddings-v2";
         List<EmbeddingModel> embeddings = parser.parse(blob, "repository", parentId,
@@ -82,7 +87,7 @@ public class ParquetEmbeddingsParserWithBlobrefTest {
     void parseShouldAssignDeterministicUuidWhenMissing() {
         Blob blob = blobOf(TEST_EMBEDDINGS_PARQUET_FILENAME);
 
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
         List<EmbeddingModel> embeddings = parser.parse(blob, "repository", UUID.randomUUID().toString(), "type")
                 .stream()
                 .toList();

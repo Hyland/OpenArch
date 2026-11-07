@@ -69,6 +69,13 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 .doesNotContain("LegacyCoreApiRuntimeServices", "public static Blob zip(Blob blob, String filename)");
     }
 
+    @Test
+    void closeableBlobFilesHaveNoRuntimeTrackingOrDefaultDirectory() throws Exception {
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/api/impl/blob/AbstractBlob.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "getCloseableFile()", "getCloseableFile(String ext)");
+    }
+
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java");
 

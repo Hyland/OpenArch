@@ -17,11 +17,13 @@ package com.hyland.openarch.opensearch.io;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.apache.avro.generic.GenericArray;
@@ -46,6 +48,12 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
 
     private static final Logger log = LogManager.getLogger(ParquetEmbeddingsParser.class);
 
+    private final Path temporaryDirectory;
+
+    public ParquetEmbeddingsParser(Path temporaryDirectory) {
+        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory, "Temporary directory is required");
+    }
+
     // Field name constants for Parquet schema
     private static final String FIELD_ID = "id";
     private static final String FIELD_TEXT = "text";
@@ -67,7 +75,7 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
             return List.of();
         }
         List<EmbeddingModel> embeddings = new ArrayList<>();
-        try (CloseableFile closeableFile = blob.getCloseableFile()) {
+        try (CloseableFile closeableFile = blob.getCloseableFile(null, temporaryDirectory)) {
             var inputFile = new LocalInputFile(closeableFile.getFile().toPath());
 
             try (var reader = AvroParquetReader.<GenericRecord> builder(inputFile).build()) {
@@ -94,7 +102,7 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
             return ChunkTexts.EMPTY;
         }
         Map<String, String> chunks = new HashMap<>();
-        try (CloseableFile closeableFile = chunksBlob.getCloseableFile()) {
+        try (CloseableFile closeableFile = chunksBlob.getCloseableFile(null, temporaryDirectory)) {
             var inputFile = new LocalInputFile(closeableFile.getFile().toPath());
             var invalidIds = 0;
             try (var reader = AvroParquetReader.<GenericRecord> builder(inputFile).build()) {

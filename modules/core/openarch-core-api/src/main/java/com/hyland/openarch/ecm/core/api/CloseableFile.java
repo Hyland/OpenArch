@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.api;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 
 /**
  * A wrapper for a {@link File}, which must be closed when done with it in order to release resources.
@@ -42,7 +43,7 @@ public class CloseableFile implements Closeable {
     @Override
     public void close() throws IOException {
         if (deleteOnClose) {
-            file.delete(); // NOSONAR (no need to check for delete error in close)
+            Files.deleteIfExists(file.toPath());
         }
     }
 }

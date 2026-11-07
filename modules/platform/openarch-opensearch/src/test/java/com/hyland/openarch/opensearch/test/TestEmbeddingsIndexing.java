@@ -192,6 +192,9 @@ class TestEmbeddingsIndexing extends NativeRepositoryTest {
     @Autowired
     MetricRegistry metrics;
 
+    @Autowired
+    EmbeddingsParser parser;
+
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {
         @Bean
@@ -1183,8 +1186,7 @@ class TestEmbeddingsIndexing extends NativeRepositoryTest {
                 log.debug("[GEN] variant={} prevSize={} blobLength={}", variant, previousIds.size(), blob.getLength());
             }
             // Pre-parse diagnostic
-            var preParser = EmbeddingsParser.newParser();
-            var parsed = preParser.parse(blob, "test", parent.getId(), embeddingsType);
+            var parsed = parser.parse(blob, "test", parent.getId(), embeddingsType);
             if (log.isDebugEnabled()) {
                 log.debug("[PARSE-PRE] variant={} parsedCount={}", variant, parsed.size());
             }

@@ -97,20 +97,11 @@ public interface Blob {
      * <p>
      * The returned file may be the original file, a temporary file, or a symbolic link.
      *
-     * @return a closeable file, to be closed when done
-     * @since 7.2
-     */
-    CloseableFile getCloseableFile() throws IOException;
-
-    /**
-     * Gets a {@link CloseableFile} backing this blob, which must be closed when done by the caller.
-     * <p>
-     * The returned file may be the original file, a temporary file, or a symbolic link.
-     *
      * @param ext the required extension for the file, or {@code null} if it doesn't matter
+     * @param directory the caller's temporary directory for copies or symbolic links
      * @return a closeable file, to be closed when done
      * @since 7.2
      */
-    CloseableFile getCloseableFile(String ext) throws IOException;
+    CloseableFile getCloseableFile(String ext, java.nio.file.Path directory) throws IOException;
 
 }

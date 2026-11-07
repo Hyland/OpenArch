@@ -29,7 +29,6 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.CloseableFile;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 
 /**
  * Abstract implementation of a {@link Blob} storing the information other than the byte stream.
@@ -127,33 +126,37 @@ public abstract class AbstractBlob implements Blob, Serializable {
     }
 
     @Override
-    public CloseableFile getCloseableFile() throws IOException {
-        return getCloseableFile(null);
-    }
-
-    @Override
-    public CloseableFile getCloseableFile(String ext) throws IOException {
+    public CloseableFile getCloseableFile(String ext, java.nio.file.Path directory) throws IOException {
+        Objects.requireNonNull(directory, "Temporary directory is required");
         File file = getFile();
         if (file != null && (ext == null || file.getName().endsWith(ext))) {
             return new CloseableFile(file, false);
         }
-        File tmp = LegacyCoreApiRuntimeServices.createTempFile("nxblob-", ext);
-        Files.delete(tmp.toPath());
-        if (file != null) {
-            // attempt to create a symbolic link, which would be cheaper than a copy
+        var tmp = Files.createTempFile(directory, "nxblob-", ext);
+        try {
+            Files.delete(tmp);
+            if (file != null) {
+                // attempt to create a symbolic link, which would be cheaper than a copy
+                try {
+                    Files.createSymbolicLink(tmp, file.toPath().toAbsolutePath());
+                } catch (IOException | UnsupportedOperationException e) {
+                    // symbolic link not supported, do a copy instead
+                    Files.copy(file.toPath(), tmp);
+                }
+            } else {
+                try (InputStream in = getStream()) {
+                    Files.copy(in, tmp);
+                }
+            }
+            return new CloseableFile(tmp.toFile(), true);
+        } catch (IOException | RuntimeException | Error failure) {
             try {
-                Files.createSymbolicLink(tmp.toPath(), file.toPath().toAbsolutePath());
-            } catch (IOException | UnsupportedOperationException e) {
-                // symbolic link not supported, do a copy instead
-                Files.copy(file.toPath(), tmp.toPath());
+                Files.deleteIfExists(tmp);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
             }
-        } else {
-            try (InputStream in = getStream()) {
-                Files.copy(in, tmp.toPath());
-            }
+            throw failure;
         }
-        LegacyCoreApiRuntimeServices.trackFile(tmp, tmp);
-        return new CloseableFile(tmp, true);
     }
 
     @Override

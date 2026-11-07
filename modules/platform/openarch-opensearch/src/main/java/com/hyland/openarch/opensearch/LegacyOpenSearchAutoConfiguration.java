@@ -16,9 +16,13 @@
 package com.hyland.openarch.opensearch;
 
 import java.util.function.Supplier;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -52,8 +56,10 @@ public class LegacyOpenSearchAutoConfiguration {
         @Bean
         @Lazy
         @ConditionalOnMissingBean(EmbeddingsParser.class)
-        EmbeddingsParser embeddingsParser() {
-            return EmbeddingsParser.newParser();
+        EmbeddingsParser embeddingsParser(@Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path directory)
+                throws IOException {
+            Files.createDirectories(directory);
+            return EmbeddingsParser.newParser(directory);
         }
 
         @Bean
