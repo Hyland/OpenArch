@@ -84,21 +84,13 @@ public class PostCommitEventExecutor {
 
     protected volatile ExecutorService executor;
 
-    public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis) {
-        this(null, timeoutMillis, bulkTimeoutMillis);
-    }
-
     public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
-        this(Objects.requireNonNull(sessions), timeoutMillis, bulkTimeoutMillis);
-    }
-
-    private PostCommitEventExecutor(Supplier<CoreSessionAccess> sessions, int timeoutMillis, long bulkTimeoutMillis) {
+        this.sessions = Objects.requireNonNull(sessions);
         if (timeoutMillis < 0 || bulkTimeoutMillis < 0) {
             throw new IllegalArgumentException("Event execution timeouts must not be negative");
         }
         defaultTimeoutMs = timeoutMillis;
         configuredBulkTimeoutMillis = bulkTimeoutMillis;
-        this.sessions = sessions;
         executor = createExecutor();
     }
 
@@ -228,15 +220,11 @@ public class PostCommitEventExecutor {
 
         private final Supplier<CoreSessionAccess> sessions;
 
-        public EventBundleRunner(List<EventListenerDescriptor> listeners, EventBundle bundle) {
-            this(listeners, bundle, null);
-        }
-
         public EventBundleRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
                 Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
-            this.sessions = sessions;
+            this.sessions = Objects.requireNonNull(sessions);
             callerThread = Thread.currentThread().getName();
             traceContext = Tracing.getPropagationComponent()
                                   .getBinaryFormat()
@@ -262,8 +250,7 @@ public class PostCommitEventExecutor {
                     // transaction timeout is managed by the FutureTask
                     boolean tx = TransactionHelper.startTransaction();
                     try {
-                        reconnected = sessions == null ? new ReconnectedEventBundleImpl(filtered, listeners.toString())
-                                : new ReconnectedEventBundleImpl(filtered, listeners.toString(), sessions.get());
+                        reconnected = new ReconnectedEventBundleImpl(filtered, listeners.toString(), sessions);
 
                         listener.asPostCommitListener().handleEvent(reconnected);
 
@@ -349,15 +336,11 @@ public class PostCommitEventExecutor {
 
         private final Supplier<CoreSessionAccess> sessions;
 
-        public EventBundleBulkRunner(List<EventListenerDescriptor> listeners, EventBundle bundle) {
-            this(listeners, bundle, null);
-        }
-
         public EventBundleBulkRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
                 Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
-            this.sessions = sessions;
+            this.sessions = Objects.requireNonNull(sessions);
             callerThread = Thread.currentThread().getName();
             traceContext = Tracing.getPropagationComponent()
                                   .getBinaryFormat()
@@ -377,8 +360,7 @@ public class PostCommitEventExecutor {
             // transaction timeout is managed by the FutureTask
             boolean tx = TransactionHelper.startTransaction();
             try (Scope scope = Tracing.getTracer().withSpan(span)) {
-                reconnected = sessions == null ? new ReconnectedEventBundleImpl(bundle, listeners.toString())
-                        : new ReconnectedEventBundleImpl(bundle, listeners.toString(), sessions.get());
+                reconnected = new ReconnectedEventBundleImpl(bundle, listeners.toString(), sessions);
                 for (EventListenerDescriptor listener : listeners) {
                     EventBundle filtered = listener.filterBundle(reconnected);
                     if (filtered.isEmpty()) {

@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.event.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,14 +27,16 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.event.EventBundle;
-import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 
 class NativePostCommitEventExecutorTest {
+
+    private final CoreSessionAccess sessions = mock(CoreSessionAccess.class);
 
     @Test
     void usesInjectedTimeoutsWithoutFrameworkProperties() throws Exception {
         var observed = new ArrayList<String>();
-        var executor = new PostCommitEventExecutor(42, 43000) {
+        var executor = new PostCommitEventExecutor(42, 43000, () -> sessions) {
             @Override
             public void run(List<EventListenerDescriptor> listeners, EventBundle bundle, long timeout, boolean bulk) {
                 observed.add(timeout + ":" + bulk);
@@ -43,7 +46,6 @@ class NativePostCommitEventExecutorTest {
             executor.run(List.of(), new EventBundleImpl());
             executor.runBulk(List.of(), new EventBundleImpl());
             assertThat(observed).containsExactly("42:false", "43000:true");
-            assertThat(Framework.isInitialized()).isFalse();
         } finally {
             executor.shutdown(0);
         }
@@ -110,7 +112,7 @@ class NativePostCommitEventExecutorTest {
     void interruptsWorkersIfShutdownIsInterrupted() throws Exception {
         var entered = new CountDownLatch(1);
         var interrupted = new CountDownLatch(1);
-        var executor = new PostCommitEventExecutor(42, 43000);
+        var executor = new PostCommitEventExecutor(42, 43000, () -> sessions);
         executor.executor.submit(() -> {
             entered.countDown();
             try {

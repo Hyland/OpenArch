@@ -15,24 +15,39 @@
  */
 package com.hyland.openarch.ecm.core.event.impl;
 
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
+import java.util.Objects;
+import java.util.function.Supplier;
 
-/** Provides Framework-backed timeout settings to the legacy XML event service. */
+import org.springframework.core.env.Environment;
+
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+
+/** Preserves compatibility timeout resolution using the receiving Spring environment. */
 public final class LegacyPostCommitEventExecutor extends PostCommitEventExecutor {
+
+    private final Environment environment;
 
     private Integer legacyTimeoutMillis;
 
-    public LegacyPostCommitEventExecutor() {
-        super(DEFAULT_TIMEOUT_MS, Long.parseLong(DEFAULT_BULK_TIMEOUT_S) * 1000);
+    public LegacyPostCommitEventExecutor(Environment environment, Supplier<CoreSessionAccess> sessions) {
+        super(DEFAULT_TIMEOUT_MS, Long.parseLong(DEFAULT_BULK_TIMEOUT_S) * 1000,
+                requireEnvironment(environment, sessions));
+        this.environment = environment;
+    }
+
+    private static Supplier<CoreSessionAccess> requireEnvironment(Environment environment,
+            Supplier<CoreSessionAccess> sessions) {
+        Objects.requireNonNull(environment);
+        return Objects.requireNonNull(sessions);
     }
 
     @Override
     protected int getDefaultTimeoutMs() {
         if (legacyTimeoutMillis == null) {
-            String configured = LegacyEventRuntimeServices.property(TIMEOUT_MS_PROP);
+            String configured = environment.getProperty(TIMEOUT_MS_PROP);
             if (configured != null) {
                 legacyTimeoutMillis = Integer.parseInt(configured);
-            } else if (LegacyEventRuntimeServices.isTestModeSet()) {
+            } else if (Boolean.parseBoolean(environment.getProperty("com.hyland.openarch.runtime.testing"))) {
                 legacyTimeoutMillis = DEFAULT_TIMEOUT_TEST_MS;
             } else {
                 legacyTimeoutMillis = DEFAULT_TIMEOUT_MS;
@@ -43,7 +58,7 @@ public final class LegacyPostCommitEventExecutor extends PostCommitEventExecutor
 
     @Override
     protected long getBulkTimeoutMillis() {
-        String configured = LegacyEventRuntimeServices.property(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
+        String configured = environment.getProperty(BULK_TIMEOUT_PROP, DEFAULT_BULK_TIMEOUT_S);
         return Long.parseLong(configured) * 1000;
     }
 }

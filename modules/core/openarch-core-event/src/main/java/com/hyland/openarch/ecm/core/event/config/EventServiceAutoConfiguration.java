@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.event.LegacyEventServiceImpl;
@@ -88,8 +89,10 @@ public class EventServiceAutoConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
-        LegacyEventServiceImpl legacyEventService(ObjectProvider<EventListenerDescriptor> listeners) {
-            return new LegacyEventServiceImpl(new EventListenerList(listeners.orderedStream().toList()));
+        LegacyEventServiceImpl legacyEventService(ObjectProvider<EventListenerDescriptor> listeners,
+                Environment environment, ObjectProvider<CoreSessionAccess> sessions) {
+            return new LegacyEventServiceImpl(new EventListenerList(listeners.orderedStream().toList()),
+                    environment, sessions::getObject);
         }
 
         @Bean

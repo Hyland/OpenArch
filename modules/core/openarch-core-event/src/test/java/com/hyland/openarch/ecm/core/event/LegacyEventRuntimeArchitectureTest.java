@@ -26,11 +26,7 @@ import org.junit.jupiter.api.Test;
 
 class LegacyEventRuntimeArchitectureTest {
 
-    private static final Set<String> LEGACY_ADAPTERS = Set.of(
-            "LegacyEventRuntimeServices.java",
-            "LegacyEventServiceImpl.java",
-            "LegacyPostCommitEventExecutor.java",
-            "ReconnectedEventBundleImpl.java");
+    private static final Set<String> LEGACY_ADAPTERS = Set.of();
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
@@ -113,6 +109,8 @@ class LegacyEventRuntimeArchitectureTest {
 
     @Test
     void nativeReconnectedBundleTestUsesInjectedSessionAccess() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/LegacyEventRuntimeServices.java"))
+                .doesNotExist();
         var source = Files.readString(Path.of(
                 "src/test/java/com/hyland/openarch/ecm/core/event/impl/NativeReconnectedEventBundleTest.java"));
         assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",

@@ -15,6 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.event;
 
+import java.util.Objects;
+import java.util.function.Supplier;
+
+import org.springframework.core.env.Environment;
+
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.LegacyPostCommitEventExecutor;
 
@@ -24,13 +30,17 @@ public final class LegacyEventServiceImpl extends EventServiceImpl {
     private static final String SHUTDOWN_TIMEOUT_PROPERTY =
             "com.hyland.openarch.ecm.core.event.shutdown.timeoutMillis";
 
-    public LegacyEventServiceImpl(EventListenerList listeners) {
-        super(listeners, new LegacyPostCommitEventExecutor(), DEFAULT_SHUTDOWN_TIMEOUT);
+    private final Environment environment;
+
+    public LegacyEventServiceImpl(EventListenerList listeners, Environment environment,
+            Supplier<CoreSessionAccess> sessions) {
+        super(listeners, new LegacyPostCommitEventExecutor(environment, sessions), DEFAULT_SHUTDOWN_TIMEOUT);
+        this.environment = Objects.requireNonNull(environment);
     }
 
     @Override
     protected long getShutdownTimeoutMillis() {
-        String value = LegacyEventRuntimeServices.property(SHUTDOWN_TIMEOUT_PROPERTY);
+        String value = environment.getProperty(SHUTDOWN_TIMEOUT_PROPERTY);
         return value == null ? DEFAULT_SHUTDOWN_TIMEOUT : Long.parseLong(value);
     }
 }

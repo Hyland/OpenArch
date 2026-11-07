@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -38,7 +39,6 @@ import com.hyland.openarch.ecm.core.event.DeletedDocumentModel;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventBundle;
 import com.hyland.openarch.ecm.core.event.EventContext;
-import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.ReconnectedEventBundle;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
@@ -62,41 +62,31 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
 
     protected transient CoreSession reconnectedCoreSession;
 
-    private transient CoreSessionAccess sessions;
-
-    private boolean nativeSessionAccess;
+    private transient Supplier<CoreSessionAccess> sessions;
 
     private static final Logger log = LogManager.getLogger(ReconnectedEventBundleImpl.class);
 
-    protected ReconnectedEventBundleImpl() {
-    }
-
-    public ReconnectedEventBundleImpl(EventBundle sourceEventBundle) {
-        this.sourceEventBundle = sourceEventBundle;
-    }
-
-    /** @since 5.6 */
-    public ReconnectedEventBundleImpl(EventBundle sourceEventBundle, String listenerName) {
-        this.sourceEventBundle = sourceEventBundle;
-        this.listenerName = listenerName;
-    }
-
     public ReconnectedEventBundleImpl(EventBundle sourceEventBundle, String listenerName, CoreSessionAccess sessions) {
-        this(sourceEventBundle, listenerName);
+        this(sourceEventBundle, listenerName, () -> sessions);
+        Objects.requireNonNull(sessions);
+    }
+
+    public ReconnectedEventBundleImpl(EventBundle sourceEventBundle, String listenerName,
+            Supplier<CoreSessionAccess> sessions) {
+        this.sourceEventBundle = Objects.requireNonNull(sourceEventBundle);
+        this.listenerName = listenerName;
         this.sessions = Objects.requireNonNull(sessions);
-        nativeSessionAccess = true;
     }
 
     protected CoreSession getReconnectedCoreSession(String repoName, String originatingUserId) {
         if (reconnectedCoreSession == null) {
-            if (nativeSessionAccess && sessions == null) {
-                throw new IllegalStateException("Native event bundles must be reconnected with their receiving context");
+            if (sessions == null) {
+                throw new IllegalStateException("Event bundles must be reconnected with their receiving context");
             }
-            loginCtx = sessions == null ? LegacyEventRuntimeServices.systemLogin() : sessions.loginSystem();
+            var access = Objects.requireNonNull(sessions.get(), "Event session access is required");
+            loginCtx = access.loginSystem();
             try {
-                reconnectedCoreSession = sessions == null
-                        ? LegacyEventRuntimeServices.systemSession(repoName, originatingUserId)
-                        : sessions.getSystemSession(repoName, originatingUserId);
+                reconnectedCoreSession = access.getSystemSession(repoName, originatingUserId);
             } catch (RuntimeException | Error e) {
                 loginCtx.close();
                 loginCtx = null;

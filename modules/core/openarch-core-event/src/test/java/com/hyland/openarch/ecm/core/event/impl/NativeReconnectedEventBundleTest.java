@@ -23,6 +23,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -36,6 +38,39 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class NativeReconnectedEventBundleTest {
+
+    @Test
+    void sessionlessBundlesDoNotResolveRepositoryOwners() {
+        var source = new EventBundleImpl();
+        source.push(new EventImpl("generic", new EventContextImpl(null, null)));
+        var bundle = new ReconnectedEventBundleImpl(source, "listener", () -> {
+            throw new AssertionError("Sessionless events must not resolve repository owners");
+        });
+        assertThat(bundle.peek().getName()).isEqualTo("generic");
+        assertThat(bundle.peek().getContext().getCoreSession()).isNull();
+        bundle.disconnect();
+    }
+
+    @Test
+    void resolvesOneReceivingOwnerForARepositoryBatch() {
+        var fixture = new Fixture();
+        var source = new EventBundleImpl();
+        source.push(new EventImpl("first", new EventContextImpl(fixture.original, fixture.principal)));
+        source.push(new EventImpl("second", new EventContextImpl(fixture.original, fixture.principal)));
+        var resolutions = new AtomicInteger();
+        var bundle = new ReconnectedEventBundleImpl(source, "listener", () -> {
+            resolutions.incrementAndGet();
+            return fixture.access;
+        });
+        try {
+            assertThat(bundle).hasSize(2);
+            assertThat(bundle.iterator().next().getContext().getCoreSession()).isSameAs(fixture.system);
+            assertThat(resolutions.get()).isEqualTo(1);
+            verify(fixture.sessions).createCoreSession("repo", new SystemPrincipal("acting-user"));
+        } finally {
+            bundle.disconnect();
+        }
+    }
 
     @Test
     void refetchesThroughTheInjectedSessionFactoryAndRestoresTheCaller() {
