@@ -5,3 +5,5 @@ com.hyland.openarch.ecm.core.config.CoreContentModelAutoConfiguration
 com.hyland.openarch.ecm.core.config.CoreDocumentEnrichersAutoConfiguration
 com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration
 com.hyland.openarch.ecm.core.config.LegacyDocumentEnrichmentBridgeAutoConfiguration
+com.hyland.openarch.ecm.core.config.CoreSessionServiceAutoConfiguration
+com.hyland.openarch.ecm.core.config.LegacyCoreSessionServiceAutoConfiguration

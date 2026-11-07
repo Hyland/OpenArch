@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -33,6 +34,7 @@ import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class CoreSessionServiceAutoConfiguration {
 
     @Bean

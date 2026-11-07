@@ -49,7 +49,6 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyCleanupOrphansTaskProcessor.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyCoreSessionServiceComponent.java",
             "LegacyDocumentBlobServiceComponent.java",
             "LegacySecurityServiceComponent.java",
             "LegacyTrashServiceComponent.java",
@@ -83,10 +82,13 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void coreSessionXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"));
-        assertThat(descriptor)
-                .contains("com.hyland.openarch.ecm.core.api.LegacyCoreSessionServiceComponent");
+    void coreSessionXmlAndNativeFallbackAreRetired() throws Exception {
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/CoreSessionService.xml"))).isTrue();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("OSGI-INF/CoreSessionService.xml");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/api/CoreSessionServiceImpl.java")))
+                .doesNotContain("LegacyCoreSessionServices", "services == null", "CoreSessionServiceImpl()");
     }
 
     @Test

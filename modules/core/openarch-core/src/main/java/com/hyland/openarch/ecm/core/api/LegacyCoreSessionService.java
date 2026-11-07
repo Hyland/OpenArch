@@ -15,15 +15,19 @@
  */
 package com.hyland.openarch.ecm.core.api;
 
-import com.hyland.openarch.runtime.model.DefaultComponent;
+import com.hyland.openarch.ecm.core.LegacyCoreSessionServices;
+import com.hyland.openarch.ecm.core.SessionImpl;
 
-/** Legacy service-registration adapter. */
-public class LegacyCoreSessionServiceComponent extends DefaultComponent {
-
-    private final CoreSessionServiceImpl service = new CoreSessionServiceImpl();
+/** Preserves deferred legacy session construction without component registration. */
+public class LegacyCoreSessionService implements CoreSessionService {
 
     @Override
-    public <T> T getAdapter(Class<T> adapter) {
-        return adapter.isInstance(service) ? adapter.cast(service) : null;
+    public CoreSession createCoreSession(String repositoryName, RepositoryPrincipal principal) {
+        return new SessionImpl(repositoryName, principal);
+    }
+
+    @Override
+    public int getNumberOfOpenCoreSessions() {
+        return LegacyCoreSessionServices.repositories().getActiveSessionsCount();
     }
 }

@@ -19,9 +19,7 @@ import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.CoreSessionServices;
-import com.hyland.openarch.ecm.core.LegacyCoreSessionServices;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.repository.RepositoryService;
 
 /**
  * Implementation for the service managing the acquisition/release of {@link CoreSession} instances.
@@ -34,11 +32,6 @@ public class CoreSessionServiceImpl implements CoreSessionService {
 
     private final CoreSessionServices services;
 
-    public CoreSessionServiceImpl() {
-        repositoryManager = null;
-        services = null;
-    }
-
     public CoreSessionServiceImpl(RepositoryManager repositoryManager, CoreSessionServices services) {
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
         this.services = Objects.requireNonNull(services);
@@ -46,18 +39,13 @@ public class CoreSessionServiceImpl implements CoreSessionService {
 
     @Override
     public CoreSession createCoreSession(String repositoryName, RepositoryPrincipal principal) {
-        if (services == null) {
-            return new SessionImpl(repositoryName, principal);
-        }
         String name = repositoryName == null ? repositoryManager.getDefaultRepositoryName() : repositoryName;
         return new SessionImpl(name, principal, services);
     }
 
     @Override
     public int getNumberOfOpenCoreSessions() {
-        RepositoryService repositories = services == null ? LegacyCoreSessionServices.repositories()
-                : services.repositories();
-        return repositories.getActiveSessionsCount();
+        return services.repositories().getActiveSessionsCount();
     }
 
 }
