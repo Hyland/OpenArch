@@ -28,14 +28,11 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
-import com.hyland.openarch.ecm.core.api.validation.config.LegacyDocumentValidationBridgeAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class DocumentValidationAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(DocumentValidationAutoConfiguration.class,
-                    LegacyDocumentValidationBridgeAutoConfiguration.class));
+            AutoConfigurations.of(DocumentValidationAutoConfiguration.class));
 
     @ParameterizedTest
     @ValueSource(strings = { "native", "legacy" })
@@ -44,11 +41,7 @@ class DocumentValidationAutoConfigurationTest {
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     var service = context.getBean(DocumentValidationService.class);
-                    if ("legacy".equals(mode)) {
-                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
-                    } else {
-                        assertThat(context).doesNotHaveBean(LegacyServiceBinding.class);
-                    }
+                    assertThat(context).hasSingleBean(DocumentValidationService.class);
                     assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
                     assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
                     assertThat(service.isActivated("unknown", null)).isFalse();

@@ -28,7 +28,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
@@ -62,11 +61,10 @@ class ObjectResolverAutoConfigurationTest {
                     assertThat(created).hasValue(2);
                     if ("legacy".equals(mode)) {
                         assertThat(parameters).containsEntry(ObjectResolver.NAME_KEY, "colors");
-                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+                        assertThat(context.getBean(ObjectResolverService.class)).isSameAs(service);
                         assertThat(service.getResolver("colors", new HashMap<>())).isNull();
                     } else {
                         assertThat(parameters).doesNotContainKey(ObjectResolver.NAME_KEY);
-                        assertThat(context).doesNotHaveBean(LegacyServiceBinding.class);
                     }
                     assertThat(service.getResolver("missing", parameters)).isNull();
                 });
@@ -80,9 +78,6 @@ class ObjectResolverAutoConfigurationTest {
                 .withBean(ObjectResolverService.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverService.class);
                     assertThat(context.getBean(ObjectResolverService.class)).isSameAs(supplied);
-                    if ("legacy".equals(mode)) {
-                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
-                    }
                 });
     }
 

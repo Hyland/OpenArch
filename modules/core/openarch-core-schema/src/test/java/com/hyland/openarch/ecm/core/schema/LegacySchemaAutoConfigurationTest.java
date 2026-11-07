@@ -32,7 +32,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationServiceImpl;
 import com.hyland.openarch.ecm.core.schema.config.LegacySchemaAutoConfiguration;
@@ -61,8 +60,7 @@ class LegacySchemaAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyTypeService"))
                     .isFalse();
-            var binding = context.getBean("legacyTypeServiceBinding", LegacyServiceBinding.class);
-            service.set((TypeServiceImpl) binding.resolve());
+            service.set(context.getBean(TypeServiceImpl.class));
             var bootstrap = service.get().getDefaultSchemaManager();
             assertThat(bootstrap.getMixin("Marker")).isNotNull();
             context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
@@ -81,7 +79,7 @@ class LegacySchemaAutoConfigurationTest {
                 new DefaultObjectResolverService(List.of()));
         runner.withBean(TypeService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(TypeService.class).doesNotHaveBean(ApplicationRunner.class);
-            assertThat(context.getBean("legacyTypeServiceBinding", LegacyServiceBinding.class).resolve())
+            assertThat(context.getBean(TypeService.class))
                     .isSameAs(supplied);
         });
     }

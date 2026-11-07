@@ -25,7 +25,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.pubsub.MemPubSubProvider;
 import com.hyland.openarch.runtime.pubsub.PubSubProviderFactory;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
@@ -54,12 +53,6 @@ public class PubSubAutoConfiguration {
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     PubSubServiceImpl legacyPubSubService(PubSubProviderFactory providerFactory) {
         return new PubSubServiceImpl(providerFactory::create);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<PubSubService> legacyPubSubServiceBinding(ObjectProvider<PubSubService> service) {
-        return new LegacyServiceBinding<>(PubSubService.class, service::getObject);
     }
 
     @Bean

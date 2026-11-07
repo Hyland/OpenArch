@@ -21,7 +21,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.CoreSessionServices;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.CoreSessionServiceImpl;
@@ -39,8 +38,4 @@ public class LegacyCoreSessionServiceAutoConfiguration {
         return new CoreSessionServiceImpl(() -> managers.getObject(), () -> services.getObject());
     }
 
-    @Bean
-    LegacyServiceBinding<CoreSessionService> legacyCoreSessionServiceBinding(ObjectProvider<CoreSessionService> service) {
-        return new LegacyServiceBinding<>(CoreSessionService.class, service::getObject);
-    }
 }

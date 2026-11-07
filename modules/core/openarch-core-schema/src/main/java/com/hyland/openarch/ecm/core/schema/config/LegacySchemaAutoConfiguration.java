@@ -24,7 +24,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
@@ -42,11 +41,6 @@ public class LegacySchemaAutoConfiguration {
     TypeServiceImpl legacyTypeService(ObjectProvider<ContentModelResource> resources,
             ConfigurationService configurationService, ObjectResolverService objectResolvers) {
         return new TypeServiceImpl(resources.stream().toList(), configurationService, objectResolvers);
-    }
-
-    @Bean
-    LegacyServiceBinding<TypeService> legacyTypeServiceBinding(ObjectProvider<TypeService> service) {
-        return new LegacyServiceBinding<>(TypeService.class, service::getObject);
     }
 
     @Bean

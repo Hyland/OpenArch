@@ -30,7 +30,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 
 class RepositoryManagerAutoConfigurationTest {
@@ -114,14 +113,12 @@ class RepositoryManagerAutoConfigurationTest {
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
             var service = context.getBean(RepositoryManager.class);
             assertThat(service.getRepositoryNames()).isEmpty();
-            var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryManagerBinding");
-            assertThat(binding.serviceType()).isEqualTo(RepositoryManager.class);
-            assertThat(binding.resolve()).isSameAs(service);
+            assertThat(context.getBean(RepositoryManager.class)).isSameAs(service);
             var registered = repository("registered");
             service.addRepository(registered);
             assertThat(service.getDefaultRepository()).isSameAs(registered);
-            assertThat(binding.resolve()).isSameAs(service);
-            assertThat(((RepositoryManager) binding.resolve()).getRepositoryNames()).containsExactly("registered");
+            assertThat(context.getBean(RepositoryManager.class)).isSameAs(service);
+            assertThat((context.getBean(RepositoryManager.class)).getRepositoryNames()).containsExactly("registered");
         });
     }
 
@@ -132,8 +129,8 @@ class RepositoryManagerAutoConfigurationTest {
               .withBean("suppliedRepositoryManager", RepositoryManager.class, () -> supplied).run(context -> {
                   assertThat(context).hasNotFailed().hasSingleBean(RepositoryManager.class);
                   assertThat(context).doesNotHaveBean("repositoryManager");
-                  var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryManagerBinding");
-                  assertThat(binding.resolve()).isSameAs(supplied);
+
+                  assertThat(context.getBean(RepositoryManager.class)).isSameAs(supplied);
               });
     }
 

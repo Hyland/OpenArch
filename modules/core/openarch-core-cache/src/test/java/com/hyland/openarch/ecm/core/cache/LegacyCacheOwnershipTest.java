@@ -28,7 +28,6 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.BasicClusterService;
@@ -60,7 +59,7 @@ class LegacyCacheOwnershipTest {
                         assertThat(context).hasNotFailed().hasSingleBean(CacheService.class);
                         assertThat(metrics.getMetrics()).isEmpty();
                         owner.set(context.getBean(CacheServiceImpl.class));
-                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(owner.get());
+                        assertThat(context.getBean(CacheService.class)).isSameAs(owner.get());
                         context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
                         var cache = owner.get().getCache("contributed");
                         cache.put("key", "value");
@@ -81,7 +80,7 @@ class LegacyCacheOwnershipTest {
         runner.withBean(CacheService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(CacheService.class)
                     .doesNotHaveBean(ApplicationRunner.class).doesNotHaveBean(CacheServiceImpl.class);
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+            assertThat(context.getBean(CacheService.class)).isSameAs(supplied);
         });
     }
 }

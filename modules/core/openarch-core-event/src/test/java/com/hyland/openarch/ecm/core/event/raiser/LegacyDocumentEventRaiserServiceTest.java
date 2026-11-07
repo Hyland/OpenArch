@@ -40,7 +40,6 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class LegacyDocumentEventRaiserServiceTest {
 
@@ -64,8 +63,6 @@ class LegacyDocumentEventRaiserServiceTest {
                     .hasSingleBean(DocumentEventRaiserService.class);
             assertThat(context.getBean(DocumentEventSenderService.class))
                     .isInstanceOf(DocumentEventSenderComponent.class);
-            context.getBeanProvider(LegacyServiceBinding.class).stream().forEach(binding ->
-                    assertThat(binding.resolve()).isSameAs(context.getBean(binding.serviceType())));
             verifyNoInteractions(events, sessions);
             context.getBeanFactory().registerSingleton("receivingEventService", events);
             context.getBeanFactory().registerSingleton("receivingCoreSessionAccess", sessions);

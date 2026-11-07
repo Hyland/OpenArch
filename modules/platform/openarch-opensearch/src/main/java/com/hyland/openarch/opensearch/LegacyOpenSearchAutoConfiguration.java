@@ -34,7 +34,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
@@ -92,8 +91,4 @@ public class LegacyOpenSearchAutoConfiguration {
         }
     }
 
-    @Bean
-    LegacyServiceBinding<OpenSearchService> legacyOpenSearchBinding(ObjectProvider<OpenSearchService> services) {
-        return new LegacyServiceBinding<>(OpenSearchService.class, services::getObject);
-    }
 }

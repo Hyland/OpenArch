@@ -23,7 +23,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
@@ -52,9 +51,4 @@ public class TrashServiceAutoConfiguration {
         return new TrashServiceImpl(events::getObject, tasks::getObject, access);
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<TrashService> legacyTrashServiceBinding(ObjectProvider<TrashService> service) {
-        return new LegacyServiceBinding<>(TrashService.class, service::getObject);
-    }
 }

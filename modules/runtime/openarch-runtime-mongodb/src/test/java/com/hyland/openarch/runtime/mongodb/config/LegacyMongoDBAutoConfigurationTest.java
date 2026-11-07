@@ -38,7 +38,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -72,7 +71,7 @@ class LegacyMongoDBAutoConfigurationTest {
                 helper.verifyNoInteractions();
                 var service = context.getBean(MongoDBConnectionService.class);
                 assertThat(service.getDatabase()).isSameAs(database);
-                assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+                assertThat(context.getBean(MongoDBConnectionService.class)).isSameAs(service);
                 context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
                 helper.verify(() -> MongoDBConnectionHelper.newMongoClient(any()), times(1));
                 assertThat(configuration.get().server).isEqualTo("mongodb://receiving.invalid:27017");
@@ -93,7 +92,7 @@ class LegacyMongoDBAutoConfigurationTest {
                     .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(MongoDBConnectionService.class)
                         .doesNotHaveBean(ApplicationRunner.class).doesNotHaveBean(RepositoryMongoDBProperties.class);
-                assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+                assertThat(context.getBean(MongoDBConnectionService.class)).isSameAs(service);
                 helper.verifyNoInteractions();
             });
         }
@@ -130,15 +129,15 @@ class LegacyMongoDBAutoConfigurationTest {
     void missingTransactionManagerFailsExplicitlyOnFirstLookup() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThatThrownBy(() -> context.getBean(LegacyServiceBinding.class).resolve())
+            assertThatThrownBy(() -> context.getBean(MongoDBConnectionService.class))
                     .hasStackTraceContaining("No qualifying bean of type")
                     .hasStackTraceContaining("TransactionManager");
         });
     }
 
     @Test
-    void nativeModeDoesNotDiscoverACompatibilityOwnerOrBinding() {
+    void nativeModeDoesNotDiscoverACompatibilityOwner() {
         runner.withPropertyValues("openarch.runtime.mode=native").run(context -> assertThat(context).hasNotFailed()
-                .doesNotHaveBean(MongoDBConnectionService.class).doesNotHaveBean(LegacyServiceBinding.class));
+                .doesNotHaveBean(MongoDBConnectionService.class));
     }
 }

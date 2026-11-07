@@ -34,7 +34,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.common.utils.DurationUtils;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.scheduler.LegacySchedulerRuntimeServices;
@@ -87,8 +86,4 @@ public class LegacySchedulerAutoConfiguration {
         }
     }
 
-    @Bean
-    LegacyServiceBinding<SchedulerService> legacySchedulerBinding(ObjectProvider<SchedulerService> scheduler) {
-        return new LegacyServiceBinding<>(SchedulerService.class, scheduler::getObject);
-    }
 }

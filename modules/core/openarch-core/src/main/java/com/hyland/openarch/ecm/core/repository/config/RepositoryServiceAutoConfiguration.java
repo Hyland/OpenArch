@@ -28,7 +28,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -83,9 +82,4 @@ public class RepositoryServiceAutoConfiguration {
         }
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<RepositoryService> legacyRepositoryServiceBinding(ObjectProvider<RepositoryService> service) {
-        return new LegacyServiceBinding<>(RepositoryService.class, service::getObject);
-    }
 }

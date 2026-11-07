@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.cache.CacheConfiguration;
 import com.hyland.openarch.ecm.core.cache.CacheDescriptor;
 import com.hyland.openarch.ecm.core.cache.CacheService;
@@ -72,12 +71,6 @@ public class CacheServiceAutoConfiguration {
                             CacheDescriptor.OPTION_CONCURRENCY_LEVEL, Integer.toString(properties.concurrencyLevel()))));
         }
         return new CacheServiceImpl(definitions, clusterService, pubSubService, metricRegistry);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<CacheService> legacyCacheServiceBinding(ObjectProvider<CacheService> service) {
-        return new LegacyServiceBinding<>(CacheService.class, service::getObject);
     }
 
     @Bean

@@ -28,7 +28,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
@@ -103,12 +102,6 @@ public class DocumentBlobServiceAutoConfiguration {
             properties.putIfAbsent("default", "default");
             dispatcher.initialize(properties);
         }
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<DocumentBlobService> legacyDocumentBlobServiceBinding(ObjectProvider<DocumentBlobService> service) {
-        return new LegacyServiceBinding<>(DocumentBlobService.class, service::getObject);
     }
 
     @Bean

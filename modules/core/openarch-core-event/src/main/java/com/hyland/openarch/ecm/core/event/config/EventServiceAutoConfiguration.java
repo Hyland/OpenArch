@@ -28,7 +28,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.event.LegacyEventServiceImpl;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -102,9 +101,4 @@ public class EventServiceAutoConfiguration {
         }
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<EventService> legacyEventServiceBinding(ObjectProvider<EventService> events) {
-        return new LegacyServiceBinding<>(EventService.class, events::getObject);
-    }
 }

@@ -36,7 +36,6 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.util.TestPropertyValues;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -55,7 +54,7 @@ class LegacyEventServiceOwnershipTest {
             .withPropertyValues("openarch.runtime.mode=legacy");
 
     @Test
-    void bindingInitializesTheTypedCatalogOnceAndContextOwnsFinalShutdown() {
+    void typedOwnerInitializesTheCatalogOnceAndContextOwnsFinalShutdown() {
         var observed = new ArrayList<String>();
         var owner = new AtomicReference<EventServiceImpl>();
         runner.withBean(EventListenerDescriptor.class, () ->
@@ -63,11 +62,10 @@ class LegacyEventServiceOwnershipTest {
                 .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBeanFactory().containsSingleton("legacyEventService")).isFalse();
-            var binding = context.getBean(LegacyServiceBinding.class);
-            var service = (EventServiceImpl) binding.resolve();
+            var service = context.getBean(EventServiceImpl.class);
             owner.set(service);
             assertThat(service.isRunning()).isTrue();
-            assertThat(binding.resolve()).isSameAs(service);
+            assertThat(context.getBean(EventService.class)).isSameAs(service);
             context.getBean("initializeCompatibilityEvents", ApplicationRunner.class)
                     .run(new DefaultApplicationArguments());
             service.fireEvent(new EventImpl("ignored", new EventContextImpl()));
@@ -87,7 +85,7 @@ class LegacyEventServiceOwnershipTest {
         runner.withBean(EventService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().doesNotHaveBean("legacyEventService")
                     .doesNotHaveBean("initializeCompatibilityEvents");
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+            assertThat(context.getBean(EventService.class)).isSameAs(supplied);
         });
         verifyNoInteractions(supplied);
     }

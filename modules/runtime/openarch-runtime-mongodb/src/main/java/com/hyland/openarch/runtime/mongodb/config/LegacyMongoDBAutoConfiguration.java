@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
@@ -52,12 +51,6 @@ public class LegacyMongoDBAutoConfiguration {
                 TransactionManager transactionManager) {
             return new MongoDBComponent(properties.toConnectionConfig(), transactionManager);
         }
-    }
-
-    @Bean
-    LegacyServiceBinding<MongoDBConnectionService> legacyMongoDBConnectionBinding(
-            ObjectProvider<MongoDBConnectionService> service) {
-        return new LegacyServiceBinding<>(MongoDBConnectionService.class, service::getObject);
     }
 
     @Bean

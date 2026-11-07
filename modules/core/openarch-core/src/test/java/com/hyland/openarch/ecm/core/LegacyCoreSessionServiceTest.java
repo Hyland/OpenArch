@@ -28,7 +28,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.CoreSessionServiceImpl;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -54,7 +53,7 @@ class LegacyCoreSessionServiceTest {
             assertThat(context).hasNotFailed().hasSingleBean(CoreSessionService.class);
             var service = context.getBean(CoreSessionService.class);
             assertThat(service).isInstanceOf(CoreSessionServiceImpl.class);
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+            assertThat(context.getBean(CoreSessionService.class)).isSameAs(service);
             assertThat(context.getBeanFactory().containsSingleton("coreSessionServices")).isFalse();
             var beans = context.getBeanFactory();
             beans.registerSingleton("receivingRepositoryService", fixture.repositories);
@@ -105,7 +104,6 @@ class LegacyCoreSessionServiceTest {
             assertThat(context).hasNotFailed().hasSingleBean(CoreSessionService.class);
             assertThat(context).doesNotHaveBean(CoreSessionServices.class);
             assertThat(context.getBean(CoreSessionService.class)).isSameAs(supplied);
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
         });
     }
 }

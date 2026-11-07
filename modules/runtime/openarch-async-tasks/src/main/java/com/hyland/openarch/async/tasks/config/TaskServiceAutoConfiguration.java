@@ -30,7 +30,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskRunner;
 import com.hyland.openarch.async.tasks.TaskRunnerFactory;
@@ -122,9 +121,4 @@ public class TaskServiceAutoConfiguration {
         }
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<TaskService> legacyTaskServiceBinding(ObjectProvider<TaskService> tasks) {
-        return new LegacyServiceBinding<>(TaskService.class, tasks::getObject);
-    }
 }

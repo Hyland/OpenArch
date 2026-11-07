@@ -1,5 +1,4 @@
 com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration
 com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration
-com.hyland.openarch.ecm.core.api.validation.config.LegacyDocumentValidationBridgeAutoConfiguration
 com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration
 com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration

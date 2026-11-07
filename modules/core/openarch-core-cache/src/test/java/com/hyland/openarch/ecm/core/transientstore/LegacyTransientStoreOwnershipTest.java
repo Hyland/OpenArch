@@ -32,7 +32,6 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
@@ -62,7 +61,7 @@ class LegacyTransientStoreOwnershipTest {
                                 assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class);
                                 assertThat(providers).isEmpty();
                                 owner.set(context.getBean(TransientStoreService.class));
-                                assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(owner.get());
+                                assertThat(context.getBean(TransientStoreService.class)).isSameAs(owner.get());
                                 assertThat(providers).hasSize(2);
                                 context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
                                 assertThat(providers).hasSize(2);
@@ -85,7 +84,7 @@ class LegacyTransientStoreOwnershipTest {
         runner.withBean(TransientStoreService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class)
                     .doesNotHaveBean(ApplicationRunner.class).doesNotHaveBean(TransientStorageComponent.class);
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+            assertThat(context.getBean(TransientStoreService.class)).isSameAs(supplied);
         });
     }
 }

@@ -21,7 +21,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
@@ -45,9 +44,4 @@ public class ObjectResolverAutoConfiguration {
         return new ObjectResolverServiceImpl(factories.stream().toList());
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<ObjectResolverService> legacyObjectResolverBinding(ObjectProvider<ObjectResolverService> service) {
-        return new LegacyServiceBinding<>(ObjectResolverService.class, service::getObject);
-    }
 }

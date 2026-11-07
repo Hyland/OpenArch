@@ -53,7 +53,6 @@ import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.context.event.ContextClosedEvent;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.scheduler.config.LegacySchedulerAutoConfiguration;
@@ -81,10 +80,9 @@ class LegacySchedulerOwnershipTest {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacySchedulerService")).isFalse();
                 legacy.verifyNoInteractions();
-                var binding = context.getBean(LegacyServiceBinding.class);
-                var service = (LegacySpringSchedulerService) binding.resolve();
+                var service = context.getBean(LegacySpringSchedulerService.class);
                 assertThat(service.hasApplicationStarted()).isTrue();
-                assertThat(binding.resolve()).isSameAs(service);
+                assertThat(context.getBean(SchedulerService.class)).isSameAs(service);
                 context.getBean("initializeCompatibilityScheduler", ApplicationRunner.class)
                         .run(new DefaultApplicationArguments());
                 Scheduler scheduler = ((SchedulerFactoryBean) ReflectionTestUtils.getField(service, "factory"))
@@ -157,7 +155,7 @@ class LegacySchedulerOwnershipTest {
             runner(cluster()).withBean(SchedulerService.class, () -> supplied).run(context -> {
                 assertThat(context).hasNotFailed().doesNotHaveBean("legacySchedulerService")
                         .doesNotHaveBean("initializeCompatibilityScheduler");
-                assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+                assertThat(context.getBean(SchedulerService.class)).isSameAs(supplied);
             });
             legacy.verifyNoInteractions();
             assertThat(factories.constructed()).isEmpty();

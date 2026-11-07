@@ -44,7 +44,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
@@ -94,12 +93,6 @@ public class SecurityServiceAutoConfiguration {
                 DELETE, DELETE_CHILD, READ, READ_VERSION, WRITE, WRITE_VERSION)));
         definitions.putAll(overrides);
         return new SecurityServiceImpl(definitions.values(), configurations, types, tasks, retention);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<SecurityService> legacySecurityServiceBinding(ObjectProvider<SecurityService> service) {
-        return new LegacyServiceBinding<>(SecurityService.class, service::getObject);
     }
 
     @Bean

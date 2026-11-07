@@ -155,6 +155,8 @@ class NativeRuntimeModeTest {
         assertThat(sources.resolve("framework/SpringRuntimeServiceProvider.java")).doesNotExist();
         assertThat(sources.resolve("config/LegacyRuntimeServicesConfiguration.java")).doesNotExist();
         assertThat(sources.resolve("config/LegacyLoginServiceAutoConfiguration.java")).doesNotExist();
+        assertThat(Path.of("../openarch-common/src/main/java/com/hyland/openarch/common/spring/LegacyServiceBinding.java"))
+                .doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .doesNotContain("LegacyLoginServiceAutoConfiguration");

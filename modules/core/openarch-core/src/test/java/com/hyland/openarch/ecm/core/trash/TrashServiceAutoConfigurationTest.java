@@ -16,7 +16,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -48,13 +47,12 @@ class TrashServiceAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityOwnershipAndBindingAreDeferredUntilFirstConsumer() {
+    void compatibilityOwnershipIsDeferredUntilFirstConsumer() {
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
             assertThat(context).hasNotFailed();
-            var binding = (LegacyServiceBinding<?>) context.getBean("legacyTrashServiceBinding");
-            assertThat(binding.serviceType()).isEqualTo(TrashService.class);
+
             assertThat(context.getBeanFactory().containsSingleton("legacyTrashService")).isFalse();
-            var service = (TrashService) binding.resolve();
+            var service = context.getBean(TrashService.class);
             assertThat(service).isExactlyInstanceOf(TrashServiceImpl.class);
             assertThat(context.getBean(TrashService.class)).isSameAs(service);
             var session = mock(CoreSession.class);
@@ -73,8 +71,8 @@ class TrashServiceAutoConfigurationTest {
               .withBean(TrashService.class, () -> service).run(context -> {
                   assertThat(context).hasNotFailed().hasSingleBean(TrashService.class);
                   assertThat(context).doesNotHaveBean("legacyTrashService");
-                  var binding = (LegacyServiceBinding<?>) context.getBean("legacyTrashServiceBinding");
-                  assertThat(binding.resolve()).isSameAs(service);
+
+                  assertThat(context.getBean(TrashService.class)).isSameAs(service);
               });
     }
 

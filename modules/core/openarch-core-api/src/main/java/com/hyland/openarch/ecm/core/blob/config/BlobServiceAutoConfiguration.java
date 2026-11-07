@@ -29,7 +29,6 @@ import org.springframework.core.annotation.Order;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobServiceImpl;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -53,12 +52,6 @@ public class BlobServiceAutoConfiguration {
     BlobServiceImpl legacyBlobService(ObjectProvider<BlobProviderConfiguration> configurations,
             KeyValueService keyValueService, BlobDeletionProperties properties) {
         return new BlobServiceImpl(configurations.stream().toList(), keyValueService, properties.getDelay());
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<BlobService> legacyBlobServiceBinding(ObjectProvider<BlobService> service) {
-        return new LegacyServiceBinding<>(BlobService.class, service::getObject);
     }
 
     @Bean

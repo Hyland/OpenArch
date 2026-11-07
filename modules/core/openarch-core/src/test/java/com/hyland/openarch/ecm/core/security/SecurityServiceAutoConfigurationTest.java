@@ -48,7 +48,6 @@ import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.ConfigurationServiceImpl;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.SecurityServiceAutoConfiguration;
@@ -173,14 +172,11 @@ class SecurityServiceAutoConfigurationTest {
                   assertThat(context).hasNotFailed();
                   assertThat(configuration.registered).isEmpty();
                   assertThat(context.getBeanFactory().containsSingleton("legacySecurityService")).isFalse();
-                  var binding = (LegacyServiceBinding<?>) context.getBean("legacySecurityServiceBinding");
-                  assertThat(binding.serviceType()).isEqualTo(SecurityService.class);
                   assertThat(configuration.registered).isEmpty();
-                  var service = (SecurityService) binding.resolve();
+                  var service = context.getBean(SecurityService.class);
                   assertThat(service.getAllPermissions()).contains(READ, WRITE);
                   assertThat(configuration.registered).containsExactly("security");
                   context.getBean("legacySecurityStartup", ApplicationRunner.class).run(null);
-                  assertThat(binding.resolve()).isSameAs(service);
                   assertThat(context.getBean(SecurityService.class)).isSameAs(service);
               });
         assertThat(configuration.registered).isEmpty();
@@ -194,8 +190,8 @@ class SecurityServiceAutoConfigurationTest {
                 .withBean(SecurityService.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(SecurityService.class);
                     assertThat(context).doesNotHaveBean("legacySecurityService").doesNotHaveBean("legacySecurityStartup");
-                    var binding = (LegacyServiceBinding<?>) context.getBean("legacySecurityServiceBinding");
-                    assertThat(binding.resolve()).isSameAs(supplied);
+
+                    assertThat(context.getBean(SecurityService.class)).isSameAs(supplied);
                 });
     }
 

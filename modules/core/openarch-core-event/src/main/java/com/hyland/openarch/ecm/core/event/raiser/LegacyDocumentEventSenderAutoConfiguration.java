@@ -22,7 +22,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.beans.factory.ObjectProvider;
 
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.EventService;
 
@@ -39,15 +38,4 @@ public class LegacyDocumentEventSenderAutoConfiguration {
                 name -> sessions.getObject().getSystemSession(name));
     }
 
-    @Bean
-    LegacyServiceBinding<DocumentEventSenderService> legacyDocumentEventSenderBinding(
-            ObjectProvider<DocumentEventSenderService> service) {
-        return new LegacyServiceBinding<>(DocumentEventSenderService.class, service::getObject);
-    }
-
-    @Bean
-    LegacyServiceBinding<DocumentEventRaiserService> legacyDocumentEventRaiserBinding(
-            ObjectProvider<DocumentEventRaiserService> service) {
-        return new LegacyServiceBinding<>(DocumentEventRaiserService.class, service::getObject);
-    }
 }

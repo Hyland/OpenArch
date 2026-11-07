@@ -31,7 +31,6 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.core.env.MapPropertySource;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class ConfigurationPersistenceAutoConfigurationTest {
 
@@ -67,7 +66,7 @@ class ConfigurationPersistenceAutoConfigurationTest {
     }
 
     @Test
-    void bindsSpringConfigurationPersistenceInLegacyMode() {
+    void suppliesOneSpringConfigurationPersistenceOwnerInLegacyMode() {
         var context = new AnnotationConfigApplicationContext();
         try (context) {
             context.getEnvironment().getPropertySources()
@@ -75,7 +74,7 @@ class ConfigurationPersistenceAutoConfigurationTest {
             context.register(ConfigurationPersistenceAutoConfiguration.class);
             context.refresh();
             assertNotNull(context.getBean(ConfigurationService.class));
-            assertSame(context.getBean(ConfigurationService.class), context.getBean(LegacyServiceBinding.class).resolve());
+            assertTrue(context.getBeansOfType(ConfigurationService.class).size() == 1);
         }
     }
 }

@@ -34,7 +34,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.event.ContextClosedEvent;
 
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
@@ -53,12 +52,11 @@ class LegacyTaskServiceOwnershipTest {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacyTaskService")).isFalse();
                 legacy.verifyNoInteractions();
-                var binding = context.getBean(LegacyServiceBinding.class);
-                var service = (TaskServiceImpl) binding.resolve();
+                var service = context.getBean(TaskServiceImpl.class);
                 owned.set(service);
                 assertThat(service.isRunning()).isTrue();
                 assertThat(service.isTaskAvailable("probe")).isTrue();
-                assertThat(binding.resolve()).isSameAs(service);
+                assertThat(context.getBean(TaskService.class)).isSameAs(service);
                 context.getBean("initializeCompatibilityTasks", ApplicationRunner.class)
                         .run(new DefaultApplicationArguments());
                 assertThat(factory.runners).hasSize(1);
@@ -84,7 +82,7 @@ class LegacyTaskServiceOwnershipTest {
             contextRunner().withBean(TaskService.class, () -> service).run(context -> {
                 assertThat(context).hasNotFailed().doesNotHaveBean("legacyTaskService")
                         .doesNotHaveBean("initializeCompatibilityTasks");
-                assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
+                assertThat(context.getBean(TaskService.class)).isSameAs(service);
             });
             legacy.verifyNoInteractions();
         }

@@ -39,8 +39,6 @@ import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.ecm.platform.usermanager.config.LegacyUserManagerBindingAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
@@ -62,17 +60,16 @@ class NativeFileStoreLoginTest {
     }
 
     @Test
-    void compatibilityModeUsesAndBindsTheSameTypedFileStoreOwner() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
-                        LegacyUserManagerBindingAutoConfiguration.class))
+    void compatibilityModeUsesTheSameTypedFileStoreOwner() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class))
                 .withUserConfiguration(StoreFixture.class).withPropertyValues("openarch.runtime.mode=legacy")
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(UserManager.class);
                     var manager = context.getBean(UserManager.class);
                     assertThat(manager.getPrincipal("alice")).isNotNull();
-                    assertThat(context.getBean("legacyUserManagerBinding", LegacyServiceBinding.class).resolve())
+                    assertThat(context.getBean(UserManager.class))
                             .isSameAs(manager);
-                    assertThat(context.getBean("legacyAdministratorGroupsBinding", LegacyServiceBinding.class).resolve())
+                    assertThat(context.getBean(AdministratorGroupsProvider.class))
                             .isSameAs(manager);
                 });
     }

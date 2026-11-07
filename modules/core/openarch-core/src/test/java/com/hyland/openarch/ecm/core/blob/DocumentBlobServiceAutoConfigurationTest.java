@@ -36,7 +36,6 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -100,15 +99,13 @@ class DocumentBlobServiceAutoConfigurationTest {
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context.getBeanFactory().containsSingleton("legacyDocumentBlobService")).isFalse();
-                        var binding = context.getBean("legacyDocumentBlobServiceBinding", LegacyServiceBinding.class);
-                        var service = (DocumentBlobServiceImpl) binding.resolve();
+                        var service = context.getBean(DocumentBlobServiceImpl.class);
                         assertThat(service.blobDispatcher).isSameAs(context.getBean(BlobDispatcher.class));
-                        assertThat(binding.resolve()).isSameAs(service);
+                        assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
                         context.getBean("legacyDocumentBlobStartup", ApplicationRunner.class)
                                 .run(new DefaultApplicationArguments());
-                        assertThat(binding.resolve()).isSameAs(service);
+                        assertThat(context.getBean(DocumentBlobService.class)).isSameAs(service);
                         framework.verifyNoInteractions();
-
                         assertThat(service.getBlobService()).isSameAs(blobs);
                         framework.verifyNoInteractions();
                     });
@@ -123,7 +120,7 @@ class DocumentBlobServiceAutoConfigurationTest {
                 .withBean(DocumentBlobService.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().doesNotHaveBean(BlobDispatcher.class)
                             .doesNotHaveBean("legacyDocumentBlobStartup");
-                    assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+                    assertThat(context.getBean(DocumentBlobService.class)).isSameAs(supplied);
                 });
     }
 

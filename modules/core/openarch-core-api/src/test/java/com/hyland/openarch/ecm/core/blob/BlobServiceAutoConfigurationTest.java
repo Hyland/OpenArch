@@ -42,7 +42,6 @@ import org.springframework.boot.DefaultApplicationArguments;
 import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
@@ -192,9 +191,8 @@ class BlobServiceAutoConfigurationTest {
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context.getBeanFactory().containsSingleton("legacyBlobService")).isFalse();
-                        var binding = context.getBean("legacyBlobServiceBinding", LegacyServiceBinding.class);
-                        service.set((BlobServiceImpl) binding.resolve());
-                        assertThat(binding.resolve()).isSameAs(service.get());
+                        service.set(context.getBean(BlobServiceImpl.class));
+                        assertThat(context.getBean(BlobService.class)).isSameAs(service.get());
                         context.getBean("legacyBlobStartup", ApplicationRunner.class).run(new DefaultApplicationArguments());
                         org.mockito.Mockito.verifyNoInteractions(provider);
                         service.get().setBlobKeyReplacement("default", "old", "new");
@@ -219,7 +217,7 @@ class BlobServiceAutoConfigurationTest {
                     .run(context -> {
                         assertThat(context).hasNotFailed().doesNotHaveBean("legacyBlobService")
                                 .doesNotHaveBean("legacyBlobStartup");
-                        assertThat(context.getBean("legacyBlobServiceBinding", LegacyServiceBinding.class).resolve())
+                        assertThat(context.getBean(BlobService.class))
                                 .isSameAs(supplied);
                         framework.verifyNoInteractions();
                     });

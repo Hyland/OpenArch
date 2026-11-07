@@ -20,10 +20,8 @@ import java.util.ArrayList;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
@@ -45,9 +43,4 @@ public class KeyValueAutoConfiguration {
         return new DefaultKeyValueService(stores);
     }
 
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<KeyValueService> legacyKeyValueServiceBinding(ObjectProvider<KeyValueService> service) {
-        return new LegacyServiceBinding<>(KeyValueService.class, service::getObject);
-    }
 }

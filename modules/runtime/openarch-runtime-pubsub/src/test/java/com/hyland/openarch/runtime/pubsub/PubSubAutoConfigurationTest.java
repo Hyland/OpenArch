@@ -35,7 +35,6 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
 
@@ -80,8 +79,7 @@ class PubSubAutoConfigurationTest {
                 .withBean(PubSubProviderFactory.class, () -> () -> provider).run(context -> {
                     assertThat(context.getSourceApplicationContext().getBeanFactory()
                             .containsSingleton("legacyPubSubService")).isFalse();
-                    assertThat(context.getBean(LegacyServiceBinding.class).resolve())
-                            .isSameAs(context.getBean(PubSubService.class));
+                    context.getBean(PubSubService.class);
                     assertThat(provider.initializeCount).isEqualTo(1);
                     context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
                     assertThat(provider.initializeCount).isEqualTo(1);

@@ -30,7 +30,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
@@ -78,13 +77,6 @@ public class TransientStoreAutoConfiguration {
                     null, null, null, 10, 0, Map.of())));
         }
         return new TransientStorageComponent(definitions);
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyServiceBinding<TransientStoreService> legacyTransientStoreBinding(
-            ObjectProvider<TransientStoreService> service) {
-        return new LegacyServiceBinding<>(TransientStoreService.class, service::getObject);
     }
 
     @Bean

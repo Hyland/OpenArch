@@ -17,7 +17,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -53,7 +52,6 @@ class LegacyRepositoryServiceOwnershipTest {
             runner.run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacyRepositoryService")).isFalse();
-                var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryServiceBinding");
                 framework.verifyNoInteractions();
                 var manager = context.getBean(RepositoryManager.class);
                 RepositoryFactory factory = () -> {
@@ -62,11 +60,11 @@ class LegacyRepositoryServiceOwnershipTest {
                 };
                 manager.addRepository(new Repository("default", "Default", true, false, factory,
                         new PoolConfiguration()));
-                var service = (RepositoryService) binding.resolve();
+                var service = context.getBean(RepositoryService.class);
                 assertThat(service.getRepository("default")).isSameAs(repository);
                 assertThat(service.getPool().isClosed()).isFalse();
                 context.getBean("initializeCompatibilityRepositoryContents", ApplicationRunner.class).run(null);
-                assertThat(binding.resolve()).isSameAs(service);
+                assertThat(context.getBean(RepositoryService.class)).isSameAs(service);
                 assertThat(creations.get()).isEqualTo(1);
             });
         }
@@ -80,8 +78,8 @@ class LegacyRepositoryServiceOwnershipTest {
             assertThat(context).hasNotFailed().hasSingleBean(RepositoryService.class);
             assertThat(context).doesNotHaveBean("legacyRepositoryService")
                     .doesNotHaveBean("initializeCompatibilityRepositoryContents");
-            var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryServiceBinding");
-            assertThat(binding.resolve()).isSameAs(supplied);
+
+            assertThat(context.getBean(RepositoryService.class)).isSameAs(supplied);
         });
     }
 
@@ -109,8 +107,8 @@ class LegacyRepositoryServiceOwnershipTest {
                 };
                 context.getBean(RepositoryManager.class).addRepository(
                         new Repository("default", "Default", true, false, factory, new PoolConfiguration()));
-                var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryServiceBinding");
-                assertThatThrownBy(binding::resolve).hasStackTraceContaining("backend startup failed");
+
+                assertThatThrownBy(() -> context.getBean(RepositoryService.class)).hasStackTraceContaining("backend startup failed");
                 assertThat(context.getBeanFactory().containsSingleton("legacyRepositoryService")).isFalse();
             });
         }

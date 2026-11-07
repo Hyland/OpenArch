@@ -24,7 +24,6 @@ import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 
@@ -39,7 +38,7 @@ class LegacyClusterNodeOwnershipTest {
             runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id= community ")
                     .run(context -> {
                 framework.verifyNoInteractions();
-                var service = context.getBean(LegacyServiceBinding.class).resolve();
+                var service = context.getBean(ClusterService.class);
                 assertThat(service).isSameAs(context.getBean(ClusterService.class));
                 assertThat(context.getBean(ClusterService.class).getNodeId()).isEqualTo("community");
                 assertThat(context.getBean(ClusterService.class).isEnabled()).isTrue();
@@ -55,7 +54,7 @@ class LegacyClusterNodeOwnershipTest {
         supplied.start();
         runner.withBean(ClusterService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(ClusterService.class).doesNotHaveBean(ApplicationRunner.class);
-            assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(supplied);
+            assertThat(context.getBean(ClusterService.class)).isSameAs(supplied);
         });
     }
 }

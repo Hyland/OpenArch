@@ -49,15 +49,12 @@ import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
 import com.hyland.openarch.ecm.core.config.CoreDocumentEnrichersAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.DocumentEnrichmentAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.LegacyDocumentEnrichmentBridgeAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.schema.DocumentType;
 class CoreDocumentEnrichersAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(CoreDocumentEnrichersAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class,
-                    LegacyDocumentEnrichmentBridgeAutoConfiguration.class));
+            AutoConfigurations.of(CoreDocumentEnrichersAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class));
 
     @ParameterizedTest
     @ValueSource(strings = { "native", "legacy" })
@@ -72,11 +69,7 @@ class CoreDocumentEnrichersAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var service = context.getBean(DocumentEnrichmentService.class);
-                    if ("legacy".equals(mode)) {
-                        assertThat(context.getBean(LegacyServiceBinding.class).resolve()).isSameAs(service);
-                    } else {
-                        assertThat(context).doesNotHaveBean(LegacyServiceBinding.class);
-                    }
+                    assertThat(context).hasSingleBean(DocumentEnrichmentService.class);
                     service.enrichOnCreate(new DocumentEnrichmentContext(first, created, fixture.document, Map.of()));
                     assertThat(fixture.values).containsEntry(SYS_CREATED, created)
                             .containsEntry(SYS_CREATOR, "first-actor")

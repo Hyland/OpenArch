@@ -28,7 +28,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
-import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class KeyValueServiceComponentTest {
 
@@ -73,7 +72,7 @@ class KeyValueServiceComponentTest {
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
             var service = context.getBean(KeyValueService.class);
             owner.set(service);
-            assertEquals(service, context.getBean(LegacyServiceBinding.class).resolve());
+            assertEquals(service, context.getBean(KeyValueService.class));
             var store = service.getKeyValueStore("default");
             store.put("legacy", "value");
             assertEquals("value", store.getString("legacy"));
