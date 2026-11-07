@@ -46,8 +46,9 @@ import org.quartz.TriggerKey;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.context.event.ContextClosedEvent;
@@ -56,7 +57,6 @@ import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.scheduler.config.LegacySchedulerAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -264,36 +264,59 @@ class LegacySchedulerOwnershipTest {
     @Test
     void productionSettingsKeepClusteredMongoStorageAndApplyExplicitSpringOverrides() throws Exception {
         var environment = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("nuxeo.mongodb.dbname", "configured")
                 .withProperty("spring.quartz.properties.org.quartz.jobStore.mongoUri", "localhost:27017")
                 .withProperty("spring.quartz.properties.org.quartz.threadPool.threadCount", "6")
                 .withProperty("spring.quartz.scheduler-name", "OwnedCompatibilityQuartz");
-        try (var runtime = mockStatic(Framework.class)) {
-            runtime.when(() -> Framework.expandVars(anyString())).thenAnswer(invocation ->
-                    invocation.<String>getArgument(0).replace("${nuxeo.mongodb.dbname:=nuxeo}", "configured"));
-            var properties = LegacySchedulerRuntimeServices.quartzProperties(environment);
-            assertThat(properties).containsEntry("org.quartz.jobStore.class",
-                    "com.novemberain.quartz.mongodb.MongoDBJobStore")
-                    .containsEntry("org.quartz.jobStore.isClustered", "true")
-                    .containsEntry("org.quartz.jobStore.dbName", "configured")
-                    .containsEntry("org.quartz.jobStore.mongoUri", "mongodb://localhost:27017")
-                    .containsEntry("org.quartz.threadPool.threadCount", "6")
-                    .containsEntry("org.quartz.scheduler.instanceName", "OwnedCompatibilityQuartz");
-        }
+        var properties = LegacySchedulerRuntimeServices.quartzProperties(environment);
+        assertThat(properties).containsEntry("org.quartz.jobStore.class",
+                "com.novemberain.quartz.mongodb.MongoDBJobStore")
+                .containsEntry("org.quartz.jobStore.isClustered", "true")
+                .containsEntry("org.quartz.jobStore.dbName", "configured")
+                .containsEntry("org.quartz.jobStore.mongoUri", "mongodb://localhost:27017")
+                .containsEntry("org.quartz.threadPool.threadCount", "6")
+                .containsEntry("org.quartz.scheduler.instanceName", "OwnedCompatibilityQuartz");
     }
 
     @Test
     void compatibilityTestSettingsKeepTheSingleDaemonThreadAndRamStorage() throws Exception {
-        try (var runtime = mockStatic(Framework.class)) {
-            runtime.when(Framework::isTestModeSet).thenReturn(true);
-            var properties = LegacySchedulerRuntimeServices.quartzProperties(new StandardEnvironment());
-            assertThat(properties).containsEntry("org.quartz.threadPool.threadCount", "1")
-                    .containsEntry("org.quartz.threadPool.makeThreadsDaemons", "true")
-                    .doesNotContainKey("org.quartz.jobStore.class");
-        }
+        var environment = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("com.hyland.openarch.runtime.testing", "true");
+        var properties = LegacySchedulerRuntimeServices.quartzProperties(environment);
+        assertThat(properties).containsEntry("org.quartz.threadPool.threadCount", "1")
+                .containsEntry("org.quartz.threadPool.makeThreadsDaemons", "true")
+                .doesNotContainKey("org.quartz.jobStore.class");
+    }
+
+    @Test
+    void productionSettingsKeepTheInheritedDefaultDelimiterAndSuppliedMongoUriScheme() throws Exception {
+        var environment = new org.springframework.mock.env.MockEnvironment()
+                .withProperty("spring.quartz.properties.org.quartz.jobStore.mongoUri", "mongodb+srv://owned.example");
+        var properties = LegacySchedulerRuntimeServices.quartzProperties(environment);
+        assertThat(properties).containsEntry("org.quartz.jobStore.dbName", "nuxeo")
+                .containsEntry("org.quartz.jobStore.mongoUri", "mongodb+srv://owned.example");
+    }
+
+    @Test
+    void lazyCompatibilitySettingsObserveOnlyTheirReceivingContextProperties() {
+        runner(cluster()).run(first -> {
+            assertThat(first.getBeanFactory().containsSingleton("legacyQuartzProperties")).isFalse();
+            first.getEnvironment().getPropertySources().addFirst(new MapPropertySource("receiving-quartz",
+                    Map.of("com.hyland.openarch.runtime.testing", "true",
+                            "spring.quartz.scheduler-name", "FirstOwnedQuartz")));
+            var properties = first.getBean("legacyQuartzProperties", Properties.class);
+            runner(cluster()).withPropertyValues("com.hyland.openarch.runtime.testing=true",
+                    "spring.quartz.scheduler-name=SecondOwnedQuartz").run(second -> {
+                assertThat(second.getBean("legacyQuartzProperties", Properties.class))
+                        .containsEntry("org.quartz.scheduler.instanceName", "SecondOwnedQuartz");
+                assertThat(properties).containsEntry("org.quartz.scheduler.instanceName", "FirstOwnedQuartz");
+            });
+        });
     }
 
     private ApplicationContextRunner runner(ClusterService cluster) {
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(LegacySchedulerAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
                 .withBean(ClusterService.class, () -> cluster)

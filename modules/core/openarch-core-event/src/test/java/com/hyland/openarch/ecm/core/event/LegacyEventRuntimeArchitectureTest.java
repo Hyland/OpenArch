@@ -28,7 +28,6 @@ class LegacyEventRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyEventRuntimeServices.java",
-            "LegacySchedulerRuntimeServices.java",
             "LegacyDocumentEventSenderService.java",
             "LegacyEventServiceImpl.java",
             "LegacyPostCommitEventExecutor.java",

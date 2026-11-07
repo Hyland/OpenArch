@@ -25,10 +25,9 @@ import java.util.Properties;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
+import org.springframework.util.PropertyPlaceholderHelper;
 
-import com.hyland.openarch.runtime.api.Framework;
-
-/** Provides Framework dependencies and utilities for legacy scheduler construction and execution. */
+/** Loads compatibility Quartz defaults from the receiving Spring configuration. */
 public final class LegacySchedulerRuntimeServices {
 
     private LegacySchedulerRuntimeServices() {
@@ -36,7 +35,7 @@ public final class LegacySchedulerRuntimeServices {
 
     public static Properties quartzProperties(Environment environment) throws IOException {
         var properties = new Properties();
-        if (Framework.isTestModeSet()) {
+        if (environment.getProperty("com.hyland.openarch.runtime.testing", Boolean.class, false)) {
             properties.setProperty("org.quartz.scheduler.instanceName", "Quartz");
             properties.setProperty("org.quartz.scheduler.threadName", "Quartz_Scheduler");
             properties.setProperty("org.quartz.scheduler.instanceId", "NON_CLUSTERED");
@@ -52,7 +51,9 @@ public final class LegacySchedulerRuntimeServices {
                 if (stream == null) {
                     throw new IOException("Missing Quartz configuration resource: " + resource);
                 }
-                String content = Framework.expandVars(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+                String content = new PropertyPlaceholderHelper("${", "}", ":=", null, false)
+                        .replacePlaceholders(new String(stream.readAllBytes(), StandardCharsets.UTF_8),
+                                environment::getProperty);
                 properties.load(new StringReader(content));
             }
         }
