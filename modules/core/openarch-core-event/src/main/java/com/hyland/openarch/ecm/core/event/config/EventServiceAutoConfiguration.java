@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.event.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +32,7 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 
 @AutoConfiguration
+@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class EventServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)

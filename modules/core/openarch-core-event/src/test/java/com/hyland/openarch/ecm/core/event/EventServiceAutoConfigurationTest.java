@@ -27,6 +27,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -96,6 +98,15 @@ class EventServiceAutoConfigurationTest {
         assertThat(owner.get().isRunning()).isFalse();
         assertThatThrownBy(owner.get()::start).isInstanceOf(IllegalStateException.class)
                                             .hasMessage("Event service is closed");
+    }
+
+    @Test
+    void moduleDiscoversNativeEventsWithoutCompetingWithLegacyXml() throws Exception {
+        assertThat(Files.readAllLines(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .contains(EventServiceAutoConfiguration.class.getName());
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                assertThat(context).hasNotFailed().doesNotHaveBean(EventService.class));
     }
 
     @Test
