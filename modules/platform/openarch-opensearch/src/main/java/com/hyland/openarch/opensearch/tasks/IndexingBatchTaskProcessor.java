@@ -44,7 +44,7 @@ public class IndexingBatchTaskProcessor extends AbstractBatchTaskProcessor {
 
     private final Supplier<OpenSearchService> search;
 
-    protected IndexingBatchTaskProcessor(BatchTaskExecution execution, Supplier<OpenSearchService> search) {
+    public IndexingBatchTaskProcessor(BatchTaskExecution execution, Supplier<OpenSearchService> search) {
         super(execution);
         this.search = Objects.requireNonNull(search);
     }

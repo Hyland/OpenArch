@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Objects;
 import java.util.function.Supplier;
+import java.util.function.BooleanSupplier;
 
 import jakarta.transaction.RollbackException;
 import jakarta.transaction.Status;
@@ -44,7 +45,6 @@ import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommands;
 import com.hyland.openarch.opensearch.commands.IndexingCommandsStacker;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
@@ -53,9 +53,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 public class OpenSearchInlineListener extends IndexingCommandsStacker implements EventListener, Synchronization {
 
     private static final Logger log = LogManager.getLogger(OpenSearchInlineListener.class);
-
-    protected static ThreadLocal<Map<String, IndexingCommands>> transactionCommands = ThreadLocal.withInitial(
-            HashMap::new);
 
     private static final ThreadLocal<Set<Map<String, IndexingCommands>>> nativeStacks =
             ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
@@ -66,16 +63,19 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
 
     private final Supplier<OpenSearchService> search;
 
-    private final CoreSessionAccess sessions;
+    private final Supplier<CoreSessionAccess> sessions;
 
-    public OpenSearchInlineListener() {
-        search = null;
-        sessions = null;
-    }
+    private final BooleanSupplier testMode;
 
     public OpenSearchInlineListener(Supplier<OpenSearchService> search, CoreSessionAccess sessions) {
+        this(search, () -> Objects.requireNonNull(sessions), () -> false);
+    }
+
+    public OpenSearchInlineListener(Supplier<OpenSearchService> search, Supplier<CoreSessionAccess> sessions,
+            BooleanSupplier testMode) {
         this.search = Objects.requireNonNull(search);
         this.sessions = Objects.requireNonNull(sessions);
+        this.testMode = Objects.requireNonNull(testMode);
     }
 
     public static final ThreadLocal<Boolean> useSyncIndexing = new ThreadLocal<>() {
@@ -89,11 +89,6 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
             super.set(value);
             if (Boolean.TRUE.equals(value)) {
                 // switch existing stack to sync
-                for (IndexingCommands cmds : transactionCommands.get().values()) {
-                    for (IndexingCommand cmd : cmds.getCommands()) {
-                        cmd.makeSync();
-                    }
-                }
                 for (var stack : nativeStacks.get()) {
                     stack.values().forEach(commands -> commands.getCommands().forEach(IndexingCommand::makeSync));
                 }
@@ -101,21 +96,19 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
         }
     };
 
-    protected static ThreadLocal<Boolean> isEnlisted = ThreadLocal.withInitial(() -> Boolean.FALSE);
-
     @Override
     protected Map<String, IndexingCommands> getAllCommands() {
-        return search == null ? transactionCommands.get() : localCommands.get();
+        return localCommands.get();
     }
 
     @Override
     protected CoreSession getSystemSession(String repository) {
-        return sessions == null ? super.getSystemSession(repository) : sessions.getSystemSession(repository);
+        return sessions.get().getSystemSession(repository);
     }
 
     @Override
     protected String getDocKey(DocumentModel document) {
-        return search == null ? super.getDocKey(document) : document.getRepositoryName() + ":" + document.getId();
+        return document.getRepositoryName() + ":" + document.getId();
     }
 
     @Override
@@ -130,7 +123,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
     @Override
     public void handleEvent(Event event) {
         String eventId = event.getName();
-        var enlisted = search == null ? isEnlisted : localEnlisted;
+        var enlisted = localEnlisted;
         if (!enlisted.get()) { // NOSONAR (never null)
             if (event.isCommitEvent()) {
                 // manual flush on save if TxManager is not hooked
@@ -139,7 +132,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
             }
             // try to enlist our listener
             enlisted.set(registerSynchronization(this));
-            if (search != null && enlisted.get()) {
+            if (enlisted.get()) {
                 nativeStacks.get().add(localCommands.get());
             }
         }
@@ -169,24 +162,15 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
                     commandList.add(cmd);
                 }
             }
-            OpenSearchService oss = search == null
-                    ? LegacyOpenSearchRuntimeServices.getService(OpenSearchService.class) : search.get();
+            OpenSearchService oss = search.get();
             oss.runIndexingWorker(commandList);
         } finally {
-            if (search == null) {
-                isEnlisted.remove();
-                transactionCommands.remove();
+            nativeStacks.get().remove(localCommands.get());
+            localCommands.remove();
+            localEnlisted.remove();
+            if (nativeStacks.get().isEmpty()) {
+                nativeStacks.remove();
                 useSyncIndexing.remove();
-            } else {
-                nativeStacks.get().remove(localCommands.get());
-                localCommands.remove();
-                localEnlisted.remove();
-                if (nativeStacks.get().isEmpty()) {
-                    nativeStacks.remove();
-                    if (!isEnlisted.get()) {
-                        useSyncIndexing.remove();
-                    }
-                }
             }
         }
     }
@@ -199,7 +183,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
                     tm.getTransaction().registerSynchronization(sync);
                     return true;
                 }
-                if (search != null || !LegacyOpenSearchRuntimeServices.isTestModeSet()) {
+                if (!testMode.getAsBoolean()) {
                     log.error("Unable to register synchronization : no active transaction");
                 }
                 return false;

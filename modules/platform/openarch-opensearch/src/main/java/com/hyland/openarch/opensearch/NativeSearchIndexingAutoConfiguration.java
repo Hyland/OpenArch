@@ -21,14 +21,13 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfiguration;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -39,8 +38,6 @@ import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.tasks.IndexingBatchTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.IndexingScrollerTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor;
-import com.hyland.openarch.opensearch.tasks.LegacyIndexingBatchTaskProcessor;
-import com.hyland.openarch.opensearch.tasks.LegacyIndexingScrollerTaskProcessor;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
 
 /** Typed indexing workers and inline document-listener contributions. */
@@ -49,35 +46,47 @@ import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
 public class NativeSearchIndexingAutoConfiguration {
 
     @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "indexing")
     TaskProcessorConfiguration<IndexingTask> indexing(ObjectProvider<OpenSearchService> search,
             ObjectProvider<TaskService> tasks, Environment environment) {
         return new TaskProcessorConfiguration<>(new IndexingTaskProcessor(search::getObject, tasks::getObject,
-                environment::getProperty));
+                "legacy".equals(environment.getProperty("openarch.runtime.mode"))
+                        ? LegacyOpenSearchRuntimeServices::getProperty : environment::getProperty));
     }
 
     @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "bucketIndexing")
-    TaskProcessorConfiguration<BatchTask> bucketIndexing(TaskProcessorServices services,
-            ObjectProvider<OpenSearchService> search) {
-        return new TaskProcessorConfiguration<>(new IndexingBatchTaskProcessor(services, search::getObject));
+    TaskProcessorConfiguration<BatchTask> bucketIndexing(ObjectProvider<TaskProcessorServices> services,
+            ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
+            ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
+        if ("legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
+            var execution = new BatchTaskExecution(tasks::getObject,
+                    repository -> sessions.getObject().getSession(repository),
+                    username -> sessions.getObject().loginUserOrSystem(username),
+                    (repository, operation) -> sessions.getObject().doPrivileged(repository, operation));
+            return new TaskProcessorConfiguration<>(new IndexingBatchTaskProcessor(execution, search::getObject));
+        }
+        return new TaskProcessorConfiguration<>(new IndexingBatchTaskProcessor(services.getObject(), search::getObject));
     }
 
     @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "scrollerIndexing")
-    TaskProcessorConfiguration<ScrollerTask> scrollerIndexing(TaskProcessorServices services) {
-        return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(services));
+    TaskProcessorConfiguration<ScrollerTask> scrollerIndexing(ObjectProvider<TaskProcessorServices> services,
+            ObjectProvider<TaskService> tasks, ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
+        if ("legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
+            return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(tasks::getObject,
+                    sessions::getObject));
+        }
+        return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(services.getObject()));
     }
 
     @Bean
     @ConditionalOnMissingBean(OpenSearchInlineListener.class)
     OpenSearchInlineListener openSearchInlineListener(ObjectProvider<OpenSearchService> search,
             ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
-        return "legacy".equals(environment.getProperty("openarch.runtime.mode")) ? new OpenSearchInlineListener()
-                : new OpenSearchInlineListener(search::getObject, sessions.getObject());
+        return new OpenSearchInlineListener(search::getObject, sessions::getObject,
+                "legacy".equals(environment.getProperty("openarch.runtime.mode"))
+                        ? LegacyOpenSearchRuntimeServices::isTestModeSet : () -> false);
     }
 
     @Bean
@@ -91,26 +100,4 @@ public class NativeSearchIndexingAutoConfiguration {
                         "afterExtendRetention", "afterSetLegalHold", "afterRemoveLegalHold"), listener);
     }
 
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    static class CompatibilityIndexingTasksConfiguration {
-
-        @Bean
-        @ConditionalOnMissingBean(name = "indexing")
-        TaskProcessorConfiguration<IndexingTask> indexing() {
-            return new TaskProcessorConfiguration<>(new IndexingTaskProcessor());
-        }
-
-        @Bean
-        @ConditionalOnMissingBean(name = "bucketIndexing")
-        TaskProcessorConfiguration<BatchTask> bucketIndexing() {
-            return new TaskProcessorConfiguration<>(new LegacyIndexingBatchTaskProcessor());
-        }
-
-        @Bean
-        @ConditionalOnMissingBean(name = "scrollerIndexing")
-        TaskProcessorConfiguration<ScrollerTask> scrollerIndexing() {
-            return new TaskProcessorConfiguration<>(new LegacyIndexingScrollerTaskProcessor());
-        }
-    }
 }

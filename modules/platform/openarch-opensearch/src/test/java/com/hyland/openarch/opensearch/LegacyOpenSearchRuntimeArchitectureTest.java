@@ -108,9 +108,25 @@ class LegacyOpenSearchRuntimeArchitectureTest {
         assertThat(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")).doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/opensearch/NativeSearchIndexingAutoConfiguration.java")))
-                .contains("new LegacyIndexingScrollerTaskProcessor()");
+                .contains("new IndexingScrollerTaskProcessor(tasks::getObject");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/opensearch/tasks/LegacyIndexingScrollerTaskProcessor.java"))
+                .doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/opensearch/tasks/LegacyIndexingBatchTaskProcessor.java"))
+                .doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/opensearch/tasks/IndexingScrollerTaskProcessor.java")))
                 .doesNotContain("public IndexingScrollerTaskProcessor()", "LegacyAsyncTasksRuntimeServices");
+    }
+
+    @Test
+    void searchExecutionDoesNotAcquireRuntimeServicesOrShareTransactionStacks() throws Exception {
+        for (String source : java.util.List.of("OpenSearchServiceImpl.java", "EmbeddingsIndexer.java",
+                "listener/OpenSearchInlineListener.java", "commands/IndexingCommandsStacker.java",
+                "tasks/IndexingTaskProcessor.java", "tasks/IndexingBatchTaskProcessor.java",
+                "tasks/IndexingScrollerTaskProcessor.java")) {
+            assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/opensearch").resolve(source)))
+                    .doesNotContain("LegacyOpenSearchRuntimeServices", "LegacyAsyncTasksRuntimeServices",
+                            "transactionCommands", "tasks == null", "search == null", "sessions == null");
+        }
     }
 }

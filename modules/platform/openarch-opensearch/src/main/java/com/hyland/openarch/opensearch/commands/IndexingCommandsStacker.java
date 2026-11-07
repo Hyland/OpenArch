@@ -39,7 +39,6 @@ import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
@@ -59,9 +58,7 @@ public abstract class IndexingCommandsStacker {
 
     protected abstract boolean isSyncIndexingByDefault();
 
-    protected CoreSession getSystemSession(String repository) {
-        return LegacyOpenSearchRuntimeServices.getSystemCoreSession(repository);
-    }
+    protected abstract CoreSession getSystemSession(String repository);
 
     protected IndexingCommands getCommands(DocumentModel doc) {
         return getAllCommands().get(getDocKey(doc));

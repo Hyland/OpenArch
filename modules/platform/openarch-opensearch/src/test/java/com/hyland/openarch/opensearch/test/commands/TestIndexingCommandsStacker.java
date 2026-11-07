@@ -30,6 +30,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.event.DocumentEventTypes;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
@@ -57,6 +58,11 @@ public class TestIndexingCommandsStacker extends IndexingCommandsStacker {
     @Override
     protected boolean isSyncIndexingByDefault() {
         return false;
+    }
+
+    @Override
+    protected CoreSession getSystemSession(String repository) {
+        throw new AssertionError("Command fixtures must supply root-document traversal explicitly");
     }
 
     @BeforeEach

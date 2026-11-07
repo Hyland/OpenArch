@@ -1448,8 +1448,8 @@ public class OpenSearchServiceImpl implements OpenSearchService {
             return;
         }
         TransactionHelper.runWithoutTransaction(
-                () -> syncCommands.forEach((k, v) -> (tasks == null ? new IndexingTaskProcessor()
-                        : new IndexingTaskProcessor(() -> this, tasks, properties)).process(new IndexingTask(k, v))));
+                () -> syncCommands.forEach((k, v) -> new IndexingTaskProcessor(() -> this, tasks, properties)
+                        .process(new IndexingTask(k, v))));
     }
 
     @Override

@@ -45,19 +45,16 @@ class IndexingScrollerOwnershipTest {
         for (boolean legacyMode : List.of(false, true)) {
             var tasks = mock(TaskService.class);
             try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
-                IndexingScrollerTaskProcessor processor = legacyMode ? new LegacyIndexingScrollerTaskProcessor()
+                var sessions = mock(CoreSessionAccess.class);
+                IndexingScrollerTaskProcessor processor = legacyMode
+                        ? new IndexingScrollerTaskProcessor(() -> tasks, () -> sessions)
                         : new IndexingScrollerTaskProcessor(
-                                new TaskProcessorServices(() -> tasks, mock(CoreSessionAccess.class)));
+                                new TaskProcessorServices(() -> tasks, sessions));
                 legacy.verifyNoInteractions();
-                if (legacyMode) {
-                    legacy.when(() -> LegacyAsyncTasksRuntimeServices.getService(TaskService.class)).thenReturn(tasks);
-                }
                 processor.process(task, List.of(), 1);
                 processor.process(task, List.of("doc"), 1);
                 processor.handlePostProcessing(task);
-                if (!legacyMode) {
-                    legacy.verifyNoInteractions();
-                }
+                legacy.verifyNoInteractions();
             }
             var submitted = ArgumentCaptor.forClass(BatchTask.class);
             verify(tasks, times(2)).submitTask(submitted.capture());

@@ -150,12 +150,6 @@ public class EmbeddingsIndexer {
      * Package-private and static so the branching can be unit-tested without a running repository.
      */
     static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,
-            boolean isReindexing) {
-        writeOnPremChunkText(embeddingsParser, repository, ctx, isReindexing,
-                () -> LegacyOpenSearchRuntimeServices.getService(OnPremChunkTextWriter.class));
-    }
-
-    static void writeOnPremChunkText(EmbeddingsParser embeddingsParser, String repository, ProcessingContext ctx,
             boolean isReindexing, Supplier<OnPremChunkTextWriter> writers) {
         boolean alreadyProcessed = ctx.embeddingsDoc().getPropertyValue(SYSEMB_ON_PREM_PROCESSING_SUCCESS) != null;
         if (isReindexing || !SYSEMB_RESIDENCY_ON_PREM.equals(ctx.residency()) || alreadyProcessed) {

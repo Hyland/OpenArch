@@ -27,7 +27,6 @@ import com.hyland.openarch.opensearch.Timestamp;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.tasks.message.IndexingTask;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,12 +52,6 @@ public class IndexingTaskProcessor implements TaskProcessor<IndexingTask> {
     private final Supplier<TaskService> tasks;
 
     private final Function<String, String> properties;
-
-    public IndexingTaskProcessor() {
-        search = () -> LegacyOpenSearchRuntimeServices.getService(OpenSearchService.class);
-        tasks = () -> LegacyOpenSearchRuntimeServices.getService(TaskService.class);
-        properties = LegacyOpenSearchRuntimeServices::getProperty;
-    }
 
     public IndexingTaskProcessor(Supplier<OpenSearchService> search, Supplier<TaskService> tasks,
             Function<String, String> properties) {
