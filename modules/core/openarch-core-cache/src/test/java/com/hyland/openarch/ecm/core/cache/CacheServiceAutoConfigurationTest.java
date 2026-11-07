@@ -17,14 +17,17 @@ package com.hyland.openarch.ecm.core.cache;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,10 +49,11 @@ class CacheServiceAutoConfigurationTest {
                     PubSubAutoConfiguration.class, CacheServiceAutoConfiguration.class));
 
     @Test
-    void autoConfigurationIsRegisteredByItsModule() throws Exception {
-        var imports = Files.readString(Path.of(
-                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
-        assertThat(imports).contains(CacheServiceAutoConfiguration.class.getName());
+    void autoConfigurationIsDiscoveredAndCreatesTheCacheService() {
+        discoveredAutoConfigurations(CacheServiceAutoConfiguration.class.getName())
+                .withConfiguration(AutoConfigurations.of(ClusterNodeAutoConfiguration.class,
+                        MetricsRegistryAutoConfiguration.class, PubSubAutoConfiguration.class))
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(CacheService.class));
     }
 
     @Test
@@ -187,6 +191,19 @@ class CacheServiceAutoConfigurationTest {
 
     private static MetricName metric(String name, String cache) {
         return MetricName.build("nuxeo", "cache", name).tagged("cache", cache);
+    }
+
+    private static ApplicationContextRunner discoveredAutoConfigurations(String... included) {
+        var exclusions = ImportCandidates.load(AutoConfiguration.class,
+                Thread.currentThread().getContextClassLoader()).getCandidates().stream()
+                .filter(candidate -> !List.of(included).contains(candidate)).collect(Collectors.joining(","));
+        return new ApplicationContextRunner().withUserConfiguration(AutoConfigurationDiscovery.class)
+                .withPropertyValues("spring.autoconfigure.exclude=" + exclusions);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class AutoConfigurationDiscovery {
     }
 
     private static class CountingCache extends InMemoryCacheImpl {

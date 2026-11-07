@@ -18,15 +18,21 @@ package com.hyland.openarch.ecm.platform.login;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 
+import com.hyland.openarch.ecm.platform.login.UserManagerPrincipalFactory;
 import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
+import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -40,11 +46,14 @@ class LoginAutoConfigurationTest {
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
 
     @Test
-    void registersLoginAutoConfigurationsFromTheOwningModule() throws Exception {
-        var imports = Files.readString(Path.of(
-                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
-        assertThat(imports).contains(LoginAutoConfiguration.class.getName(),
-                UserManagerLoginAutoConfiguration.class.getName());
+    void discoversLoginAutoConfigurationsAndCreatesTheirBeans() {
+        discoveredAutoConfigurations(LoginAutoConfiguration.class.getName(),
+                UserManagerLoginAutoConfiguration.class.getName())
+                .withBean(UserManager.class, () -> org.mockito.Mockito.mock(UserManager.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
+                    assertThat(context).hasSingleBean(UserManagerPrincipalFactory.class);
+                });
     }
 
     @Test
@@ -100,6 +109,19 @@ class LoginAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().hasRootCauseInstanceOf(
                                 org.springframework.beans.factory.NoSuchBeanDefinitionException.class));
+    }
+
+    private static ApplicationContextRunner discoveredAutoConfigurations(String... included) {
+        var exclusions = ImportCandidates.load(AutoConfiguration.class,
+                Thread.currentThread().getContextClassLoader()).getCandidates().stream()
+                .filter(candidate -> !List.of(included).contains(candidate)).collect(Collectors.joining(","));
+        return new ApplicationContextRunner().withUserConfiguration(AutoConfigurationDiscovery.class)
+                .withPropertyValues("spring.autoconfigure.exclude=" + exclusions);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class AutoConfigurationDiscovery {
     }
 
 }

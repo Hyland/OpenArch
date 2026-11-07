@@ -17,13 +17,15 @@ package com.hyland.openarch.ecm.platform.login.filestore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,26 +37,26 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
+import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
-import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 
 class FileStoreLoginTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
                     UserManagerLoginAutoConfiguration.class, LoginAutoConfiguration.class))
-            .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class)
-            ;
+            .withUserConfiguration(StoreFixture.class)
+            .withBean(RepositoryLoginFilter.class);
 
     @Test
-    void registersTheUserManagerAutoConfigurationInItsModule() throws Exception {
-        var imports = Files.readString(Path.of(
-                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
-        assertThat(imports).contains(FileStoreUserManagerAutoConfiguration.class.getName());
+    void discoversFileStoreLoginAutoConfigurationsAndCreatesTheUserManager() {
+        discoveredAutoConfigurations(FileStoreUserManagerAutoConfiguration.class.getName())
+                .withUserConfiguration(StoreFixture.class)
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(UserManager.class));
     }
 
     @Test
@@ -114,5 +116,18 @@ class FileStoreLoginTest {
             properties.setFile("classpath:test-users.yml");
             return new UserStoreLoader(properties, resources);
         }
+    }
+
+    private static ApplicationContextRunner discoveredAutoConfigurations(String... included) {
+        var exclusions = ImportCandidates.load(AutoConfiguration.class,
+                Thread.currentThread().getContextClassLoader()).getCandidates().stream()
+                .filter(candidate -> !List.of(included).contains(candidate)).collect(Collectors.joining(","));
+        return new ApplicationContextRunner().withUserConfiguration(AutoConfigurationDiscovery.class)
+                .withPropertyValues("spring.autoconfigure.exclude=" + exclusions);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class AutoConfigurationDiscovery {
     }
 }

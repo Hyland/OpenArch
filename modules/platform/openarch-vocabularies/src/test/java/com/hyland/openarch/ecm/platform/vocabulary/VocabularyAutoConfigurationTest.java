@@ -17,23 +17,42 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.MapPropertySource;
 
 class VocabularyAutoConfigurationTest {
 
     @Test
-    void resolverFactoriesAndServiceAreDiscoveredBySpring() throws Exception {
-        var imports = Files.readString(Path.of(
-                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
-        assertTrue(imports.contains(VocabularyAutoConfiguration.class.getName()));
-
-        try (var context = new AnnotationConfigApplicationContext(VocabularyAutoConfiguration.class)) {
+    void resolverFactoriesAndServiceAreDiscoveredBySpring() {
+        try (var context = discoveredAutoConfigurationContext(VocabularyAutoConfiguration.class.getName())) {
             assertTrue(context.containsBean("vocabularyService"));
             assertTrue(context.containsBean("vocabularyResolver"));
         }
+    }
+
+    private static AnnotationConfigApplicationContext discoveredAutoConfigurationContext(String... included) {
+        var exclusions = ImportCandidates.load(AutoConfiguration.class,
+                Thread.currentThread().getContextClassLoader()).getCandidates().stream()
+                .filter(candidate -> !List.of(included).contains(candidate)).collect(Collectors.joining(","));
+        var context = new AnnotationConfigApplicationContext();
+        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("auto-configuration-test",
+                Map.of("spring.autoconfigure.exclude", exclusions)));
+        context.register(AutoConfigurationDiscovery.class);
+        context.refresh();
+        return context;
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class AutoConfigurationDiscovery {
     }
 }
