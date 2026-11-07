@@ -16,7 +16,6 @@
 package com.hyland.openarch.runtime.mongodb;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import javax.transaction.xa.XAException;
 import javax.transaction.xa.XAResource;
@@ -24,7 +23,6 @@ import javax.transaction.xa.Xid;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
 import jakarta.transaction.RollbackException;
@@ -53,21 +51,12 @@ public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable
 
     private MongoDatabase database;
 
-    private final Supplier<MongoDBConnectionConfig> configuration;
+    private final MongoDBConnectionConfig configuration;
 
     private final TransactionManager transactionManager;
 
-    /**
-     * Compatibility construction for callers using TransactionHelper. Spring factories supply explicit collaborators.
-     */
-    public MongoDBComponent() {
-        configuration = MongoDBConnectionHelper::getMongoClientConfig;
-        transactionManager = null;
-    }
-
     public MongoDBComponent(MongoDBConnectionConfig configuration, TransactionManager transactionManager) {
-        Objects.requireNonNull(configuration, "MongoDB configuration must not be null");
-        this.configuration = () -> configuration;
+        this.configuration = Objects.requireNonNull(configuration, "MongoDB configuration must not be null");
         this.transactionManager = Objects.requireNonNull(transactionManager, "Transaction manager must not be null");
     }
 
@@ -80,7 +69,7 @@ public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable
         if (client != null) {
             throw new IllegalStateException("MongoDB connection service is already started");
         }
-        MongoDBConnectionConfig config = configuration.get();
+        MongoDBConnectionConfig config = configuration;
         client = MongoDBConnectionHelper.newMongoClient(config);
         try {
             database = client.getDatabase(config.dbname);
@@ -145,10 +134,7 @@ public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable
             return session;
         }
         // a transaction marked rollback-only is rejected, as no synchronization can be registered on it anymore
-        Transaction transaction = transactionManager == null ? null : requireActiveTransaction();
-        if (transaction == null && !TransactionHelper.isTransactionActive()) {
-            throw new IllegalStateException("No active transaction to create a MongoDB session for");
-        }
+        Transaction transaction = requireActiveTransaction();
         session = getClient().startSession();
         try {
             session.startTransaction();
@@ -180,11 +166,6 @@ public class MongoDBComponent implements MongoDBConnectionService, AutoCloseable
     }
 
     private void enlistSession(Transaction transaction, ClientSession session) {
-        if (transaction == null) {
-            TransactionHelper.enlistResource(new MongoDBSessionXAResource(session));
-            TransactionHelper.registerSynchronization(new MongoDBSessionSynchronization(session));
-            return;
-        }
         boolean enlisted = false;
         try {
             if (!transaction.enlistResource(new MongoDBSessionXAResource(session))) {

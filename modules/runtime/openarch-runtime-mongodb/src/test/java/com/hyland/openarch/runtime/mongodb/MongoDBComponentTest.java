@@ -21,7 +21,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -41,13 +40,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.MockedStatic;
 
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
+import jakarta.transaction.Transaction;
+import jakarta.transaction.TransactionManager;
 
 import com.mongodb.MongoException;
 import com.mongodb.client.ClientSession;
@@ -59,85 +58,77 @@ import com.mongodb.client.MongoClient;
  */
 public class MongoDBComponentTest {
 
+    private TransactionManager transactionManager;
+
+    private Transaction transaction;
+
     @Test
-    public void testSessionCommit() throws XAException {
+    public void testSessionCommit() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            assertThat(component.getCurrentSession()).isNull();
+        assertThat(component.getCurrentSession()).isNull();
 
-            assertThat(component.getOrCreateSession()).isSameAs(session);
-            verify(session).startTransaction();
-            assertThat(component.getCurrentSession()).isSameAs(session);
+        assertThat(component.getOrCreateSession()).isSameAs(session);
+        verify(session).startTransaction();
+        assertThat(component.getCurrentSession()).isSameAs(session);
 
-            // whoever comes next in the same transaction joins the session instead of creating a new one
-            when(session.hasActiveTransaction()).thenReturn(true);
-            assertThat(component.getOrCreateSession()).isSameAs(session);
-            verify(component.getClient(), times(1)).startSession();
+        // Whoever comes next in the same transaction joins the existing session.
+        when(session.hasActiveTransaction()).thenReturn(true);
+        assertThat(component.getOrCreateSession()).isSameAs(session);
+        verify(component.getClient(), times(1)).startSession();
 
-            // the transaction manager commits the enlisted resources once the transaction has been validated by all
-            // the beforeCompletion callbacks, and before any afterCompletion callback
-            XAResource xaResource = captureXAResource(transactionHelper);
-            xaResource.commit(mock(Xid.class), true);
-            verify(session).commitTransaction();
-            verify(session, never()).close();
+        XAResource xaResource = captureXAResource();
+        xaResource.commit(mock(Xid.class), true);
+        verify(session).commitTransaction();
+        verify(session, never()).close();
 
-            // the session is closed at the end of the enclosing transaction
-            when(session.hasActiveTransaction()).thenReturn(false);
-            captureSynchronization(transactionHelper).afterCompletion(Status.STATUS_COMMITTED);
-            verify(session, never()).abortTransaction();
-            verify(session).close();
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        when(session.hasActiveTransaction()).thenReturn(false);
+        captureSynchronization().afterCompletion(Status.STATUS_COMMITTED);
+        verify(session, never()).abortTransaction();
+        verify(session).close();
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     @Test
-    public void testSessionRollback() throws XAException {
+    public void testSessionRollback() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
+        component.getOrCreateSession();
 
-            when(session.hasActiveTransaction()).thenReturn(true);
-            captureXAResource(transactionHelper).rollback(mock(Xid.class));
-            verify(session, never()).commitTransaction();
-            verify(session).abortTransaction();
-            verify(session, never()).close();
+        when(session.hasActiveTransaction()).thenReturn(true);
+        captureXAResource().rollback(mock(Xid.class));
+        verify(session, never()).commitTransaction();
+        verify(session).abortTransaction();
+        verify(session, never()).close();
 
-            when(session.hasActiveTransaction()).thenReturn(false);
-            captureSynchronization(transactionHelper).afterCompletion(Status.STATUS_ROLLEDBACK);
-            verify(session).close();
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        when(session.hasActiveTransaction()).thenReturn(false);
+        captureSynchronization().afterCompletion(Status.STATUS_ROLLEDBACK);
+        verify(session).close();
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     @Test
-    public void testSessionCommitFailureIsNotSwallowed() {
+    public void testSessionCommitFailureIsNotSwallowed() throws Exception {
         ClientSession session = mock(ClientSession.class);
         when(session.hasActiveTransaction()).thenReturn(true);
         doThrow(new MongoException("commit failed")).when(session).commitTransaction();
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
+        component.getOrCreateSession();
 
-            // the failure is reported to the transaction manager, which reports it to the caller of commit()
-            XAResource xaResource = captureXAResource(transactionHelper);
-            Xid xid = mock(Xid.class);
-            assertThatThrownBy(() -> xaResource.commit(xid, true)).isInstanceOf(XAException.class)
-                                                                  .hasFieldOrPropertyWithValue("errorCode",
-                                                                          XAException.XAER_RMERR)
-                                                                  .hasRootCauseInstanceOf(MongoException.class);
+        XAResource xaResource = captureXAResource();
+        Xid xid = mock(Xid.class);
+        assertThatThrownBy(() -> xaResource.commit(xid, true)).isInstanceOf(XAException.class)
+                .hasFieldOrPropertyWithValue("errorCode", XAException.XAER_RMERR)
+                .hasRootCauseInstanceOf(MongoException.class);
 
-            // the session is still aborted and closed at the end of the enclosing transaction
-            captureSynchronization(transactionHelper).afterCompletion(Status.STATUS_ROLLEDBACK);
-            verify(session).abortTransaction();
-            verify(session).close();
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        captureSynchronization().afterCompletion(Status.STATUS_ROLLEDBACK);
+        verify(session).abortTransaction();
+        verify(session).close();
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     @Test
-    public void testTransientCommitFailureUsesTransientXaCode() {
+    public void testTransientCommitFailureUsesTransientXaCode() throws Exception {
         MongoException failure = new MongoException("write conflict") {
             @Override
             public boolean hasErrorLabel(String labelName) {
@@ -148,71 +139,63 @@ public class MongoDBComponentTest {
         when(session.hasActiveTransaction()).thenReturn(true);
         doThrow(failure).when(session).commitTransaction();
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
+        component.getOrCreateSession();
 
-            XAResource xaResource = captureXAResource(transactionHelper);
-            Xid xid = mock(Xid.class);
-            assertThatThrownBy(() -> xaResource.commit(xid, true)).isInstanceOf(XAException.class)
-                    .hasFieldOrPropertyWithValue("errorCode", XAException.XA_RBTRANSIENT)
-                    .hasRootCause(failure);
-            captureSynchronization(transactionHelper).afterCompletion(Status.STATUS_ROLLEDBACK);
-            verify(session).abortTransaction();
-            verify(session).close();
-        }
+        XAResource xaResource = captureXAResource();
+        Xid xid = mock(Xid.class);
+        assertThatThrownBy(() -> xaResource.commit(xid, true)).isInstanceOf(XAException.class)
+                .hasFieldOrPropertyWithValue("errorCode", XAException.XA_RBTRANSIENT)
+                .hasRootCause(failure);
+        captureSynchronization().afterCompletion(Status.STATUS_ROLLEDBACK);
+        verify(session).abortTransaction();
+        verify(session).close();
     }
 
     @Test
-    public void testSessionAbortedWhenTransactionManagerDidNotCompleteIt() {
+    public void testSessionAbortedWhenTransactionManagerDidNotCompleteIt() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
+        component.getOrCreateSession();
 
-            // the XA resource was never asked to commit or roll back, the session must not be left open
-            when(session.hasActiveTransaction()).thenReturn(true);
-            captureSynchronization(transactionHelper).afterCompletion(Status.STATUS_UNKNOWN);
-            verify(session, never()).commitTransaction();
-            verify(session).abortTransaction();
-            verify(session).close();
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        when(session.hasActiveTransaction()).thenReturn(true);
+        captureSynchronization().afterCompletion(Status.STATUS_UNKNOWN);
+        verify(session, never()).commitTransaction();
+        verify(session).abortTransaction();
+        verify(session).close();
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     @Test
-    public void testCompletedSessionIsNotHandedOutAgain() throws XAException {
+    public void testCompletedSessionIsNotHandedOutAgain() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
-            when(session.hasActiveTransaction()).thenReturn(true);
-            captureXAResource(transactionHelper).commit(mock(Xid.class), true);
+        component.getOrCreateSession();
+        when(session.hasActiveTransaction()).thenReturn(true);
+        captureXAResource().commit(mock(Xid.class), true);
 
-            // the session is still published until the cleanup synchronization runs, but an afterCompletion callback
-            // registered before it must not be able to write outside of the completed MongoDB transaction
-            when(session.hasActiveTransaction()).thenReturn(false);
-            assertThat(component.getCurrentSession()).isSameAs(session);
-            assertThatThrownBy(component::getOrCreateSession).isInstanceOf(IllegalStateException.class)
-                                                            .hasMessageContaining("already completed");
-        }
+        // An earlier afterCompletion callback must not write outside the completed transaction.
+        when(session.hasActiveTransaction()).thenReturn(false);
+        assertThat(component.getCurrentSession()).isSameAs(session);
+        assertThatThrownBy(component::getOrCreateSession).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already completed");
     }
 
     @Test
-    public void testPrepareAlwaysVotesToCommit() throws XAException {        ClientSession session = mock(ClientSession.class);
-        MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            component.getOrCreateSession();
-
-            // MongoDB has no prepare phase, the session behaves as a last resource
-            assertThat(captureXAResource(transactionHelper).prepare(mock(Xid.class))).isEqualTo(XAResource.XA_OK);
-            verify(session, never()).commitTransaction();
-        }
-    }
-
-    @Test
-    public void testSessionRequiresATransaction() {
+    public void testPrepareAlwaysVotesToCommit() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
+        component.getOrCreateSession();
+
+        // MongoDB has no prepare phase; the session behaves as a last resource.
+        assertThat(captureXAResource().prepare(mock(Xid.class))).isEqualTo(XAResource.XA_OK);
+        verify(session, never()).commitTransaction();
+    }
+
+    @Test
+    public void testSessionRequiresATransaction() throws Exception {
+        ClientSession session = mock(ClientSession.class);
+        MongoDBComponent component = newComponent(session);
+        when(transactionManager.getTransaction()).thenReturn(null);
 
         assertThatThrownBy(component::getOrCreateSession).isInstanceOf(IllegalStateException.class)
                                                          .hasMessageContaining("No active transaction");
@@ -220,63 +203,54 @@ public class MongoDBComponentTest {
     }
 
     @Test
-    public void testSessionClosedWhenResourceCannotBeEnlisted() {
+    public void testSessionClosedWhenResourceCannotBeEnlisted() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (MockedStatic<TransactionHelper> transactionHelper = mockTransaction()) {
-            // for instance if the transaction became marked rollback-only in the meantime
-            transactionHelper.when(() -> TransactionHelper.enlistResource(any()))
-                             .thenThrow(new TransactionRuntimeException("Cannot enlist XA resource"));
+        when(transaction.enlistResource(any())).thenThrow(new TransactionRuntimeException("Cannot enlist XA resource"));
 
-            assertThatThrownBy(component::getOrCreateSession).isInstanceOf(TransactionRuntimeException.class);
-            // the session is not published, so it must have been closed instead of leaked
-            verify(session).close();
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        assertThatThrownBy(component::getOrCreateSession).isInstanceOf(TransactionRuntimeException.class);
+        verify(session).close();
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     @Test
-    public void testClearCurrentSessionIgnoresAnotherSession() {
+    public void testClearCurrentSessionIgnoresAnotherSession() throws Exception {
         ClientSession session = mock(ClientSession.class);
         MongoDBComponent component = newComponent(session);
-        try (var _ = mockTransaction()) {
-            component.getOrCreateSession();
+        component.getOrCreateSession();
 
-            component.clearCurrentSession(mock(ClientSession.class));
-            assertThat(component.getCurrentSession()).isSameAs(session);
+        component.clearCurrentSession(mock(ClientSession.class));
+        assertThat(component.getCurrentSession()).isSameAs(session);
 
-            component.clearCurrentSession(session);
-            assertThat(component.getCurrentSession()).isNull();
-        }
+        component.clearCurrentSession(session);
+        assertThat(component.getCurrentSession()).isNull();
     }
 
     /** Returns a component whose client hands out the given session. */
-    protected MongoDBComponent newComponent(ClientSession session) {
+    protected MongoDBComponent newComponent(ClientSession session) throws Exception {
         MongoClient client = mock(MongoClient.class);
         when(client.startSession()).thenReturn(session);
-        MongoDBComponent component = spy(new MongoDBComponent());
+        transactionManager = mock(TransactionManager.class);
+        transaction = mock(Transaction.class);
+        when(transactionManager.getTransaction()).thenReturn(transaction);
+        when(transaction.getStatus()).thenReturn(Status.STATUS_ACTIVE);
+        when(transaction.enlistResource(any())).thenReturn(true);
+        MongoDBComponent component = spy(new MongoDBComponent(new MongoDBConnectionConfig(), transactionManager));
         doReturn(client).when(component).getClient();
         return component;
     }
 
-    /** Mocks {@link TransactionHelper} to simulate an active transaction, so a session can be lazily created. */
-    protected MockedStatic<TransactionHelper> mockTransaction() {
-        MockedStatic<TransactionHelper> transactionHelper = mockStatic(TransactionHelper.class);
-        transactionHelper.when(TransactionHelper::isTransactionActive).thenReturn(true);
-        return transactionHelper;
-    }
-
     /** Returns the XA resource enlisted in the current transaction. */
-    protected XAResource captureXAResource(MockedStatic<TransactionHelper> transactionHelper) {
+    protected XAResource captureXAResource() throws Exception {
         ArgumentCaptor<XAResource> captor = ArgumentCaptor.forClass(XAResource.class);
-        transactionHelper.verify(() -> TransactionHelper.enlistResource(captor.capture()));
+        verify(transaction).enlistResource(captor.capture());
         return captor.getValue();
     }
 
     /** Returns the synchronization registered on the current transaction. */
-    protected Synchronization captureSynchronization(MockedStatic<TransactionHelper> transactionHelper) {
+    protected Synchronization captureSynchronization() throws Exception {
         ArgumentCaptor<Synchronization> captor = ArgumentCaptor.forClass(Synchronization.class);
-        transactionHelper.verify(() -> TransactionHelper.registerSynchronization(captor.capture()));
+        verify(transaction).registerSynchronization(captor.capture());
         return captor.getValue();
     }
 

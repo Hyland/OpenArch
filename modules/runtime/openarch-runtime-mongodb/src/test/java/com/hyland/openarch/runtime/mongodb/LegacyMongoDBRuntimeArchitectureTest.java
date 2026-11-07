@@ -69,4 +69,11 @@ class LegacyMongoDBRuntimeArchitectureTest {
         assertThat(Path.of("src/main/resources/OSGI-INF/mongodb-service.xml")).doesNotExist();
         assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
     }
+
+    @Test
+    void connectionSessionsRequireExplicitTransactionOwnership() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/mongodb/MongoDBComponent.java"));
+        assertThat(source).doesNotContain("TransactionHelper", "MongoDBComponent()", "transactionManager == null");
+    }
 }
