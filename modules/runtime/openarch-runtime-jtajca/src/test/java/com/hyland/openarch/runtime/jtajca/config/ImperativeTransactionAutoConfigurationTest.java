@@ -42,7 +42,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
-import com.hyland.openarch.runtime.jtajca.LegacyJtaActivator;
+import com.hyland.openarch.runtime.jtajca.ExternalTransactionInstallation;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -157,7 +157,7 @@ class ImperativeTransactionAutoConfigurationTest {
 
     @Test
     void borrowedLegacyInstallationIsNotUninstalledByANativeContext() {
-        var legacyOwner = new LegacyJtaActivator();
+        var legacyOwner = new ExternalTransactionInstallation();
         try (var legacyProperties = mockStatic(Framework.class)) {
             legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
                     RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
@@ -178,7 +178,7 @@ class ImperativeTransactionAutoConfigurationTest {
     @Test
     void closingANativeLeaseDoesNotClearAnExternalReplacement() {
         var lease = ImperativeTransactionFacility.open(300);
-        var external = new LegacyJtaActivator();
+        var external = new ExternalTransactionInstallation();
         external.deactivate();
         try {
             try (var legacyProperties = mockStatic(Framework.class)) {
@@ -203,5 +203,23 @@ class ImperativeTransactionAutoConfigurationTest {
         runner.withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ImperativeTransactionFacility.class));
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
+    }
+
+    @Test
+    void compatibilityModeOwnsTheSameFacilityWithoutAnXmlActivator() {
+        try (var framework = mockStatic(Framework.class); var shared = mockStatic(SharedMetricRegistries.class)) {
+            runner.withPropertyValues("openarch.runtime.mode=legacy")
+                    .withBean(MetricRegistry.class, MetricRegistry::new)
+                    .run(context -> {
+                        assertThat(context).hasNotFailed().hasSingleBean(ImperativeTransactionFacility.class);
+                        assertThat(context.getBean(TransactionManager.class))
+                                .isSameAs(RepositoryContainer.getTransactionManager());
+                        TransactionHelper.runInTransaction(() ->
+                                assertThat(TransactionHelper.isTransactionActive()).isTrue());
+                    });
+            assertThat(RepositoryContainer.getTransactionManager()).isNull();
+            framework.verifyNoInteractions();
+            shared.verifyNoInteractions();
+        }
     }
 }

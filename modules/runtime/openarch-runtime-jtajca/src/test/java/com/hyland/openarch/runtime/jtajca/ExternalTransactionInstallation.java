@@ -1,5 +1,5 @@
 /*
- * (C) Copyright 2006-2026 Hyland (https://www.hyland.com/).
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,25 +15,14 @@
  */
 package com.hyland.openarch.runtime.jtajca;
 
-import com.hyland.openarch.runtime.model.DefaultComponent;
+/** Simulates a transaction facility installed outside Spring's lifecycle leases. */
+public class ExternalTransactionInstallation {
 
-/**
- * If this bundle is present in the running platform it should automatically install the RepositoryContainer.
- *
- * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
- */
-public class LegacyJtaActivator extends DefaultComponent {
-
-    public static final String AUTO_ACTIVATION = "null";
-
-    @Override
     public void activate() {
         RepositoryContainer.install();
     }
 
-    @Override
     public void deactivate() {
         RepositoryContainer.uninstall();
     }
-
 }
