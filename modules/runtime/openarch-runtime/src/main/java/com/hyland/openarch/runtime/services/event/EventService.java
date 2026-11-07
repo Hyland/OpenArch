@@ -23,60 +23,37 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.RuntimeMessage.Level;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 
 /**
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
-public class EventService extends DefaultComponent {
+public class EventService {
 
     public static final String NAME = "com.hyland.openarch.runtime.EventService";
 
     private static final Logger log = LogManager.getLogger(EventService.class);
 
-    protected static final String XP = "listeners";
-
-    protected Map<String, List<EventListener>> topics;
+    protected final Map<String, List<EventListener>> topics;
 
     /** map for listeners registered programmatically . */
-    protected Map<String, List<EventListener>> programmaticTopics;
+    protected final Map<String, List<EventListener>> programmaticTopics = new ConcurrentHashMap<>();
 
-    @Override
-    public void activate() {
-        programmaticTopics = new ConcurrentHashMap<>();
+    public EventService() {
+        this(List.of());
     }
 
-    @Override
-    public void deactivate() {
-        programmaticTopics = null;
-    }
-
-    @Override
-    public void start() {
+    public EventService(List<ListenerDescriptor> listeners) {
         topics = new HashMap<>();
-        this.<ListenerDescriptor> getRegistryContributions(XP).forEach(desc -> {
-            try {
-                EventListener l = desc.getListener();
-                for (String topic : desc.topics) {
-                    topics.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(l);
-                }
-            } catch (ReflectiveOperationException e) {
-                addRuntimeMessage(Level.ERROR, e.getMessage());
-                log.error(e, e);
+        for (ListenerDescriptor descriptor : listeners) {
+            for (String topic : descriptor.topics()) {
+                topics.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(descriptor.listener());
             }
-
-        });
-    }
-
-    @Override
-    public void stop() throws InterruptedException {
-        topics = null;
+        }
     }
 
     public void sendEvent(Event event) {
         String topic = event.getTopic();
-        List<EventListener> list = topics == null ? null : topics.get(topic);
+        List<EventListener> list = topics.get(topic);
         List<EventListener> plist = programmaticTopics.get(topic);
         if (list == null && plist == null) {
             if (log.isTraceEnabled()) {
@@ -89,17 +66,20 @@ public class EventService extends DefaultComponent {
     }
 
     public void addListener(String topic, EventListener listener) {
-        programmaticTopics.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(listener);
+        programmaticTopics.compute(topic, (key, list) -> {
+            if (list == null) {
+                list = new CopyOnWriteArrayList<>();
+            }
+            list.add(java.util.Objects.requireNonNull(listener));
+            return list;
+        });
     }
 
     public void removeListener(String topic, EventListener listener) {
-        List<EventListener> list = programmaticTopics.get(topic);
-        if (list != null) {
+        programmaticTopics.computeIfPresent(topic, (key, list) -> {
             list.remove(listener);
-            if (list.isEmpty()) {
-                programmaticTopics.remove(topic);
-            }
-        }
+            return list.isEmpty() ? null : list;
+        });
     }
 
     private static void sendEvent(List<EventListener> list, Event event) {
@@ -107,12 +87,6 @@ public class EventService extends DefaultComponent {
             return;
         }
         list.forEach(listener -> listener.handleEvent(event));
-    }
-
-    @Override
-    @SuppressWarnings("unchecked")
-    public <T> T getAdapter(Class<T> adapter) {
-        return adapter == getClass() ? (T) this : null;
     }
 
 }

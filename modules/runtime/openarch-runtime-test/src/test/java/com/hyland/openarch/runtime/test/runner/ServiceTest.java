@@ -18,6 +18,7 @@ package com.hyland.openarch.runtime.test.runner;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import jakarta.inject.Inject;
+import com.hyland.openarch.runtime.api.Framework;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,11 +32,12 @@ import com.hyland.openarch.runtime.services.event.EventService;
 public class ServiceTest {
 
     @Inject
-    EventService eventService;
+    RuntimeHarness harness;
 
     @Test
     public void testService() {
-        assertNotNull(eventService);
+        assertNotNull(harness);
+        assertNotNull(Framework.getRuntime().getService(EventService.class));
     }
 
 }

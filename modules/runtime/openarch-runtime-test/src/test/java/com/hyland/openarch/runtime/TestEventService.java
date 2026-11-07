@@ -15,30 +15,26 @@
  */
 package com.hyland.openarch.runtime;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
-import com.hyland.openarch.runtime.test.runner.RuntimeFeature;
+import com.hyland.openarch.runtime.services.event.ListenerDescriptor;
+import java.util.List;
+import java.util.ArrayList;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(RuntimeFeature.class)
-@Deploy("com.hyland.openarch.runtime.test.tests:ListenerExtension.xml")
 public class TestEventService {
-    @Inject
-    protected EventService eventService;
 
     @Test
-    public void testSend() { // NOSONAR (no need to assert anything)
+    public void testSend() {
+        var received = new ArrayList<Event>();
+        var eventService = new EventService(List.of(
+                new ListenerDescriptor(List.of("repository", "schema"), received::add)));
         Event event = new Event("repository", "theId", this, null);
         eventService.sendEvent(event);
+        assertEquals(List.of(event), received);
     }
 }

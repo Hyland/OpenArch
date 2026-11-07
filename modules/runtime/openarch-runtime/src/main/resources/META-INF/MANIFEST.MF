@@ -28,9 +28,6 @@ Bundle-Name: OpenArch Runtime
 Created-By: 1.6.0_20 (Sun Microsystems Inc.)
 Bundle-RequiredExecutionEnvironment: JavaSE-1.6
 Eclipse-BuddyPolicy: registered
-Repository-Component: OSGI-INF/EventService.xml,
- OSGI-INF/FileEventTracker.xml,
- OSGI-INF/FileEventTrackerConfig.xml
 Bundle-Activator: com.hyland.openarch.runtime.osgi.OSGiRuntimeActivator
 Bundle-ManifestVersion: 2
 Import-Package: javax.management,

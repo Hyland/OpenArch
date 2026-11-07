@@ -20,17 +20,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.apache.commons.io.FileCleaningTracker;
 import org.apache.commons.io.FileDeleteStrategy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.runtime.model.DefaultComponent;
 import com.hyland.openarch.runtime.services.event.EventService;
-import com.hyland.openarch.runtime.services.event.LegacyRuntimeEventServices;
+import com.hyland.openarch.runtime.trackers.concurrent.ThreadEvent;
 import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventHandler;
 import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventListener;
 
@@ -42,11 +40,17 @@ import com.hyland.openarch.runtime.trackers.concurrent.ThreadEventListener;
  * @since 6.0
  * @see ThreadEventHandler
  */
-public class LegacyFileEventTracker extends DefaultComponent {
+public class LegacyFileEventTracker implements AutoCloseable {
 
     protected static final Logger log = LogManager.getLogger(LegacyFileEventTracker.class);
 
-    protected static final String XP = "configs";
+    private final EventService events;
+
+    private final boolean trackThreads;
+
+    private boolean active;
+
+    private boolean started;
 
     protected static SafeFileDeleteStrategy deleteStrategy = new SafeFileDeleteStrategy();
 
@@ -127,12 +131,6 @@ public class LegacyFileEventTracker extends DefaultComponent {
 
     }
 
-    @XObject("enableThreadsTracking")
-    @XRegistry
-    public static class EnableThreadsTracking {
-
-    }
-
     protected final GCDelegate gc = new GCDelegate();
 
     protected final ThreadLocal<ThreadDelegate> threads = new ThreadLocal<>();
@@ -154,33 +152,41 @@ public class LegacyFileEventTracker extends DefaultComponent {
     protected final FileEventListener filesListener = new FileEventListener(
             (file, marker) -> onContext().onFile(file, marker));
 
-    @Override
-    public void activate() {
-        filesListener.install();
+    public LegacyFileEventTracker(EventService events, boolean trackThreads) {
+        this.events = Objects.requireNonNull(events);
+        this.trackThreads = trackThreads;
+    }
+
+    public synchronized void activate() {
+        if (active) {
+            return;
+        }
+        events.addListener(FileEvent.class.getName(), filesListener);
         setThreadDelegate(false);
+        active = true;
     }
 
-    @Override
-    public int getApplicationStartedOrder() {
-        return Integer.MAX_VALUE;
-    }
-
-    @Override
-    public void start() {
+    public synchronized void start() {
+        if (!active || started) {
+            return;
+        }
         resetThreadDelegate();
-        if (getRegistryContribution(XP).isPresent()) {
-            threadsListener.install();
+        if (trackThreads) {
+            events.addListener(ThreadEvent.class.getName(), threadsListener);
         }
+        started = true;
     }
 
     @Override
-    public void deactivate() {
-        if (LegacyRuntimeEventServices.eventService() != null) {
-            if (threadsListener.isInstalled()) {
-                threadsListener.uninstall();
-            }
-            filesListener.uninstall();
+    public synchronized void close() {
+        if (!active) {
+            return;
         }
+        events.removeListener(ThreadEvent.class.getName(), threadsListener);
+        events.removeListener(FileEvent.class.getName(), filesListener);
+        resetThreadDelegate();
+        gc.delegate.exitWhenFinished();
+        active = false;
     }
 
     protected FileEventHandler onContext() {

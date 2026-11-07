@@ -15,39 +15,14 @@
  */
 package com.hyland.openarch.runtime.services.event;
 
-import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeList;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
+/** A supplied runtime listener and the topics it receives synchronously. */
+public record ListenerDescriptor(List<String> topics, EventListener listener) {
 
-/**
- * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
- */
-@XObject("listener")
-@XRegistry(compatWarnOnMerge = true)
-@XRegistryId("@class")
-public class ListenerDescriptor {
-
-    @XNodeList(value = "topic", type = String[].class, componentType = String.class)
-    String[] topics;
-
-    @XNode("@class")
-    Class<? extends EventListener> listenerClass;
-
-    public Class<? extends EventListener> getListenerClass() {
-        return listenerClass;
+    public ListenerDescriptor {
+        topics = List.copyOf(topics);
+        Objects.requireNonNull(listener);
     }
-
-    public EventListener getListener() throws ReflectiveOperationException {
-        return listenerClass.getDeclaredConstructor().newInstance();
-    }
-
-    @Override
-    public String toString() {
-        return listenerClass + " { " + Arrays.toString(topics) + " }";
-    }
-
 }

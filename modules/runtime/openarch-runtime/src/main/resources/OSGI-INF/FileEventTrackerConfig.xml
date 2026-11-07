@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-
-<component name="com.hyland.openarch.runtime.trackers.files.threadstracking.config" enable="false">
-
-  <extension target="com.hyland.openarch.runtime.trackers.files" point="configs">
-    <enableThreadsTracking />
-  </extension>
-
-</component>

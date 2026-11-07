@@ -17,6 +17,7 @@
 package com.hyland.openarch.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,9 +33,9 @@ public class TestService {
 
     @Test
     public void testServiceLookup() {
-        EventService eventComponent = (EventService) Framework.getRuntime().getComponent(EventService.NAME);
         EventService eventService = Framework.getRuntime().getService(EventService.class);
-        assertSame(eventComponent, eventService);
+        assertSame(eventService, Framework.getRuntime().getService(EventService.class));
+        assertNull(Framework.getRuntime().getComponent(EventService.NAME));
     }
 
 }
