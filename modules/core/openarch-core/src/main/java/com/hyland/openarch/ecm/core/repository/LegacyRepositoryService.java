@@ -16,19 +16,20 @@
 package com.hyland.openarch.ecm.core.repository;
 
 import java.util.List;
+import java.util.Objects;
 
-import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.cluster.ClusterService;
-import com.hyland.openarch.common.utils.DurationUtils;
 
-/** Provides Framework services for legacy repository-service construction. */
+/** Preserves the installed compatibility initializer chain using supplied session access. */
 public class LegacyRepositoryService extends RepositoryService {
 
-    public LegacyRepositoryService(RepositoryManager manager, ClusterService cluster) {
-        super(manager, cluster, DurationUtils.parsePositive(Framework.getProperty(CLUSTER_START_DURATION_PROP),
-                CLUSTER_START_DURATION_DEFAULT), List.of(), Framework::loginSystem);
+    private final CoreSessionAccess sessions;
+
+    public LegacyRepositoryService(RepositoryManager manager, ClusterService cluster, CoreSessionAccess sessions) {
+        super(manager, cluster, LegacyRepositoryRuntimeServices.clusterStartDuration(), List.of(), sessions::loginSystem);
+        this.sessions = Objects.requireNonNull(sessions);
     }
 
     @Override
@@ -38,12 +39,9 @@ public class LegacyRepositoryService extends RepositoryService {
             return;
         }
         for (String name : getRepositoryNames()) {
-            new UnrestrictedSessionRunner(name) {
-                @Override
-                public void run() {
-                    handler.initializeRepository(session);
-                }
-            }.runUnrestricted();
+            try (var login = sessions.loginSystem()) {
+                handler.initializeRepository(sessions.getSession(name));
+            }
         }
     }
 }

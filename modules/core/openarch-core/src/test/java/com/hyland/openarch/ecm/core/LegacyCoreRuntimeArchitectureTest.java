@@ -34,7 +34,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyTrashRuntimeServices.java",
             "LegacySecurityServices.java",
             "LegacyComputeDigestHelper.java",
-            "LegacyRepositoryService.java",
+            "LegacyRepositoryRuntimeServices.java",
             "LegacyBlobDeleteScheduledJob.java",
             "LegacyUpdateACEStatusTaskProcessor.java",
             "LegacyDocumentBlobServiceImpl.java",

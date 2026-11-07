@@ -30,6 +30,9 @@ import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.repository.LegacyRepositoryService;
+import com.hyland.openarch.ecm.core.repository.LegacyRepositoryRuntimeServices;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -69,8 +72,10 @@ public class RepositoryServiceAutoConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
-        LegacyRepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster) {
-            return new LegacyRepositoryService(manager, cluster);
+        LegacyRepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster,
+                ObjectProvider<CoreSessionService> sessions) {
+            return new LegacyRepositoryService(manager, cluster,
+                    new CoreSessionAccess(sessions::getObject, LegacyRepositoryRuntimeServices::logins));
         }
 
         @Bean
