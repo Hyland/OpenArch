@@ -44,12 +44,57 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.jtajca.LegacyJtaActivator;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
+import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+
+import io.dropwizard.metrics5.MetricRegistry;
+import io.dropwizard.metrics5.SharedMetricRegistries;
 
 class ImperativeTransactionAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class));
+
+    @Test
+    void nativeTransactionsUseTheSuppliedRegistryWithoutInitializingSharedMetrics() {
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
+            for (int contextIndex = 0; contextIndex < 2; contextIndex++) {
+                var metrics = new MetricRegistry();
+                runner.withBean(MetricRegistry.class, () -> metrics).run(context -> {
+                    assertThat(context).hasNotFailed();
+                    TransactionHelper.runInTransaction(() -> assertThat(metrics.counter(
+                            MetricRegistry.name("nuxeo", "transactions", "concurrency")).getCount()).isEqualTo(1));
+                    assertThat(TransactionHelper.startTransaction()).isTrue();
+                    TransactionHelper.setTransactionRollbackOnly();
+                    TransactionHelper.commitOrRollbackTransaction();
+                    assertThat(metrics.counter(MetricRegistry.name("nuxeo", "transactions", "rollbacks"))
+                            .getCount()).isEqualTo(1);
+                    assertThat(metrics.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency"))
+                            .getCount()).isZero();
+                    assertThat(metrics.timer(MetricRegistry.name("nuxeo", "transactions", "timer")).getCount())
+                            .isEqualTo(2);
+                });
+                assertThat(RepositoryContainer.getTransactionManager()).isNull();
+            }
+            shared.verifyNoInteractions();
+        }
+    }
+
+    @Test
+    void explicitLegacyFacilityConfigurationKeepsSharedMetricsCompatibility() {
+        var metrics = new MetricRegistry();
+        try (var shared = mockStatic(SharedMetricRegistries.class)) {
+            shared.when(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName())).thenReturn(metrics);
+            runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBean(MetricRegistry.class)).isSameAs(metrics);
+                TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
+            });
+            assertThat(metrics.timer(MetricRegistry.name("nuxeo", "transactions", "timer")).getCount()).isEqualTo(1);
+            assertThat(RepositoryContainer.getTransactionManager()).isNull();
+            shared.verify(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()));
+        }
+    }
 
     @Test
     void nativeFacilityStartsWithoutRuntimeApi() {

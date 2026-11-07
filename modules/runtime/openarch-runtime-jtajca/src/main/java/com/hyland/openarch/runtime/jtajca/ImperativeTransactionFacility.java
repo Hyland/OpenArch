@@ -17,11 +17,14 @@ package com.hyland.openarch.runtime.jtajca;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.transaction.TransactionManager;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.UserTransaction;
+
+import io.dropwizard.metrics5.MetricRegistry;
 
 /** Lifecycle lease for the existing process-wide imperative facility; transaction behavior is unchanged. */
 public final class ImperativeTransactionFacility implements AutoCloseable {
@@ -49,6 +52,14 @@ public final class ImperativeTransactionFacility implements AutoCloseable {
         if (timeoutSeconds <= 0) {
             throw new IllegalArgumentException("Transaction timeout must be positive");
         }
+        return open(timeoutSeconds, LegacyTransactionRuntimeServices.getMetricRegistry());
+    }
+
+    public static ImperativeTransactionFacility open(int timeoutSeconds, MetricRegistry metrics) {
+        if (timeoutSeconds <= 0) {
+            throw new IllegalArgumentException("Transaction timeout must be positive");
+        }
+        Objects.requireNonNull(metrics, "metrics");
         synchronized (RepositoryContainer.class) {
             var manager = RepositoryContainer.getTransactionManager();
             if (manager == null) {
@@ -56,7 +67,7 @@ public final class ImperativeTransactionFacility implements AutoCloseable {
                 RepositoryContainer.tm = created;
                 RepositoryContainer.tmRecoverable = RepositoryContainer.wrapTransactionManager(created);
                 RepositoryContainer.tmSynchRegistry = created;
-                RepositoryContainer.ut = new RepositoryContainer.UserTransactionImpl(created);
+                RepositoryContainer.ut = new RepositoryContainer.UserTransactionImpl(created, metrics);
                 manager = created;
                 OWNERS.put(manager, 0);
             }

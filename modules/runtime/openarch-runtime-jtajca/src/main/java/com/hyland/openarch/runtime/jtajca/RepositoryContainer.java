@@ -71,23 +71,6 @@ public class RepositoryContainer {
 
     protected static UserTransaction ut;
 
-    // @since 5.7
-    protected static final MetricRegistry registry = LegacyTransactionRuntimeServices.getMetricRegistry();
-
-    protected static final Counter rollbackCount = registry.counter(
-            MetricRegistry.name("nuxeo", "transactions", "rollbacks"));
-
-    protected static final Counter concurrentCount = registry.counter(
-            MetricRegistry.name("nuxeo", "transactions", "concurrency"));
-
-    protected static final Counter concurrentMaxCount = registry.counter(
-            MetricRegistry.name("nuxeo", "transactions", "concurrency", "max"));
-
-    protected static final Timer transactionTimer = registry.timer(
-            MetricRegistry.name("nuxeo", "transactions", "timer"));
-
-    protected static final ConcurrentHashMap<Transaction, Timer.Context> timers = new ConcurrentHashMap<>();
-
     private RepositoryContainer() {
     }
 
@@ -191,8 +174,26 @@ public class RepositoryContainer {
 
         protected final TransactionManager transactionManager;
 
+        protected final Counter rollbackCount;
+
+        protected final Counter concurrentCount;
+
+        protected final Counter concurrentMaxCount;
+
+        protected final Timer transactionTimer;
+
+        protected final ConcurrentHashMap<Transaction, Timer.Context> timers = new ConcurrentHashMap<>();
+
         public UserTransactionImpl(TransactionManager manager) {
+            this(manager, LegacyTransactionRuntimeServices.getMetricRegistry());
+        }
+
+        public UserTransactionImpl(TransactionManager manager, MetricRegistry registry) {
             transactionManager = manager;
+            rollbackCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "rollbacks"));
+            concurrentCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency"));
+            concurrentMaxCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency", "max"));
+            transactionTimer = registry.timer(MetricRegistry.name("nuxeo", "transactions", "timer"));
         }
 
         @Override
