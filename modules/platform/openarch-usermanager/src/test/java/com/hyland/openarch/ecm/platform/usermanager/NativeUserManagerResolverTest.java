@@ -36,14 +36,16 @@ import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
+import com.hyland.openarch.ecm.platform.usermanager.config.LegacyUserManagerBindingAutoConfiguration;
 
 class NativeUserManagerResolverTest {
 
     @Test
-    void moduleDiscoversBothModeSpecificResolverFactories() throws Exception {
+    void moduleDiscoversSharedResolverAndExplicitCompatibilityBindings() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
-                .containsExactly(UserManagerResolverAutoConfiguration.class.getName());
+                .containsExactly(UserManagerResolverAutoConfiguration.class.getName(),
+                        LegacyUserManagerBindingAutoConfiguration.class.getName());
         runner().withPropertyValues("openarch.runtime.mode=legacy").run(context ->
                 assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class)
                         .doesNotHaveBean(UserManager.class));

@@ -25,11 +25,10 @@ import org.junit.jupiter.api.Test;
 class LegacyFileStoreRuntimeArchitectureTest {
 
     @Test
-    void applicationContextHelperIsConfinedToLegacyAdapter() throws Exception {
+    void applicationContextHelperAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyFileStoreRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("ApplicationContextHelper.");
@@ -40,5 +39,10 @@ class LegacyFileStoreRuntimeArchitectureTest {
                     .toList();
             assertThat(violations).isEmpty();
         }
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/usermanager-filestore-config.xml")).doesNotExist();
+        assertThat(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/platform/login/filestore/LegacyFileStoreRuntimeServices.java"))
+                .doesNotExist();
     }
 }

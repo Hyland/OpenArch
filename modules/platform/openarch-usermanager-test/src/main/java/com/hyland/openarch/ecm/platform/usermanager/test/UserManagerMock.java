@@ -28,7 +28,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryGroupImpl;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.ecm.platform.usermanager.UserManagerDescriptor;
 
 /**
  * In-memory {@link UserManager} implementation for use in tests.
@@ -151,11 +150,6 @@ public class UserManagerMock implements UserManager {
         return groups.values().stream()
                      .filter(g -> Strings.CI.contains(g.getName(), groupName))
                      .collect(Collectors.toList());
-    }
-
-    @Override
-    public void setConfiguration(UserManagerDescriptor descriptor) {
-        // no-op for mock
     }
 
     @Override

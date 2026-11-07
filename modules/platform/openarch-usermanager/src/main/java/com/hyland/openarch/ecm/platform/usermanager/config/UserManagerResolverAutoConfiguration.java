@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.platform.usermanager.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
@@ -31,15 +30,8 @@ public class UserManagerResolverAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "userManagerResolver")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public ObjectResolverFactory userManagerResolver(ObjectProvider<UserManager> managers) {
         return new ObjectResolverFactory("userManagerResolver", () -> new UserManagerResolver(managers::getObject));
     }
 
-    @Bean(name = "userManagerResolver")
-    @ConditionalOnMissingBean(name = "userManagerResolver")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    ObjectResolverFactory legacyUserManagerResolver() {
-        return new ObjectResolverFactory("userManagerResolver", UserManagerResolver::new);
-    }
 }

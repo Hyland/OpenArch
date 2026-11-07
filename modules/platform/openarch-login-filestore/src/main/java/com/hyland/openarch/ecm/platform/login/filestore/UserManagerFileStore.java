@@ -22,7 +22,6 @@ import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.login.filestore.store.UserStore;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
-import com.hyland.openarch.ecm.platform.usermanager.UserManagerDescriptor;
 
 /**
  * File-based {@link UserManager} store.
@@ -41,8 +40,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManagerDescriptor;
  * </ol>
  * </p>
  * <p>
- * Native contexts inject the loader. The no-argument construction path retains the legacy
- * {@link LegacyFileStoreRuntimeServices} lookup until XML registration is retired.
+ * Spring supplies the loader in both native and compatibility contexts.
  * </p>
  */
 public class UserManagerFileStore implements UserManager {
@@ -51,17 +49,11 @@ public class UserManagerFileStore implements UserManager {
 
     private transient UserStoreLoader loader;
 
-    public UserManagerFileStore() {
-    }
-
     public UserManagerFileStore(UserStoreLoader loader) {
         this.loader = Objects.requireNonNull(loader);
     }
 
     private UserStoreLoader getLoader() {
-        if (loader == null) {
-            loader = LegacyFileStoreRuntimeServices.getUserStoreLoader();
-        }
         return loader;
     }
 
@@ -121,8 +113,4 @@ public class UserManagerFileStore implements UserManager {
         return getLoader().getStore().getAdministratorsGroups();
     }
 
-    @Override
-    public void setConfiguration(UserManagerDescriptor descriptor) {
-        // The file-based store does not require dynamic reconfiguration.
-    }
 }

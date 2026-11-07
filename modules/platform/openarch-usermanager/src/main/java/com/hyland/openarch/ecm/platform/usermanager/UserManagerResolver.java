@@ -85,21 +85,13 @@ public class UserManagerResolver extends AbstractObjectResolver implements Objec
 
     private final Supplier<UserManager> userManagers;
 
-    public UserManagerResolver() {
-        userManagers = null;
-    }
-
     public UserManagerResolver(Supplier<UserManager> userManagers) {
         this.userManagers = Objects.requireNonNull(userManagers);
     }
 
     public UserManager getUserManager() {
         if (userManager == null) {
-            if (userManagers != null) {
-                userManager = Objects.requireNonNull(userManagers.get(), "User manager must not be null");
-            } else {
-                userManager = LegacyUserManagerRuntimeServices.getUserManager();
-            }
+            userManager = Objects.requireNonNull(userManagers.get(), "User manager must not be null");
         }
         return userManager;
     }

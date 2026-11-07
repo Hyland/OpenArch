@@ -48,7 +48,7 @@ class LegacyUserManagerRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToLegacyUserServiceComponent() throws Exception {
+    void componentRuntimeInheritanceIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -59,16 +59,23 @@ class LegacyUserManagerRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("LegacyUserServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
     }
 
     @Test
-    void userServiceXmlTargetsTheNamedLegacyComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/UserService.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.platform.usermanager.LegacyUserServiceComponent");
+    void userServiceXmlAndReflectiveConfigurationRegistryAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/UserService.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        for (String source : java.util.List.of("LegacyUserServiceComponent.java", "UserManagerRegistry.java",
+                "UserManagerDescriptor.java", "ConfigInjector.java")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/platform/usermanager").resolve(source))
+                    .doesNotExist();
+        }
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/platform/usermanager/UserManagerResolver.java")))
+                .doesNotContain("LegacyUserManagerRuntimeServices", "public UserManagerResolver()");
     }
 
     @Test

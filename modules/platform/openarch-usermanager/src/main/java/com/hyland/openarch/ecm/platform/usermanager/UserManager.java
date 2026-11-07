@@ -89,13 +89,6 @@ public interface UserManager extends AdministratorGroupsProvider, Serializable {
     // ==================== CONFIGURATION/METADATA ====================
 
     /**
-     * Sets the given configuration on the service.
-     *
-     * @param descriptor the descriptor as parsed from xml, merged from the previous one if it exists.
-     */
-    void setConfiguration(UserManagerDescriptor descriptor);
-
-    /**
      * Returns the list of administrator group IDs.
      *
      * @return list of administrator group IDs

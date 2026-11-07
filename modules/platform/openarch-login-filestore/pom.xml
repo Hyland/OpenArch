@@ -9,10 +9,6 @@
   <artifactId>openarch-login-filestore</artifactId>
   <name>OpenArch FileStore Login Manager</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
@@ -67,6 +63,9 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
         <executions>
           <execution>
             <configuration>

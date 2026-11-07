@@ -1,1 +1,2 @@
 com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration
+com.hyland.openarch.ecm.platform.usermanager.config.LegacyUserManagerBindingAutoConfiguration

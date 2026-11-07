@@ -17,13 +17,11 @@ package com.hyland.openarch.ecm.platform.login.filestore;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 
 @AutoConfiguration(after = LoginFileStoreAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class FileStoreUserManagerAutoConfiguration {
 
     @Bean
