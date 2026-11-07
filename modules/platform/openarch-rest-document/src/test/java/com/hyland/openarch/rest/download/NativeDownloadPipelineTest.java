@@ -43,7 +43,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -200,8 +199,7 @@ class NativeDownloadPipelineTest {
         var factory = new StaticListableBeanFactory(Map.of("sessions", sessions, "blobs", blobs, "events", events, "types", types));
         return new DownloadManager(request, factory.getBeanProvider(CoreSessionAccess.class),
                 factory.getBeanProvider(BlobService.class), factory.getBeanProvider(EventService.class),
-                factory.getBeanProvider(TypeService.class), temporaryDirectory,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                factory.getBeanProvider(TypeService.class), temporaryDirectory);
     }
 
     @Test

@@ -20,8 +20,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -34,24 +34,19 @@ class NativeSecurityPolicyBoundaryTest {
     @Test
     void nativePolicyApisRequireContextOwnedRepositoryAndSecurityServices() {
         var services = new StaticListableBeanFactory();
-        var environment = new MockEnvironment().withProperty("openarch.runtime.mode", "native");
-        var manager = new SecurityPolicyManager(services.getBeanProvider(SecurityService.class), environment);
+        var manager = new SecurityPolicyManager(services.getBeanProvider(SecurityService.class));
         var policyApi = new SecurityPolicyAPI(mock(SecurityPolicyManager.class), new ObjectMapper(),
-                mock(SecurityPolicyConfigMapper.class), services.getBeanProvider(RepositoryManager.class), environment);
+                mock(SecurityPolicyConfigMapper.class), services.getBeanProvider(RepositoryManager.class));
         var relationsApi = new ExternalUserRelationsSecurityPolicyAPI(
-                services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(SecurityService.class),
-                environment);
+                services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(SecurityService.class));
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(manager::getSecurityService)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("SecurityService bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             assertThatThrownBy(policyApi::getRepositoryManager)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("RepositoryManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             assertThatThrownBy(() -> relationsApi.doGet("repository", "policy"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("RepositoryManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }

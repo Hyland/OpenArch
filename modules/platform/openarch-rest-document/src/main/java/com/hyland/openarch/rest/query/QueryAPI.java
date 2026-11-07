@@ -38,11 +38,8 @@ import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import com.hyland.openarch.rest.exception.RepositoryErrorResponse;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
@@ -92,24 +89,11 @@ public class QueryAPI {
 
     @Autowired
     public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry,
-            ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
+            ObjectProvider<CoreSessionAccess> sessions) {
         this.osqm = osqm;
         this.rqm = rqm;
         this.namedQueryRegistry = namedQueryRegistry;
-        this.sessions = repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        };
-    }
-
-    private static boolean isLegacyMode(Environment environment) {
-        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
+        this.sessions = repository -> sessions.getObject().getSession(repository);
     }
 
     protected CoreSession getCoreSession(String repoId) {

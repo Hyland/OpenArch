@@ -33,7 +33,6 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.expr.ExprPredicates;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
@@ -56,8 +55,6 @@ import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QueryAssembler;
 import com.hyland.openarch.rest.query.spec.QueryAssembler.AssembledQuery;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 
 
 public abstract class AbstractQueryManager implements QueryManager {
@@ -79,36 +76,14 @@ public abstract class AbstractQueryManager implements QueryManager {
     protected AbstractQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
-            ObjectProvider<EventService> events, Environment environment) {
+            ObjectProvider<EventService> events) {
         this.queryConfig = queryConfig;
         this.namedQueryRegistry = namedQueryRegistry;
         this.translator = translator;
-        this.events = () -> getService(events, EventService.class, environment);
-        this.types = () -> getService(types, TypeService.class, environment);
-        this.repositories = () -> getService(repositories, RepositoryManager.class, environment);
-        this.sessions = repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        };
-    }
-
-    protected static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
-        return services.getIfAvailable(() -> {
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getService(serviceType);
-            }
-            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
-        });
-    }
-
-    private static boolean isLegacyMode(Environment environment) {
-        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
+        this.events = events::getObject;
+        this.types = types::getObject;
+        this.repositories = repositories::getObject;
+        this.sessions = repository -> sessions.getObject().getSession(repository);
     }
 
     protected String findRepositoryId(String repositoryId) {

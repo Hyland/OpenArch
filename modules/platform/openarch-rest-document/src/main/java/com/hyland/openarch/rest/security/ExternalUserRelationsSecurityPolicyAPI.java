@@ -47,8 +47,6 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse400;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -58,7 +56,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 
 import jakarta.validation.Valid;
 
@@ -82,19 +79,9 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     private final Supplier<SecurityService> security;
 
     public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
-            ObjectProvider<SecurityService> security, Environment environment) {
-        this.repositories = () -> repositories.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-            }
-            throw new IllegalStateException("RepositoryManager bean is required in native mode");
-        });
-        this.security = () -> security.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(SecurityService.class);
-            }
-            throw new IllegalStateException("SecurityService bean is required in native mode");
-        });
+            ObjectProvider<SecurityService> security) {
+        this.repositories = repositories::getObject;
+        this.security = security::getObject;
     }
 
     @GetMapping(path = "/{policyName}/externaluserrelations", consumes = ALL_VALUE)

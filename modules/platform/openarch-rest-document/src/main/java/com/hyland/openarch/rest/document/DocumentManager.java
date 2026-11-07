@@ -61,15 +61,12 @@ import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -108,26 +105,9 @@ public class DocumentManager {
     @Autowired
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
-            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events, Environment environment) {
-        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService, repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        }, () -> events.getIfAvailable(() -> {
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getService(EventService.class);
-            }
-            throw new IllegalStateException("EventService bean is required in native mode");
-        }));
-    }
-
-    private static boolean isLegacyMode(Environment environment) {
-        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
+            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events) {
+        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService,
+                repository -> sessions.getObject().getSession(repository), events::getObject);
     }
 
     private DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,

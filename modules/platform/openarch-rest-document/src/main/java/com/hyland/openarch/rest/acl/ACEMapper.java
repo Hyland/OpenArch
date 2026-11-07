@@ -35,11 +35,8 @@ import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.user.GroupDTO;
 import com.hyland.openarch.rest.user.UserDTO;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 
 /**
  * Helper methods to translate {@link ACE} from/to {@link ACEDTO}.
@@ -49,20 +46,12 @@ public class ACEMapper {
 
     private final ObjectProvider<UserManager> users;
 
-    private final Environment environment;
-
-    public ACEMapper(ObjectProvider<UserManager> users, Environment environment) {
+    public ACEMapper(ObjectProvider<UserManager> users) {
         this.users = Objects.requireNonNull(users);
-        this.environment = Objects.requireNonNull(environment);
     }
 
     private UserManager getUserManager() {
-        return users.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(UserManager.class);
-            }
-            throw new IllegalStateException("UserManager bean is required in native mode");
-        });
+        return users.getObject();
     }
 
     /**

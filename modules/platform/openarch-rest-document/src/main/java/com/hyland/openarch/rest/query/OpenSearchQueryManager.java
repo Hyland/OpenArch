@@ -76,8 +76,6 @@ import com.hyland.openarch.rest.query.io.TermsAggregationQueryResultDTO;
 import com.hyland.openarch.rest.query.io.SearchAfterToken;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.opensearch.client.opensearch._types.aggregations.Aggregate;
 import org.opensearch.client.opensearch._types.aggregations.StringTermsBucket;
 import org.opensearch.client.opensearch.core.search.Hit;
@@ -87,7 +85,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -124,25 +121,15 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
             ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
             ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
-            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security,
-            Environment environment) {
-        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events, environment);
+            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security) {
+        super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
         this.chunkTextFetcher = chunkTextFetcher;
-        this.search = () -> getService(search, OpenSearchService.class, environment);
-        this.tasks = () -> getService(tasks, TaskService.class, environment);
+        this.search = search::getObject;
+        this.tasks = tasks::getObject;
         this.security = security;
         sessionAccess = sessions;
-        omittedOnPremChunksCounter = getMetrics(metrics, environment)
+        omittedOnPremChunksCounter = metrics.getObject()
                 .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
-    }
-
-    private static MetricRegistry getMetrics(ObjectProvider<MetricRegistry> metrics, Environment environment) {
-        return metrics.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getMetricRegistry();
-            }
-            throw new IllegalStateException("MetricRegistry bean is required in native mode");
-        });
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {

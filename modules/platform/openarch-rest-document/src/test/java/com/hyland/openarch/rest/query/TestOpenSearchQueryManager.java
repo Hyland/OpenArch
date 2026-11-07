@@ -59,7 +59,6 @@ import io.dropwizard.metrics5.MetricRegistry;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -263,7 +262,6 @@ class TestOpenSearchQueryManager {
                 services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(RepositoryManager.class),
                 services.getBeanProvider(TypeService.class), services.getBeanProvider(EventService.class),
                 services.getBeanProvider(OpenSearchService.class), services.getBeanProvider(TaskService.class),
-                services.getBeanProvider(MetricRegistry.class), services.getBeanProvider(SecurityService.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                services.getBeanProvider(MetricRegistry.class), services.getBeanProvider(SecurityService.class));
     }
 }

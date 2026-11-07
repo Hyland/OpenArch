@@ -22,8 +22,8 @@ import static org.mockito.Mockito.mockStatic;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -48,13 +48,11 @@ class NativeDocumentPermissionsBoundaryTest {
                 mock(ACLMapper.class), mock(PermissionsMapper.class),
                 services.getBeanProvider(SecurityService.class), services.getBeanProvider(RepositoryService.class),
                 services.getBeanProvider(UserManager.class), services.getBeanProvider(RepositoryManager.class),
-                services.getBeanProvider(CoreSessionAccess.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                services.getBeanProvider(CoreSessionAccess.class));
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(() -> api.getDocumentFullEffectiveACL("document", List.of(), "repository"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("RepositoryManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }
@@ -62,14 +60,12 @@ class NativeDocumentPermissionsBoundaryTest {
     @Test
     void nativeAceMappingRequiresSpringUserManagerWithoutFrameworkFallback() {
         var services = new StaticListableBeanFactory();
-        var mapper = new ACEMapper(services.getBeanProvider(UserManager.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+        var mapper = new ACEMapper(services.getBeanProvider(UserManager.class));
         var ace = ACE.builder().user("user").permission("Read").isGranted(true).build();
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(() -> mapper.acesToAceDTOs(List.of(ace)))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("UserManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }

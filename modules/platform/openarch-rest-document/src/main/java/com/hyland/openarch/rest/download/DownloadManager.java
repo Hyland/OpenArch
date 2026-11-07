@@ -75,8 +75,6 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.utils.Headers;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
@@ -88,7 +86,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
 import jakarta.annotation.PreDestroy;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -133,32 +130,9 @@ public class DownloadManager {
     @Autowired
     public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
             ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory, Environment environment) {
-        this(request, repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        }, () -> getService(blobs, BlobService.class, environment),
-                () -> getService(events, EventService.class, environment),
-                () -> getService(types, TypeService.class, environment), temporaryDirectory);
-    }
-
-    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
-        return services.getIfAvailable(() -> {
-            if (isLegacyMode(environment)) {
-                return LegacyRestDocumentRuntimeServices.getService(serviceType);
-            }
-            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
-        });
-    }
-
-    private static boolean isLegacyMode(Environment environment) {
-        return RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
+            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+        this(request, repository -> sessions.getObject().getSession(repository), blobs::getObject, events::getObject,
+                types::getObject, temporaryDirectory);
     }
 
     private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,
@@ -630,7 +604,7 @@ public class DownloadManager {
 
     }
 
-    record Result(String xpath, String filename) {
+    public record Result(String xpath, String filename) {
     }
 
     public Result resolveXPathAndFilename(String propertyXPathAndFilename, String repoId) {

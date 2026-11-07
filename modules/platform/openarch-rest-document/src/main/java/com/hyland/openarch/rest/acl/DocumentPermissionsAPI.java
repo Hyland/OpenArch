@@ -38,7 +38,6 @@ import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -55,7 +54,6 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404DocumentNotFound;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -64,7 +62,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -100,36 +97,16 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
     public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager,
             ACLMapper aclMapper, PermissionsMapper permissionsMapper, ObjectProvider<SecurityService> security,
             ObjectProvider<RepositoryService> repositoryServices, ObjectProvider<UserManager> users,
-            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions,
-            Environment environment) {
+            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions) {
         super(documentManager);
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
-        this.security = () -> getService(security, SecurityService.class, legacyMode);
-        this.repositoryServices = () -> getService(repositoryServices, RepositoryService.class, legacyMode);
-        this.users = () -> getService(users, UserManager.class, legacyMode);
-        this.repositories = () -> getService(repositories, RepositoryManager.class, legacyMode);
-        this.sessions = repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (legacyMode) {
-                return LegacyRestDocumentRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        };
-    }
-
-    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, boolean legacyMode) {
-        return services.getIfAvailable(() -> {
-            if (legacyMode) {
-                return LegacyRestDocumentRuntimeServices.getService(serviceType);
-            }
-            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
-        });
+        this.security = security::getObject;
+        this.repositoryServices = repositoryServices::getObject;
+        this.users = users::getObject;
+        this.repositories = repositories::getObject;
+        this.sessions = repository -> sessions.getObject().getSession(repository);
     }
 
     @Target(ElementType.PARAMETER)

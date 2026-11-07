@@ -101,14 +101,11 @@ import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
@@ -135,8 +132,6 @@ public class DocumentMapper {
 
     private final ObjectProvider<UploadHandlerCleaner> cleaners;
 
-    private final Environment environment;
-
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
 
@@ -145,13 +140,12 @@ public class DocumentMapper {
 
     @Autowired
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users,
-            ObjectProvider<EventService> events, ObjectProvider<UploadHandlerCleaner> cleaners, Environment environment) {
+            ObjectProvider<EventService> events, ObjectProvider<UploadHandlerCleaner> cleaners) {
         this.handler = handler;
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
         this.events = Objects.requireNonNull(events);
         this.cleaners = Objects.requireNonNull(cleaners);
-        this.environment = Objects.requireNonNull(environment);
     }
 
     UploadHandlerCleaner getCleaner() {
@@ -248,7 +242,7 @@ public class DocumentMapper {
         if (SYSTEM_USERNAME.equals(principalId)) {
             principal = new RepositoryPrincipalImpl(SYSTEM_USERNAME);
         } else {
-            UserManager manager = getService(users, UserManager.class);
+            UserManager manager = users.getObject();
             principal = manager.getPrincipal(principalId);
             if (principal == null) {
                 log.debug("No such principal: {}", principalId);
@@ -638,16 +632,7 @@ public class DocumentMapper {
 
     private void fireEventforUploadUsage(Blob blob) {
         UploadEvent uploadEvent = new UploadEvent(blob.getLength(), blob.getMimeType());
-        uploadEvent.fire(getService(events, EventService.class));
-    }
-
-    private <T> T getService(ObjectProvider<T> services, Class<T> serviceType) {
-        return services.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(serviceType);
-            }
-            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
-        });
+        uploadEvent.fire(events.getObject());
     }
 
     private void updateBlobFileName(Blob blob, Map<String, Object> metadata) {

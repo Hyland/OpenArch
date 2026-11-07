@@ -20,8 +20,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
@@ -36,19 +36,16 @@ class NativeModelApiBoundaryTest {
     @Test
     void nativeModelServicesRequireContextOwnedTypeAndRepositoryManagers() {
         var services = new StaticListableBeanFactory();
-        var environment = new MockEnvironment().withProperty("openarch.runtime.mode", "native");
         var modelManager = new ModelManager(services.getBeanProvider(TypeService.class),
-                services.getBeanProvider(ObjectResolverService.class), environment);
+                services.getBeanProvider(ObjectResolverService.class));
         var api = new ModelAPI(mock(ModelManager.class), mock(ModelValidator.class), new ObjectMapper(),
-                services.getBeanProvider(RepositoryManager.class), environment);
+                services.getBeanProvider(RepositoryManager.class));
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(() -> modelManager.getContentModel("repository"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("TypeService bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             assertThatThrownBy(() -> api.doGet("repository"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("RepositoryManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }

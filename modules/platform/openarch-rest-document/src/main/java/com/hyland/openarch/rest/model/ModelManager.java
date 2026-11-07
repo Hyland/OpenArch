@@ -33,11 +33,8 @@ import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -54,19 +51,9 @@ public class ModelManager {
 
     private final Supplier<ObjectResolverService> objectResolvers;
 
-    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers,
-            Environment environment) {
-        this.types = () -> getService(types, TypeService.class, environment);
-        this.objectResolvers = () -> getService(objectResolvers, ObjectResolverService.class, environment);
-    }
-
-    private static <T> T getService(ObjectProvider<T> services, Class<T> serviceType, Environment environment) {
-        return services.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(serviceType);
-            }
-            throw new IllegalStateException(serviceType.getSimpleName() + " bean is required in native mode");
-        });
+    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers) {
+        this.types = types::getObject;
+        this.objectResolvers = objectResolvers::getObject;
     }
 
     /** Maximum attempts for the atomic patch read-modify-write before surfacing the conflict. */

@@ -21,8 +21,8 @@ import static org.mockito.Mockito.mockStatic;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -38,13 +38,11 @@ class NativeDownloadBoundaryTest {
         var services = new StaticListableBeanFactory();
         var manager = new DownloadManager(new MockHttpServletRequest(), services.getBeanProvider(CoreSessionAccess.class),
                 services.getBeanProvider(BlobService.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(TypeService.class), Path.of("."),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                services.getBeanProvider(TypeService.class), Path.of("."));
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(() -> manager.resolveXPathAndFilename("file:content", "repository"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("TypeService bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }

@@ -58,7 +58,6 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.schema.TypeService.ModelWithVersion;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.rest.auth.AdministratorAccess;
@@ -75,8 +74,6 @@ import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
 import com.hyland.openarch.rest.swagger.annotation.ParameterValidateOnly;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
 import com.hyland.openarch.runtime.RuntimeServiceException;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
-import com.hyland.openarch.common.RuntimeMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AliasFor;
@@ -131,16 +128,11 @@ public class ModelAPI {
 
     @Autowired
     public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper,
-            ObjectProvider<RepositoryManager> repositories, Environment environment) {
+            ObjectProvider<RepositoryManager> repositories) {
         this.modelManager = modelManager;
         this.modelValidator = modelValidator;
         this.mapper = mapper;
-        this.repositories = () -> repositories.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestDocumentRuntimeServices.getService(RepositoryManager.class);
-            }
-            throw new IllegalStateException("RepositoryManager bean is required in native mode");
-        });
+        this.repositories = repositories::getObject;
     }
 
     @Target(ElementType.METHOD)

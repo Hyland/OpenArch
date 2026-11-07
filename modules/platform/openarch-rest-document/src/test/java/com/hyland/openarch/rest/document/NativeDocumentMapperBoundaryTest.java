@@ -24,8 +24,8 @@ import static org.mockito.Mockito.mockStatic;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.SystemPropertyValues;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -44,14 +44,12 @@ class NativeDocumentMapperBoundaryTest {
         var document = mock(DocumentModel.class);
         var mapper = new DocumentMapper(mock(UploadHandler.class), mock(ACLMapper.class),
                 services.getBeanProvider(UserManager.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(UploadHandlerCleaner.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                services.getBeanProvider(UploadHandlerCleaner.class));
 
         try (var system = mockStatic(SystemPropertyValues.class); var legacy = mockStatic(Framework.class)) {
             system.when(() -> SystemPropertyValues.forOutput(document, REST)).thenReturn(Map.of(SYS_CREATOR, "user"));
             assertThatThrownBy(() -> mapper.documentModelToDocumentDTO(document))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("UserManager bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }

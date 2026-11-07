@@ -16,14 +16,17 @@
 package com.hyland.openarch.rest.document;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadService;
@@ -39,13 +42,16 @@ class NativeDocumentManagerBoundaryTest {
         var services = new StaticListableBeanFactory();
         var manager = new DocumentManager(mock(DocumentMapper.class), mock(ACLChangesHandler.class),
                 mock(UploadHandler.class), new ObjectMapper(), mock(UploadService.class),
-                services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(EventService.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(EventService.class));
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThatThrownBy(() -> manager.getSession("repository"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("CoreSessionAccess bean is required in native mode");
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
+            var supplied = mock(CoreSessionAccess.class);
+            var session = mock(CoreSession.class);
+            when(supplied.getSession("repository")).thenReturn(session);
+            services.addBean("sessions", supplied);
+            assertThat(manager.getSession("repository")).isSameAs(session);
             legacy.verifyNoInteractions();
         }
     }

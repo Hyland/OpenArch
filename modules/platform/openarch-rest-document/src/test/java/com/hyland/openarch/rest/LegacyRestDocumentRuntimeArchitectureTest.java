@@ -25,11 +25,11 @@ import org.junit.jupiter.api.Test;
 class LegacyRestDocumentRuntimeArchitectureTest {
 
     @Test
-    void frameworkAndCoreInstanceAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAndCoreInstanceAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
+        assertThat(sourceRoot.resolve("com/hyland/openarch/rest/LegacyRestDocumentRuntimeServices.java")).doesNotExist();
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyRestDocumentRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);
@@ -44,11 +44,10 @@ class LegacyRestDocumentRuntimeArchitectureTest {
     }
 
     @Test
-    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws Exception {
+    void sharedMetricRegistryAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyRestDocumentRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("SharedMetricRegistries.");

@@ -52,7 +52,6 @@ import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTran
 import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
-import com.hyland.openarch.rest.LegacyRestDocumentRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -153,7 +152,7 @@ class NativeUploadStoreConfigurationTest {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
-        try (var legacy = mockStatic(LegacyRestDocumentRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             var services = new StaticListableBeanFactory();
             var serviceProvider = services.getBeanProvider(TransientStoreService.class);
             var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
