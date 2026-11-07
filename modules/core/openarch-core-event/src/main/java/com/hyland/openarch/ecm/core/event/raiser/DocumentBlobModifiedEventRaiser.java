@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.event.raiser;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_BLOB_MODIFIED;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
@@ -35,14 +34,9 @@ public class DocumentBlobModifiedEventRaiser implements DocumentEventRaiser {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentBlobModifiedEventRaiser.class);
 
-    private final Supplier<DocumentEventSenderService> sender;
+    private final DocumentEventSenderService sender;
 
     public DocumentBlobModifiedEventRaiser(DocumentEventSenderService sender) {
-        DocumentEventSenderService requiredSender = Objects.requireNonNull(sender);
-        this.sender = () -> requiredSender;
-    }
-
-    DocumentBlobModifiedEventRaiser(Supplier<DocumentEventSenderService> sender) {
         this.sender = Objects.requireNonNull(sender);
     }
 
@@ -53,9 +47,7 @@ public class DocumentBlobModifiedEventRaiser implements DocumentEventRaiser {
         }
         log.debug("Raising '{}' events for {} document(s)", DOCUMENT_BLOB_MODIFIED,
                 context.getDirtyBlobDocIds().size());
-        DocumentEventSenderService documentEventSender = Objects.requireNonNull(sender.get(),
-                "Document event sender is not configured");
-        documentEventSender.sendDocumentEvents(context.getSession().getRepositoryName(), DOCUMENT_BLOB_MODIFIED,
+        sender.sendDocumentEvents(context.getSession().getRepositoryName(), DOCUMENT_BLOB_MODIFIED,
                 context.getDirtyBlobDocIds(), context.getPrincipal(), context.getContextForDocsWithDirtyBlobs());
     }
 }

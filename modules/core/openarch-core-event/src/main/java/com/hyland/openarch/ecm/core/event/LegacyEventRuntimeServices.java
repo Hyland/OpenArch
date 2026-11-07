@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.event;
 import com.hyland.openarch.common.xmap.registry.Registry;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 import com.hyland.openarch.runtime.RuntimeMessage;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
@@ -27,10 +26,6 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 public final class LegacyEventRuntimeServices {
 
     private LegacyEventRuntimeServices() {
-    }
-
-    public static DocumentEventSenderService sender() {
-        return Framework.getService(DocumentEventSenderService.class);
     }
 
     public static EventService events() {

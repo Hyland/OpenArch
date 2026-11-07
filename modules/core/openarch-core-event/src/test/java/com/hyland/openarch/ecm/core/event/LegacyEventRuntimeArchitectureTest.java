@@ -31,19 +31,14 @@ class LegacyEventRuntimeArchitectureTest {
             "LegacySchedulerRuntimeServices.java",
             "LegacyTrashBatchTaskProcessor.java",
             "LegacyDocumentEventSenderService.java",
-            "LegacyDocumentEventRaiserService.java",
             "LegacyEventServiceImpl.java",
             "LegacyPostCommitEventExecutor.java",
             "EventListenerRegistry.java",
             "GenericEvent.java",
-            "ReconnectedEventBundleImpl.java",
-            "LegacyDocumentUpdatedEventRaiser.java",
-            "LegacyDocumentBlobModifiedEventRaiser.java");
+            "ReconnectedEventBundleImpl.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyEventServiceComponent.java",
-            "LegacyDocumentEventSenderServiceComponent.java",
-            "LegacyDocumentEventRaiserServiceComponent.java",
             "LegacySchedulerServiceComponent.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
@@ -78,13 +73,13 @@ class LegacyEventRuntimeArchitectureTest {
     }
 
     @Test
-    void documentEventXmlTargetsNamedCompatibilityComponents() throws Exception {
-        var sender = Files.readString(Path.of("src/main/resources/OSGI-INF/document-event-sender-service.xml"));
-        assertThat(sender)
-                .contains("com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventSenderServiceComponent");
-        var raiser = Files.readString(Path.of("src/main/resources/OSGI-INF/document-event-raiser-service.xml"));
-        assertThat(raiser)
-                .contains("com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventRaiserServiceComponent");
+    void documentEventXmlAndExtensionRegistryAreRetired() throws Exception {
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/document-event-sender-service.xml"))).isTrue();
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/document-event-raiser-service.xml"))).isTrue();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("document-event-raiser-service.xml", "document-event-sender-service.xml");
+        assertThat(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/event/raiser/DocumentEventRaiserRegistry.java"))).isTrue();
     }
 
     @Test

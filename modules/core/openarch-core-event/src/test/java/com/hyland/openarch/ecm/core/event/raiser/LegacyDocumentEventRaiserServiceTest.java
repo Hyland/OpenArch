@@ -15,53 +15,88 @@
  */
 package com.hyland.openarch.ecm.core.event.raiser;
 
+import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_UPDATED;
+import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_BLOB_MODIFIED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.argThat;
 
-import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.RuntimeService;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.model.ComponentManager;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.IdRef;
+import com.hyland.openarch.ecm.core.event.EventService;
+import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
+import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
 
 class LegacyDocumentEventRaiserServiceTest {
 
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(DocumentEventRaiserAutoConfiguration.class,
+                    DocumentEventSenderAutoConfiguration.class, LegacyDocumentEventSenderAutoConfiguration.class))
+            .withPropertyValues("openarch.runtime.mode=legacy");
+
     @Test
-    void resolvesRaisersFromLegacyRegistryAndDelegates() {
-        var runtime = mock(RuntimeService.class);
-        var componentManager = mock(ComponentManager.class);
-        var registry = mock(DocumentEventRaiserRegistry.class);
-        var descriptor = mock(DocumentEventRaiserDescriptor.class);
-        var context = new DocumentEventRaiserContext(null, null, null, null, Set.of(), null, null, null);
+    void springDefaultsDelegateToLegacySenderWithoutAcquiringRuntimeAtAssembly() {
+        var events = mock(EventService.class);
+        var session = mock(CoreSession.class);
+        when(session.getRepositoryName()).thenReturn("repo");
+        when(session.getDocument(new IdRef("doc"))).thenReturn(mock(DocumentModel.class));
+        when(session.getDocument(new IdRef("blob"))).thenReturn(mock(DocumentModel.class));
+        try (var legacy = mockStatic(LegacyEventRuntimeServices.class)) {
+            legacy.when(LegacyEventRuntimeServices::events).thenReturn(events);
+            legacy.when(() -> LegacyEventRuntimeServices.systemSession("repo")).thenReturn(session);
+            runner.run(context -> {
+                assertThat(context).hasNotFailed().hasSingleBean(DocumentEventSenderService.class)
+                        .hasSingleBean(DocumentEventRaiserService.class);
+                assertThat(context.getBean(DocumentEventSenderService.class))
+                        .isInstanceOf(LegacyDocumentEventSenderService.class);
+                legacy.verifyNoInteractions();
+                context.getBean(DocumentEventRaiserService.class).raiseEvent(new DocumentEventRaiserContext(session,
+                        null, Map.of("doc", Map.of("kind", "property")), Map.of("blob", Map.of("kind", "blob")),
+                        Set.of("doc"), null, null, null));
+            });
+            verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_UPDATED)));
+            verify(events).fireEvent(argThat(event -> event.getName().equals(DOCUMENT_BLOB_MODIFIED)));
+        }
+    }
+
+    @Test
+    void springContributionReplacementRetainsDelegationAndShutdown() {
+        var input = new DocumentEventRaiserContext(null, null, null, null, Set.of(), null, null, null);
         var receivedContext = new AtomicReference<DocumentEventRaiserContext>();
         DocumentEventRaiser raiser = receivedContext::set;
+        runner.withBean(DocumentEventSenderService.class, () -> mock(DocumentEventSenderService.class))
+                .withBean("documentUpdatedEventRaiser", DocumentEventRaiser.class, () -> raiser).run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean(DocumentUpdatedEventRaiser.class);
+                    var service = context.getBean(DocumentEventRaiserService.class);
+                    service.raiseEvent(input);
+                    assertThat(receivedContext.get()).isSameAs(input);
+                    context.getSourceApplicationContext().close();
+                    receivedContext.set(null);
+                    service.raiseEvent(input);
+                    assertThat(receivedContext.get()).isNull();
+                });
+    }
 
-        when(runtime.getComponentManager()).thenReturn(componentManager);
-        when(componentManager.<DocumentEventRaiserRegistry>getExtensionPointRegistry(
-                "com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService", "raisers"))
-                        .thenReturn(Optional.of(registry));
-        when(registry.<DocumentEventRaiserDescriptor>getContributionValues()).thenReturn(List.of(descriptor));
-        when(descriptor.getRaiser()).thenReturn(raiser);
-
-        try (var framework = mockStatic(Framework.class)) {
-            framework.when(Framework::getRuntime).thenReturn(runtime);
-
-            var service = new LegacyDocumentEventRaiserService();
-            service.start();
-            service.raiseEvent(context);
-
-            assertThat(receivedContext.get()).isSameAs(context);
-            service.stop();
-            receivedContext.set(null);
-            service.raiseEvent(context);
-            assertThat(receivedContext.get()).isNull();
-        }
+    @Test
+    void suppliedRaiserServiceSuppressesDefaultContributions() {
+        var supplied = mock(DocumentEventRaiserService.class);
+        runner.withBean(DocumentEventRaiserService.class, () -> supplied).run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(DocumentUpdatedEventRaiser.class)
+                    .doesNotHaveBean(DocumentBlobModifiedEventRaiser.class);
+            assertThat(context.getBean(DocumentEventRaiserService.class)).isSameAs(supplied);
+        });
     }
 }

@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.event.raiser;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
@@ -35,14 +34,9 @@ public class DocumentUpdatedEventRaiser implements DocumentEventRaiser {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentUpdatedEventRaiser.class);
 
-    private final Supplier<DocumentEventSenderService> sender;
+    private final DocumentEventSenderService sender;
 
     public DocumentUpdatedEventRaiser(DocumentEventSenderService sender) {
-        DocumentEventSenderService requiredSender = Objects.requireNonNull(sender);
-        this.sender = () -> requiredSender;
-    }
-
-    DocumentUpdatedEventRaiser(Supplier<DocumentEventSenderService> sender) {
         this.sender = Objects.requireNonNull(sender);
     }
 
@@ -55,9 +49,7 @@ public class DocumentUpdatedEventRaiser implements DocumentEventRaiser {
         }
         log.debug("Raising '{}' events for {} document(s)", DOCUMENT_UPDATED,
                 context.getDirtyPropDocIds().size());
-        DocumentEventSenderService documentEventSender = Objects.requireNonNull(sender.get(),
-                "Document event sender is not configured");
-        documentEventSender.sendDocumentEvents(context.getSession().getRepositoryName(), DOCUMENT_UPDATED,
+        sender.sendDocumentEvents(context.getSession().getRepositoryName(), DOCUMENT_UPDATED,
                 context.getDirtyPropDocIds(), context.getPrincipal(), context.getContextForDocsWithDirtyProps());
     }
 }

@@ -37,6 +37,4 @@ Import-Package: javax.naming,
 Bundle-SymbolicName: com.hyland.openarch.ecm.core.event;singleton:=true
 Repository-Component: OSGI-INF/EventService.xml,
  OSGI-INF/scheduler-service.xml,
- OSGI-INF/event-async-tasks-contrib.xml,
- OSGI-INF/document-event-raiser-service.xml,
- OSGI-INF/document-event-sender-service.xml
+ OSGI-INF/event-async-tasks-contrib.xml
