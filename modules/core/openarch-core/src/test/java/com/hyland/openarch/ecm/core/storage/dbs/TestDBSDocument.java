@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
@@ -35,6 +36,8 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PATH_DEPTH;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_IS_CHECKED_IN;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSVER_IS_VERSION;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSGOV_HAS_LEGAL_HOLD;
+import static com.hyland.openarch.ecm.core.api.CoreSession.RETAIN_UNTIL_INDETERMINATE;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_FOLDERISH;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FOLDER;
@@ -48,11 +51,13 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
+import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -122,6 +127,39 @@ public class TestDBSDocument {
         type = schemaManager.getDocumentType(SYS_FILE);
         isFolder = new DBSDocument(getFolderDBSDocumentState(type), type, dbsSession, false).isFolder();
         assertFalse(isFolder);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+    void indeterminateRetentionUsesLegalHoldWithoutAnIrreversibleBlobDeadline(boolean held) {
+        var blobs = mock(DocumentBlobService.class);
+        when(dbsSession.getServices().blobs()).thenReturn(blobs);
+        DocumentType type = schemaManager.getDocumentType(SYS_FILE);
+        var state = getFolderDBSDocumentState(type);
+        state.put(SYSGOV_HAS_LEGAL_HOLD, held);
+        var doc = new DBSDocument(state, type, dbsSession, false);
+
+        doc.setRetainUntil(RETAIN_UNTIL_INDETERMINATE);
+
+        assertEquals(RETAIN_UNTIL_INDETERMINATE, doc.getRetainUntil());
+        if (held) {
+            verifyNoInteractions(blobs);
+        } else {
+            verify(blobs).notifySetLegalHold(doc, true);
+        }
+        verifyNoMoreInteractions(blobs);
+        clearInvocations(blobs);
+
+        Instant deadline = Instant.now().plusSeconds(60);
+        doc.setRetainUntil(deadline);
+
+        assertEquals(deadline, doc.getRetainUntil());
+        verify(blobs).notifySetRetainUntil(doc, deadline);
+        if (!held) {
+            verify(blobs).notifySetLegalHold(doc, false);
+        }
+        verifyNoMoreInteractions(blobs);
+        assertEquals(held, doc.hasLegalHold());
     }
 
     @Test

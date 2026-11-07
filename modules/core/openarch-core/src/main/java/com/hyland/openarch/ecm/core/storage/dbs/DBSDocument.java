@@ -909,8 +909,10 @@ public class DBSDocument implements InternalDocument {
         docState.put(SYSGOV_RETAIN_UNTIL, retainUntil);
         DocumentBlobService documentBlobService = getDocumentBlobService();
         boolean hasLegalHold = hasLegalHold();
-        if (!hasLegalHold && RETAIN_UNTIL_INDETERMINATE.equals(retainUntil)) {
-            documentBlobService.notifySetLegalHold(this, true);
+        if (RETAIN_UNTIL_INDETERMINATE.equals(retainUntil)) {
+            if (!hasLegalHold) {
+                documentBlobService.notifySetLegalHold(this, true);
+            }
         } else {
             if (!hasLegalHold && RETAIN_UNTIL_INDETERMINATE.equals(current)) {
                 documentBlobService.notifySetLegalHold(this, false);
