@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.storage.mongodb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
@@ -24,6 +25,8 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.security.auth.login.LoginException;
 
@@ -51,6 +54,7 @@ import com.hyland.openarch.ecm.core.config.NativeCoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
+import com.hyland.openarch.ecm.core.storage.dbs.LegacyDBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBRepositoriesAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.MongoDBRepositoriesProperties;
@@ -100,16 +104,25 @@ class DefaultMongoDBRepositoriesTest {
     }
 
     @Test
-    void defaultRepositoriesAreNotSelectedInLegacyMode() {
-        metadata.withPropertyValues("openarch.runtime.mode=legacy").run(context -> assertThat(context)
-                .hasNotFailed().doesNotHaveBean(Repository.class));
+    void compatibilityDefaultsUseSpringMetadataWithoutInitializingRuntimeBackends() {
+        try (var legacy = mockStatic(Framework.class)) {
+            metadata.withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
+                    .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                        assertThat(context).hasNotFailed().hasBean("defaultRepository")
+                                .hasBean("vocabulariesRepository").hasBean("configurationRepository");
+                        assertThat(context.getBean(RepositoryManager.class).getRepositoryNames())
+                                .containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
+                    });
+            legacy.verifyNoInteractions();
+        }
     }
 
-    @Test
-    void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced(String mode) {
         var custom = new Repository();
         metadata.withBean("defaultRepository", Repository.class, () -> custom)
-                .withPropertyValues("nuxeo.dbs.min-pool-size=2", "nuxeo.dbs.max-pool-size=7",
+                .withPropertyValues("openarch.runtime.mode=" + mode, "nuxeo.dbs.min-pool-size=2", "nuxeo.dbs.max-pool-size=7",
                         "nuxeo.dbs.blocking-timeout-millis=650", "nuxeo.dbs.fulltext.disabled=true",
                         "nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.dbs.fulltext.fieldSizeLimit=4096",
                         "nuxeo.dbs.cache.maxSize=300", "nuxeo.dbs.cache.concurrencyLevel=4", "nuxeo.dbs.cache.ttl=55")
@@ -128,6 +141,35 @@ class DefaultMongoDBRepositoriesTest {
                     assertThat(descriptor.cacheConcurrencyLevel).isEqualTo(4);
                     assertThat(descriptor.cacheTTL).isEqualTo(55);
                 });
+    }
+
+    @Test
+    void compatibilityFactoriesCaptureDescriptorsAndPreserveBackendAndCacheConstructionWithoutARegistry() {
+        var descriptor = new AtomicReference<MongoDBRepositoryDescriptor>();
+        var names = new ArrayList<String>();
+        try (var legacy = mockStatic(Framework.class);
+                var backends = mockConstruction(MongoDBRepository.class, (backend, construction) -> {
+                    assertThat(construction.arguments()).hasSize(1);
+                    descriptor.set((MongoDBRepositoryDescriptor) construction.arguments().getFirst());
+                    names.add(descriptor.get().name);
+                });
+                var caches = mockConstruction(LegacyDBSCachingRepository.class, (cache, construction) -> {
+                    assertThat(construction.arguments()).hasSize(2);
+                    assertThat(construction.arguments().getFirst()).isSameAs(backends.constructed().getLast());
+                    assertThat(construction.arguments().get(1)).isSameAs(descriptor.get());
+                })) {
+            metadata.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(backends.constructed()).isEmpty();
+                for (var repository : context.getBeansOfType(Repository.class).values()) {
+                    assertThat(repository.getRepositoryFactory().call()).isSameAs(caches.constructed().getLast());
+                }
+            });
+            assertThat(names).containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
+            assertThat(backends.constructed()).hasSize(3);
+            assertThat(caches.constructed()).hasSize(3);
+            legacy.verifyNoInteractions();
+        }
     }
 
     @Test

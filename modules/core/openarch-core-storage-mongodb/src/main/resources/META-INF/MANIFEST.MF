@@ -1,5 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 2
-Bundle-SymbolicName: com.hyland.openarch.ecm.core.storage.mongodb
-Repository-Component: OSGI-INF/mongodb-repository-service.xml,
- OSGI-INF/mongodb-repository-config.xml

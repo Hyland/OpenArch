@@ -10,10 +10,6 @@
   <artifactId>openarch-core-storage-mongodb</artifactId>
   <name>OpenArch Core Storage MongoDB</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
@@ -106,5 +102,27 @@
       <artifactId>openarch-runtime-metrics</artifactId>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
+        <executions>
+          <execution>
+            <configuration>
+              <archive combine.self="override" />
+            </configuration>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 
 </project>

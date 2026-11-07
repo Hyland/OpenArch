@@ -10,10 +10,6 @@
   <artifactId>openarch-core-storage-mem</artifactId>
   <name>OpenArch Core Storage In-Memory</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -91,5 +87,27 @@
       <artifactId>openarch-runtime-metrics</artifactId>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
+        <executions>
+          <execution>
+            <configuration>
+              <archive combine.self="override" />
+            </configuration>
+            <goals>
+              <goal>test-jar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 
 </project>

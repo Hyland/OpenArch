@@ -46,8 +46,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyDeltaConfiguration.java",
             "LegacyCleanupOrphansTaskProcessor.java");
 
-    private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "DBSRepositoryService.java");
+    private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -151,6 +150,21 @@ class LegacyCoreRuntimeArchitectureTest {
                 }
             }
         }
+    }
+
+    @Test
+    void repositoryBackendXmlRegistriesAndReflectiveFactoriesAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/dbs-repository-service.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("dbs-repository-service.xml");
+        for (var name : Set.of("DBSRepositoryService", "DBSRepositoryRegistry", "DBSRepositoryContributor",
+                "AbstractDBSRepositoryDescriptorRegistry", "DBSRepositoryFactory", "DBSCachingRepositoryFactory")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs", name + ".java"))
+                    .doesNotExist();
+        }
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/storage/dbs/LegacyDBSRuntimeServices.java")))
+                .doesNotContain("extensionRegistry(", "registerRepository(", "repositoryService(");
     }
 
     @Test

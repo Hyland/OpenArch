@@ -19,7 +19,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
@@ -28,6 +27,7 @@ import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
+import com.hyland.openarch.ecm.core.storage.dbs.LegacyDBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
@@ -37,7 +37,6 @@ import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 
 /** Explicit production MongoDB definitions. Applications replace individual repositories by their bean names. */
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(MongoDBRepositoriesProperties.class)
 @ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, PubSubAutoConfiguration.class })
 public class DefaultMongoDBRepositoriesAutoConfiguration {
@@ -73,8 +72,13 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
         var descriptor = properties.descriptor(name, fulltextLimit);
         boolean transactionsEnabled = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class,
                 false);
-        RepositoryFactory factory = () -> new DBSCachingRepository(new MongoDBRepository(descriptor, services.getObject(),
-                connections.getObject(), configurations, transactionsEnabled), descriptor);
+        RepositoryFactory factory;
+        if ("legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
+            factory = () -> new LegacyDBSCachingRepository(new MongoDBRepository(descriptor), descriptor);
+        } else {
+            factory = () -> new DBSCachingRepository(new MongoDBRepository(descriptor, services.getObject(),
+                    connections.getObject(), configurations, transactionsEnabled), descriptor);
+        }
         return new Repository(name, descriptor.label, descriptor.isDefault(), descriptor.isHeadless(), factory,
                 descriptor.pool);
     }

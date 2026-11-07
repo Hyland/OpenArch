@@ -30,14 +30,20 @@ class LegacyMemRepositoryRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToLegacyRegistryAdapter() throws Exception {
+    void componentRuntimeInheritanceIsRetired() throws Exception {
         try (var files = Files.walk(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/mem"))) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).as("Component runtime access in %s", file)
-                            .isEqualTo("MemRepositoryService.java");
-                }
+                assertThat(COMPONENT_RUNTIME_ACCESS.matcher(Files.readString(file)).find())
+                        .as("Component runtime access in %s", file).isFalse();
             }
         }
+    }
+
+    @Test
+    void repositoryXmlAndManifestAreRetired() {
+        assertThat(Path.of("src/main/resources/OSGI-INF/mem-repository-service.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/mem/MemRepositoryFactory.java"))
+                .doesNotExist();
     }
 }

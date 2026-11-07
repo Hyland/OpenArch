@@ -15,12 +15,10 @@
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
 
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentEnrichmentService;
-import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.validation.DocumentValidationService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
@@ -54,16 +52,8 @@ public final class LegacyDBSRuntimeServices {
         return Framework.getService(TypeService.class);
     }
 
-    public static DBSRepositoryService repositoryService() {
-        return Framework.getService(DBSRepositoryService.class);
-    }
-
     public static ClusterService cluster() {
         return Framework.getService(ClusterService.class);
-    }
-
-    public static void registerRepository(Repository repository) {
-        Framework.getService(RepositoryManager.class).addRepository(repository);
     }
 
     public static DocumentBlobService blobs() {
@@ -110,11 +100,4 @@ public final class LegacyDBSRuntimeServices {
         return Metrics.REGISTRY;
     }
 
-    public static MapRegistry extensionRegistry(String component, String point) {
-        return Framework.getRuntime()
-                        .getComponentManager()
-                        .<MapRegistry> getExtensionPointRegistry(component, point)
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                String.format("Unknown registry for extension point '%s--%s'", component, point)));
-    }
 }

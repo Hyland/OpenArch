@@ -22,7 +22,7 @@ import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
 
-/** Native equivalent of the default MongoDB XML contributions, using the existing property names and defaults. */
+/** Typed default MongoDB repository configuration, using the existing property names and defaults. */
 @ConfigurationProperties("nuxeo.dbs")
 public record MongoDBRepositoriesProperties(@DefaultValue("0") int minPoolSize, @DefaultValue("20") int maxPoolSize,
         @DefaultValue("100") int blockingTimeoutMillis, @DefaultValue Fulltext fulltext, @DefaultValue Cache cache) {
