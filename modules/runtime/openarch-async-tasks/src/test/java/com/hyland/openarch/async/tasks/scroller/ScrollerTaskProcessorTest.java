@@ -80,11 +80,11 @@ public class ScrollerTaskProcessorTest {
         var logins = new LoginServiceImpl(name -> new SystemPrincipal());
         try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class);
                 var transactions = mockStatic(TransactionHelper.class)) {
-            var processor = new LegacyBatchingScrollerTaskProcessor();
+            var sessions = mock(CoreSessionAccess.class);
+            var processor = new BatchingScrollerTaskProcessor(() -> tasks, () -> sessions);
             legacy.verifyNoInteractions();
-            legacy.when(() -> LegacyAsyncTasksRuntimeServices.getService(TaskService.class)).thenReturn(tasks);
-            legacy.when(() -> LegacyAsyncTasksRuntimeServices.getSystemCoreSession("repo")).thenReturn(session);
-            legacy.when(() -> LegacyAsyncTasksRuntimeServices.loginUserOrSystem("user"))
+            when(sessions.getSystemSession("repo")).thenReturn(session);
+            when(sessions.loginUserOrSystem("user"))
                     .thenAnswer(_ -> logins.loginUserOrSystem("user"));
             transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
                     .thenAnswer(invocation -> {
@@ -95,6 +95,7 @@ public class ScrollerTaskProcessorTest {
             processor.process(task);
             transactions.verify(TransactionHelper::commitOrRollbackTransaction, times(2));
             transactions.verify(() -> TransactionHelper.startTransaction(3600), times(2));
+            legacy.verifyNoInteractions();
         }
         var batches = ArgumentCaptor.forClass(BatchTask.class);
         verify(tasks, times(2)).submitTask(batches.capture());

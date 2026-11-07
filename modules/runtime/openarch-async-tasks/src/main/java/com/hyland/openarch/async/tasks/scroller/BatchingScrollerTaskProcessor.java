@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
@@ -36,6 +37,11 @@ public class BatchingScrollerTaskProcessor extends AbstractScrollerTaskProcessor
 
     public BatchingScrollerTaskProcessor(TaskProcessorServices services) {
         super(services);
+    }
+
+    public BatchingScrollerTaskProcessor(Supplier<TaskService> tasks, Supplier<CoreSessionAccess> sessions) {
+        super(tasks, repository -> sessions.get().getSystemSession(repository),
+                username -> sessions.get().loginUserOrSystem(username));
     }
 
     @Override

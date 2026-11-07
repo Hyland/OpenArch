@@ -28,13 +28,10 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.executors.SetPropertiesBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.executors.SetSystemPropertiesBatchTaskProcessor;
 import com.hyland.openarch.async.tasks.executors.UpdateReadAclsBatchTaskProcessor;
-import com.hyland.openarch.async.tasks.executors.LegacySetPropertiesBatchTaskProcessor;
-import com.hyland.openarch.async.tasks.executors.LegacySetSystemPropertiesBatchTaskProcessor;
-import com.hyland.openarch.async.tasks.executors.LegacyUpdateReadAclsBatchTaskProcessor;
+import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.async.tasks.scroller.BatchingScrollerTaskProcessor;
-import com.hyland.openarch.async.tasks.scroller.LegacyBatchingScrollerTaskProcessor;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 
 @AutoConfiguration
@@ -50,33 +47,36 @@ public class DefaultTaskProcessorsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "scrollerTask")
     public TaskProcessorConfiguration<ScrollerTask> scrollerTask(ObjectProvider<TaskProcessorServices> services,
-            Environment environment) {
+            ObjectProvider<TaskService> tasks, ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
         return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                ? new LegacyBatchingScrollerTaskProcessor() : new BatchingScrollerTaskProcessor(services.getObject()));
+                ? new BatchingScrollerTaskProcessor(tasks::getObject, sessions::getObject)
+                : new BatchingScrollerTaskProcessor(services.getObject()));
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "setPropertiesTask")
     public TaskProcessorConfiguration<BatchTask> setPropertiesTask(ObjectProvider<TaskProcessorServices> services,
-            Environment environment) {
+            ObjectProvider<TaskService> tasks, ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
         return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                ? new LegacySetPropertiesBatchTaskProcessor() : new SetPropertiesBatchTaskProcessor(services.getObject()));
+                ? new SetPropertiesBatchTaskProcessor(BatchTaskExecution.from(tasks::getObject, sessions::getObject))
+                : new SetPropertiesBatchTaskProcessor(services.getObject()));
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "setSystemPropertiesTask")
     public TaskProcessorConfiguration<BatchTask> setSystemPropertiesTask(ObjectProvider<TaskProcessorServices> services,
-            Environment environment) {
+            ObjectProvider<TaskService> tasks, ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
         return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                ? new LegacySetSystemPropertiesBatchTaskProcessor()
+                ? new SetSystemPropertiesBatchTaskProcessor(BatchTaskExecution.from(tasks::getObject, sessions::getObject))
                 : new SetSystemPropertiesBatchTaskProcessor(services.getObject()));
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "updateReadAclsTask")
     public TaskProcessorConfiguration<BatchTask> updateReadAclsTask(ObjectProvider<TaskProcessorServices> services,
-            Environment environment) {
+            ObjectProvider<TaskService> tasks, ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
         return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                ? new LegacyUpdateReadAclsBatchTaskProcessor() : new UpdateReadAclsBatchTaskProcessor(services.getObject()));
+                ? new UpdateReadAclsBatchTaskProcessor(BatchTaskExecution.from(tasks::getObject, sessions::getObject))
+                : new UpdateReadAclsBatchTaskProcessor(services.getObject()));
     }
 }

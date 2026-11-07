@@ -100,9 +100,9 @@ class BatchTaskProcessorOwnershipTest {
         RecordingProcessor processor;
         try (var framework = mockStatic(Framework.class)) {
             processor = new RecordingProcessor(LegacyAsyncTasksRuntimeServices.batchExecution(), status);
-            new LegacySetPropertiesBatchTaskProcessor();
-            new LegacySetSystemPropertiesBatchTaskProcessor();
-            new LegacyUpdateReadAclsBatchTaskProcessor();
+            new SetPropertiesBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
+            new SetSystemPropertiesBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
+            new UpdateReadAclsBatchTaskProcessor(LegacyAsyncTasksRuntimeServices.batchExecution());
             framework.verifyNoInteractions();
         }
         when(tasks.getStatus(task.getTaskId())).thenReturn(status);

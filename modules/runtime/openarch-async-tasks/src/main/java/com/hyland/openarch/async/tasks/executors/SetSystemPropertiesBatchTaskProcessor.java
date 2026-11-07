@@ -36,7 +36,7 @@ public class SetSystemPropertiesBatchTaskProcessor extends AbstractBatchTaskProc
 
     private static final Logger log = LogManager.getLogger(SetSystemPropertiesBatchTaskProcessor.class);
 
-    protected SetSystemPropertiesBatchTaskProcessor(BatchTaskExecution execution) {
+    public SetSystemPropertiesBatchTaskProcessor(BatchTaskExecution execution) {
         super(execution);
     }
 

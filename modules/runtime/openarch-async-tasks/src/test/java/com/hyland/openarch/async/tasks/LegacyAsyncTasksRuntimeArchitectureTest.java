@@ -37,7 +37,14 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                 && !source.contains("protected AbstractScrollerTaskProcessor()"));
         var configuration = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/async/tasks/config/DefaultTaskProcessorsAutoConfiguration.java"));
-        assertTrue(configuration.contains("new LegacyBatchingScrollerTaskProcessor()"));
+        assertTrue(!configuration.contains("LegacyBatchingScrollerTaskProcessor")
+                && !configuration.contains("LegacyAsyncTasksRuntimeServices"));
+        for (var retired : java.util.List.of("scroller/LegacyBatchingScrollerTaskProcessor.java",
+                "executors/LegacySetPropertiesBatchTaskProcessor.java",
+                "executors/LegacySetSystemPropertiesBatchTaskProcessor.java",
+                "executors/LegacyUpdateReadAclsBatchTaskProcessor.java")) {
+            assertTrue(Files.notExists(Path.of("src/main/java/com/hyland/openarch/async/tasks", retired)));
+        }
     }
 
     @Test

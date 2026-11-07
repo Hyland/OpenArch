@@ -26,7 +26,7 @@ public class UpdateReadAclsBatchTaskProcessor extends AbstractBatchTaskProcessor
 
     public static final String BATCH_UPDATE_READ_ACLS_TASK_NAME = "updateReadAcls";
 
-    protected UpdateReadAclsBatchTaskProcessor(BatchTaskExecution execution) {
+    public UpdateReadAclsBatchTaskProcessor(BatchTaskExecution execution) {
         super(execution);
     }
 

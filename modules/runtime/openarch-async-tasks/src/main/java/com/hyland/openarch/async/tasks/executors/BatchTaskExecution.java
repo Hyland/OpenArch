@@ -26,6 +26,7 @@ import javax.security.auth.login.LoginException;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
 /** Explicit execution scopes shared by domain batch processors and their legacy adapters. */
@@ -43,6 +44,13 @@ public record BatchTaskExecution(Supplier<TaskService> tasks, Function<String, C
         Objects.requireNonNull(services);
         return new BatchTaskExecution(services.tasks(), services.sessions()::getSession,
                 services.sessions()::loginUserOrSystem, services.sessions()::doPrivileged);
+    }
+
+    public static BatchTaskExecution from(Supplier<TaskService> tasks, Supplier<CoreSessionAccess> sessions) {
+        Objects.requireNonNull(sessions);
+        return new BatchTaskExecution(tasks, repository -> sessions.get().getSession(repository),
+                username -> sessions.get().loginUserOrSystem(username),
+                (repository, operation) -> sessions.get().doPrivileged(repository, operation));
     }
 
     @FunctionalInterface
