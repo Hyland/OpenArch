@@ -33,7 +33,6 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -84,25 +83,6 @@ public class InMemoryBlobStore extends AbstractBlobStore {
     protected final boolean emulateVersioning;
 
     protected final boolean allowByteRange;
-
-    public InMemoryBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy) {
-        this(blobProviderId, name, null, keyStrategy, false, false);
-    }
-
-    public InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
-            KeyStrategy keyStrategy) {
-        this(blobProviderId, name, config, keyStrategy, false, false);
-    }
-
-    protected InMemoryBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, boolean emulateNoStream,
-            boolean emulateLocalFile) {
-        this(blobProviderId, name, null, keyStrategy, emulateNoStream, emulateLocalFile);
-    }
-
-    protected InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
-            KeyStrategy keyStrategy, boolean emulateNoStream, boolean emulateLocalFile) {
-        this(blobProviderId, name, config, keyStrategy, emulateNoStream, emulateLocalFile, null);
-    }
 
     public InMemoryBlobStore(String blobProviderId, String name, PropertyBasedConfiguration config,
             KeyStrategy keyStrategy, BlobStoreServices services) {
@@ -185,8 +165,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return putBytes(key, bytes);
         }
         // else use readBlobTo
-        Path tmp = services == null ? Files.createTempFile("bin_", ".tmp")
-                : Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
+        Path tmp = Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
         try {
             boolean found = sourceStore.readBlob(sourceKey, tmp);
             if (!found) {
@@ -243,13 +222,8 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return OptionalOrUnknown.missing();
         }
         try {
-            Path tmp = services == null ? Files.createTempFile("tmp_", ".tmp")
-                    : Files.createTempFile(services.temporaryDirectory(), "tmp_", ".tmp");
-            if (services == null) {
-                LegacyCoreApiRuntimeServices.trackFile(tmp.toFile(), tmp);
-            } else {
-                FILE_CLEANER.register(tmp, new TemporaryFileCleanup(tmp.toString()));
-            }
+            Path tmp = Files.createTempFile(services.temporaryDirectory(), "tmp_", ".tmp");
+            FILE_CLEANER.register(tmp, new TemporaryFileCleanup(tmp.toString()));
             try {
                 FileUtils.copyToFile(stream, tmp.toFile());
             } catch (IOException e) {

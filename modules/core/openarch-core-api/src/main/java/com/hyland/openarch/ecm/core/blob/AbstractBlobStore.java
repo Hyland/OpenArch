@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.mutable.MutableObject;
@@ -60,16 +61,11 @@ public abstract class AbstractBlobStore implements BlobStore {
 
     protected final BlobStoreServices services;
 
-    /** @since 11.5 */
-    protected AbstractBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy) {
-        this(blobProviderId, name, keyStrategy, null);
-    }
-
     protected AbstractBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, BlobStoreServices services) {
         this.blobProviderId = blobProviderId;
         this.name = name;
         this.keyStrategy = keyStrategy;
-        this.services = services;
+        this.services = Objects.requireNonNull(services);
     }
 
     @Override
@@ -172,7 +168,7 @@ public abstract class AbstractBlobStore implements BlobStore {
         // optimized copy is possible
         // now check what the destination key should be
         String sourceKey = stripBlobKeyPrefix(managedBlob.getKey());
-        sourceKey = services != null && sourceStore instanceof AbstractBlobStore source
+        sourceKey = sourceStore instanceof AbstractBlobStore source
                 ? source.getBlobKeyReplacement(sourceKey) : getBlobKeyReplacement(sourceKey);
         String key = blobWriteContext.getKey();
         if (key == null) {
@@ -334,11 +330,7 @@ public abstract class AbstractBlobStore implements BlobStore {
     }
 
     protected void notifyAsyncDigest(String key) {
-        if (services != null) {
-            services.digestRequests().accept(blobProviderId, key);
-            return;
-        }
-        LegacyBlobRuntimeServices.requestDigest(blobProviderId, key);
+        services.digestRequests().accept(blobProviderId, key);
     }
 
     /** A key may have been replaced by an async digest computation, use the new one. */
@@ -351,7 +343,7 @@ public abstract class AbstractBlobStore implements BlobStore {
     }
 
     private BlobService getBlobService() {
-        return services == null ? LegacyBlobRuntimeServices.blobs() : services.blobs().get();
+        return Objects.requireNonNull(services.blobs().get(), "Blob service is unavailable");
     }
 
     /**
@@ -362,8 +354,8 @@ public abstract class AbstractBlobStore implements BlobStore {
 
         @Override
         protected KeyValueStore getKVStore() {
-            return services == null ? super.getKVStore()
-                    : services.keyValues().getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId());
+            return Objects.requireNonNull(services.keyValues().getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId()),
+                    "Blob garbage collection store is unavailable");
         }
 
         @Override

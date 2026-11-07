@@ -140,4 +140,15 @@ class LegacyCoreApiRuntimeArchitectureTest {
                     "Environment.getDefault()");
         }
     }
+
+    @Test
+    void standaloneBlobStoresAndGarbageCollectorsHaveNoImplicitRuntimeOwner() throws Exception {
+        for (var name : Set.of("AbstractBlobStore.java", "AbstractBlobGarbageCollector.java",
+                "AbstractPathBlobStore.java", "LocalBlobStore.java", "InMemoryBlobStore.java",
+                "EmptyBlobStore.java", "CachingBlobStore.java", "TransactionalBlobStore.java")) {
+            var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob", name));
+            assertThat(source).as(name).doesNotContain("LegacyBlobRuntimeServices", "LegacyCoreApiRuntimeServices",
+                    "services == null", "services != null");
+        }
+    }
 }

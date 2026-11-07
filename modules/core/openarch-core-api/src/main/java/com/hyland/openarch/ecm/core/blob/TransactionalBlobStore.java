@@ -80,11 +80,6 @@ public class TransactionalBlobStore extends AbstractBlobStore implements Synchro
         return DELETE_MARKER.equals(transientKey);
     }
 
-    /** @since 11.5 */
-    public TransactionalBlobStore(String blobProviderId, BlobStore store, BlobStore transientStore) {
-        this(blobProviderId, store, transientStore, null);
-    }
-
     public TransactionalBlobStore(String blobProviderId, BlobStore store, BlobStore transientStore,
             BlobStoreServices services) {
         super(blobProviderId, "tx", store.getKeyStrategy(), services);

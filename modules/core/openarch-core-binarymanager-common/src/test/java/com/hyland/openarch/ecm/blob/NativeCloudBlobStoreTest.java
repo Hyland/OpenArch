@@ -58,7 +58,7 @@ public abstract class NativeCloudBlobStoreTest extends NativeBlobStoreTest {
         BlobProvider otherProvider = blobService.getBlobProvider("other");
         BlobStore otherStore = ((BlobStoreBlobProvider) otherProvider).getStore();
         org.junit.jupiter.api.Assertions.assertTrue(bs.copyBlobIsOptimized(otherStore));
-        InMemoryBlobStore memoryStore = new InMemoryBlobStore("other", "mem", new KeyStrategyDigest("MD5"));
+        InMemoryBlobStore memoryStore = new InMemoryBlobStore("other", "mem", null, new KeyStrategyDigest("MD5"), services);
         org.junit.jupiter.api.Assertions.assertFalse(bs.copyBlobIsOptimized(memoryStore));
     }
 

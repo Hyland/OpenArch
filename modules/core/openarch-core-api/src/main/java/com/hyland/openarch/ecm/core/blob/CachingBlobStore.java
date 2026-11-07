@@ -74,11 +74,6 @@ public class CachingBlobStore extends AbstractBlobStore {
     // not a constant for tests
     protected Clock clock = Clock.systemUTC();
 
-    /** @since 11.5 */
-    public CachingBlobStore(String blobProviderId, String name, BlobStore store, CachingConfiguration config) {
-        this(blobProviderId, name, store, config, null);
-    }
-
     public CachingBlobStore(String blobProviderId, String name, BlobStore store, CachingConfiguration config,
             BlobStoreServices services) {
         super(blobProviderId, name, store.getKeyStrategy(), services);

@@ -31,10 +31,6 @@ public class EmptyBlobStore extends AbstractBlobStore {
 
     protected final EmptyBlobGarbageCollector gc = new EmptyBlobGarbageCollector();
 
-    public EmptyBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy) {
-        this(blobProviderId, name, keyStrategy, null);
-    }
-
     public EmptyBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy, BlobStoreServices services) {
         super(blobProviderId, name, keyStrategy, services);
     }

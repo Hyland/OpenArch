@@ -23,11 +23,6 @@ public abstract class AbstractPathBlobStore extends AbstractBlobStore {
     protected final PathStrategy pathStrategy;
 
     protected AbstractPathBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy,
-            PathStrategy pathStrategy) {
-        this(blobProviderId, name, keyStrategy, pathStrategy, null);
-    }
-
-    protected AbstractPathBlobStore(String blobProviderId, String name, KeyStrategy keyStrategy,
             PathStrategy pathStrategy, BlobStoreServices services) {
         super(blobProviderId, name, keyStrategy, services);
         this.pathStrategy = pathStrategy;

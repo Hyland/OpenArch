@@ -29,6 +29,14 @@ import org.junit.jupiter.api.io.TempDir;
 class BlobConfigurationOwnershipTest {
 
     @Test
+    void standaloneStoresRequireAnExplicitOwner() {
+        assertThatThrownBy(() -> new EmptyBlobStore("empty", "empty", KeyStrategyDocId.instance(), null))
+                .isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new InMemoryBlobStore("memory", "memory", null, KeyStrategyDocId.instance(), null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
     void explicitDeploymentPropertiesRetainProviderFirstPrecedenceAndBlankFallbacks() {
         var lookups = new ArrayList<String>();
         var config = new PropertyBasedConfiguration("deployment", Map.of("own", "provider", "blank", " "), name -> {
