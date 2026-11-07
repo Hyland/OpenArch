@@ -31,7 +31,4 @@ public final class LegacyMongoDBRuntimeAccess {
         return Framework.getLongProperty(name, defaultValue);
     }
 
-    public static MongoDBConnectionService getConnectionService() {
-        return Framework.getService(MongoDBConnectionService.class);
-    }
 }

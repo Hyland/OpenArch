@@ -76,4 +76,17 @@ class LegacyMongoDBRuntimeArchitectureTest {
                 "src/main/java/com/hyland/openarch/runtime/mongodb/MongoDBComponent.java"));
         assertThat(source).doesNotContain("TransactionHelper", "MongoDBComponent()", "transactionManager == null");
     }
+
+    @Test
+    void quartzStorageDoesNotConstructItsMongoClientThroughTheRuntime() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/mongodb/quartz/DefaultMongoDBJobStore.java"))
+                .doesNotExist();
+        var factory = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/mongodb/quartz/NativeMongoSchedulerFactory.java"));
+        assertThat(factory).doesNotContain("LegacyMongoDBRuntimeAccess", "Framework.", "getConnectionService()");
+        assertThat(factory).contains("ExternalMongoConnector", "Supplier<MongoDatabase>");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/mongodb/LegacyMongoDBRuntimeAccess.java")))
+                .doesNotContain("Framework.getService");
+    }
 }

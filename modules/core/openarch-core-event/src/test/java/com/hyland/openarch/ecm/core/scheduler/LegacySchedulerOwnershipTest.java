@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.quartz.CronTrigger;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerFactory;
 import org.quartz.JobKey;
 import org.quartz.TriggerKey;
 import org.springframework.boot.ApplicationRunner;
@@ -163,6 +164,39 @@ class LegacySchedulerOwnershipTest {
     }
 
     @Test
+    void suppliedFactoryIsPassedToTheOwnedQuartzBeanWithoutReflectiveStorageConstruction() {
+        var supplied = mock(SchedulerFactory.class);
+        var scheduler = mock(Scheduler.class);
+        try (var factories = mockConstruction(SchedulerFactoryBean.class, (factory, ignored) ->
+                    when(factory.getScheduler()).thenReturn(scheduler));
+                var legacy = mockStatic(LegacySchedulerRuntimeServices.class)) {
+            legacy.when(() -> LegacySchedulerRuntimeServices.quartzProperties(any()))
+                    .thenReturn(memoryProperties("SuppliedCompatibilityQuartz"));
+            runner(cluster()).withBean(SchedulerFactory.class, () -> supplied).run(context -> {
+                assertThat(context).hasNotFailed();
+                context.getBean("initializeCompatibilityScheduler", ApplicationRunner.class)
+                        .run(new DefaultApplicationArguments());
+                verify(factories.constructed().getFirst()).setSchedulerFactory(supplied);
+            });
+        }
+    }
+
+    @Test
+    void mongoStorageWithoutASuppliedFactoryFailsBeforeCreatingAClient() {
+        var properties = memoryProperties("MissingMongoFactoryQuartz");
+        properties.setProperty("org.quartz.jobStore.class", "com.novemberain.quartz.mongodb.MongoDBJobStore");
+        try (var legacy = mockStatic(LegacySchedulerRuntimeServices.class)) {
+            legacy.when(() -> LegacySchedulerRuntimeServices.quartzProperties(any())).thenReturn(properties);
+            runner(cluster()).run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThatThrownBy(() -> context.getBean("initializeCompatibilityScheduler", ApplicationRunner.class)
+                        .run(new DefaultApplicationArguments()))
+                        .hasStackTraceContaining("MongoDB Quartz storage requires an explicitly supplied scheduler factory");
+            });
+        }
+    }
+
+    @Test
     void disabledStartupStillClosesItsStandbyResource() throws Exception {
         var owned = new AtomicReference<Scheduler>();
         var cluster = cluster();
@@ -238,7 +272,7 @@ class LegacySchedulerOwnershipTest {
                     invocation.<String>getArgument(0).replace("${nuxeo.mongodb.dbname:=nuxeo}", "configured"));
             var properties = LegacySchedulerRuntimeServices.quartzProperties(environment);
             assertThat(properties).containsEntry("org.quartz.jobStore.class",
-                    "com.hyland.openarch.runtime.mongodb.quartz.DefaultMongoDBJobStore")
+                    "com.novemberain.quartz.mongodb.MongoDBJobStore")
                     .containsEntry("org.quartz.jobStore.isClustered", "true")
                     .containsEntry("org.quartz.jobStore.dbName", "configured")
                     .containsEntry("org.quartz.jobStore.mongoUri", "mongodb://localhost:27017")

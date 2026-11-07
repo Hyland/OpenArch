@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Properties;
 
+import org.quartz.SchedulerFactory;
 import org.quartz.spi.TriggerFiredBundle;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 import org.springframework.scheduling.quartz.SpringBeanJobFactory;
@@ -36,12 +37,21 @@ public final class LegacySpringSchedulerService implements SchedulerService, Aut
 
     private boolean closed;
 
-    public LegacySpringSchedulerService(Properties properties, ClusterService cluster, Duration startDuration,
+    public LegacySpringSchedulerService(Properties properties, SchedulerFactory schedulerFactory,
+            ClusterService cluster, Duration startDuration,
             List<ScheduleDefinition> definitions, CoreSessionAccess sessions, boolean autoStartup,
             boolean waitForJobsToComplete) throws Exception {
         Objects.requireNonNull(sessions);
         factory = new SchedulerFactoryBean();
-        factory.setQuartzProperties(properties);
+        if (schedulerFactory == null) {
+            if ("com.novemberain.quartz.mongodb.MongoDBJobStore"
+                    .equals(properties.getProperty("org.quartz.jobStore.class"))) {
+                throw new IllegalStateException("MongoDB Quartz storage requires an explicitly supplied scheduler factory");
+            }
+            factory.setQuartzProperties(properties);
+        } else {
+            factory.setSchedulerFactory(schedulerFactory);
+        }
         factory.setAutoStartup(false);
         factory.setWaitForJobsToCompleteOnShutdown(waitForJobsToComplete);
         factory.setJobFactory(new SpringBeanJobFactory() {

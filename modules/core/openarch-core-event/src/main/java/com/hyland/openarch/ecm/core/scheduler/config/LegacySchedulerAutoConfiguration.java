@@ -15,7 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.scheduler.config;
 
+import java.util.Properties;
+
+import org.quartz.SchedulerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -47,13 +51,21 @@ public class LegacySchedulerAutoConfiguration {
     @ConditionalOnMissingBean(SchedulerService.class)
     static class DefaultCompatibilitySchedulerConfiguration {
 
+        @Bean
+        @Lazy
+        Properties legacyQuartzProperties(Environment environment) throws Exception {
+            return LegacySchedulerRuntimeServices.quartzProperties(environment);
+        }
+
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
         LegacySpringSchedulerService legacySchedulerService(ClusterService cluster, CoreSessionAccess sessions,
-                ObjectProvider<ScheduleDefinition> definitions, Environment environment) throws Exception {
+                ObjectProvider<ScheduleDefinition> definitions, Environment environment,
+                @Qualifier("legacyQuartzProperties") Properties properties,
+                ObjectProvider<SchedulerFactory> schedulerFactories) throws Exception {
             var duration = DurationUtils.parsePositive(environment.getProperty(SchedulerService.CLUSTER_START_DURATION_PROP),
                     SchedulerService.CLUSTER_START_DURATION_DEFAULT);
-            return new LegacySpringSchedulerService(LegacySchedulerRuntimeServices.quartzProperties(environment),
+            return new LegacySpringSchedulerService(properties, schedulerFactories.getIfAvailable(),
                     cluster, duration, definitions.orderedStream().toList(), sessions,
                     environment.getProperty("spring.quartz.auto-startup", Boolean.class, true),
                     environment.getProperty("spring.quartz.wait-for-jobs-to-complete-on-shutdown", Boolean.class, false));

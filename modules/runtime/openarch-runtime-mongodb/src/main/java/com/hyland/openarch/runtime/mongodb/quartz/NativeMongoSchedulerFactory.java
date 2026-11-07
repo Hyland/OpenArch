@@ -16,10 +16,12 @@
 package com.hyland.openarch.runtime.mongodb.quartz;
 
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
@@ -33,6 +35,7 @@ import org.quartz.spi.SchedulerPlugin;
 
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.mongodb.WriteConcern;
+import com.mongodb.client.MongoDatabase;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
 import com.novemberain.quartz.mongodb.db.ExternalMongoConnector;
 
@@ -48,7 +51,7 @@ public class NativeMongoSchedulerFactory implements SchedulerFactory {
 
     private static final String JOB_STORE_PREFIX = "org.quartz.jobStore.";
 
-    private final MongoDBConnectionService mongo;
+    private final Supplier<MongoDatabase> database;
 
     private final Properties properties;
 
@@ -57,7 +60,12 @@ public class NativeMongoSchedulerFactory implements SchedulerFactory {
     private Scheduler scheduler;
 
     public NativeMongoSchedulerFactory(MongoDBConnectionService mongo, Properties properties, String schedulerName) {
-        this.mongo = Objects.requireNonNull(mongo, "MongoDB connection service must not be null");
+        this(Objects.requireNonNull(mongo, "MongoDB connection service must not be null")::getDatabase,
+                properties, schedulerName);
+    }
+
+    public NativeMongoSchedulerFactory(Supplier<MongoDatabase> database, Properties properties, String schedulerName) {
+        this.database = Objects.requireNonNull(database, "MongoDB database supplier must not be null");
         this.properties = new Properties();
         this.properties.putAll(Objects.requireNonNull(properties, "Quartz properties must not be null"));
         this.schedulerName = Objects.requireNonNull(schedulerName, "Scheduler name must not be null");
@@ -79,8 +87,7 @@ public class NativeMongoSchedulerFactory implements SchedulerFactory {
 
     @Override
     public synchronized List<Scheduler> getAllSchedulers() throws SchedulerException {
-        return scheduler == null ? List.copyOf(DirectSchedulerFactory.getInstance().getAllSchedulers())
-                : List.of(scheduler);
+        return scheduler == null ? List.of() : List.of(scheduler);
     }
 
     private void createScheduler() throws SchedulerException {
@@ -88,12 +95,12 @@ public class NativeMongoSchedulerFactory implements SchedulerFactory {
         var threadPool = new SimpleThreadPool(threadCount, intProperty(THREAD_POOL_PREFIX + "threadPriority", 4));
         threadPool.setMakeThreadsDaemons(booleanProperty(THREAD_POOL_PREFIX + "makeThreadsDaemons", true));
 
-        var database = Objects.requireNonNull(mongo.getDatabase(), "MongoDB connection service is not started");
+        var ownedDatabase = Objects.requireNonNull(database.get(), "MongoDB connection service is not started");
         var jobStore = new MongoDBJobStore(new ExternalMongoConnector(
                 WriteConcern.MAJORITY.withWTimeout(
                         intProperty(SCHEDULER_PREFIX + "mongoOptionWriteConcernTimeoutMillis", 5000),
                         TimeUnit.MILLISECONDS).withJournal(true),
-                database));
+                ownedDatabase));
         jobStore.setIsClustered(booleanProperty(JOB_STORE_PREFIX + "isClustered", true));
         jobStore.setCollectionPrefix(stringProperty(JOB_STORE_PREFIX + "collectionPrefix", "quartz"));
         jobStore.setJobDataAsBase64(booleanProperty(JOB_STORE_PREFIX + "jobDataAsBase64", false));
@@ -105,13 +112,37 @@ public class NativeMongoSchedulerFactory implements SchedulerFactory {
             instanceId = new SimpleInstanceIdGenerator().generateInstanceId();
         }
 
+        var schedulerThreads = new ArrayList<Thread>();
         try {
             DirectSchedulerFactory.getInstance().createScheduler(schedulerName, instanceId, threadPool,
-                    new DefaultThreadExecutor(), jobStore, Map.<String, SchedulerPlugin>of(), null, 0, -1, -1, false,
+                    new DefaultThreadExecutor() {
+                        @Override
+                        public void execute(Thread thread) {
+                            schedulerThreads.add(thread);
+                            String name = properties.getProperty(SCHEDULER_PREFIX + "threadName");
+                            if (name != null) {
+                                thread.setName(name);
+                            }
+                            if (properties.containsKey(SCHEDULER_PREFIX + "makeSchedulerThreadDaemon")) {
+                                thread.setDaemon(booleanProperty(SCHEDULER_PREFIX + "makeSchedulerThreadDaemon", false));
+                            }
+                        }
+                    }, jobStore, Map.<String, SchedulerPlugin>of(), null, 0, -1, -1, false,
                     null, 1, 0);
             scheduler = DirectSchedulerFactory.getInstance().getScheduler(schedulerName);
+            // Quartz otherwise starts this thread before initializing its job store.
+            schedulerThreads.forEach(Thread::start);
         } catch (SchedulerException | RuntimeException e) {
-            shutdown(jobStore, threadPool, e);
+            if (scheduler == null) {
+                shutdown(jobStore, threadPool, e);
+            } else {
+                try {
+                    scheduler.shutdown(true);
+                } catch (SchedulerException | RuntimeException closeFailure) {
+                    e.addSuppressed(closeFailure);
+                }
+                scheduler = null;
+            }
             if (e instanceof SchedulerException schedulerException) {
                 throw schedulerException;
             }
