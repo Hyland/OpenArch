@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
@@ -31,14 +32,15 @@ import com.hyland.openarch.async.tasks.message.RepositoryTask;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCTaskProcessor;
+import com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 
 @AutoConfiguration(after = { TransientStoreAutoConfiguration.class, TaskServiceAutoConfiguration.class })
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
-@ConditionalOnBean({ TaskService.class, TransientStoreService.class })
 public class TransientStoreTasksAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+    @ConditionalOnBean({ TaskService.class, TransientStoreService.class })
     @ConditionalOnMissingBean(name = "transientStorageGCTask")
     public TaskProcessorConfiguration<RepositoryTask> transientStorageGCTask(ObjectProvider<TaskService> tasks,
             TransientStoreService stores) {
@@ -46,6 +48,8 @@ public class TransientStoreTasksAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+    @ConditionalOnBean({ TaskService.class, TransientStoreService.class })
     @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
     @ConditionalOnMissingBean
     public TransientStorageGCScheduledJob transientStorageGCScheduledJob(TaskService tasks) {
@@ -53,9 +57,24 @@ public class TransientStoreTasksAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+    @ConditionalOnBean({ TaskService.class, TransientStoreService.class })
     @ConditionalOnMissingBean(name = "transientStoreGC")
     @ConditionalOnProperty(name = "nuxeo.transientstore.gc.enabled", matchIfMissing = true)
     public ScheduleDefinition transientStoreGC(ObjectProvider<TransientStorageGCScheduledJob> jobs) {
         return new ScheduleDefinition("transientStoreGC", "0 0/20 * * * ?", jobs::getObject);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    static class CompatibilityTransientStoreScheduleConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "transientStoreGC")
+        @ConditionalOnProperty(name = "nuxeo.transientstore.gc.enabled", matchIfMissing = true)
+        ScheduleDefinition transientStoreGC() {
+            return new ScheduleDefinition("transientStoreGC", "0 0/20 * * * ?",
+                    LegacyTransientStorageGCScheduledJob::new);
+        }
     }
 }

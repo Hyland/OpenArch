@@ -23,7 +23,6 @@ import javax.security.auth.login.LoginException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import org.quartz.DisallowConcurrentExecution;
@@ -42,8 +41,6 @@ public class ScheduledJobRunner implements Job {
 
     public static final String SCHEDULE_ID = "id";
 
-    public static final String CLASS_NAME = "class";
-
     public static final String USER_ID = "userid";
 
     private static final int TIMEOUT = (int) Duration.ofMinutes(30).toSeconds();
@@ -53,12 +50,6 @@ public class ScheduledJobRunner implements Job {
     private final ScheduledJob job;
 
     private final CoreSessionAccess sessions;
-
-    public ScheduledJobRunner() {
-        schedulers = null;
-        job = null;
-        sessions = null;
-    }
 
     public ScheduledJobRunner(Supplier<SchedulerService> schedulers, ScheduledJob job, CoreSessionAccess sessions) {
         this.schedulers = Objects.requireNonNull(schedulers);
@@ -71,7 +62,7 @@ public class ScheduledJobRunner implements Job {
      */
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException {
-        SchedulerService scheduler = schedulers == null ? LegacySchedulerRuntimeServices.scheduler() : schedulers.get();
+        SchedulerService scheduler = schedulers.get();
         if (scheduler == null || !scheduler.hasApplicationStarted()) {
             // too early
             return;
@@ -89,52 +80,16 @@ public class ScheduledJobRunner implements Job {
 
     private void execute(JobDataMap dataMap) {
         String scheduleId = dataMap.getString(SCHEDULE_ID);
-        String className = dataMap.getString(CLASS_NAME);
         String userId = dataMap.getString(USER_ID);
-        ScheduledJob scheduledJob = getJob(scheduleId, className);
-        if (scheduledJob == null) {
-            return;
-        }
 
         TransactionHelper.runInTransaction(TIMEOUT, () -> {
-            try (var __ = loginUserOrSystem(userId)) {
+            try (var __ = sessions.loginUserOrSystem(userId)) {
                 log.debug("Executing scheduled job: {} (user {})", scheduleId, userId);
-                scheduledJob.run();
+                job.run();
             } catch (LoginException e) {
                 log.error("Error while processing scheduled job: {}", scheduleId, e);
             }
         });
-    }
-
-    private ScheduledJob getJob(String scheduleId, String className) {
-        if (job != null) {
-            return job;
-        }
-        Object object;
-        try {
-            object = Class.forName(className).getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            log.error("Failed to instantiate scheduled job: {} with class: {}", scheduleId, className, e);
-            return null;
-        }
-        if (!(object instanceof ScheduledJob scheduledJob)) {
-            log.error("Failed to instantiate scheduled job: {} with invalid class: {}", scheduleId, className);
-            return null;
-        }
-        return scheduledJob;
-    }
-
-    private LoginContext loginUserOrSystem(String userid) throws LoginException {
-        if (sessions != null) {
-            return sessions.loginUserOrSystem(userid);
-        }
-        try {
-            return LegacySchedulerRuntimeServices.loginUserOrSystem(userid);
-        } catch (NullPointerException e) {
-            // no PrincipalFactory registered
-            // TODO set up tests properly for this to not happen
-            return null;
-        }
     }
 
 }

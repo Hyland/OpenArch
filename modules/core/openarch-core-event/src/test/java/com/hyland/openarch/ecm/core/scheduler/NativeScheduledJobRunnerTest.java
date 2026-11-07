@@ -138,7 +138,7 @@ class NativeScheduledJobRunnerTest {
                     .withIdentity("native-job")
                     .usingJobData(ScheduledJobRunner.SCHEDULE_ID, "native-job")
                     .usingJobData(ScheduledJobRunner.USER_ID, "scheduled-user")
-                    .usingJobData(ScheduledJobRunner.CLASS_NAME, "not.a.reflectively.constructed.Class")
+                    .usingJobData("class", "not.a.reflectively.constructed.Class")
                     .build());
         }
     }

@@ -19,9 +19,11 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
 @AutoConfiguration
@@ -30,7 +32,11 @@ public class CoreSessionAccessAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(CoreSessionAccess.class)
     public CoreSessionAccess coreSessionAccess(ObjectProvider<CoreSessionService> sessions,
-            ObjectProvider<LoginService> logins) {
+            ObjectProvider<LoginService> logins, Environment environment) {
+        if ("legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
+            return new CoreSessionAccess(() -> sessions.getIfAvailable(LegacyCoreApiRuntimeServices::coreSessions),
+                    () -> logins.getIfAvailable(LegacyCoreApiRuntimeServices::logins));
+        }
         return new CoreSessionAccess(sessions::getObject, logins::getObject);
     }
 }

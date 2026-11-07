@@ -15,11 +15,18 @@
  */
 package com.hyland.openarch.ecm.core.scheduler;
 
-import javax.security.auth.login.LoginException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Properties;
+
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /** Provides Framework dependencies and utilities for legacy scheduler construction and execution. */
 public final class LegacySchedulerRuntimeServices {
@@ -27,27 +34,38 @@ public final class LegacySchedulerRuntimeServices {
     private LegacySchedulerRuntimeServices() {
     }
 
-    public static SchedulerService scheduler() {
-        return Framework.getService(SchedulerService.class);
-    }
-
-    public static ClusterService cluster() {
-        return Framework.getService(ClusterService.class);
-    }
-
-    public static LoginContext loginUserOrSystem(String userId) throws LoginException {
-        return Framework.loginUserOrSystem(userId);
-    }
-
-    public static boolean isTestModeSet() {
-        return Framework.isTestModeSet();
-    }
-
-    public static String expandVars(String value) {
-        return Framework.expandVars(value);
-    }
-
-    public static String property(String name) {
-        return Framework.getProperty(name);
+    public static Properties quartzProperties(Environment environment) throws IOException {
+        var properties = new Properties();
+        if (Framework.isTestModeSet()) {
+            properties.setProperty("org.quartz.scheduler.instanceName", "Quartz");
+            properties.setProperty("org.quartz.scheduler.threadName", "Quartz_Scheduler");
+            properties.setProperty("org.quartz.scheduler.instanceId", "NON_CLUSTERED");
+            properties.setProperty("org.quartz.scheduler.makeSchedulerThreadDaemon", "true");
+            properties.setProperty("org.quartz.scheduler.skipUpdateCheck", "true");
+            properties.setProperty("org.quartz.threadPool.class", "org.quartz.simpl.SimpleThreadPool");
+            properties.setProperty("org.quartz.threadPool.threadCount", "1");
+            properties.setProperty("org.quartz.threadPool.threadPriority", "4");
+            properties.setProperty("org.quartz.threadPool.makeThreadsDaemons", "true");
+        } else {
+            String resource = "/quartz-config/quartz.properties";
+            try (InputStream stream = LegacySchedulerRuntimeServices.class.getResourceAsStream(resource)) {
+                if (stream == null) {
+                    throw new IOException("Missing Quartz configuration resource: " + resource);
+                }
+                String content = Framework.expandVars(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+                properties.load(new StringReader(content));
+            }
+        }
+        properties.putAll(Binder.get(environment)
+                .bind("spring.quartz.properties", Bindable.mapOf(String.class, String.class)).orElse(Map.of()));
+        String name = environment.getProperty("spring.quartz.scheduler-name");
+        if (name != null) {
+            properties.setProperty("org.quartz.scheduler.instanceName", name);
+        }
+        String uri = properties.getProperty("org.quartz.jobStore.mongoUri");
+        if (uri != null && !uri.startsWith("mongodb://") && !uri.startsWith("mongodb+srv://")) {
+            properties.setProperty("org.quartz.jobStore.mongoUri", "mongodb://" + uri);
+        }
+        return properties;
     }
 }

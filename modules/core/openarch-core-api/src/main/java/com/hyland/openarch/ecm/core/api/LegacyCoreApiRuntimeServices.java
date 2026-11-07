@@ -23,6 +23,7 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
+import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Provides Framework services for core API compatibility paths. */
@@ -41,6 +42,10 @@ public final class LegacyCoreApiRuntimeServices {
 
     public static CoreSessionService coreSessions() {
         return Framework.getService(CoreSessionService.class);
+    }
+
+    public static LoginService logins() {
+        return Framework.getService(LoginService.class);
     }
 
     public static CoreSession coreSession(String repositoryName) {

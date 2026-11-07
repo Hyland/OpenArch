@@ -38,7 +38,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
-/** Native schedule reconciliation and producer lifecycle; Spring owns the Quartz resource. */
+/** Typed schedule reconciliation and producer lifecycle; Spring owns the Quartz resource. */
 public final class QuartzSchedulerService implements SchedulerService, SmartLifecycle {
 
     public static final String JOB_GROUP = "nuxeo";
@@ -85,7 +85,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
                     running = true;
                     scheduler.start();
                 } catch (SchedulerException e) {
-                    throw new RepositoryException("Cannot start native scheduler", e);
+                    throw new RepositoryException("Cannot start scheduler", e);
                 }
             });
         } catch (RuntimeException | Error failure) {
@@ -126,13 +126,13 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         String id = detail.getJobDataMap().getString(ScheduledJobRunner.SCHEDULE_ID);
         ScheduleDefinition definition = definitions.get(id);
         if (definition == null) {
-            throw new SchedulerException("No native schedule definition for " + id);
+            throw new SchedulerException("No schedule definition for " + id);
         }
         try {
             return new ScheduledJobRunner(() -> this,
                     Objects.requireNonNull(definition.jobs().get(), "Scheduled job must not be null: " + id), sessions);
         } catch (RuntimeException e) {
-            throw new SchedulerException("Cannot construct native scheduled job: " + id, e);
+            throw new SchedulerException("Cannot construct scheduled job: " + id, e);
         }
     }
 
@@ -144,7 +144,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
                 scheduler.standby();
             }
         } catch (SchedulerException e) {
-            throw new RepositoryException("Cannot put native scheduler in standby", e);
+            throw new RepositoryException("Cannot put scheduler in standby", e);
         }
     }
 

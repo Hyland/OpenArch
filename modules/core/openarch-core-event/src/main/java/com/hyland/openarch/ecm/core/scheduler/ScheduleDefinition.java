@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 
 import org.quartz.CronExpression;
 
-/** A native schedule; its job factory may resolve a singleton or a fresh prototype for each firing. */
+/** A typed schedule; its job factory may resolve a singleton or a fresh prototype for each firing. */
 public record ScheduleDefinition(String id, String cronExpression, ZoneId timeZone, String userId,
         Supplier<? extends ScheduledJob> jobs, Map<String, Serializable> parameters) {
 

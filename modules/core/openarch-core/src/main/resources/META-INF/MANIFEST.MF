@@ -19,8 +19,7 @@ Created-By: 1.6.0_20 (Sun Microsystems Inc.)
 Bundle-RequiredExecutionEnvironment: JavaSE-1.6
 Require-Bundle: com.hyland.openarch.ecm.core.api;visibility:=reexport,
  com.hyland.openarch.ecm.core.event
-Repository-Component: OSGI-INF/scheduler-contrib.xml,
-  OSGI-INF/retention-and-hold-contrib.xml,
+Repository-Component: OSGI-INF/retention-and-hold-contrib.xml,
   OSGI-INF/asyncdigest-listener-contrib.xml,
   OSGI-INF/async-tasks-config.xml
 Bundle-ManifestVersion: 2

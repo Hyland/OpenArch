@@ -36,8 +36,7 @@ class LegacyEventRuntimeArchitectureTest {
             "GenericEvent.java",
             "ReconnectedEventBundleImpl.java");
 
-    private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacySchedulerServiceComponent.java");
+    private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|Framework\\.|CoreInstance\\.|LegacyEventRuntimeServices\\.)");
@@ -89,9 +88,18 @@ class LegacyEventRuntimeArchitectureTest {
     }
 
     @Test
-    void schedulerXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/scheduler-service.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.scheduler.LegacySchedulerServiceComponent");
+    void schedulerXmlRegistryAndReflectiveConstructionAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/scheduler-service.xml")).doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/scheduler/LegacySchedulerServiceComponent.java"))
+                .doesNotExist();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/scheduler/ScheduleDescriptor.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("scheduler-service.xml");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/scheduler/ScheduledJobRunner.java")))
+                .doesNotContain("LegacySchedulerRuntimeServices", "Class.forName", "getDeclaredConstructor",
+                        "catch (NullPointerException");
     }
 
     @Test

@@ -136,9 +136,24 @@ class CoreSchedulesAutoConfigurationTest {
     }
 
     @Test
-    void nativeSchedulesAreNotSelectedInLegacyMode() {
-        runner().withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ScheduleDefinition.class));
+    void compatibilitySchedulesUseTypedMetadataAndDeferredLegacyJobFactories() {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreSchedulesAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy", "hxpr.ace.scheduler.cron=0 0 1 * * ?")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeansOfType(ScheduleDefinition.class)).hasSize(3);
+                    var ace = context.getBean("aceScheduler", ScheduleDefinition.class);
+                    assertThat(ace.id()).isEqualTo("aceScheduler");
+                    assertThat(ace.cronExpression()).isEqualTo("0 0 1 * * ?");
+                    assertThat(ace.jobs().get())
+                            .isInstanceOf(com.hyland.openarch.ecm.core.security.LegacyUpdateACEStatusScheduledJob.class);
+                    assertThat(ace.jobs().get()).isNotSameAs(ace.jobs().get());
+                    assertThat(context.getBean("blobGarbageCollectorScheduler", ScheduleDefinition.class).cronExpression())
+                            .isEqualTo("0 0 2 * * ?");
+                    assertThat(context.getBean("blobManagerDeleteMarkedBlobsSchedule", ScheduleDefinition.class)
+                            .jobs().get())
+                            .isInstanceOf(com.hyland.openarch.ecm.core.blob.LegacyBlobDeleteScheduledJob.class);
+                });
     }
 
     private ApplicationContextRunner runner() {

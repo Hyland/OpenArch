@@ -60,12 +60,25 @@ class TransientStoreTasksAutoConfigurationTest {
     }
 
     @Test
-    void nativeGcTaskAndScheduleAreNotSelectedInLegacyMode() {
-        runner(mock(TaskService.class), mock(TransientStoreService.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean("transientStorageGCTask")
-                        .doesNotHaveBean("transientStoreGC"));
+    void compatibilityScheduleIsTypedWithoutRequiringNativeTaskServices() {
+        var compatibility = new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(TransientStoreTasksAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=legacy");
+        compatibility.run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean("transientStorageGCTask");
+            var definition = context.getBean("transientStoreGC", ScheduleDefinition.class);
+            assertThat(definition.cronExpression()).isEqualTo("0 0/20 * * * ?");
+            assertThat(definition.jobs().get()).isInstanceOf(LegacyTransientStorageGCScheduledJob.class);
+            assertThat(definition.jobs().get()).isNotSameAs(definition.jobs().get());
+        });
+        compatibility.withPropertyValues("nuxeo.transientstore.gc.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean("transientStoreGC"));
+        var replacement = new ScheduleDefinition("transientStoreGC", "0 0 0 1 1 ? 2099", () -> () -> { });
+        compatibility.withBean("transientStoreGC", ScheduleDefinition.class, () -> replacement)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("transientStoreGC", ScheduleDefinition.class)).isSameAs(replacement);
+                });
     }
 
     @Test

@@ -1,5 +1,4 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-SymbolicName: com.hyland.openarch.ecm.core.cache
-Repository-Component: OSGI-INF/transientstore-service.xml,
- OSGI-INF/transientstore-config.xml
+Repository-Component: OSGI-INF/transientstore-config.xml

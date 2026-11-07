@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent">
-  <extension target="com.hyland.openarch.ecm.core.scheduler.SchedulerService" point="schedule">
-    <schedule id="transientStoreGC">
-      <class>com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCScheduledJob</class>
-      <cronExpression>0 0/20 * * * ?</cronExpression>
-    </schedule>
-  </extension>
-</component>
