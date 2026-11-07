@@ -146,7 +146,7 @@ class ParquetEmbeddingsParserInvalidChunkIdTest {
         assertTrue(models.stream().allMatch(m -> m.text() != null), "Every vector row should receive its chunk text");
     }
 
-    /** Runtime-free generator: writes temp files instead of going through {@code Blobs.createBlobWithExtension}. */
+    /** Writes temp files instead of going through {@code Blobs.createBlobWithExtension}. */
     private static final class StandaloneGenerator extends ParquetBlobGenerator {
         @Override
         protected Blob newParquetBlob() throws IOException {

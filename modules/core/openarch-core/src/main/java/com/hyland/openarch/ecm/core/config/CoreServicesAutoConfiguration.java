@@ -37,7 +37,7 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
-/** Explicit runtime-free core assembly; applications supply repository/blob definitions and their login service. */
+/** Explicit Spring core assembly; applications supply repository/blob definitions and their login service. */
 @AutoConfiguration
 @ImportAutoConfiguration({ ImperativeTransactionAutoConfiguration.class, KeyValueAutoConfiguration.class,
         ConfigurationPersistenceAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
