@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -57,7 +58,7 @@ class RetentionExpiredBatchTaskProcessorTest {
 
     @Test
     void deferredEventOwnerIsOnlyResolvedForExpiredRetention() {
-        var acquisitions = new java.util.concurrent.atomic.AtomicInteger();
+        var acquisitions = new AtomicInteger();
         var deferred = new RetentionExpiredBatchTaskProcessor(
                 BatchTaskExecution.from(() -> mock(TaskService.class), () -> mock(CoreSessionAccess.class)),
                 () -> {

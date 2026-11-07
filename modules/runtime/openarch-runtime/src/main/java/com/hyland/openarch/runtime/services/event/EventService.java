@@ -18,6 +18,7 @@ package com.hyland.openarch.runtime.services.event;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -70,7 +71,7 @@ public class EventService {
             if (list == null) {
                 list = new CopyOnWriteArrayList<>();
             }
-            list.add(java.util.Objects.requireNonNull(listener));
+            list.add(Objects.requireNonNull(listener));
             return list;
         });
     }

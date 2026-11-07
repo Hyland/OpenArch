@@ -20,9 +20,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,7 +70,7 @@ class CloseableBlobFileOwnershipTest {
     @Test
     void failedMaterializationRemovesPartialFilesAndClosesTheInput() throws Exception {
         var failure = new IOException("read failed");
-        var closed = new java.util.concurrent.atomic.AtomicBoolean();
+        var closed = new AtomicBoolean();
         var blob = new AbstractBlob() {
             @Override
             public InputStream getStream() {
@@ -99,6 +101,6 @@ class CloseableBlobFileOwnershipTest {
         var nonEmpty = Files.createDirectory(directory.resolve("non-empty"));
         Files.writeString(nonEmpty.resolve("child"), "content");
         var file = new CloseableFile(nonEmpty.toFile(), true);
-        assertThatThrownBy(file::close).isInstanceOf(java.nio.file.DirectoryNotEmptyException.class);
+        assertThatThrownBy(file::close).isInstanceOf(DirectoryNotEmptyException.class);
     }
 }

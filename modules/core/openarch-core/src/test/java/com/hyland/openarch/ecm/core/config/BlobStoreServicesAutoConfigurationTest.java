@@ -23,8 +23,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.nio.file.Path;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -67,9 +69,9 @@ class BlobStoreServicesAutoConfigurationTest {
                 .withPropertyValues("nuxeo.tmp.dir=" + directory)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                    Assertions.assertThatThrownBy(() ->
                             context.getBean(BlobStoreServices.class).digestRequests().accept("provider", "key"))
-                            .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                            .isInstanceOf(NoSuchBeanDefinitionException.class);
                 });
     }
 }

@@ -1874,7 +1874,7 @@ class ModelAPITest extends APITest {
             ]
         """;
 
-    static Stream<org.junit.jupiter.params.provider.Arguments> providePrimaryTypesRemoveParentValidationTestCases() throws IOException, JSONException {
+    static Stream<Arguments> providePrimaryTypesRemoveParentValidationTestCases() throws IOException, JSONException {
         String originalBody = ContentTestHelper.getReferenceContent("rest/model.json");
         return Stream.of(
                 Arguments.of(API_PATH, PUT, putTypesBody(originalBody, SYS_CONTENT, NEW_TYPE_PARENT), putNewTypeWithRemovedParentTypeBody(originalBody, NEW_TYPE_PARENT), PARAM_VALIDATE_ONLY_TRUE),

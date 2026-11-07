@@ -30,6 +30,7 @@ import jakarta.ws.rs.core.Response.Status;
 import java.util.Map;
 import java.util.HashMap;
 
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -63,7 +64,7 @@ public class QueryAPITotalCountTest extends SpringQueryAPITest {
 
     @Test
     void onlyCreatesRequestedSearchIndexes(@Autowired Map<String, OpenSearchIndexConfig> indexes) {
-        assertEquals(java.util.Set.of("queryTestIndex"), indexes.keySet());
+        assertEquals(Set.of("queryTestIndex"), indexes.keySet());
     }
 
     protected ResultActions checkResponse(Status expectedStatus, Map<String, Object> parameters) throws Exception {

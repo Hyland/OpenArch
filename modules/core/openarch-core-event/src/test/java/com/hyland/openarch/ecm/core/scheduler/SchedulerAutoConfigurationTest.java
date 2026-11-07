@@ -44,6 +44,7 @@ import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerException;
 import org.quartz.SchedulerFactory;
 import org.quartz.TriggerKey;
 import org.quartz.impl.StdSchedulerFactory;
@@ -200,7 +201,7 @@ class SchedulerAutoConfigurationTest {
             public void stop() {
                 try {
                     shutdownOrdered.set(owned.get().isInStandbyMode());
-                } catch (org.quartz.SchedulerException e) {
+                } catch (SchedulerException e) {
                     throw new AssertionError(e);
                 }
                 consumerRunning.set(false);

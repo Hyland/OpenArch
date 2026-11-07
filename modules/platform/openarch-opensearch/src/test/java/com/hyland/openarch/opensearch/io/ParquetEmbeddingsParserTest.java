@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
+import org.apache.avro.SchemaBuilder;
 import org.apache.avro.generic.GenericData;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -118,7 +119,7 @@ public class ParquetEmbeddingsParserTest {
 
         // Test nested GenericData.Record with element field
         GenericData.Record record = new GenericData.Record(
-                org.apache.avro.SchemaBuilder.record("element")
+                SchemaBuilder.record("element")
                                              .fields()
                                              .name("element").type().doubleType().noDefault()
                                              .endRecord()

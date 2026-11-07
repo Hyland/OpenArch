@@ -37,6 +37,7 @@ import static com.hyland.openarch.opensearch.OpenSearchConstants.INDEX_BULK_MAX_
 
 import java.io.IOException;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -56,6 +57,7 @@ import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -131,7 +133,7 @@ import io.dropwizard.metrics5.Timer;
         "logging.level.com.hyland.openarch.opensearch.EmbeddingsIndexer=WARN",
         "logging.level.com.hyland.openarch.opensearch.tasks.IndexingTaskProcessor=WARN",
         "logging.level.com.hyland.openarch.opensearch.io.ParquetEmbeddingsParser=WARN" })
-@org.junit.jupiter.api.extension.ExtendWith(OutputCaptureExtension.class)
+@ExtendWith(OutputCaptureExtension.class)
 class TestEmbeddingsIndexing extends SpringRepositoryTest {
 
     private static final Logger log = LoggerFactory.getLogger(TestEmbeddingsIndexing.class);
@@ -243,7 +245,7 @@ class TestEmbeddingsIndexing extends SpringRepositoryTest {
         }
 
         private static String resource(String name, Environment environment) throws IOException {
-            String content = new ClassPathResource(name).getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            String content = new ClassPathResource(name).getContentAsString(StandardCharsets.UTF_8);
             return environment.resolvePlaceholders(content.replace(":=", ":"));
         }
 

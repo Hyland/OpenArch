@@ -153,7 +153,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
     private static final List<String> EMBEDDINGS_DELETION_CONTEXT_FIELDS = List.of(SYS_PRIMARY_TYPE, SYS_MIXIN_TYPES,
             SYS_PARENT_ID, SYS_NAME);
 
-    private static final java.lang.String LOG_MIN_DURATION_FETCH_KEY = "org.nuxeo.OpenSearch.core.log_min_duration_fetch_ms";
+    private static final String LOG_MIN_DURATION_FETCH_KEY = "org.nuxeo.OpenSearch.core.log_min_duration_fetch_ms";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

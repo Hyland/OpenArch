@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.springboot.auth;
 
+import com.hyland.openarch.runtime.api.login.LoginService;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -23,7 +24,7 @@ import org.springframework.beans.factory.ObjectProvider;
 @Deprecated
 public class RepositoryLoginFilter extends com.hyland.openarch.web.auth.RepositoryLoginFilter {
 
-    public RepositoryLoginFilter(ObjectProvider<com.hyland.openarch.runtime.api.login.LoginService> loginServices) {
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
         super(loginServices);
     }
 }

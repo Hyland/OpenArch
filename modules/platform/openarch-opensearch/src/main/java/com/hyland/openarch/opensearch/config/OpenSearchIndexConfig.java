@@ -21,6 +21,7 @@ import static com.hyland.openarch.opensearch.OpenSearchConstants.ALL_FIELDS;
 import static com.hyland.openarch.opensearch.OpenSearchConstants.DOC_TYPE;
 import static com.hyland.openarch.opensearch.OpenSearchConstants.EMBEDDINGS_TYPE;
 
+import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.opensearch.core.IncrementalIndexNameGenerator;
 import tools.jackson.core.JacksonException;
@@ -93,15 +94,15 @@ public class OpenSearchIndexConfig {
     public OpenSearchIndexConfig(String name, String repositoryName, String type, boolean manageAlias,
             String writeAlias, Integer numberOfShards, String settings, String dynamicSettings, String mapping,
             String[] includes, String[] excludes) {
-        this.name = java.util.Objects.requireNonNull(name);
-        this.repositoryName = java.util.Objects.requireNonNull(repositoryName);
-        this.type = java.util.Objects.requireNonNull(type);
+        this.name = Objects.requireNonNull(name);
+        this.repositoryName = Objects.requireNonNull(repositoryName);
+        this.type = Objects.requireNonNull(type);
         this.manageAlias = manageAlias;
         this.writeAlias = writeAlias;
         this.numberOfShards = numberOfShards;
-        this.settings = java.util.Objects.requireNonNull(settings);
-        this.dynamicSettings = java.util.Objects.requireNonNull(dynamicSettings);
-        this.mapping = java.util.Objects.requireNonNull(mapping);
+        this.settings = Objects.requireNonNull(settings);
+        this.dynamicSettings = Objects.requireNonNull(dynamicSettings);
+        this.mapping = Objects.requireNonNull(mapping);
         this.includes = includes.clone();
         this.excludes = excludes.clone();
     }

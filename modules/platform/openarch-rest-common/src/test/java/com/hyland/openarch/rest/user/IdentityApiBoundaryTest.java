@@ -20,7 +20,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -31,9 +34,9 @@ class IdentityApiBoundaryTest {
     void userAndGroupApisRequireContextOwnedUserManager() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
         assertThatThrownBy(() -> new UserAPI(users).getUserById("user"))
-                .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
         assertThatThrownBy(() -> new GroupAPI(users).getGroupById("group"))
-                .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                .isInstanceOf(NoSuchBeanDefinitionException.class);
     }
 
     @Test
@@ -43,9 +46,9 @@ class IdentityApiBoundaryTest {
         var userApi = new UserAPI(users);
         var groupApi = new GroupAPI(users);
         var manager = mock(UserManager.class);
-        var principal = new com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl("user");
+        var principal = new RepositoryPrincipalImpl("user");
         when(manager.getPrincipal("user")).thenReturn(principal);
-        when(manager.searchGroupsByName("group")).thenReturn(java.util.List.of());
+        when(manager.searchGroupsByName("group")).thenReturn(List.of());
         services.addBean("users", manager);
         assertThat(userApi.getUserById("user")).isNotNull();
         assertThat(groupApi.searchGroups("group")).isEmpty();

@@ -25,6 +25,8 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
+import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
+import com.hyland.openarch.ecm.core.event.Event;
 import java.io.ByteArrayOutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -33,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -199,7 +202,7 @@ class DownloadPipelineTest {
     @Test
     void presignedUrlsRetainExpirySafeDispositionAndScopedAuditUsageEvents(@TempDir Path directory) {
         URI uri = URI.create("https://storage.example.test/integration");
-        var received = new ConcurrentLinkedQueue<com.hyland.openarch.ecm.core.event.Event>();
+        var received = new ConcurrentLinkedQueue<Event>();
         var capture = new EventListenerDescriptor("integration-presign-events", 0, Set.of("download", "generic-download"),
                 received::add);
         runner(directory).withBean(EventListenerDescriptor.class, () -> capture).run(context -> {
@@ -218,7 +221,7 @@ class DownloadPipelineTest {
                 }));
                 assertThat(received).hasSize(2);
                 assertThat(received.peek().getContext().getProperty(
-                        com.hyland.openarch.ecm.core.api.event.CoreEventConstants.IS_PRESIGNED_URL)).isEqualTo(true);
+                        CoreEventConstants.IS_PRESIGNED_URL)).isEqualTo(true);
             }
         });
     }
@@ -231,7 +234,7 @@ class DownloadPipelineTest {
         var id = new AtomicReference<String>();
         TransactionHelper.runInTransaction(() -> {
             var session = sessions.getSession("default");
-            var document = session.createDocumentModel("/", "document-" + java.util.UUID.randomUUID(), "SysFile");
+            var document = session.createDocumentModel("/", "document-" + UUID.randomUUID(), "SysFile");
             document.create();
             document.setPropertyValue(SYSFILE_BLOB, new StringBlob(content, mimeType, "UTF-8", "upload.txt"));
             session.save();

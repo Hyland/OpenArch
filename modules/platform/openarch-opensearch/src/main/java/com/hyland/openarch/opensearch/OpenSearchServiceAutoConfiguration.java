@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -65,7 +66,7 @@ public class OpenSearchServiceAutoConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "stop")
         OpenSearchServiceImpl openSearchService(MetricRegistry metrics, ObjectProvider<OpenSearchIndexConfig> indexes,
-                @org.springframework.beans.factory.annotation.Qualifier("openSearchClientFactory")
+                @Qualifier("openSearchClientFactory")
                 Supplier<OpenSearchClient> clients, Environment environment, CoreSessionAccess sessions,
                 ObjectProvider<TaskService> tasks, ObjectProvider<EmbeddingsParser> parsers,
                 ObjectProvider<OnPremChunkTextWriter> writers,

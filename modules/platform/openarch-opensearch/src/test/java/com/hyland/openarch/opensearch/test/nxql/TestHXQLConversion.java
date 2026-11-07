@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
@@ -1541,7 +1542,7 @@ public class TestHXQLConversion extends SpringRepositoryTest {
         // force NXQL.nowPlusPeriodAndDuration to return a known date/time, for tests
         nxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager(),
                 repository -> security.getSecurityPolicyService(repository),
-                Clock.fixed(Instant.parse("2001-02-03T04:05:06.007Z"), java.time.ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2001-02-03T04:05:06.007Z"), ZoneOffset.UTC));
         String es = toESQueryBuilder("SELECT * FROM SysContent WHERE f1 = NOW()");
         assertEqualsEvenUnderWindows("""
                 {

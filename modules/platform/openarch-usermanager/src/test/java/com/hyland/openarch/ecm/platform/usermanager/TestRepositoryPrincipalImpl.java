@@ -17,6 +17,7 @@
 package com.hyland.openarch.ecm.platform.usermanager;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -46,15 +47,15 @@ public class TestRepositoryPrincipalImpl {
     @Test
     void transferableReferencesResolveAgainstReceivingOwnersAndRestoreTheCaller() throws Exception {
         var source = new RepositoryPrincipalImpl("owner", true);
-        source.setGroups(java.util.List.of("stale-source-group"));
+        source.setGroups(List.of("stale-source-group"));
         source.setOriginatingPrincipal("origin");
         Object reference = transferred(source);
         var firstUsers = mock(UserManager.class);
         var secondUsers = mock(UserManager.class);
         var first = new RepositoryPrincipalImpl("owner");
         var second = new RepositoryPrincipalImpl("owner");
-        first.setGroups(java.util.List.of("first-context"));
-        second.setGroups(java.util.List.of("second-context"));
+        first.setGroups(List.of("first-context"));
+        second.setGroups(List.of("second-context"));
         when(firstUsers.getPrincipal("owner")).thenAnswer(invocation -> {
             assertThat(RepositoryPrincipal.isCurrentAdministrator()).isTrue();
             return first;

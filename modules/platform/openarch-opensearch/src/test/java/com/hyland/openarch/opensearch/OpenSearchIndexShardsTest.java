@@ -24,6 +24,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.opensearch.client.opensearch.generic.Requests;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -113,7 +114,7 @@ class OpenSearchIndexShardsTest extends SpringRepositoryTest {
     }
 
     private String numberOfShardsOf(OpenSearchRestClient client, String index) throws Exception {
-        var request = org.opensearch.client.opensearch.generic.Requests.builder()
+        var request = Requests.builder()
                 .method("GET").endpoint("/%s/_settings".formatted(index)).build();
         try (var response = client.performRequestWithTracing(request)) {
             var json = client.getObjectMapper().readTree(response.getBody().get().body());

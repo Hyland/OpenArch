@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.AfterEach;
@@ -140,7 +141,7 @@ public class RepositoryLoginFilterTest {
         when(services.getObject()).thenReturn(service);
         when(service.loginUser(USER)).thenReturn(scope);
         SecurityContextHolder.getContext().setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
+                UsernamePasswordAuthenticationToken.authenticated(USER, "", List.of()));
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
@@ -162,7 +163,7 @@ public class RepositoryLoginFilterTest {
         when(loginService.loginUser(USER)).thenReturn(loginContext);
         RepositoryLoginFilter filter = new RepositoryLoginFilter(loginServices);
         SecurityContextHolder.getContext().setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
+                UsernamePasswordAuthenticationToken.authenticated(USER, "", List.of()));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
@@ -290,7 +291,7 @@ class DBSCachingConnectionTest {
         Stream<State> descendantsLimited = Stream.of(state("id1", null, null));
         when(delegate.getDescendants("id", Set.of(), 5)).thenReturn(descendantsLimited);
 
-        PartialList<java.util.Map<String, Object>> partialList = mock(PartialList.class);
+        PartialList<Map<String, Object>> partialList = mock(PartialList.class);
         DBSExpressionEvaluator evaluator = mock(DBSExpressionEvaluator.class);
         when(delegate.queryAndFetch(evaluator, null, false, 0, 0, 0)).thenReturn(partialList);
         ScrollResult<String> scroll = mock(ScrollResult.class);

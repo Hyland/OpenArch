@@ -41,6 +41,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -565,7 +566,7 @@ public class TestKeyValueBlobTransientStore {
     public void verifyUnsupportedParameterTypeIsRejected() {
         // given an upload key and a value type the codec doesn't support
         String key = "unsupportedType";
-        java.util.Date unsupported = new java.util.Date();
+        Date unsupported = new Date();
 
         // when written via putParameter
         Throwable thrown = catchThrowable(() -> ts.putParameter(key, "ts", unsupported));

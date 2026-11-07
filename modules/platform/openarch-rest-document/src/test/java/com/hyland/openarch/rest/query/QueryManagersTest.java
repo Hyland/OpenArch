@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hyland.openarch.ecm.core.api.DocumentModel;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -68,7 +69,7 @@ class QueryManagersTest {
     void repositoryAndSearchQueriesUseScopedSessionsSchemaEventsTasksAndMetrics() throws Exception {
         var mapper = mock(DocumentMapper.class);
         when(mapper.documentModelToDocumentDTO(any())).thenAnswer(invocation -> {
-            com.hyland.openarch.ecm.core.api.DocumentModel document = invocation.getArgument(0);
+            DocumentModel document = invocation.getArgument(0);
             var dto = new DocumentDTO();
             dto.setId(document.getId());
             dto.setName(document.getName());

@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
@@ -59,7 +60,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
     /** Uses an explicit data directory and already-resolved properties. */
     public LocalBlobStoreConfiguration(Map<String, String> properties, Path dataDirectory) throws IOException {
         super(properties);
-        this.dataDirectory = java.util.Objects.requireNonNull(dataDirectory);
+        this.dataDirectory = Objects.requireNonNull(dataDirectory);
         Path base = getStorageBase();
         storageDir = base.resolve(DATA);
         tmpDir = base.resolve(TMP);

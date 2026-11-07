@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.jtajca;
 
+import jakarta.transaction.Synchronization;
 import java.util.HashMap;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -315,7 +316,7 @@ public class RepositoryContainer {
         public void begin() throws SystemException {
             try {
                 tm.begin();
-            } catch (jakarta.transaction.NotSupportedException e) {
+            } catch (NotSupportedException e) {
                 throw new RuntimeException(e);
             }
         }
@@ -381,7 +382,7 @@ public class RepositoryContainer {
                 }
 
                 @Override
-                public void registerInterposedSynchronization(jakarta.transaction.Synchronization synchronization) {
+                public void registerInterposedSynchronization(Synchronization synchronization) {
                     TransactionHelper.lookupSynchronizationRegistry()
                                      .registerInterposedSynchronization(synchronization);
                 }

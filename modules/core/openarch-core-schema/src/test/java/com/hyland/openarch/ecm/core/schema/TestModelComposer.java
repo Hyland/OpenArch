@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,7 +52,7 @@ class TestModelComposer {
     }
 
     private static SchemaManagerDTO compose(ContentModelDTO base, List<ContentModelResource> resources) {
-        var ordered = java.util.stream.IntStream.range(0, resources.size()).mapToObj(index -> {
+        var ordered = IntStream.range(0, resources.size()).mapToObj(index -> {
             var resource = resources.get(index);
             return new ContentModelResource(resource.id(), resource.resource(), resource.patch(), index);
         }).toList();

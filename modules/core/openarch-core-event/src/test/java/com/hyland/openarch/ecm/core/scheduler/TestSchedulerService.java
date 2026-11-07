@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.format.DateTimeFormatter;
 
 import org.junit.jupiter.api.Test;
+import org.quartz.JobKey;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.quartz.Scheduler;
 import org.quartz.impl.matchers.GroupMatcher;
@@ -48,7 +49,7 @@ public class TestSchedulerService {
         runner.run(context -> {
             assertTrue(context.getBean(DummyScheduledJob.class).awaitCall());
             var scheduler = context.getBean(Scheduler.class);
-            assertTrue(scheduler.checkExists(new org.quartz.JobKey("testing", QuartzSchedulerService.JOB_GROUP)));
+            assertTrue(scheduler.checkExists(new JobKey("testing", QuartzSchedulerService.JOB_GROUP)));
         });
     }
 

@@ -27,6 +27,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -115,7 +116,7 @@ class CommunityApplicationTest {
             process = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
             int appPort = port;
             boolean serving = false;
-            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(90).toNanos();
+            long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
             try (var client = HttpClient.newHttpClient()) {
                 while (process.isAlive() && System.nanoTime() < deadline) {
                     try {

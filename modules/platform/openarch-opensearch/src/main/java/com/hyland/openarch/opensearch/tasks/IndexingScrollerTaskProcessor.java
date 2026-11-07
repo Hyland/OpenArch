@@ -18,6 +18,7 @@ package com.hyland.openarch.opensearch.tasks;
 import static com.hyland.openarch.opensearch.OpenSearchServiceImpl.PROPERTY_REINDEXING_COMMAND;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import org.slf4j.Logger;
@@ -45,7 +46,7 @@ public class IndexingScrollerTaskProcessor extends BatchingScrollerTaskProcessor
     public IndexingScrollerTaskProcessor(Supplier<TaskService> tasks, Supplier<CoreSessionAccess> sessions) {
         super(tasks, repository -> sessions.get().getSystemSession(repository),
                 username -> sessions.get().loginUserOrSystem(username));
-        java.util.Objects.requireNonNull(sessions);
+        Objects.requireNonNull(sessions);
     }
 
     public IndexingScrollerTaskProcessor(TaskProcessorServices services) {

@@ -56,6 +56,7 @@ import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
+import javax.security.auth.login.LoginException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -120,7 +121,7 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
         return services.get().tasks().get();
     }
 
-    protected LoginContext loginUserOrSystem(String username) throws javax.security.auth.login.LoginException {
+    protected LoginContext loginUserOrSystem(String username) throws LoginException {
         return services.get().sessions()
                 .loginUserOrSystem(username);
     }

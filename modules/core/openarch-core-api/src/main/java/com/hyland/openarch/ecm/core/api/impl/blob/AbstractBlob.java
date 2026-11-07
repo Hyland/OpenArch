@@ -24,6 +24,7 @@ import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Serializable;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -126,7 +127,7 @@ public abstract class AbstractBlob implements Blob, Serializable {
     }
 
     @Override
-    public CloseableFile getCloseableFile(String ext, java.nio.file.Path directory) throws IOException {
+    public CloseableFile getCloseableFile(String ext, Path directory) throws IOException {
         Objects.requireNonNull(directory, "Temporary directory is required");
         File file = getFile();
         if (file != null && (ext == null || file.getName().endsWith(ext))) {

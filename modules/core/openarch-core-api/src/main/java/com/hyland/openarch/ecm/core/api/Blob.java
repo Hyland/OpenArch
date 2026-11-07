@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Path;
 
 /**
  * A blob contains large binary data, and is associated with a MIME type, encoding, and filename. It also has a fixed
@@ -102,6 +103,6 @@ public interface Blob {
      * @return a closeable file, to be closed when done
      * @since 7.2
      */
-    CloseableFile getCloseableFile(String ext, java.nio.file.Path directory) throws IOException;
+    CloseableFile getCloseableFile(String ext, Path directory) throws IOException;
 
 }

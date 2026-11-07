@@ -32,6 +32,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -238,7 +239,7 @@ public class TrashServiceImpl implements TrashService {
         getEventService().fireEvent(event);
     }
 
-    protected void doPrivileged(String repositoryName, java.util.function.Consumer<CoreSession> operation) {
+    protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
         sessions.doPrivileged(repositoryName, operation);
     }
 

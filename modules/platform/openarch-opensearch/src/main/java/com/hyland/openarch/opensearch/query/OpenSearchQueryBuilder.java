@@ -28,6 +28,7 @@ import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROP
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.HYBRID_PIPELINE;
 import static com.hyland.openarch.opensearch.OpenSearchConstants.OPENSEARCH_SCORE_FIELD;
 
+import com.hyland.openarch.ecm.core.security.SecurityService;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -147,12 +148,12 @@ public class OpenSearchQueryBuilder {
 
     /** Restricted single-repository queries reuse the supplied session without acquiring additional owners. */
     public OpenSearchQueryBuilder(CoreSession coreSession,
-            com.hyland.openarch.ecm.core.security.SecurityService security) {
+            SecurityService security) {
         this(coreSession, security, OpenSearchQueryBuilder::missingSessionOwner);
     }
 
     public OpenSearchQueryBuilder(CoreSession coreSession,
-            com.hyland.openarch.ecm.core.security.SecurityService security,
+            SecurityService security,
             Supplier<CoreSessionAccess> sessions) {
         session = coreSession;
         repository = session.getRepositoryName();

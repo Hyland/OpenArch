@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -430,7 +431,7 @@ public class TestJsonSchemaLoader {
             first = new ObjectMapper().readValue(stream, Map.class);
             second = new ObjectMapper().readValue(stream2, Map.class);
         }
-        var schemas = new java.util.LinkedHashMap<>((Map<String, Object>) first.get("schemas"));
+        var schemas = new LinkedHashMap<>((Map<String, Object>) first.get("schemas"));
         schemas.putAll((Map<String, Object>) second.get("schemas"));
         first.put("schemas", schemas);
         SchemaManagerDTO manager = new SchemaManagerDTO(first);

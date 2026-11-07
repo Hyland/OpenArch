@@ -18,6 +18,7 @@ package com.hyland.openarch.rest.query.test;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.Map;
 
@@ -77,7 +78,7 @@ public abstract class SpringQueryAPITest extends APITest implements QueryRespons
     protected ResultActions checkResponse(Status expected, String path, HttpMethod method,
             Map<String, Object> parameters) throws Exception {
         var headers = new HttpHeaders();
-        headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         return checkResponse(expected, path, method, headers, parameters);
     }
 

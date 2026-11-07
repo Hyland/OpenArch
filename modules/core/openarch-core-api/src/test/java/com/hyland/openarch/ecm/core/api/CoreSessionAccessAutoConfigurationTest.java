@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -34,7 +35,7 @@ class CoreSessionAccessAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     var access = context.getBean(CoreSessionAccess.class);
                     assertThatThrownBy(() -> access.loginUserOrSystem("owner"))
-                            .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                            .isInstanceOf(NoSuchBeanDefinitionException.class);
                 });
     }
 

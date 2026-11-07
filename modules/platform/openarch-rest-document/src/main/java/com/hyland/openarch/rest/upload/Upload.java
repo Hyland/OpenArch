@@ -31,6 +31,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -112,7 +113,7 @@ public class Upload {
         this.id = id;
         this.user = (String) transientStore.getParameter(id, UploadHandler.USER_PARAM_NAME);
         this.transientStore = transientStore;
-        this.temporaryDirectory = java.util.Objects.requireNonNull(temporaryDirectory);
+        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
         this.chunkInfo = chunkInfo;
         this.properties = new HashMap<>();
         if (properties != null) {

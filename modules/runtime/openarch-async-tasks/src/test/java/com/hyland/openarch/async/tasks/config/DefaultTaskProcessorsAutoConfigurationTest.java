@@ -24,6 +24,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.any;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -68,7 +69,7 @@ class DefaultTaskProcessorsAutoConfigurationTest {
         var session = mock(CoreSession.class);
         var logins = new LoginServiceImpl(name -> () -> name);
         var task = new BatchTask.Builder("setProperties", "repo", "user", 1)
-                .withDocumentIds(java.util.List.of("first", "second")).build();
+                .withDocumentIds(List.of("first", "second")).build();
         var status = new TaskStatus(task.getTaskId());
         when(tasks.getStatus(task.getTaskId())).thenReturn(status);
         when(sessions.getSession("repo")).thenReturn(session);

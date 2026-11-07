@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
@@ -142,7 +143,7 @@ public class DownloadManager {
         this.blobs = blobs;
         this.events = events;
         this.types = types;
-        this.temporaryDirectory = java.util.Objects.requireNonNull(temporaryDirectory);
+        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
         this.request = request;
         this.requestMethod = request.getMethod();
         this.headers = new HttpHeaders();

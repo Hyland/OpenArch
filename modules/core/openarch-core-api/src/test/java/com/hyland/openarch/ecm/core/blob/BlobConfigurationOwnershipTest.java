@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.blob;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,7 +83,7 @@ class BlobConfigurationOwnershipTest {
         assertThat(config.maxCount).isEqualTo(3);
         assertThat(config.maxSize).isEqualTo(2 * 1024 * 1024);
         assertThat(config.minAge).isEqualTo(7);
-        try (var files = java.nio.file.Files.list(directory)) {
+        try (var files = Files.list(directory)) {
             assertThat(files.toList()).isEqualTo(List.of());
         }
         assertThatThrownBy(() -> new CachingConfiguration(Map.of(), null)).isInstanceOf(NullPointerException.class);

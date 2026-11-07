@@ -71,6 +71,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import com.sun.net.httpserver.HttpServer;
+import org.mockito.Mockito;
 
 public class TestRepositoryRetryHandler {
 
@@ -133,7 +134,7 @@ public class TestRepositoryRetryHandler {
                 verify(builder).setDefaultRequestConfig(any(RequestConfig.class));
                 verify(builder).setMaxConnTotal(50);
                 verify(builder).setMaxConnPerRoute(50);
-                verify(builder, retryResponses ? org.mockito.Mockito.times(1) : never())
+                verify(builder, retryResponses ? Mockito.times(1) : never())
                         .setServiceUnavailableRetryStrategy(any(ServiceUnavailableRetryStrategy.class));
             }
         }

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 
+import java.util.function.Consumer;
 import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import org.mockito.Mockito;
 
 class BatchTaskProcessorOwnershipTest {
 
@@ -57,7 +59,7 @@ class BatchTaskProcessorOwnershipTest {
         when(access.getSession("repo")).thenReturn(session);
         when(access.loginUserOrSystem("user")).thenAnswer(_ -> logins.loginUserOrSystem("user"));
         doAnswer(invocation -> {
-            java.util.function.Consumer<CoreSession> operation = invocation.getArgument(1);
+            Consumer<CoreSession> operation = invocation.getArgument(1);
             operation.accept(session);
             return null;
         }).when(access).doPrivileged(eq("repo"), any());
@@ -140,7 +142,7 @@ class BatchTaskProcessorOwnershipTest {
         }
         assertThat(processor.batches).isEmpty();
         assertThat(processor.postState).isNull();
-        org.mockito.Mockito.verifyNoInteractions(tasks);
+        Mockito.verifyNoInteractions(tasks);
     }
 
     private static BatchTask task(String repository) {

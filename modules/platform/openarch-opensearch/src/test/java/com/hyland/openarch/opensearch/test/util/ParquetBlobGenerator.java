@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import java.util.function.IntFunction;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
@@ -323,7 +324,7 @@ public abstract class ParquetBlobGenerator {
      * @param count number of chunk rows
      * @param textForIndex function that produces the text to write for a given zero-based index
      */
-    public Blob generateChunkTexts(int count, java.util.function.IntFunction<String> textForIndex) throws IOException {
+    public Blob generateChunkTexts(int count, IntFunction<String> textForIndex) throws IOException {
         Blob blob = newParquetBlob();
         try (var writer = AvroParquetWriter.<GenericRecord> builder(new LocalOutputFile(blob.getFile().toPath()))
                                            .withSchema(CHUNK_TEXT_SCHEMA)

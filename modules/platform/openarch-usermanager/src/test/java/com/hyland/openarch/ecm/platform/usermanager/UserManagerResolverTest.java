@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -57,7 +58,7 @@ class UserManagerResolverTest {
             assertThat(resolver.fetch("system")).isInstanceOf(SystemPrincipal.class);
             assertThat(resolver.fetch(RepositoryPrincipal.PREFIX + "system")).isInstanceOf(SystemPrincipal.class);
             assertThatThrownBy(() -> resolver.fetch("missing-user"))
-                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                    .isInstanceOf(NoSuchBeanDefinitionException.class);
         });
     }
 

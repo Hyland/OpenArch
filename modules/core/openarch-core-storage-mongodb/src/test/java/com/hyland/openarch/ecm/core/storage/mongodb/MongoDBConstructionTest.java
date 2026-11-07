@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -60,7 +61,7 @@ class MongoDBConstructionTest {
         doThrow(new IllegalStateException("cleanup failed")).when(fixture.configurations)
                                                           .unregisterConfigurationServiceIO("integration");
         assertThatThrownBy(fixture::create).hasMessage("client session failed")
-                .satisfies(error -> org.assertj.core.api.Assertions.assertThat(error.getSuppressed())
+                .satisfies(error -> Assertions.assertThat(error.getSuppressed())
                         .extracting(Throwable::getMessage).containsExactly("cleanup failed"));
         verify(fixture.configurations).unregisterConfigurationServiceIO("integration");
         verify(fixture.client, never()).close();

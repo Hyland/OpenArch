@@ -31,7 +31,9 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE_
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -128,7 +130,7 @@ class SecurityServiceAutoConfigurationTest {
             assertThat(snapshot.policies().getSecurityPolicies()).allSatisfy(policy -> {
                 assertThat(policy.getRepositoryName()).isEqualTo("repo");
             });
-            var violations = new ArrayList<com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation>();
+            var violations = new ArrayList<ValidationViolation>();
             snapshot.policies().applyUpdate(Map.of("next", configuration), "project", violations);
             assertThat(violations).isEmpty();
         });
@@ -158,7 +160,7 @@ class SecurityServiceAutoConfigurationTest {
     }
 
     static class TrackingConfigurationService extends ConfigurationServiceImpl {
-        final Set<String> registered = new java.util.HashSet<>();
+        final Set<String> registered = new HashSet<>();
 
         @Override
         public void registerConfigurable(Configurable<?> configurable) {

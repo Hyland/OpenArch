@@ -22,9 +22,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -60,7 +62,7 @@ class TestDisableAutoIndexingEventPropagation {
                     .withBean(OpenSearchService.class, () -> search)
                     .withBean("disableAutoIndexingListener", EventListenerDescriptor.class, () -> disableIndexer)
                     .run(context -> {
-                        org.assertj.core.api.Assertions.assertThat(context).hasNotFailed();
+                        Assertions.assertThat(context).hasNotFailed();
                         TransactionHelper.runInTransaction(() -> {
                             var session = context.getBean(CoreSessionAccess.class).getSystemSession("test");
                             var skipped = session.createDocumentModel("/", "skipped", "SysFile");
@@ -79,10 +81,10 @@ class TestDisableAutoIndexingEventPropagation {
                             indexedId.set(indexed.getId());
                             session.save();
                         });
-                        ArgumentCaptor<java.util.List<IndexingCommand>> commands = ArgumentCaptor.captor();
+                        ArgumentCaptor<List<IndexingCommand>> commands = ArgumentCaptor.captor();
                         verify(search).runIndexingWorker(commands.capture());
-                        org.assertj.core.api.Assertions.assertThat(commands.getValue()).hasSize(1);
-                        org.assertj.core.api.Assertions.assertThat(commands.getValue().getFirst().getTargetDocumentId())
+                        Assertions.assertThat(commands.getValue()).hasSize(1);
+                        Assertions.assertThat(commands.getValue().getFirst().getTargetDocumentId())
                                 .isEqualTo(indexedId.get());
                     });
     }

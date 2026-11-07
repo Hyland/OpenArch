@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -142,7 +144,7 @@ public class TestOpenSearchRestClient {
 
     private static JsonNode rrfPipelineConfig() {
         return new ObjectMapper().valueToTree(Map.of("phase_results_processors",
-                java.util.List.of(Map.of("score-ranker-processor", Map.of("combination", Map.of("technique", "rrf"))))));
+                List.of(Map.of("score-ranker-processor", Map.of("combination", Map.of("technique", "rrf"))))));
     }
 
     private Response getPipeline(String pipelineId) {
@@ -167,7 +169,7 @@ public class TestOpenSearchRestClient {
     static class TestConfiguration {
         @Bean(destroyMethod = "close")
         OpenSearchClient openSearchClient(Environment environment) {
-            return new com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory(environment::getProperty)
+            return new OpenSearchRestClientFactory(environment::getProperty)
                     .create();
         }
     }

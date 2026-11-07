@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -72,7 +73,7 @@ class BlobServiceAutoConfigurationTest {
             var info = new BlobInfo();
             info.setKey(key);
             assertThat(base.readBlob(info).getString()).isEqualTo("integration content");
-            assertThatThrownBy(() -> namespaced.readBlob(info)).isInstanceOf(java.io.IOException.class);
+            assertThatThrownBy(() -> namespaced.readBlob(info)).isInstanceOf(IOException.class);
             assertThat(creations).hasValue(3);
         });
     }
@@ -141,7 +142,7 @@ class BlobServiceAutoConfigurationTest {
     @Test
     void closesAProviderWhoseInitializationFailsWithoutCachingIt() throws Exception {
         BlobProvider provider = mock(BlobProvider.class);
-        doThrow(new java.io.IOException("initialization failure")).when(provider).initialize("broken", Map.of());
+        doThrow(new IOException("initialization failure")).when(provider).initialize("broken", Map.of());
         runner.withBean(BlobProviderConfiguration.class,
                 () -> new BlobProviderConfiguration("broken", () -> provider, Map.of())).run(context -> {
                     assertThatThrownBy(() -> context.getBean(BlobService.class).getBlobProvider("broken"))

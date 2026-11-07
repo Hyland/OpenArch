@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -142,7 +143,7 @@ class LocalBlobProviderTest {
 
     @Test
     void explicitProviderBeanReplacesTheDefaultWithoutConstructingLocalStorage() {
-        var provider = org.mockito.Mockito.mock(BlobProvider.class);
+        var provider = Mockito.mock(BlobProvider.class);
         var custom = new BlobProviderConfiguration("default", () -> provider, Map.of());
         runner().withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> custom)
                 .withPropertyValues("nuxeo.core.binarymanager=custom.Backend").run(context -> {

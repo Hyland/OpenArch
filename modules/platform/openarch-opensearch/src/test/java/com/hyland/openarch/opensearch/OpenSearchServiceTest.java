@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -136,7 +137,7 @@ class OpenSearchServiceTest {
     @Test
     void failedStartupClosesOwnedClientAndStopsEvenBeforeWaiterPoolCreation() throws Exception {
         var client = mock(OpenSearchClient.class);
-        when(client.waitForYellowStatus(any(), org.mockito.ArgumentMatchers.anyInt()))
+        when(client.waitForYellowStatus(any(), ArgumentMatchers.anyInt()))
                 .thenThrow(new IllegalStateException("search unavailable"));
         new ApplicationContextRunner()
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,

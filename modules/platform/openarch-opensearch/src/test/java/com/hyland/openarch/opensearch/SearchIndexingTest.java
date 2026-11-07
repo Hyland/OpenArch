@@ -22,6 +22,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.ArgumentMatchers.anyList;
 
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,7 +142,7 @@ class SearchIndexingTest {
                                             .getDocuments()).hasSize(3));
                             service.runReindexingWorker("default", "SELECT sys_id FROM SysFolder");
                             assertThat(tasks.awaitCompletion(Duration.ofSeconds(15))).isTrue();
-                            String job = tasks.submitTask(new com.hyland.openarch.async.tasks.message.ScrollerTask.Builder(
+                            String job = tasks.submitTask(new ScrollerTask.Builder(
                                     "scrollerIndexing", "bucketIndexing", "SELECT sys_id FROM SysFolder", "default", "system")
                                             .withBatchSize(2).build());
                             assertThat(tasks.awaitCompletion(Duration.ofSeconds(15))).isTrue();

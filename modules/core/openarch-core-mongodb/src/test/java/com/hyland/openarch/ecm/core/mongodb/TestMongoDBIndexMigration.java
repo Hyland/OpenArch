@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_NAME;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_PARENT_ID;
 
+import java.util.ArrayList;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -44,7 +45,7 @@ public class TestMongoDBIndexMigration extends AbstractMongoDBTest {
         assertNotNull(session);
         Document keys = new Document(SYS_PARENT_ID, 1).append(SYS_NAME, 1);
         var indexes = mongoService.getDatabase().getCollection("test").listIndexes();
-        Document migrated = indexes.into(new java.util.ArrayList<>()).stream()
+        Document migrated = indexes.into(new ArrayList<>()).stream()
                 .filter(index -> keys.equals(index.get("key"))).findFirst().orElseThrow();
         assertEquals(true, migrated.getBoolean("unique"));
         assertEquals(new Document(SYS_PARENT_ID, new Document("$exists", true)), migrated.get("partialFilterExpression"));

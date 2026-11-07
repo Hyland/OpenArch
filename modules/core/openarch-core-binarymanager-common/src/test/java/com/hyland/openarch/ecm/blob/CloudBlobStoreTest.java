@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
@@ -57,9 +59,9 @@ public abstract class CloudBlobStoreTest extends BlobStoreTest {
     public void testCopyIsOptimized() {
         BlobProvider otherProvider = blobService.getBlobProvider("other");
         BlobStore otherStore = ((BlobStoreBlobProvider) otherProvider).getStore();
-        org.junit.jupiter.api.Assertions.assertTrue(bs.copyBlobIsOptimized(otherStore));
+        Assertions.assertTrue(bs.copyBlobIsOptimized(otherStore));
         InMemoryBlobStore memoryStore = new InMemoryBlobStore("other", "mem", null, new KeyStrategyDigest("MD5"), services);
-        org.junit.jupiter.api.Assertions.assertFalse(bs.copyBlobIsOptimized(memoryStore));
+        Assertions.assertFalse(bs.copyBlobIsOptimized(memoryStore));
     }
 
     @Test
@@ -73,17 +75,17 @@ public abstract class CloudBlobStoreTest extends BlobStoreTest {
     }
 
     protected void testCopyOrMoveFromCloudBlobStore(boolean atomicMove) throws IOException {
-        org.junit.jupiter.api.Assumptions.assumeFalse(bp.isTransactional(),
+        Assumptions.assumeFalse(bp.isTransactional(),
                 "low-level copy/move not tested in transactional blob store");
 
         BlobProvider otherProvider = blobService.getBlobProvider("other");
         BlobStore sourceStore = ((BlobStoreBlobProvider) otherProvider).getStore();
         String key1 = useDeDuplication() ? FOO_SHA256 : ID1;
         String key2 = useDeDuplication() ? key1 : ID2;
-        org.junit.jupiter.api.Assertions.assertNull(bs.copyOrMoveBlob(key2, sourceStore, key1, atomicMove));
-        org.junit.jupiter.api.Assertions.assertEquals(key1, sourceStore.writeBlob(blobContext(ID1, FOO)));
+        Assertions.assertNull(bs.copyOrMoveBlob(key2, sourceStore, key1, atomicMove));
+        Assertions.assertEquals(key1, sourceStore.writeBlob(blobContext(ID1, FOO)));
         String key3 = bs.copyOrMoveBlob(key2, sourceStore, key1, atomicMove);
-        org.junit.jupiter.api.Assertions.assertEquals(key2, key3);
+        Assertions.assertEquals(key2, key3);
         assertBlob(bs, key2, FOO);
         if (atomicMove) {
             assertNoBlob(sourceStore, key1);
@@ -94,15 +96,15 @@ public abstract class CloudBlobStoreTest extends BlobStoreTest {
 
     @Test
     public void testCopyWithNullKey() throws IOException {
-        org.junit.jupiter.api.Assumptions.assumeFalse(bp.isTransactional(),
+        Assumptions.assumeFalse(bp.isTransactional(),
                 "low-level copy/move not tested in transactional blob store");
 
         InMemoryBlobStore sourceStore = new InMemoryBlobStore("source", "mem", null, new KeyStrategyDigest("MD5"),
                 services);
         String sourceKey = sourceStore.writeBlob(blobContext(ID1, FOO));
         String key = bs.copyOrMoveBlob(null, sourceStore, sourceKey, false);
-        org.junit.jupiter.api.Assertions.assertNotNull(key);
-        org.junit.jupiter.api.Assertions.assertEquals(List.of("test:" + key),
+        Assertions.assertNotNull(key);
+        Assertions.assertEquals(List.of("test:" + key),
                 asyncDigestRequests);
         assertBlob(bs, key, FOO);
     }

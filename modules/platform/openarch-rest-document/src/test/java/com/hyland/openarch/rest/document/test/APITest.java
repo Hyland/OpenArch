@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.ValueMatcher;
@@ -213,7 +214,7 @@ public abstract class APITest extends SpringRepositoryTest {
         if (payload != null) {
             builder.part(new MockMultiPartFilePart(
                     new MockMultipartFile("main", "main", mainContentType,
-                            payload.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+                            payload.getBytes(StandardCharsets.UTF_8))));
         }
         for (var file : files) {
             builder.part(new MockMultiPartFilePart(file));

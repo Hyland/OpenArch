@@ -24,8 +24,10 @@ import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -56,7 +58,7 @@ public class BlobUtilsTest {
         try (var zip = new ZipFile(zipped.getFile())) {
             var entry = zip.getEntry("café.txt");
             try (var in = zip.getInputStream(entry)) {
-                assertEquals("content", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                assertEquals("content", new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
         }
     }
@@ -68,7 +70,7 @@ public class BlobUtilsTest {
         try (var zip = new ZipOutputStream(output)) {
             BlobUtils.zip(List.of(blob, blob), zip, "ascii");
         }
-        try (var zip = new ZipInputStream(new java.io.ByteArrayInputStream(output.toByteArray()))) {
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(output.toByteArray()))) {
             assertEquals("cafe.txt", zip.getNextEntry().getName());
             assertEquals("renamed_1_cafe.txt", zip.getNextEntry().getName());
             assertNull(zip.getNextEntry());

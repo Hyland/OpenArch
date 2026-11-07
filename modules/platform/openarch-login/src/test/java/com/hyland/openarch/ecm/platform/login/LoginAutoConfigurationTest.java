@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -49,7 +51,7 @@ class LoginAutoConfigurationTest {
     void discoversLoginAutoConfigurationsAndCreatesTheirBeans() {
         discoveredAutoConfigurations(LoginAutoConfiguration.class.getName(),
                 UserManagerLoginAutoConfiguration.class.getName())
-                .withBean(UserManager.class, () -> org.mockito.Mockito.mock(UserManager.class))
+                .withBean(UserManager.class, () -> Mockito.mock(UserManager.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
                     assertThat(context).hasSingleBean(UserManagerPrincipalFactory.class);
@@ -92,7 +94,7 @@ class LoginAutoConfigurationTest {
 
     @Test
     void backsOffForAnApplicationLoginService() {
-        var supplied = org.mockito.Mockito.mock(LoginService.class);
+        var supplied = Mockito.mock(LoginService.class);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(LoginAutoConfiguration.class))
 
@@ -108,7 +110,7 @@ class LoginAutoConfigurationTest {
 
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().hasRootCauseInstanceOf(
-                                org.springframework.beans.factory.NoSuchBeanDefinitionException.class));
+                                NoSuchBeanDefinitionException.class));
     }
 
     private static ApplicationContextRunner discoveredAutoConfigurations(String... included) {
