@@ -18,7 +18,10 @@ package com.hyland.openarch.ecm.core.schema.types.resolver;
 
 import static com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver.NAME_KEY;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -32,10 +35,16 @@ public class ObjectResolverServiceImpl implements ObjectResolverService {
 
     private static final Logger log = LogManager.getLogger(ObjectResolverServiceImpl.class);
 
-    private final Map<String, Class<? extends ObjectResolver>> resolverClasses;
+    private final Map<String, ObjectResolverFactory> factories;
 
-    public ObjectResolverServiceImpl(Map<String, Class<? extends ObjectResolver>> resolverClasses) {
-        this.resolverClasses = Map.copyOf(resolverClasses);
+    public ObjectResolverServiceImpl(Collection<ObjectResolverFactory> factories) {
+        var byName = new HashMap<String, ObjectResolverFactory>();
+        for (ObjectResolverFactory factory : factories) {
+            if (byName.putIfAbsent(factory.name(), factory) != null) {
+                throw new IllegalArgumentException("Duplicate object resolver: " + factory.name());
+            }
+        }
+        this.factories = Map.copyOf(byName);
     }
 
     @Override
@@ -43,23 +52,17 @@ public class ObjectResolverServiceImpl implements ObjectResolverService {
         if (type == null) {
             return null;
         }
-        Class<? extends ObjectResolver> resolverClass = resolverClasses.get(type);
-        if (resolverClass == null) {
+        ObjectResolverFactory factory = factories.get(type);
+        if (factory == null) {
             return null;
         }
-        ObjectResolver resolver = null;
-        try {
-            resolver = resolverClass.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            log.warn(String.format("Unable to instanciate %s - missing public constructor with no param",
-                    resolverClass.getCanonicalName()));
-            return null;
-        }
+        ObjectResolver resolver = Objects.requireNonNull(factory.factory().get(),
+                "Object resolver factory returned null: " + type);
         parameters.put(NAME_KEY, type);
         try {
             resolver.configure(parameters);
         } catch (IllegalArgumentException e) {
-            log.info(String.format("Unable to configure %s with parameters %s", resolverClass.getCanonicalName(),
+            log.info(String.format("Unable to configure %s with parameters %s", resolver.getClass().getCanonicalName(),
                     parameters));
             return null;
         }

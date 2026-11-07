@@ -31,8 +31,7 @@ class LegacySchemaRuntimeArchitectureTest {
             "LegacyTypeServiceImpl.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyTypeServiceComponent.java",
-            "LegacyObjectResolverServiceComponent.java");
+            "LegacyTypeServiceComponent.java");
 
     private static final Pattern FRAMEWORK_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -63,6 +62,16 @@ class LegacySchemaRuntimeArchitectureTest {
     @Test
     void schemaXmlTargetsTheNamedTypeServiceComponent() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/SchemaService.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.schema.LegacyTypeServiceComponent");
+        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.schema.LegacyTypeServiceComponent")
+                .doesNotContain("com.hyland.openarch.ecm.core.schema.ObjectResolverService");
+    }
+
+    @Test
+    void resolverXmlAndDescriptorsAreRetired() throws Exception {
+        assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/ObjectResolverService.xml"))).isTrue();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("ObjectResolverService.xml");
+        assertThat(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/schema/types/resolver/ObjectResolverDescriptor.java"))).isTrue();
     }
 }

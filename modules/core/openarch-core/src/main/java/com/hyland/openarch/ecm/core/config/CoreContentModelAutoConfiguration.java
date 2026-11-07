@@ -26,22 +26,31 @@ import org.springframework.context.annotation.Bean;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.model.DocumentModelResolver;
+import com.hyland.openarch.ecm.core.model.LegacyDocumentModelResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
 
 @AutoConfiguration(before = SchemaAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class CoreContentModelAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "documentResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public ObjectResolverFactory documentResolver(ObjectProvider<CoreSessionAccess> sessions) {
         return new ObjectResolverFactory("documentResolver", () -> new DocumentModelResolver(sessions::getObject));
     }
 
+    @Bean(name = "documentResolver")
+    @ConditionalOnMissingBean(name = "documentResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    ObjectResolverFactory legacyDocumentResolver() {
+        return new ObjectResolverFactory("documentResolver", LegacyDocumentModelResolver::new);
+    }
+
     @Bean
     @ConditionalOnMissingBean(name = "bootstrapModel")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public ContentModelResource bootstrapModel() {
         return new ContentModelResource("openarch-core:bootstrap-model",
                 Objects.requireNonNull(SessionImpl.class.getResource("/model/bootstrap-model.json")), false, 0);

@@ -28,17 +28,18 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
 @AutoConfiguration(before = SchemaAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class VocabularyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     InternalVocabularyMapper internalVocabularyMapper() {
         return new InternalVocabularyMapper();
     }
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     VocabularyService vocabularyService(InternalVocabularyMapper mapper, ObjectProvider<CoreSessionAccess> sessions,
             Environment environment) {
         return new VocabularyService(mapper, sessions, environment);
@@ -46,8 +47,16 @@ public class VocabularyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "vocabularyResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     ObjectResolverFactory vocabularyResolver(ObjectProvider<VocabularyService> services, ObjectProvider<LoginService> logins) {
         return new ObjectResolverFactory("vocabularyResolver", () -> new VocabularyEntryResolver(services::getObject,
                 logins::getObject));
+    }
+
+    @Bean(name = "vocabularyResolver")
+    @ConditionalOnMissingBean(name = "vocabularyResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    ObjectResolverFactory legacyVocabularyResolver() {
+        return new ObjectResolverFactory("vocabularyResolver", VocabularyEntryResolver::new);
     }
 }

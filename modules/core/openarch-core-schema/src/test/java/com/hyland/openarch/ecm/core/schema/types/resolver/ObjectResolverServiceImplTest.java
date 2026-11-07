@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.schema.types.resolver;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -25,8 +26,8 @@ import org.junit.jupiter.api.Test;
 class ObjectResolverServiceImplTest {
 
     @Test
-    void createsAndConfiguresLegacyResolversFromExplicitClassCatalog() {
-        var service = new ObjectResolverServiceImpl(Map.of("colors", TestingColorResolver.class));
+    void createsAndConfiguresLegacyResolversFromExplicitFactoryCatalog() {
+        var service = new ObjectResolverServiceImpl(List.of(new ObjectResolverFactory("colors", TestingColorResolver::new)));
         var parameters = new HashMap<>(Map.of("mode", "PRIMARY"));
 
         var resolver = service.getResolver("colors", parameters);
@@ -40,7 +41,7 @@ class ObjectResolverServiceImplTest {
 
     @Test
     void returnsNullWhenLegacyResolverConfigurationIsInvalid() {
-        var service = new ObjectResolverServiceImpl(Map.of("colors", TestingColorResolver.class));
+        var service = new ObjectResolverServiceImpl(List.of(new ObjectResolverFactory("colors", TestingColorResolver::new)));
 
         assertThat(service.getResolver("colors", new HashMap<>())).isNull();
     }

@@ -10,8 +10,7 @@ Bundle-Localization: plugin
 Created-By: 1.6.0_20 (Sun Microsystems Inc.)
 Bundle-RequiredExecutionEnvironment: JavaSE-1.6
 Eclipse-LazyStart: false
-Repository-Component: OSGI-INF/UserService.xml,
- OSGI-INF/usermanager-resolver-contrib.xml
+Repository-Component: OSGI-INF/UserService.xml
 Bundle-ManifestVersion: 2
 Import-Package: org.apache.commons.logging,
  com.hyland.openarch.common.collections,

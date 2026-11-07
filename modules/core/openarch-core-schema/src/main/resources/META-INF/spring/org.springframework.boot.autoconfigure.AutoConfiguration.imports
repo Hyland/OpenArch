@@ -1,1 +1,2 @@
 com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration
+com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration

@@ -20,26 +20,20 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.TypeServiceImpl;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
-import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
 /** Explicit native schema assembly. Model resources and resolver factories are contributions from owning modules. */
-@AutoConfiguration(after = ConfigurationPersistenceAutoConfiguration.class)
+@AutoConfiguration(after = { ConfigurationPersistenceAutoConfiguration.class, ObjectResolverAutoConfiguration.class })
 @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+@Import(ObjectResolverAutoConfiguration.class)
 public class SchemaAutoConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean(ObjectResolverService.class)
-    public DefaultObjectResolverService objectResolverService(ObjectProvider<ObjectResolverFactory> factories) {
-        return new DefaultObjectResolverService(factories.stream().toList());
-    }
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(TypeService.class)

@@ -29,7 +29,7 @@ import org.springframework.core.env.MapPropertySource;
 class LegacyVocabularyRuntimeArchitectureTest {
 
     @Test
-    void autoConfigurationIsDiscoveredAndDisabledInLegacyMode() throws Exception {
+    void resolverFactoriesAreDiscoveredWithoutReplacingTheLegacyVocabularyService() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertTrue(imports.contains(VocabularyAutoConfiguration.class.getName()));
@@ -44,6 +44,7 @@ class LegacyVocabularyRuntimeArchitectureTest {
             legacyContext.register(VocabularyAutoConfiguration.class);
             legacyContext.refresh();
             assertFalse(legacyContext.containsBean("vocabularyService"));
+            assertTrue(legacyContext.containsBean("vocabularyResolver"));
         }
     }
 

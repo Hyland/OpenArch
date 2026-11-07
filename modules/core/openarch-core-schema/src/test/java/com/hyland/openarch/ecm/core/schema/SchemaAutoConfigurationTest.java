@@ -33,6 +33,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
+import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
@@ -47,16 +48,17 @@ class SchemaAutoConfigurationTest {
     Path directory;
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(ConfigurationPersistenceAutoConfiguration.class, SchemaAutoConfiguration.class));
+            AutoConfigurations.of(ConfigurationPersistenceAutoConfiguration.class, SchemaAutoConfiguration.class,
+                    ObjectResolverAutoConfiguration.class));
 
     @Test
-    void moduleDiscoversNativeSchemaAndLeavesLegacyComponentsAuthoritative() throws Exception {
+    void moduleDiscoversResolversInBothModesButLeavesLegacySchemaAuthoritative() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
-                .containsExactly(SchemaAutoConfiguration.class.getName());
+                .containsExactly(SchemaAutoConfiguration.class.getName(), ObjectResolverAutoConfiguration.class.getName());
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context ->
                 assertThat(context).hasNotFailed().doesNotHaveBean(TypeService.class)
-                        .doesNotHaveBean(ObjectResolverService.class));
+                        .hasSingleBean(ObjectResolverService.class));
     }
 
     @Test

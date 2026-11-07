@@ -40,12 +40,13 @@ import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAu
 class NativeUserManagerResolverTest {
 
     @Test
-    void moduleDiscoversNativeResolverButLeavesLegacyXmlAuthoritative() throws Exception {
+    void moduleDiscoversBothModeSpecificResolverFactories() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .containsExactly(UserManagerResolverAutoConfiguration.class.getName());
         runner().withPropertyValues("openarch.runtime.mode=legacy").run(context ->
-                assertThat(context).hasNotFailed().doesNotHaveBean(ObjectResolverFactory.class));
+                assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class)
+                        .doesNotHaveBean(UserManager.class));
     }
 
     @Test

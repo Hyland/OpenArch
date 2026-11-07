@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.model;
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 
-/** Provides CoreInstance session lookup for the legacy XML resolver contribution. */
+/** Provides deferred CoreInstance session lookup for the legacy Spring resolver factory. */
 public class LegacyDocumentModelResolver extends DocumentModelResolver {
 
     public LegacyDocumentModelResolver() {

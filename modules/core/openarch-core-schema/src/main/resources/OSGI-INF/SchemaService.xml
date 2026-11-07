@@ -4,8 +4,6 @@
     Manage schemas, value types, mixins and primary types using the content-model JSON format.
   </documentation>
 
-  <require>com.hyland.openarch.ecm.core.schema.ObjectResolverService</require>
-
   <service>
     <provide interface="com.hyland.openarch.ecm.core.schema.TypeService" />
   </service>

@@ -27,12 +27,19 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.UserManagerResolver;
 
 @AutoConfiguration(before = SchemaAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class UserManagerResolverAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "userManagerResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public ObjectResolverFactory userManagerResolver(ObjectProvider<UserManager> managers) {
         return new ObjectResolverFactory("userManagerResolver", () -> new UserManagerResolver(managers::getObject));
+    }
+
+    @Bean(name = "userManagerResolver")
+    @ConditionalOnMissingBean(name = "userManagerResolver")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    ObjectResolverFactory legacyUserManagerResolver() {
+        return new ObjectResolverFactory("userManagerResolver", UserManagerResolver::new);
     }
 }

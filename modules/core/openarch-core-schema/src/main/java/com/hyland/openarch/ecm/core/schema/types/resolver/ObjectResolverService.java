@@ -19,7 +19,7 @@ package com.hyland.openarch.ecm.core.schema.types.resolver;
 import java.util.Map;
 
 /**
- * Provides a way to instanciate {@link ObjectResolver}.
+ * Creates and configures {@link ObjectResolver} instances from contributed {@link ObjectResolverFactory} Spring beans.
  *
  * @since 7.1
  */
