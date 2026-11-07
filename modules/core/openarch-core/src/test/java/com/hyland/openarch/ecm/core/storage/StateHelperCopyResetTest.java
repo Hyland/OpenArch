@@ -21,15 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mockStatic;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_GENERATION;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.model.DeltaLong;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSDocumentState;
 
 /**
  * Direct tests for the thread-safe {@link StateHelper#deepCopy} variants and {@link StateHelper#resetDeltas}.
@@ -85,11 +85,7 @@ class StateHelperCopyResetTest {
         child.put("nested", DeltaLong.valueOf(1L, 2));
         state.put("child", child);
 
-        try (MockedStatic<LegacyDeltaConfiguration> config = mockStatic(LegacyDeltaConfiguration.class)) {
-            config.when(LegacyDeltaConfiguration::isDisabled).thenReturn(false);
-
-            StateHelper.resetDeltas(state);
-        }
+        StateHelper.resetDeltas(state, false);
 
         assertEquals(15L, state.get("counter"));
         assertEquals("unchanged", state.get("plain"));
@@ -102,12 +98,27 @@ class StateHelperCopyResetTest {
         DeltaLong delta = DeltaLong.valueOf(10L, 5);
         state.put("counter", delta);
 
-        try (MockedStatic<LegacyDeltaConfiguration> config = mockStatic(LegacyDeltaConfiguration.class)) {
-            config.when(LegacyDeltaConfiguration::isDisabled).thenReturn(true);
-
-            StateHelper.resetDeltas(state);
-        }
+        StateHelper.resetDeltas(state, true);
 
         assertTrue(state.get("counter") instanceof DeltaLong); // left untouched
+    }
+
+    @Test
+    void documentStateResetUsesItsSuppliedDeltaPolicyButAlwaysResetsGeneration() {
+        var disabled = new DBSDocumentState();
+        var enabled = new DBSDocumentState();
+        var delta = DeltaLong.valueOf(10L, 5);
+        for (var state : List.of(disabled, enabled)) {
+            state.put("counter", delta);
+            state.put(SYS_GENERATION, DeltaLong.valueOf(1L, 2));
+        }
+        disabled.setNotDirty(true);
+        enabled.setNotDirty(false);
+        assertTrue(disabled.get("counter") instanceof DeltaLong);
+        assertEquals(15L, enabled.get("counter"));
+        assertEquals(3L, disabled.get(SYS_GENERATION));
+        assertEquals(3L, enabled.get(SYS_GENERATION));
+        assertNull(disabled.getStateChange());
+        assertNull(enabled.getStateChange());
     }
 }

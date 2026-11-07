@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
@@ -98,7 +99,7 @@ public class DBSCachingConnection implements DBSConnection {
 
     public DBSCachingConnection(DBSConnection connection, DBSCachingRepository repository) {
         this.connection = connection;
-        clusterService = repository.getClusterService();
+        clusterService = Objects.requireNonNull(repository.getClusterService(), "DBS cluster service is required");
         // Init caches
         if (repository.supportsTransactions()) {
             // connection-local cache
@@ -414,11 +415,7 @@ public class DBSCachingConnection implements DBSConnection {
     }
 
     private void setClusterProperties(DBSInvalidations invalidations) {
-        if (clusterService != null) {
-            invalidations.setClusterProperties(clusterService);
-        } else {
-            invalidations.setClusterProperties();
-        }
+        invalidations.setClusterProperties(clusterService);
     }
 
     /** Records that the invalidations sent by that cluster node have been applied here. */
@@ -427,13 +424,7 @@ public class DBSCachingConnection implements DBSConnection {
         if (nodeId == null) {
             return;
         }
-        ClusterService cluster = clusterService;
-        if (cluster == null) {
-            // the runtime is shutting down, there is nobody left to read the status
-            log.debug("No cluster service available, skipping the caches status for node {}", nodeId);
-            return;
-        }
-        cluster.updateCachesStatusPerNode(nodeId, inv.timestamp);
+        clusterService.updateCachesStatusPerNode(nodeId, inv.timestamp);
     }
 
     @Override

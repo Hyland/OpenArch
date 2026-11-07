@@ -606,7 +606,7 @@ public class MongoDBConnection extends DBSConnectionBase {
     }
 
     private Clock queryClock() {
-        return mongoDBRepository.getServices() == null ? null : Clock.systemUTC();
+        return Clock.systemUTC();
     }
 
     @Override

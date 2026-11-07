@@ -59,10 +59,6 @@ public class MemRepository extends DBSRepositoryBase {
      */
     protected Map<String, State> states;
 
-    public MemRepository(MemRepositoryDescriptor descriptor) {
-        this(descriptor, null);
-    }
-
     public MemRepository(MemRepositoryDescriptor descriptor, DBSRepositoryServices services) {
         super(descriptor.name, descriptor, services);
         initialize(descriptor);

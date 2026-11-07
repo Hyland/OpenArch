@@ -51,6 +51,21 @@ import com.hyland.openarch.runtime.pubsub.PubSubService;
 class NativeDBSConstructionTest {
 
     @Test
+    void rejectsMissingRepositoryOwnersBeforeAcquiringAConnection() {
+        var repository = mock(DBSRepository.class);
+        assertThatThrownBy(() -> new DBSTransactionState(repository, mock(DBSSession.class)))
+                .isInstanceOf(NullPointerException.class).hasMessage("DBS repository services are required");
+        assertThatThrownBy(() -> new DBSSession(repository))
+                .isInstanceOf(NullPointerException.class).hasMessage("DBS repository services are required");
+        verify(repository, never()).getConnection();
+        verify(repository, never()).getFulltextConfiguration();
+        var session = mock(DBSSession.class);
+        assertThatThrownBy(() -> new DBSDocument(new DBSDocumentState(), null, session, false))
+                .isInstanceOf(NullPointerException.class).hasMessage("DBS repository services are required");
+        verify(session, never()).getSchemaManager();
+    }
+
+    @Test
     void closesTheConnectionIfTransactionStateDependencyInitializationFails() {
         var fixture = new Fixture();
         when(fixture.services.security().getSecurityPolicyService("repo"))

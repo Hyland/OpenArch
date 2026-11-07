@@ -134,7 +134,6 @@ import com.hyland.openarch.ecm.core.blob.BlobInfo;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.SimpleManagedBlob;
-import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.SysEmbeddingsPolicies;
 import com.hyland.openarch.ecm.core.model.DocumentEventSpec;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
@@ -227,10 +226,10 @@ public class DBSDocument implements InternalDocument {
         this.docState = docState;
         this.type = type;
         this.session = session;
+        services = Objects.requireNonNull(session.getServices(), "DBS repository services are required");
         schemaManager = session.getSchemaManager();
         this.readonly = readonly;
-        services = session.getServices();
-        SecurityService security = services == null ? LegacyDBSRuntimeServices.security() : services.security();
+        SecurityService security = services.security();
         securityPolicyService = security.getSecurityPolicyService(session.getRepositoryName());
     }
 
@@ -302,8 +301,7 @@ public class DBSDocument implements InternalDocument {
     }
 
     private CoreSession getSession(RepositoryPrincipal principal) {
-        return services == null ? new SessionImpl(getRepositoryName(), principal)
-                : services.coreSessions().get().createCoreSession(getRepositoryName(), principal);
+        return services.coreSessions().get().createCoreSession(getRepositoryName(), principal);
     }
 
     @Override
@@ -886,7 +884,7 @@ public class DBSDocument implements InternalDocument {
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return services == null ? LegacyDBSRuntimeServices.blobs() : services.blobs();
+        return services.blobs();
     }
 
     @Override

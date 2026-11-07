@@ -166,7 +166,7 @@ public class MemConnection extends DBSConnectionBase {
         }
         state = StateHelper.deepCopy(state, true); // thread-safe
         var services = repository.getServices();
-        StateHelper.resetDeltas(state, services == null ? StateHelper.isDeltaDisabled() : services.deltasDisabled());
+        StateHelper.resetDeltas(state, services.deltasDisabled());
         states.put(id, state);
     }
 

@@ -24,6 +24,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_CREATED;
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
 
 import java.util.concurrent.atomic.AtomicReference;
@@ -90,6 +91,14 @@ import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class NativeMemoryRepositoryIntegrationTest {
+
+    @Test
+    void rejectsMissingRepositoryOwnersBeforeMemoryInitialization() {
+        var descriptor = new MemRepositoryDescriptor();
+        descriptor.name = "repo";
+        assertThatThrownBy(() -> new MemRepository(descriptor, null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("DBS repository services are required");
+    }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
             ImperativeTransactionAutoConfiguration.class, NativeRepositoryTestConfiguration.class, MemoryAssembly.class);

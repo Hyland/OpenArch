@@ -14,15 +14,13 @@
  * limitations under the License.
  */
 package com.hyland.openarch.ecm.core.storage.dbs;
-
-
+import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.Lock;
 import com.hyland.openarch.ecm.core.api.lock.LockManager;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
 
 /**
  * Provides sharing behavior for repository sessions and other basic functions.
@@ -53,13 +51,9 @@ public abstract class DBSRepositoryBase implements DBSRepository {
     /**
      * Constructor. Callers must still call {@link #initialize}.
      */
-    protected DBSRepositoryBase(String repositoryName, DBSRepositoryDescriptor descriptor) {
-        this(repositoryName, descriptor, null);
-    }
-
     protected DBSRepositoryBase(String repositoryName, DBSRepositoryDescriptor descriptor, DBSRepositoryServices services) {
         this.repositoryName = repositoryName;
-        this.services = services;
+        this.services = Objects.requireNonNull(services, "DBS repository services are required");
     }
 
     @Override
@@ -75,8 +69,7 @@ public abstract class DBSRepositoryBase implements DBSRepository {
 
     @Override
     public SchemaManager getSchemaManager() {
-        TypeService types = services == null ? LegacyDBSRuntimeServices.types() : services.types();
-        return types.getSchemaManager(repositoryName);
+        return services.types().getSchemaManager(repositoryName);
     }
 
     @Override

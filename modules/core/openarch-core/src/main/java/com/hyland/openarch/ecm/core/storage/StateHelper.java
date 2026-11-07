@@ -563,14 +563,6 @@ public class StateHelper {
      *
      * @since 6.0
      */
-    public static void resetDeltas(State state) {
-        resetDeltas(state, isDeltaDisabled());
-    }
-
-    public static boolean isDeltaDisabled() {
-        return LegacyDeltaConfiguration.isDisabled();
-    }
-
     public static void resetDeltas(State state, boolean disabled) {
         if (disabled) {
             return;

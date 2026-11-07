@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -101,19 +102,11 @@ class DBSCachingConnectionClusterTest {
     }
 
     @Test
-    void beginSkipsStatusUpdateWhenClusterServiceUnavailable() {
-        DBSInvalidations inv = new DBSInvalidations(true);
-        inv.setNodeId("node1");
-        inv.setTimestamp(123L);
-        DBSInvalidationsList received = new DBSInvalidationsList();
-        received.add(inv);
-        when(clusterInvalidator.receiveInvalidations()).thenReturn(received);
-
+    void missingClusterOwnerFailsBeforeRegisteringAnotherConnectionQueue() {
         when(repository.getClusterService()).thenReturn(null);
-        conn = new DBSCachingConnection(delegate, repository);
-        conn.begin(); // must not throw when the runtime is shutting down
-
-        verify(delegate).begin();
+        assertThatThrownBy(() -> new DBSCachingConnection(delegate, repository))
+                .isInstanceOf(NullPointerException.class).hasMessage("DBS cluster service is required");
+        verify(propagator).addQueue(any());
     }
 
     @Test

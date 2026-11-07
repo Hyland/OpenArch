@@ -26,10 +26,8 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
  */
 public interface DBSRepository extends Repository, LockManager {
 
-    /** Native dependency affinity, or {@code null} for a legacy-constructed repository. */
-    default DBSRepositoryServices getServices() {
-        return null;
-    }
+    /** Required dependency affinity for this repository and its storage objects. */
+    DBSRepositoryServices getServices();
 
     /**
      * Gets a new connection to this repository.

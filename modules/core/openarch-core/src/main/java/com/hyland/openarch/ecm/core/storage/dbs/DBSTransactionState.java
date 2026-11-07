@@ -62,6 +62,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -167,15 +168,13 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     private final DBSRepositoryServices services;
 
-    protected static final ThreadLocal<List<DocumentTask>> TASKS = new ThreadLocal<>();
-
     public DBSTransactionState(DBSRepository repository, DBSSession session) {
         this.repository = repository;
-        services = repository.getServices();
+        services = Objects.requireNonNull(repository.getServices(), "DBS repository services are required");
         this.connection = repository.getConnection();
         this.session = session;
         try {
-            SecurityService security = services == null ? LegacyDBSRuntimeServices.security() : services.security();
+            SecurityService security = services.security();
             securityPolicyService = security.getSecurityPolicyService(repository.getName());
         } catch (RuntimeException | Error e) {
             try {
@@ -190,7 +189,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     }
 
     private ThreadLocal<List<DocumentTask>> taskBuffer() {
-        return services == null ? TASKS : services.bufferedTasks().tasks;
+        return services.bufferedTasks().tasks;
     }
 
     public SchemaManager getSchemaManager() {
@@ -721,7 +720,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
         for (String id : transientCreated) { // ordered
             DBSDocumentState docState = transientStates.get(id);
             computeEventContext(id, docState, contextForDocsWithDirtyProps, contextForDocsWithDirtyBlobs);
-            docState.setNotDirty(services == null ? StateHelper.isDeltaDisabled() : services.deltasDisabled());
+            docState.setNotDirty(services.deltasDisabled());
             if (undoLog != null) {
                 undoLog.put(id, null); // marker to denote create
             }
@@ -773,7 +772,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
                     }
                     connection.updateState(id, diff, conditionalUpdates);
                 } finally {
-                    docState.setNotDirty(services == null ? StateHelper.isDeltaDisabled() : services.deltasDisabled());
+                    docState.setNotDirty(services.deltasDisabled());
                 }
             }
         }
@@ -997,8 +996,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     }
 
     private void enrichOnUpdate(DBSDocumentState docState, RepositoryPrincipal principal, Instant now) {
-        DocumentEnrichmentService service = services == null ? LegacyDBSRuntimeServices.enrichment()
-                : services.enrichment();
+        DocumentEnrichmentService service = services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(principal, now, session.getDocument(docState, false, true),
                     docState.getStateChange().getDiff());
@@ -1089,8 +1087,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
     private static final Set<String> SET_SYS_READ_ACL_SYS_MODIFIED = Set.of(SYS_READ_ACL, SYS_MODIFIED);
 
     private void validation() {
-        DocumentValidationService validationService = services == null ? LegacyDBSRuntimeServices.validation()
-                : services.validation();
+        DocumentValidationService validationService = services.validation();
         if (validationService == null) {
             return;
         }
@@ -1423,11 +1420,9 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     protected void scheduleTasks(List<DocumentTask> tasks) {
         // do async fulltext indexing only if high-level sessions are available
-        RepositoryManager repositoryManager = services == null ? LegacyDBSRuntimeServices.repositories()
-                : services.repositories();
+        RepositoryManager repositoryManager = services.repositories();
         if (repositoryManager != null && !tasks.isEmpty()) {
-            TaskService asyncTasksService = services == null ? LegacyDBSRuntimeServices.tasks()
-                    : services.taskService().get();
+            TaskService asyncTasksService = services.taskService().get();
             tasks.forEach(task -> asyncTasksService.submitTask(task));
         }
     }
@@ -1456,10 +1451,8 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyProps,
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyBlobs, RepositoryPrincipal principal,
                                             Map<String, Object> diff, Map<String, Object> originalDocument, Map<String, Object> currentDocument) {
-        DocumentEventRaiserService raiserService = services == null ? LegacyDBSRuntimeServices.eventRaisers()
-                : services.eventRaisers().get();
-        CoreSession coreSession = services == null ? LegacyDBSRuntimeServices.systemSession(repository.getName())
-                : session.getSystemSession();
+        DocumentEventRaiserService raiserService = services.eventRaisers().get();
+        CoreSession coreSession = session.getSystemSession();
         if (raiserService != null) {
             DocumentEventRaiserContext context = new DocumentEventRaiserContext(coreSession, principal,
                     contextForDocsWithDirtyProps,contextForDocsWithDirtyBlobs, dirtyPropDocIds,
@@ -1476,8 +1469,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     private void sendDocumentEvents(String eventName, Set<String> ids, RepositoryPrincipal principal,
                                     Map<String, Map<String, Serializable>> contextPropertiesById) {
-        DocumentEventSenderService documentEventSender = services == null
-                ? LegacyDBSRuntimeServices.documentEvents() : services.documentEvents().get();
+        DocumentEventSenderService documentEventSender = services.documentEvents().get();
         documentEventSender.sendDocumentEvents(repository.getName(), eventName, ids, principal, contextPropertiesById);
     }
 }

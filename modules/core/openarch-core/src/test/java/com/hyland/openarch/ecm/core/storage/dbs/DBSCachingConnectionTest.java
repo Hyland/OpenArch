@@ -43,6 +43,7 @@ import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSTransactionState.ConditionalUpdates;
+import com.hyland.openarch.runtime.cluster.ClusterService;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -70,6 +71,7 @@ class DBSCachingConnectionTest {
         when(repository.getCache()).thenReturn(cache);
         when(repository.getChildCache()).thenReturn(childCache);
         when(repository.getWriteClock()).thenReturn(writeClock);
+        when(repository.getClusterService()).thenReturn(mock(ClusterService.class));
         conn = new DBSCachingConnection(delegate, repository);
     }
 

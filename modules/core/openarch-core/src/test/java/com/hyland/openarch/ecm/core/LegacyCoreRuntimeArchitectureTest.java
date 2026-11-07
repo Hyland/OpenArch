@@ -41,9 +41,7 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
-            "LegacyDocumentModelResolver.java",
-            "LegacyDBSRuntimeServices.java",
-            "LegacyDeltaConfiguration.java");
+            "LegacyDocumentModelResolver.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
@@ -142,13 +140,14 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void dbsRuntimeAccessIsCentralized() throws Exception {
+    void dbsRuntimeAccessAndOwnerlessFallbacksAreRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java/com/hyland/openarch/ecm/core/storage/dbs");
         try (var files = Files.walk(sourceRoot)) {
             for (var file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
-                if (RUNTIME_ACCESS.matcher(Files.readString(file)).find()) {
-                    assertThat(file.getFileName().toString()).isEqualTo("LegacyDBSRuntimeServices.java");
-                }
+                assertThat(RUNTIME_ACCESS.matcher(Files.readString(file)).find()).as("Runtime access in %s", file)
+                        .isFalse();
+                assertThat(Files.readString(file)).as("Ownerless fallback in %s", file)
+                        .doesNotContain("LegacyDBSRuntimeServices", "LegacyDBSInvalidations", "services == null");
             }
         }
     }
@@ -163,9 +162,10 @@ class LegacyCoreRuntimeArchitectureTest {
                     .doesNotExist();
         }
 
-        assertThat(Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/ecm/core/storage/dbs/LegacyDBSRuntimeServices.java")))
-                .doesNotContain("extensionRegistry(", "registerRepository(", "repositoryService(");
+        for (var source : List.of("storage/dbs/LegacyDBSRuntimeServices.java",
+                "storage/dbs/LegacyDBSInvalidations.java", "storage/LegacyDeltaConfiguration.java")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core", source)).doesNotExist();
+        }
     }
 
     @Test

@@ -78,10 +78,6 @@ public class DBSInvalidations implements SerializableAccumulableInvalidations {
         this.all = all;
     }
 
-    public void setClusterProperties() {
-        LegacyDBSInvalidations.setClusterProperties(this);
-    }
-
     public void setClusterProperties(ClusterService clusterService) {
         this.nodeId = clusterService.getNodeId();
         var timestampTransaction = TransactionHelper.getTransactionStartTime();

@@ -76,15 +76,11 @@ public class DBSDocumentState {
     }
 
     /**
-     * Checks if the document state has been changed since its construction or the last call to {@link #setNotDirty}.
+     * Checks if the document state has been changed since its construction or the last call to {@link #setNotDirty(boolean)}.
      */
     public boolean isDirty() {
         // TODO could have optimized hasDiff method to short-circuit this
         return getStateChange() != null;
-    }
-
-    public void setNotDirty() {
-        setNotDirty(StateHelper.isDeltaDisabled());
     }
 
     public void setNotDirty(boolean deltaDisabled) {

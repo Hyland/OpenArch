@@ -191,8 +191,8 @@ public class DBSSession implements InternalSession {
 
     public DBSSession(DBSRepository repository) {
         this.repository = repository;
-        services = repository.getServices();
-        registry = services == null ? LegacyDBSRuntimeServices.metrics() : services.metrics();
+        services = Objects.requireNonNull(repository.getServices(), "DBS repository services are required");
+        registry = services.metrics();
         transaction = new DBSTransactionState(repository, this);
         try {
             FulltextConfiguration fulltextConfiguration = repository.getFulltextConfiguration();
@@ -201,9 +201,7 @@ public class DBSSession implements InternalSession {
                                                  .tagged("repository", repository.getName()));
             queryTimer = registry.timer(MetricName.build("nuxeo", "repositories", "repository", "query")
                                                   .tagged("repository", repository.getName()));
-            logMinDurationNs = services == null
-                    ? Long.parseLong(LegacyDBSRuntimeServices.property(LOG_MIN_DURATION_KEY, "-1")) * 1000000
-                    : services.queryLogMinDurationNanos();
+            logMinDurationNs = services.queryLogMinDurationNanos();
             securityPolicyService = getSecurityService().getSecurityPolicyService(repository.getName());
         } catch (RuntimeException | Error e) {
             try {
@@ -222,21 +220,19 @@ public class DBSSession implements InternalSession {
     }
 
     private SecurityService getSecurityService() {
-        return services == null ? LegacyDBSRuntimeServices.security() : services.security();
+        return services.security();
     }
 
     private boolean canDeleteUndeletable(RepositoryPrincipal principal) {
-        return services == null ? InternalSession.canDeleteUndeletable(principal)
-                : services.retention().canDeleteUndeletable(principal);
+        return services.retention().canDeleteUndeletable(principal);
     }
 
     CoreSession getSystemSession() {
-        return services == null ? LegacyDBSRuntimeServices.systemSession(repository.getName())
-                : services.coreSessions().get().createCoreSession(repository.getName(), new SystemPrincipal());
+        return services.coreSessions().get().createCoreSession(repository.getName(), new SystemPrincipal());
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return services == null ? LegacyDBSRuntimeServices.blobs() : services.blobs();
+        return services.blobs();
     }
 
     protected void notifyAfterCopy(InternalDocument doc) {
@@ -982,7 +978,7 @@ public class DBSSession implements InternalSession {
             } else {
                 String nxql = String.format("SELECT * FROM SysContent, SysRelation WHERE sys_ancestorIds = '%s'", rootId);
                 ScrollerTask command = new ScrollerTask.Builder(BATCH_DELETE_TASK_NAME, nxql, getRepositoryName(), SYSTEM_USERNAME).build();
-                TaskService tasks = services == null ? LegacyDBSRuntimeServices.tasks() : services.taskService().get();
+                TaskService tasks = services.taskService().get();
                 tasks.submitTask(command);
             }
         }
@@ -1561,7 +1557,7 @@ public class DBSSession implements InternalSession {
 
         // send a core event for all sub/child documents
         long time = System.currentTimeMillis(); // make sure all events have the same time
-        EventService eventService = services == null ? LegacyDBSRuntimeServices.events() : services.events();
+        EventService eventService = services.events();
         CoreSession coreSession = getSystemSession();
         List<String> docIdsList = new ArrayList<>(docIds);
         for (List<String> batch : ListUtils.partition(docIdsList, BATCH_SIZE)){
