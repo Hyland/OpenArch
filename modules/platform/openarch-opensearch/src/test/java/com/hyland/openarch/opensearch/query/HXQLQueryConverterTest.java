@@ -71,7 +71,9 @@ public class HXQLQueryConverterTest {
         ContentModelDTO model = new ContentModelDTO(
                 Map.of("system", new SchemaDTO(null, fields, false, "sys")), null, null, primaryTypes);
         schemaManager = new SchemaManagerDTO(model, null, false);
-        converter = new HXQLQueryConverter(schemaManager);
+        converter = new HXQLQueryConverter(schemaManager, repository -> {
+            throw new AssertionError("Sessionless conversion must not acquire security policies");
+        });
     }
 
     @Test

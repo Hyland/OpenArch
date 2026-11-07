@@ -143,8 +143,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
-        var service = security.getIfAvailable();
-        return service == null ? new OpenSearchQueryBuilder(session) : new OpenSearchQueryBuilder(session, service);
+        return new OpenSearchQueryBuilder(session, security.getObject());
     }
 
     @Override

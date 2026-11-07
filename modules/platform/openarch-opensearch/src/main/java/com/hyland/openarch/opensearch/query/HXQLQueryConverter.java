@@ -69,8 +69,6 @@ import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.Type;
 import com.hyland.openarch.ecm.core.schema.types.primitives.BooleanType;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyService;
-import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import org.opensearch.client.json.JsonData;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.query_dsl.BoolQuery;
@@ -107,12 +105,6 @@ public final class HXQLQueryConverter {
 
     private final Clock queryClock;
 
-    public HXQLQueryConverter(SchemaManager schemaManager) {
-        this(schemaManager, repository -> LegacyOpenSearchRuntimeServices.getService(SecurityService.class)
-                .getSecurityPolicyService(repository),
-                null);
-    }
-
     public HXQLQueryConverter(SchemaManager schemaManager,
             java.util.function.Function<String, SecurityPolicyService> policies) {
         this(schemaManager, policies, Clock.systemUTC());
@@ -122,7 +114,7 @@ public final class HXQLQueryConverter {
             java.util.function.Function<String, SecurityPolicyService> policies, Clock queryClock) {
         this.schemaManager = schemaManager;
         this.policies = java.util.Objects.requireNonNull(policies);
-        this.queryClock = queryClock;
+        this.queryClock = java.util.Objects.requireNonNull(queryClock);
     }
 
     public ObjectBuilder<? extends QueryVariant> toESQueryBuilder(final Statement hxqlQuery, final CoreSession session) {
@@ -210,8 +202,7 @@ public final class HXQLQueryConverter {
                 } else {
                     periodAndDurationText = ((StringLiteral) function.args().get(0)).value();
                 }
-                ZonedDateTime dateTime = queryClock == null ? HXQL.nowPlusPeriodAndDuration(periodAndDurationText)
-                        : HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
+                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
                 value = dateTime.toInstant().toString();
             } else {
                 throw new IllegalArgumentException("Unknown function: " + func);

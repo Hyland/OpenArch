@@ -29,10 +29,6 @@ public final class LegacyOpenSearchRuntimeServices {
     private LegacyOpenSearchRuntimeServices() {
     }
 
-    public static <T> T getService(Class<T> serviceType) {
-        return Framework.getService(serviceType);
-    }
-
     public static String getProperty(String name) {
         return Framework.getProperty(name);
     }

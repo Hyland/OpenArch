@@ -129,4 +129,16 @@ class LegacyOpenSearchRuntimeArchitectureTest {
                             "transactionCommands", "tasks == null", "search == null", "sessions == null");
         }
     }
+
+    @Test
+    void queryPolicyAndClientPropertyOwnersCannotFallBackToFramework() throws Exception {
+        var sources = Path.of("src/main/java/com/hyland/openarch/opensearch");
+        assertThat(Files.readString(sources.resolve("query/HXQLQueryConverter.java")))
+                .doesNotContain("LegacyOpenSearchRuntimeServices", "queryClock == null");
+        assertThat(Files.readString(sources.resolve("client/OpenSearchRestClientFactory.java")))
+                .doesNotContain("LegacyOpenSearchRuntimeServices", "properties == null",
+                        "public OpenSearchRestClientFactory()");
+        assertThat(Files.readString(sources.resolve("LegacyOpenSearchRuntimeServices.java")))
+                .doesNotContain("Framework.getService", "getMetricRegistry", "getSystemCoreSession");
+    }
 }

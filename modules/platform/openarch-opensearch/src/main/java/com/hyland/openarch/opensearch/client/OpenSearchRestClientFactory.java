@@ -50,7 +50,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 import org.opensearch.client.json.JsonpMapper;
 import org.opensearch.client.json.jackson3.JacksonJsonProvider;
 import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
@@ -165,10 +164,6 @@ public class OpenSearchRestClientFactory {
 
     private final Function<String, String> properties;
 
-    public OpenSearchRestClientFactory() {
-        properties = null;
-    }
-
     public OpenSearchRestClientFactory(Function<String, String> properties) {
         this.properties = Objects.requireNonNull(properties);
     }
@@ -207,8 +202,7 @@ public class OpenSearchRestClientFactory {
         builder.setMapper(newJsonpMapper());
         int retryMaxAttempts = Integer.parseInt(prop(RETRY_MAX_ATTEMPTS_PROP, RETRY_MAX_ATTEMPTS_DEFAULT));
         long retryWaitDurationMs = Long.parseLong(prop(RETRY_WAIT_DURATION_MS_PROP, RETRY_WAIT_DURATION_MS_DEFAULT));
-        Retry retry = properties == null ? OpenSearchRetryFactory.create(retryMaxAttempts, retryWaitDurationMs)
-                : OpenSearchRetryFactory.createIsolated(retryMaxAttempts, retryWaitDurationMs);
+        Retry retry = OpenSearchRetryFactory.createIsolated(retryMaxAttempts, retryWaitDurationMs);
 
         float circuitBreakerFailureRateThreshold = Float.parseFloat(
                 prop(CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_PROP, CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_DEFAULT));
@@ -219,10 +213,7 @@ public class OpenSearchRestClientFactory {
         long circuitBreakerWaitDurationInOpenStateMs = Long.parseLong(
                 prop(CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_PROP,
                         CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_DEFAULT));
-        CircuitBreaker circuitBreaker = properties == null
-                ? OpenSearchCircuitBreakerFactory.create(circuitBreakerFailureRateThreshold, circuitBreakerSlidingWindowSize,
-                        circuitBreakerMinimumNumberOfCalls, circuitBreakerWaitDurationInOpenStateMs)
-                : OpenSearchCircuitBreakerFactory.createIsolated(circuitBreakerFailureRateThreshold,
+        CircuitBreaker circuitBreaker = OpenSearchCircuitBreakerFactory.createIsolated(circuitBreakerFailureRateThreshold,
                         circuitBreakerSlidingWindowSize, circuitBreakerMinimumNumberOfCalls,
                         circuitBreakerWaitDurationInOpenStateMs);
 
@@ -356,7 +347,7 @@ public class OpenSearchRestClientFactory {
     }
 
     private String prop(String prop, String defaultValue) {
-        String value = properties == null ? LegacyOpenSearchRuntimeServices.getProperty(prop) : properties.apply(prop);
+        String value = properties.apply(prop);
         if (isBlank(value)) {
             value = defaultValue;
         }

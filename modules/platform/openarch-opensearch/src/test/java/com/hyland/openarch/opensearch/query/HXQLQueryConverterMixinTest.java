@@ -71,7 +71,9 @@ class HXQLQueryConverterMixinTest {
                   }
                 }
                 """, ContentModelDTO.class);
-        converter = new HXQLQueryConverter(new SchemaManagerDTO(model, null, false));
+        converter = new HXQLQueryConverter(new SchemaManagerDTO(model, null, false), repository -> {
+            throw new AssertionError("Sessionless mixin conversion must not acquire security policies");
+        });
     }
 
     private Query filter(String predicate) {

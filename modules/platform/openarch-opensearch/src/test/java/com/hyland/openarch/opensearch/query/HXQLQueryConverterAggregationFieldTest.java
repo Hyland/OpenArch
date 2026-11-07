@@ -65,7 +65,9 @@ class HXQLQueryConverterAggregationFieldTest {
     @BeforeEach
     void setUp() {
         schemaManager = mock(SchemaManager.class);
-        converter = new HXQLQueryConverter(schemaManager);
+        converter = new HXQLQueryConverter(schemaManager, repository -> {
+            throw new AssertionError("Aggregation field validation must not acquire security policies");
+        });
         user = mock(RepositoryPrincipal.class);
         lenient().when(user.isAdministrator()).thenReturn(false);
         administrator = mock(RepositoryPrincipal.class);

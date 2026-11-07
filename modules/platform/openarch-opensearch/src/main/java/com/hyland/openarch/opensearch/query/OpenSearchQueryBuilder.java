@@ -141,13 +141,6 @@ public class OpenSearchQueryBuilder {
 
     private List<Object> searchAfter;
 
-    public OpenSearchQueryBuilder(CoreSession coreSession) {
-        session = coreSession;
-        repository = session.getRepositoryName();
-        hxqlQueryConverter = new HXQLQueryConverter(session.getSchemaManager());
-        schemaManager = coreSession.getSchemaManager();
-    }
-
     public OpenSearchQueryBuilder(CoreSession coreSession,
             com.hyland.openarch.ecm.core.security.SecurityService security) {
         session = coreSession;

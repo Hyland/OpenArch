@@ -27,7 +27,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
-import com.hyland.openarch.runtime.api.Framework;
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpRequest;
@@ -37,14 +36,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Pure unit tests for {@link OpenSearchRestClientFactory} methods that do not depend on the OpenArch Framework. Tests
- * that exercise {@code create()} (and therefore {@link Framework#getProperty(String)}) live in
- * {@code TestOpenSearchRestClientFactory} and run inside a minimal OpenArch runtime context.
+ * Unit tests for request tracing with an explicitly supplied property lookup.
  */
 @ExtendWith(MockitoExtension.class)
 class OpenSearchRestClientFactoryTest {
 
-    private final OpenSearchRestClientFactory factory = new OpenSearchRestClientFactory();
+    private final OpenSearchRestClientFactory factory = new OpenSearchRestClientFactory(key -> null);
 
     @Test
     void testTraceOpenSearchRequestReadsBodyAndClosesStream() throws IOException {
