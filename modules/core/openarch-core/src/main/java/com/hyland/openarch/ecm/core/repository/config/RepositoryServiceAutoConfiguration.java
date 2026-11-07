@@ -20,10 +20,16 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.ecm.core.repository.LegacyRepositoryService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -38,6 +44,7 @@ public class RepositoryServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(RepositoryService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @EnableConfigurationProperties(RepositoryStartupProperties.class)
     static class DefaultRepositoryServiceConfiguration {
         @Bean(initMethod = "start", destroyMethod = "close")
@@ -53,5 +60,29 @@ public class RepositoryServiceAutoConfiguration {
         SmartInitializingSingleton initializeRepositoryContents(RepositoryService service) {
             return service::initRepositories;
         }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnMissingBean(RepositoryService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    static class CompatibilityRepositoryServiceConfiguration {
+
+        @Bean(initMethod = "start", destroyMethod = "close")
+        @Lazy
+        LegacyRepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster) {
+            return new LegacyRepositoryService(manager, cluster);
+        }
+
+        @Bean
+        @Order(-100)
+        ApplicationRunner initializeCompatibilityRepositoryContents(ObjectProvider<RepositoryService> service) {
+            return arguments -> service.getObject().initRepositories();
+        }
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<RepositoryService> legacyRepositoryServiceBinding(ObjectProvider<RepositoryService> service) {
+        return new LegacyServiceBinding<>(RepositoryService.class, service::getObject);
     }
 }

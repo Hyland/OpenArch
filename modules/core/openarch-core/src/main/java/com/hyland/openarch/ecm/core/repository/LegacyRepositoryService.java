@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.repository;
 
-import java.time.Duration;
+import java.util.List;
 
 import com.hyland.openarch.ecm.core.api.UnrestrictedSessionRunner;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
@@ -26,20 +26,9 @@ import com.hyland.openarch.common.utils.DurationUtils;
 /** Provides Framework services for legacy repository-service construction. */
 public class LegacyRepositoryService extends RepositoryService {
 
-    @Override
-    protected RepositoryManager getLegacyRepositoryManager() {
-        return Framework.getService(RepositoryManager.class);
-    }
-
-    @Override
-    protected ClusterService getLegacyClusterService() {
-        return Framework.getService(ClusterService.class);
-    }
-
-    @Override
-    protected Duration getLegacyClusterStartDuration() {
-        return DurationUtils.parsePositive(Framework.getProperty(CLUSTER_START_DURATION_PROP),
-                CLUSTER_START_DURATION_DEFAULT);
+    public LegacyRepositoryService(RepositoryManager manager, ClusterService cluster) {
+        super(manager, cluster, DurationUtils.parsePositive(Framework.getProperty(CLUSTER_START_DURATION_PROP),
+                CLUSTER_START_DURATION_DEFAULT), List.of(), Framework::loginSystem);
     }
 
     @Override

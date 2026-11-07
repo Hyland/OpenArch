@@ -19,8 +19,7 @@ Created-By: 1.6.0_20 (Sun Microsystems Inc.)
 Bundle-RequiredExecutionEnvironment: JavaSE-1.6
 Require-Bundle: com.hyland.openarch.ecm.core.api;visibility:=reexport,
  com.hyland.openarch.ecm.core.event
-Repository-Component: OSGI-INF/RepositoryService.xml,
-  OSGI-INF/dbs-repository-service.xml,
+Repository-Component: OSGI-INF/dbs-repository-service.xml,
   OSGI-INF/documentblob-service.xml,
   OSGI-INF/scheduler-contrib.xml,
   OSGI-INF/retention-and-hold-contrib.xml,

@@ -50,8 +50,7 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
             "LegacyDocumentBlobServiceComponent.java",
-            "DBSRepositoryService.java",
-            "LegacyRepositoryServiceComponent.java");
+            "DBSRepositoryService.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -139,11 +138,12 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void repositoryXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/RepositoryService.xml"));
-        assertThat(descriptor)
-                .contains("<component name=\"com.hyland.openarch.ecm.core.repository.RepositoryServiceComponent\">",
-                        "com.hyland.openarch.ecm.core.repository.LegacyRepositoryServiceComponent");
+    void repositoryServiceXmlAndImplicitCollaboratorsAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/RepositoryService.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/repository/RepositoryService.java")))
+                .doesNotContain("getLegacy", "RepositoryService()", "repositoryManager == null",
+                        "clusterService == null", "initializers == null");
     }
 
     @Test

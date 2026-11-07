@@ -1,7 +1,6 @@
 <?xml version="1.0"?>
 <component name="com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryService">
 
-  <require>com.hyland.openarch.ecm.core.repository.RepositoryServiceComponent</require>
 
   <documentation>
     Manages DBS repositories.

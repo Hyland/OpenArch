@@ -84,14 +84,6 @@ public class RepositoryService implements AutoCloseable {
 
     private boolean started;
 
-    protected RepositoryService() {
-        repositoryManager = null;
-        clusterService = null;
-        clusterStartDuration = null;
-        initializers = null;
-        systemLogin = null;
-    }
-
     public RepositoryService(RepositoryManager repositoryManager, ClusterService clusterService,
             Duration clusterStartDuration, List<RepositoryContentInitializer> initializers,
             Supplier<LoginContext> systemLogin) {
@@ -172,11 +164,7 @@ public class RepositoryService implements AutoCloseable {
     }
 
     private RepositoryManager getRepositoryManager() {
-        return repositoryManager == null ? getLegacyRepositoryManager() : repositoryManager;
-    }
-
-    protected RepositoryManager getLegacyRepositoryManager() {
-        return Objects.requireNonNull(repositoryManager, "Repository manager is not configured");
+        return repositoryManager;
     }
 
     protected void initPoolConfig() {
@@ -251,21 +239,11 @@ public class RepositoryService implements AutoCloseable {
     }
 
     protected void createRepository(String repositoryName, RepositoryFactory factory) {
-        ClusterService service = clusterService == null ? getLegacyClusterService() : clusterService;
-        Duration duration = clusterStartDuration == null ? getLegacyClusterStartDuration() : clusterStartDuration;
         Duration pollDelay = Duration.ofSeconds(1);
-        service.runAtomically("start-repository-" + repositoryName, duration, pollDelay, () -> {
+        clusterService.runAtomically("start-repository-" + repositoryName, clusterStartDuration, pollDelay, () -> {
             com.hyland.openarch.ecm.core.model.Repository repository = (com.hyland.openarch.ecm.core.model.Repository) factory.call();
             repositories.put(repositoryName, repository);
         });
-    }
-
-    protected ClusterService getLegacyClusterService() {
-        return Objects.requireNonNull(clusterService, "Cluster service is not configured");
-    }
-
-    protected Duration getLegacyClusterStartDuration() {
-        return Objects.requireNonNull(clusterStartDuration, "Cluster start duration is not configured");
     }
 
     /**
@@ -274,7 +252,7 @@ public class RepositoryService implements AutoCloseable {
      * @since 9.3
      */
     protected void doInitRepositories() {
-        if (initializers == null || initializers.isEmpty()) {
+        if (initializers.isEmpty()) {
             return;
         }
         for (String name : getRepositoryNames()) {
@@ -298,10 +276,6 @@ public class RepositoryService implements AutoCloseable {
 
     protected RepositoryFactory getFactory(String repositoryName) {
         RepositoryManager repositoryManager = getRepositoryManager();
-        if (repositoryManager == null) {
-            // tests with no high-level repository manager
-            return null;
-        }
         Repository repo = repositoryManager.getRepository(repositoryName);
         if (repo == null) {
             return null;
