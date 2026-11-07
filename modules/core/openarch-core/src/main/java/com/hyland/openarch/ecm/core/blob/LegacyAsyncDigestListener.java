@@ -15,13 +15,23 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import java.util.Map;
+
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.services.event.Event;
+import com.hyland.openarch.runtime.services.event.EventListener;
 
 /** Provides task-service lookup for the legacy XML event-listener contribution. */
-public class LegacyAsyncDigestListener extends AsyncDigestListener {
+public class LegacyAsyncDigestListener extends AsyncDigestListener implements EventListener {
 
     public LegacyAsyncDigestListener() {
         super(Framework.getService(TaskService.class));
+    }
+
+    @Override
+    public void handleEvent(Event event) {
+        Map<?, ?> data = (Map<?, ?>) event.getData();
+        handleDigest((String) data.get("blobProviderId"), (String) data.get("key"));
     }
 }

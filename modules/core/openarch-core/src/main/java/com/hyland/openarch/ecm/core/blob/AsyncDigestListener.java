@@ -15,19 +15,15 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import java.util.Map;
-
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
-import com.hyland.openarch.runtime.services.event.Event;
-import com.hyland.openarch.runtime.services.event.EventListener;
 
 /**
  * Schedules the async digest work.
  *
  * @since 11.5
  */
-public class AsyncDigestListener implements EventListener {
+public class AsyncDigestListener {
 
     private final TaskService taskService;
 
@@ -35,12 +31,7 @@ public class AsyncDigestListener implements EventListener {
         this.taskService = taskService;
     }
 
-    @Override
-    public void handleEvent(Event event) {
-        @SuppressWarnings("unchecked")
-        Map<String, String> data = (Map<String, String>) event.getData();
-        String blobProviderId = data.get("blobProviderId");
-        String key = data.get("key");
+    public void handleDigest(String blobProviderId, String key) {
         ComputeDigestTask task = new ComputeDigestTask(blobProviderId, key);
         taskService.submitTask(task);
     }

@@ -154,6 +154,14 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
+    void digestSubmissionDoesNotLinkToTheLegacyEventEngine() throws Exception {
+        var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob/AsyncDigestListener.java"));
+        assertThat(source).doesNotContain("com.hyland.openarch.runtime.services.event", "Framework.");
+        var legacy = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob/LegacyAsyncDigestListener.java"));
+        assertThat(legacy).contains("implements EventListener", "handleDigest(");
+    }
+
+    @Test
     void nativeSecurityPolicyConstructionTestsDoNotMockFramework() throws Exception {
         var source = Files.readString(Path.of(
                 "src/test/java/com/hyland/openarch/ecm/core/security/NativeSecurityPolicyConstructionTest.java"));
