@@ -27,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
@@ -58,8 +59,8 @@ public class LegacyOpenSearchAutoConfiguration {
         @Bean
         @Lazy
         @ConditionalOnMissingBean(name = "openSearchClientFactory")
-        Supplier<OpenSearchClient> openSearchClientFactory() {
-            var factory = new OpenSearchRestClientFactory(LegacyOpenSearchRuntimeServices::getProperty);
+        Supplier<OpenSearchClient> openSearchClientFactory(Environment environment) {
+            var factory = new OpenSearchRestClientFactory(environment::getProperty);
             return factory::create;
         }
 
@@ -69,12 +70,13 @@ public class LegacyOpenSearchAutoConfiguration {
                 ObjectProvider<OpenSearchIndexConfig> indexes,
                 @Qualifier("openSearchClientFactory") Supplier<OpenSearchClient> clients,
                 CoreSessionAccess sessions, ObjectProvider<TaskService> tasks,
-                ObjectProvider<EmbeddingsParser> parsers, ObjectProvider<OnPremChunkTextWriter> writers) {
+                ObjectProvider<EmbeddingsParser> parsers, ObjectProvider<OnPremChunkTextWriter> writers,
+                Environment environment) {
             return new OpenSearchServiceImpl(metrics,
                     () -> OpenSearchServiceImpl.indexDefinitions(indexes.orderedStream().toList()),
-                    clients, LegacyOpenSearchRuntimeServices::getProperty, sessions, tasks::getObject,
+                    clients, environment::getProperty, sessions, tasks::getObject,
                     EmbeddingsParserLoader.load(parsers.orderedStream().toList()), writers::getIfAvailable,
-                    LegacyOpenSearchRuntimeServices::isTestModeSet);
+                    () -> environment.getProperty("com.hyland.openarch.runtime.testing", Boolean.class, false));
         }
 
         @Bean

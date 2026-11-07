@@ -20,14 +20,16 @@ import static org.mockito.Mockito.mockStatic;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.MapPropertySource;
 
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
+import com.hyland.openarch.runtime.api.Framework;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -38,20 +40,16 @@ class NativeOpenSearchIndexesTest {
             throws Exception {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
                 "{\"index.mapping.total_fields.limit\":\"${compatibility.fieldLimit:=1200}\"}");
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             new ApplicationContextRunner()
                     .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
                     .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context.getBeanFactory().containsSingleton("documentsSearchIndex")).isFalse();
                         legacy.verifyNoInteractions();
-                        legacy.when(LegacyOpenSearchRuntimeServices::getConfigurationDirectory).thenReturn(directory);
-                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("opensearch.indexName"))
-                                .thenReturn("compatibility");
-                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("opensearch.indexNumberOfShards"))
-                                .thenReturn("3");
-                        legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("compatibility.fieldLimit"))
-                                .thenReturn("1900");
+                        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("supplied", Map.of(
+                                "nuxeo.config.dir", directory.toString(), "opensearch.indexName", "compatibility",
+                                "opensearch.indexNumberOfShards", "3", "compatibility.fieldLimit", "1900")));
                         assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
                         var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
                         assertThat(documents.getName()).isEqualTo("compatibility");
@@ -65,6 +63,7 @@ class NativeOpenSearchIndexesTest {
                                 .getRepositoryName()).isEqualTo("default_configuration");
                         assertThat(context.getBean("embeddingsSearchIndex", OpenSearchIndexConfig.class)
                                 .getName()).isEqualTo("nuxeo_embeddings");
+                        legacy.verifyNoInteractions();
                     });
         }
     }

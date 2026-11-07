@@ -33,7 +33,6 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.util.PropertyPlaceholderHelper;
 
-import com.hyland.openarch.opensearch.LegacyOpenSearchRuntimeServices;
 
 /** Typed equivalents of the four default index contributions and their module-relative JSON resources. */
 @AutoConfiguration
@@ -69,20 +68,13 @@ public class DefaultOpenSearchIndexesAutoConfiguration {
 
     private OpenSearchIndexConfig index(Environment environment, String prefix, String repository,
             String defaultName, boolean embeddings) {
-        boolean legacy = "legacy".equals(environment.getProperty("openarch.runtime.mode"));
-        Function<String, String> properties = legacy ? name -> {
-            String value = LegacyOpenSearchRuntimeServices.getProperty(name);
-            return value == null ? environment.getProperty(name) : value;
-        } : environment::getProperty;
-        Path directory = legacy ? LegacyOpenSearchRuntimeServices.getConfigurationDirectory()
-                : Path.of(environment.getProperty("nuxeo.config.dir",
-                        environment.getProperty("nuxeo.server.dir", "nxserver") + "/config"));
+        Function<String, String> properties = environment::getProperty;
+        Path directory = Path.of(environment.getProperty("nuxeo.config.dir",
+                environment.getProperty("nuxeo.server.dir", "nxserver") + "/config"));
         String type = embeddings ? "embeddings" : "doc";
         String base = "opensearch-" + type;
         return new OpenSearchIndexConfig(property(properties, "opensearch." + prefix + "indexName", defaultName),
-                repository, type, legacy
-                        ? Boolean.parseBoolean(property(properties, "opensearch.manageAlias.enabled", "false"))
-                        : environment.getProperty("opensearch.manageAlias.enabled", Boolean.class, false),
+                repository, type, environment.getProperty("opensearch.manageAlias.enabled", Boolean.class, false),
                 properties.apply("opensearch." + prefix + "writeAlias"),
                 Integer.valueOf(property(properties, "opensearch." + prefix + "indexNumberOfShards", "1")),
                 content(base + "-settings.json", directory, properties),

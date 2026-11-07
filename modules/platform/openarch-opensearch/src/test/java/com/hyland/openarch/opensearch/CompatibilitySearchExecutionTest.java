@@ -105,7 +105,7 @@ class CompatibilitySearchExecutionTest {
         var first = mock(OpenSearchService.class);
         var second = mock(OpenSearchService.class);
         var session = mock(CoreSession.class);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             runner().withBean(OpenSearchService.class, () -> first).run(left ->
                     runner().withBean(OpenSearchService.class, () -> second).run(right -> {
                         TransactionHelper.runInTransaction(() -> {

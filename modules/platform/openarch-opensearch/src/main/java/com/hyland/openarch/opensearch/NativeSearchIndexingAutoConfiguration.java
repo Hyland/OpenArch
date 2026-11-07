@@ -50,8 +50,7 @@ public class NativeSearchIndexingAutoConfiguration {
     TaskProcessorConfiguration<IndexingTask> indexing(ObjectProvider<OpenSearchService> search,
             ObjectProvider<TaskService> tasks, Environment environment) {
         return new TaskProcessorConfiguration<>(new IndexingTaskProcessor(search::getObject, tasks::getObject,
-                "legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                        ? LegacyOpenSearchRuntimeServices::getProperty : environment::getProperty));
+                environment::getProperty));
     }
 
     @Bean
@@ -84,9 +83,9 @@ public class NativeSearchIndexingAutoConfiguration {
     @ConditionalOnMissingBean(OpenSearchInlineListener.class)
     OpenSearchInlineListener openSearchInlineListener(ObjectProvider<OpenSearchService> search,
             ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
+        boolean legacyMode = "legacy".equals(environment.getProperty("openarch.runtime.mode"));
         return new OpenSearchInlineListener(search::getObject, sessions::getObject,
-                "legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                        ? LegacyOpenSearchRuntimeServices::isTestModeSet : () -> false);
+                () -> legacyMode && environment.getProperty("com.hyland.openarch.runtime.testing", Boolean.class, false));
     }
 
     @Bean

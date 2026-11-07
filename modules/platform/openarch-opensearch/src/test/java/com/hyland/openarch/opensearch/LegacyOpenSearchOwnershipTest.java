@@ -42,6 +42,7 @@ import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
+import com.hyland.openarch.runtime.api.Framework;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
@@ -49,7 +50,7 @@ class LegacyOpenSearchOwnershipTest {
 
     @Test
     void metadataRegistrationDoesNotAcquireMissingExecutionOwnersOrRuntimeProperties() {
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             runner().run(context -> {
                 assertThat(context).hasNotFailed().hasBean("initializeCompatibilitySearch");
                 assertThat(context.getBeanFactory().containsBeanDefinition("legacyOpenSearchService")).isTrue();
@@ -65,10 +66,8 @@ class LegacyOpenSearchOwnershipTest {
     void firstUseAndStartupRunnerShareTheSameOwnedServiceAndShutdownClosesItsClient() throws Exception {
         var client = mock(OpenSearchClient.class);
         var sessions = mock(CoreSessionAccess.class);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
-            legacy.when(() -> LegacyOpenSearchRuntimeServices.getProperty("opensearch.reindex.bucketReadSize"))
-                    .thenReturn("37");
-            owners(client, sessions).run(context -> {
+        try (var legacy = mockStatic(Framework.class)) {
+            owners(client, sessions).withPropertyValues("opensearch.reindex.bucketReadSize=37").run(context -> {
                 assertThat(context).hasNotFailed();
                 verifyNoInteractions(client, sessions);
                 var binding = context.getBean(LegacyServiceBinding.class);
@@ -90,7 +89,7 @@ class LegacyOpenSearchOwnershipTest {
         var client = mock(OpenSearchClient.class);
         when(client.waitForYellowStatus(any(String[].class), anyInt()))
                 .thenThrow(new IllegalStateException("compatibility search unavailable"));
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             owners(client, mock(CoreSessionAccess.class)).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThatThrownBy(() -> context.getBean("initializeCompatibilitySearch", ApplicationRunner.class)
@@ -104,7 +103,7 @@ class LegacyOpenSearchOwnershipTest {
     @Test
     void applicationOverrideSuppressesDefaultFactoryAndStartupAndIsBoundWithoutWrapping() {
         var service = mock(OpenSearchService.class);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             runner().withBean(OpenSearchService.class, () -> service).run(context -> {
                 assertThat(context).hasNotFailed().doesNotHaveBean("legacyOpenSearchService")
                         .doesNotHaveBean("initializeCompatibilitySearch").doesNotHaveBean("openSearchClientFactory");
@@ -122,7 +121,7 @@ class LegacyOpenSearchOwnershipTest {
     void suppliedParserNeedsNoPublicDefaultConstructorAndMultipleOwnersFail() {
         EmbeddingsParser parser = (blob, repository, parent, type) -> List.of();
         var client = mock(OpenSearchClient.class);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             owners(client, mock(CoreSessionAccess.class)).withBean(EmbeddingsParser.class, () -> parser)
                     .run(context -> assertThat(context.getBean(LegacyServiceBinding.class).resolve())
                             .isInstanceOf(OpenSearchServiceImpl.class));
@@ -149,15 +148,15 @@ class LegacyOpenSearchOwnershipTest {
     void compatibilityTestModeAliasDeletionRemainsExplicit() {
         var client = mock(OpenSearchClient.class);
         var config = index("test-alias", true);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
-            legacy.when(LegacyOpenSearchRuntimeServices::isTestModeSet).thenReturn(true);
-            owners(client, mock(CoreSessionAccess.class)).run(context -> {
+        try (var legacy = mockStatic(Framework.class)) {
+            owners(client, mock(CoreSessionAccess.class))
+                    .withPropertyValues("com.hyland.openarch.runtime.testing=true").run(context -> {
                 var service = (OpenSearchServiceImpl) context.getBean(LegacyServiceBinding.class).resolve();
                 reset(client);
                 when(client.indexExists("test-alias")).thenReturn(true);
                 service.initSearchAlias(config);
                 verify(client).deleteIndex("test-alias", 300);
-                legacy.verify(LegacyOpenSearchRuntimeServices::isTestModeSet);
+                legacy.verifyNoInteractions();
             });
         }
     }
@@ -166,7 +165,7 @@ class LegacyOpenSearchOwnershipTest {
     void contextsDoNotShareServicesClientsOrMetricRegistries() {
         var firstClient = mock(OpenSearchClient.class);
         var secondClient = mock(OpenSearchClient.class);
-        try (var legacy = mockStatic(LegacyOpenSearchRuntimeServices.class)) {
+        try (var legacy = mockStatic(Framework.class)) {
             owners(firstClient, mock(CoreSessionAccess.class)).run(first ->
                     owners(secondClient, mock(CoreSessionAccess.class)).run(second -> {
                         var firstService = first.getBean(LegacyServiceBinding.class).resolve();

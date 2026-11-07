@@ -30,15 +30,16 @@ class LegacyOpenSearchRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void frameworkAndCoreInstanceAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAndCoreInstanceAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
+        assertThat(sourceRoot.resolve("com/hyland/openarch/opensearch/LegacyOpenSearchRuntimeServices.java")).doesNotExist();
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyOpenSearchRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);
-                            return source.contains("Framework.") || source.contains("CoreInstance.");
+                            return source.contains("Framework.") || source.contains("CoreInstance.")
+                                    || source.contains("Environment.getDefault()");
                         } catch (java.io.IOException e) {
                             throw new java.io.UncheckedIOException(e);
                         }
@@ -49,11 +50,10 @@ class LegacyOpenSearchRuntimeArchitectureTest {
     }
 
     @Test
-    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws Exception {
+    void sharedMetricRegistryAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyOpenSearchRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("SharedMetricRegistries.");
@@ -138,14 +138,10 @@ class LegacyOpenSearchRuntimeArchitectureTest {
         assertThat(Files.readString(sources.resolve("client/OpenSearchRestClientFactory.java")))
                 .doesNotContain("LegacyOpenSearchRuntimeServices", "properties == null",
                         "public OpenSearchRestClientFactory()");
-        assertThat(Files.readString(sources.resolve("LegacyOpenSearchRuntimeServices.java")))
-                .doesNotContain("Framework.getService", "getMetricRegistry", "getSystemCoreSession");
         assertThat(Files.readString(sources.resolve("query/OpenSearchQueryBuilder.java")))
                 .doesNotContain("LegacyOpenSearchRuntimeServices", "CoreInstance");
         assertThat(Files.readString(sources.resolve("fetcher/VcsFetcher.java")))
                 .doesNotContain("LegacyOpenSearchRuntimeServices", "CoreInstance")
                 .contains("sessions.get().doPrivilegedResult(getSession(), this::fetchDocuments)");
-        assertThat(Files.readString(sources.resolve("LegacyOpenSearchRuntimeServices.java")))
-                .doesNotContain("CoreInstance", "SharedMetricRegistries");
     }
 }
