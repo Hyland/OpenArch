@@ -16,11 +16,14 @@
 package com.hyland.openarch.ecm.platform.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -48,16 +51,29 @@ class NativeLoginAutoConfigurationTest {
                 UserManagerLoginAutoConfiguration.class.getName());
     }
 
-    @Test
-    void createsScopedLoginServiceWithoutRuntimeImplementation() {
-        runner.run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void createsScopedLoginServiceWithoutRuntimeImplementation(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
             var login = context.getBean(LoginService.class);
-            try (var system = login.loginSystem();
-                    var user = login.loginUser("native-user")) {
+            try (var system = login.loginSystem("origin")) {
                 assertThat(system.getPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
-                assertThat(user.getPrincipal().getName()).isEqualTo("native-user");
-                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(user.getPrincipal());
+                assertThat(system.getPrincipal().getName()).isEqualTo("origin");
+                try (var user = login.loginUser("native-user")) {
+                    assertThat(user.getPrincipal().getName()).isEqualTo("native-user");
+                    assertThat(LoginContext.getCurrentPrincipal()).isSameAs(user.getPrincipal());
+                }
+                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(system.getPrincipal());
+                var failingLogin = new LoginServiceImpl(name -> {
+                    throw new IllegalStateException("principal failure");
+                });
+                try (var failing = failingLogin.loginSystem()) {
+                    assertThatThrownBy(() -> failingLogin.loginUser("unknown")).isInstanceOf(IllegalStateException.class)
+                            .hasMessage("principal failure");
+                    assertThat(LoginContext.getCurrentPrincipal()).isSameAs(failing.getPrincipal());
+                }
+                assertThat(LoginContext.getCurrentPrincipal()).isSameAs(system.getPrincipal());
             }
             assertThat(LoginContext.getCurrentPrincipal()).isNull();
         });
@@ -70,13 +86,28 @@ class NativeLoginAutoConfigurationTest {
                 .run(context -> assertThat(context).hasNotFailed().hasSingleBean(LoginService.class));
     }
 
-    @Test
-    void backsOffForAnApplicationLoginService() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void backsOffForAnApplicationLoginService(String mode) {
         var supplied = org.mockito.Mockito.mock(LoginService.class);
-        runner.withBean(LoginService.class, () -> supplied).run(context -> {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=" + mode)
+                .withBean(LoginService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
             assertThat(context.getBean(LoginService.class)).isSameAs(supplied);
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void missingPrincipalOwnerFailsAtAssemblyInsteadOfInventingAFallback(String mode) {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=" + mode)
+                .run(context -> assertThat(context).hasFailed()
+                        .getFailure().hasRootCauseInstanceOf(
+                                org.springframework.beans.factory.NoSuchBeanDefinitionException.class));
     }
 
     @Test

@@ -24,7 +24,8 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -74,7 +75,7 @@ class NativeRuntimeModeTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean("openArchRuntimeApplication");
-                    assertThat(context).doesNotHaveBean(SpringRuntimeServiceProvider.class);
+                    assertThat(context).doesNotHaveBean("springRuntimeServiceProvider");
                 });
     }
 
@@ -89,7 +90,7 @@ class NativeRuntimeModeTest {
                 .withBean(PrincipalFactory.class, () -> name -> () -> name).run(context -> {
                     assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
                             .doesNotHaveBean("openArchRuntimeApplication")
-                            .doesNotHaveBean(SpringRuntimeServiceProvider.class);
+                            .doesNotHaveBean("springRuntimeServiceProvider");
                 });
     }
 
@@ -146,5 +147,22 @@ class NativeRuntimeModeTest {
             context.getEnvironment().getPropertySources()
                     .remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         });
+    }
+
+    @Test
+    void springRuntimeBridgeAndDuplicateLoginOwnerAreRetired() throws Exception {
+        var sources = Path.of("src/main/java/com/hyland/openarch/runtime/springboot");
+        assertThat(sources.resolve("framework/SpringRuntimeServiceProvider.java")).doesNotExist();
+        assertThat(sources.resolve("config/LegacyRuntimeServicesConfiguration.java")).doesNotExist();
+        assertThat(sources.resolve("config/LegacyLoginServiceAutoConfiguration.java")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .doesNotContain("LegacyLoginServiceAutoConfiguration");
+        var runtime = Path.of("../openarch-runtime/src/main");
+        assertThat(runtime.resolve("resources/OSGI-INF/login-service.xml")).doesNotExist();
+        assertThat(runtime.resolve("java/com/hyland/openarch/runtime/api/login/LegacyLoginServiceComponent.java"))
+                .doesNotExist();
+        assertThat(runtime.resolve("java/com/hyland/openarch/runtime/api/login/PrincipalFactoryDescriptor.java"))
+                .doesNotExist();
     }
 }
