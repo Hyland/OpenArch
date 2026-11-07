@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 
-/** Explicit Spring community distribution assembly; no manifest/component discovery is performed. */
+/** Explicit Spring community distribution assembly. */
 @Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
 public class CommunityApplicationConfiguration {

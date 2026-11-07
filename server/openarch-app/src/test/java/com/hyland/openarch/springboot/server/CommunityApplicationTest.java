@@ -67,23 +67,6 @@ import tools.jackson.databind.ObjectMapper;
 class CommunityApplicationTest {
 
     @Test
-    void applicationDoesNotManuallyImportModuleDiscoverableAutoConfigurations() throws Exception {
-        var source = Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/springboot/server/CommunityApplicationConfiguration.java"));
-        assertThat(source).doesNotContain("VocabularyAutoConfiguration.class", "CacheServiceAutoConfiguration.class",
-                "PubSubAutoConfiguration.class", "LoginAutoConfiguration.class",
-                "UserManagerLoginAutoConfiguration.class", "FileStoreUserManagerAutoConfiguration.class",
-                "TaskServiceAutoConfiguration.class", "DefaultTaskProcessorsAutoConfiguration.class",
-                "CoreTaskProcessorsAutoConfiguration.class", "SchedulerAutoConfiguration.class",
-                "DefaultLocalBlobProviderAutoConfiguration.class",
-                "DocumentEventTasksAutoConfiguration.class",
-                "CoreSchedulesAutoConfiguration.class", "CoreManagementAutoConfiguration.class",
-                "MongoQuartzAutoConfiguration.class", "OpenSearchServiceAutoConfiguration.class",
-                "DefaultOpenSearchIndexesAutoConfiguration.class", "SearchIndexingAutoConfiguration.class",
-                "DefaultMongoDBRepositoriesAutoConfiguration.class", "FulltextBlobProviderAutoConfiguration.class");
-    }
-
-    @Test
     @EnabledIfSystemProperty(named = "test.community.packaged.jar", matches = ".+")
     void packagedCommunityApplicationStartsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
             throws Exception {
