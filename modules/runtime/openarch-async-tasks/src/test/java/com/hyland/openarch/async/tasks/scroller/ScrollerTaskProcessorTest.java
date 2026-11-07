@@ -17,20 +17,25 @@ package com.hyland.openarch.async.tasks.scroller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 
 import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.ScrollResultImpl;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
+import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -39,13 +44,17 @@ import com.hyland.openarch.async.tasks.NativeTaskTestConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
+import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
+import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 public class ScrollerTaskProcessorTest {
 
     @Test
     public void testBatchTask() {
-        var taskProcessor = new BatchingScrollerTaskProcessor();
+        var taskProcessor = new BatchingScrollerTaskProcessor(
+                new TaskProcessorServices(() -> mock(TaskService.class), mock(CoreSessionAccess.class)));
         var scrollerTask = new ScrollerTask.Builder("testTask", "SELECT * FROM SysContent", "test",
                 "bob").withBatchSize(50).build();
         var taskBatch = taskProcessor.getBatchTask(scrollerTask, List.of("uuid1", "uuid2"), 1);
@@ -55,6 +64,45 @@ public class ScrollerTaskProcessorTest {
         assertThat(taskBatch.getTimestamp()).isEqualTo(scrollerTask.getTimestamp());
         assertThat(taskBatch.getNodeId()).isEqualTo(scrollerTask.getNodeId());
         assertThat(taskBatch.getTaskId()).isEqualTo(scrollerTask.getTaskId() + "-1");
+    }
+
+    @Test
+    void legacyScrollerDefersAcquisitionAndPreservesBatchTransactionRestarts() throws Exception {
+        var tasks = mock(TaskService.class);
+        var session = mock(CoreSession.class);
+        var task = new ScrollerTask.Builder("action", "SELECT * FROM SysContent", "repo", "user").build();
+        var status = new TaskStatus(task.getTaskId());
+        when(tasks.getStatus(task.getTaskId())).thenReturn(status);
+        when(session.scroll(eq(task.getQuery()), eq(task.getBatchSize()), anyInt()))
+                .thenReturn(new ScrollResultImpl<>("scroll", List.of("first")));
+        when(session.scroll("scroll")).thenReturn(new ScrollResultImpl<>("scroll", List.of("second")),
+                ScrollResultImpl.emptyResult());
+        var logins = new LoginServiceImpl(name -> new SystemPrincipal());
+        try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class);
+                var transactions = mockStatic(TransactionHelper.class)) {
+            var processor = new LegacyBatchingScrollerTaskProcessor();
+            legacy.verifyNoInteractions();
+            legacy.when(() -> LegacyAsyncTasksRuntimeServices.getService(TaskService.class)).thenReturn(tasks);
+            legacy.when(() -> LegacyAsyncTasksRuntimeServices.getSystemCoreSession("repo")).thenReturn(session);
+            legacy.when(() -> LegacyAsyncTasksRuntimeServices.loginUserOrSystem("user"))
+                    .thenAnswer(_ -> logins.loginUserOrSystem("user"));
+            transactions.when(() -> TransactionHelper.runInTransaction(anyInt(), any(Runnable.class)))
+                    .thenAnswer(invocation -> {
+                        Runnable operation = invocation.getArgument(1);
+                        operation.run();
+                        return null;
+                    });
+            processor.process(task);
+            transactions.verify(TransactionHelper::commitOrRollbackTransaction, times(2));
+            transactions.verify(() -> TransactionHelper.startTransaction(3600), times(2));
+        }
+        var batches = ArgumentCaptor.forClass(BatchTask.class);
+        verify(tasks, times(2)).submitTask(batches.capture());
+        assertThat(batches.getAllValues().getFirst().getDocumentIds()).containsExactly("first");
+        assertThat(batches.getAllValues().getLast().getDocumentIds()).containsExactly("second");
+        assertThat(batches.getAllValues().getLast().getTaskId()).isEqualTo(task.getTaskId() + "-2");
+        assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
+        assertThat(RepositoryPrincipal.getCurrent()).isNull();
     }
 
     /**

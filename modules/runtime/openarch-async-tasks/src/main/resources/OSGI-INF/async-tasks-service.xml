@@ -31,7 +31,7 @@
   </extension-point>
 
   <extension target="com.hyland.openarch.async.tasks.AsyncTasksService" point="asyncTasks">
-    <asyncTask name="scroller" class="com.hyland.openarch.async.tasks.scroller.BatchingScrollerTaskProcessor"/>
+    <asyncTask name="scroller" class="com.hyland.openarch.async.tasks.scroller.LegacyBatchingScrollerTaskProcessor"/>
   </extension>
 
 </component>

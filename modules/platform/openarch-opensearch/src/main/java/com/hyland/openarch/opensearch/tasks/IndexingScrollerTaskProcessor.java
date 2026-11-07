@@ -18,11 +18,14 @@ package com.hyland.openarch.opensearch.tasks;
 import static com.hyland.openarch.opensearch.OpenSearchServiceImpl.PROPERTY_REINDEXING_COMMAND;
 
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.async.tasks.scroller.BatchingScrollerTaskProcessor;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -40,7 +43,9 @@ public class IndexingScrollerTaskProcessor extends BatchingScrollerTaskProcessor
 
     private static final int WARN_DOC_COUNT = 500;
 
-    public IndexingScrollerTaskProcessor() {
+    protected IndexingScrollerTaskProcessor(Supplier<TaskService> tasks, Function<String, CoreSession> sessions,
+            Login login) {
+        super(tasks, sessions, login);
     }
 
     public IndexingScrollerTaskProcessor(TaskProcessorServices services) {

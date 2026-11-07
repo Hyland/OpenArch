@@ -30,6 +30,16 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
+    void scrollerEngineDoesNotSelectRuntimeCollaborators() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/async/tasks/scroller/AbstractScrollerTaskProcessor.java"));
+        assertTrue(!source.contains("LegacyAsyncTasksRuntimeServices") && !source.contains("services == null")
+                && !source.contains("protected AbstractScrollerTaskProcessor()"));
+        var xml = Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-service.xml"));
+        assertTrue(xml.contains("scroller.LegacyBatchingScrollerTaskProcessor"));
+    }
+
+    @Test
     void frameworkAndCoreInstanceAccessIsConfinedToLegacyAdapter() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {

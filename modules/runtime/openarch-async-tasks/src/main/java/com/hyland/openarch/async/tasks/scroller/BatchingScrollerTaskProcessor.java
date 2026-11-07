@@ -16,8 +16,11 @@
 package com.hyland.openarch.async.tasks.scroller;
 
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
-
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -26,7 +29,9 @@ public class BatchingScrollerTaskProcessor extends AbstractScrollerTaskProcessor
 
     public static final String BATCHING_SCROLLER_TASK_NAME = "scroller";
 
-    public BatchingScrollerTaskProcessor() {
+    protected BatchingScrollerTaskProcessor(Supplier<TaskService> tasks, Function<String, CoreSession> sessions,
+            Login login) {
+        super(tasks, sessions, login);
     }
 
     public BatchingScrollerTaskProcessor(TaskProcessorServices services) {

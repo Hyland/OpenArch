@@ -22,17 +22,20 @@ import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.security.auth.login.LoginException;
 
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
+import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
-import com.hyland.openarch.async.tasks.LegacyAsyncTasksRuntimeServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -48,16 +51,38 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
 
     protected final TaskProcessorServices services;
 
-    protected AbstractScrollerTaskProcessor() {
-        services = null;
+    private final Supplier<TaskService> tasks;
+
+    private final Function<String, CoreSession> sessions;
+
+    private final Login login;
+
+    @FunctionalInterface
+    protected interface Login {
+        LoginContext open(String username) throws LoginException;
     }
 
     protected AbstractScrollerTaskProcessor(TaskProcessorServices services) {
         this.services = Objects.requireNonNull(services);
+        tasks = services.tasks();
+        sessions = services.sessions()::getSystemSession;
+        login = services.sessions()::loginUserOrSystem;
+    }
+
+    protected AbstractScrollerTaskProcessor(Supplier<TaskService> tasks, Function<String, CoreSession> sessions,
+            Login login) {
+        services = null;
+        this.tasks = Objects.requireNonNull(tasks);
+        this.sessions = Objects.requireNonNull(sessions);
+        this.login = Objects.requireNonNull(login);
     }
 
     protected TaskService getTaskService() {
-        return services == null ? LegacyAsyncTasksRuntimeServices.getService(TaskService.class) : services.tasks().get();
+        return tasks.get();
+    }
+
+    protected CoreSession getSystemSession(String repository) {
+        return sessions.apply(repository);
     }
 
     @Override
@@ -77,10 +102,8 @@ public abstract class AbstractScrollerTaskProcessor implements TaskProcessor<Scr
             int documentCount = 0;
             int bucketCount = 0;
             String username = task.getUsername();
-            try (var __ = services == null ? LegacyAsyncTasksRuntimeServices.loginUserOrSystem(username)
-                    : services.sessions().loginUserOrSystem(username)) {
-                var session = services == null ? LegacyAsyncTasksRuntimeServices.getSystemCoreSession(task.getRepository())
-                        : services.sessions().getSystemSession(task.getRepository());
+            try (var __ = login.open(username)) {
+                var session = getSystemSession(task.getRepository());
                 var result = session.scroll(task.getQuery(), task.getBatchSize(), SCROLL_KEEPALIVE);
                 while (result.hasResults()) {
                     List<String> documentIds = result.getResults();

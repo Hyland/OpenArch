@@ -89,4 +89,13 @@ class LegacyOpenSearchRuntimeArchitectureTest {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/opensearch-service.xml"));
         assertThat(descriptor).contains("com.hyland.openarch.opensearch.LegacyOpenSearchServiceComponent");
     }
+
+    @Test
+    void indexingScrollerXmlTargetsTheNamedLegacyConstructor() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")))
+                .contains("tasks.LegacyIndexingScrollerTaskProcessor");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/opensearch/tasks/IndexingScrollerTaskProcessor.java")))
+                .doesNotContain("public IndexingScrollerTaskProcessor()", "LegacyAsyncTasksRuntimeServices");
+    }
 }
