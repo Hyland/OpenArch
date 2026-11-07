@@ -20,6 +20,7 @@ import static com.hyland.openarch.ecm.platform.usermanager.UserConfig.EXTERNAL_U
 import static com.hyland.openarch.ecm.platform.usermanager.UserConfig.USER_ATTRIBUTES;
 
 import java.io.ObjectStreamException;
+import java.io.InvalidObjectException;
 import java.io.Serializable;
 import java.security.Principal;
 import java.util.ArrayList;
@@ -28,8 +29,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.runtime.api.login.LoginService;
 
 public class RepositoryPrincipalImpl implements RepositoryPrincipal {
 
@@ -270,13 +273,30 @@ public class RepositoryPrincipalImpl implements RepositoryPrincipal {
         return name == null ? 0 : name.hashCode();
     }
 
+    /** Writes an identity reference; resolve the deserialized object with {@link #resolveTransferable}. */
     public RepositoryPrincipal cloneTransferable() {
         return new TransferableClone(this);
     }
 
+    public static RepositoryPrincipal resolveTransferable(Object transferred, UserManager users, LoginService logins)
+            throws InvalidObjectException {
+        Objects.requireNonNull(users);
+        Objects.requireNonNull(logins);
+        if (!(transferred instanceof TransferableClone.DataTransferObject reference)) {
+            throw new InvalidObjectException("Expected a transferable principal reference");
+        }
+        try (var login = Objects.requireNonNull(logins.loginSystem())) {
+            RepositoryPrincipal principal = users.getPrincipal(reference.userid);
+            if (principal == null) {
+                throw new InvalidObjectException("No principal: " + reference.userid);
+            }
+            principal.setOriginatingPrincipal(reference.originatingId);
+            return principal;
+        }
+    }
+
     /**
-     * Provides another implementation which marshall the user id instead of transferring the whole content and resolve
-     * it when unmarshalled.
+     * Marshals identity only; resolution is explicit and uses receiving service owners.
      */
     protected static class TransferableClone extends RepositoryPrincipalImpl {
 
@@ -295,18 +315,6 @@ public class RepositoryPrincipalImpl implements RepositoryPrincipal {
             DataTransferObject(RepositoryPrincipal principal) {
                 userid = principal.getId();
                 originatingId = principal.getOriginatingId();
-            }
-
-            private Object readResolve() throws ObjectStreamException {
-                UserManager userManager = LegacyUserManagerRuntimeServices.getUserManager();
-                // look up principal as system user to avoid permission checks in directories
-                RepositoryPrincipal principal = LegacyUserManagerRuntimeServices
-                        .doPrivileged(() -> userManager.getPrincipal(userid));
-                if (principal == null) {
-                    throw new NullPointerException("No principal: " + userid);
-                }
-                principal.setOriginatingPrincipal(originatingId);
-                return principal;
             }
 
         }

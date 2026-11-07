@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -27,7 +26,6 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
-import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
@@ -54,20 +52,15 @@ class CoreSessionAccessAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityLoginWithoutASpringBeanUsesItsExplicitAdapter() throws Exception {
-        var logins = mock(LoginService.class);
-        var scope = new LoginContext(() -> "owner");
-        when(logins.loginUserOrSystem("owner")).thenReturn(scope);
+    void compatibilityLoginWithoutASpringBeanFailsInsteadOfAcquiringAGlobalService() {
         try (var legacy = mockStatic(LegacyCoreApiRuntimeServices.class)) {
-            legacy.when(LegacyCoreApiRuntimeServices::logins).thenReturn(logins);
             runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
                 assertThat(context).hasNotFailed();
                 var access = context.getBean(CoreSessionAccess.class);
                 legacy.verifyNoInteractions();
-                try (var login = access.loginUserOrSystem("owner")) {
-                    assertThat(login).isSameAs(scope);
-                }
-                legacy.verify(LegacyCoreApiRuntimeServices::logins);
+                assertThatThrownBy(() -> access.loginUserOrSystem("owner"))
+                        .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+                legacy.verifyNoInteractions();
             });
         }
     }

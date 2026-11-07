@@ -30,11 +30,10 @@ class LegacyUserManagerRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAccessIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyUserManagerRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");
@@ -45,6 +44,11 @@ class LegacyUserManagerRuntimeArchitectureTest {
                     .toList();
             assertThat(violations).isEmpty();
         }
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/platform/usermanager/LegacyUserManagerRuntimeServices.java"))
+                .doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/platform/usermanager/RepositoryPrincipalImpl.java")))
+                .doesNotContain("readResolve()", "LegacyUserManagerRuntimeServices");
     }
 
     @Test
