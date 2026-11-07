@@ -24,8 +24,11 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
-import com.hyland.openarch.common.xmap.XMap;
-import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.dataformat.xml.XmlMapper;
+import tools.jackson.dataformat.xml.XmlWriteFeature;
 
 /**
  * Configuration for the local storage of files.
@@ -51,7 +54,12 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
 
     public final Path tmpDir;
 
-    public final BinaryManagerRootDescriptor descriptor;
+    private static final XmlMapper XML_MAPPER = XmlMapper.builder()
+            .enable(SerializationFeature.INDENT_OUTPUT)
+            .enable(XmlWriteFeature.WRITE_XML_DECLARATION)
+            .build();
+
+    public final BinaryStoreConfiguration layout;
 
     public final DigestConfiguration digestConfiguration;
 
@@ -66,7 +74,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
         tmpDir = base.resolve(TMP);
         Files.createDirectories(storageDir);
         Files.createDirectories(tmpDir);
-        descriptor = getDescriptor(base.resolve(CONFIG_FILE), true);
+        layout = getConfiguration(base.resolve(CONFIG_FILE), true);
         digestConfiguration = new DigestConfiguration(properties);
     }
 
@@ -96,25 +104,33 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
     public static final int DEFAULT_DEPTH = 2;
 
     /**
-     * Gets existing descriptor or creates a default one.
+     * Gets existing layout metadata or creates a default one.
      */
-    public BinaryManagerRootDescriptor getDescriptor(Path configFile, boolean create) throws IOException {
-        BinaryManagerRootDescriptor desc;
+    public BinaryStoreConfiguration getConfiguration(Path configFile, boolean create) throws IOException {
         if (Files.exists(configFile)) { // NOSONAR (squid:S3725)
-            XMap xmap = new XMap();
-            xmap.register(BinaryManagerRootDescriptor.class);
-            try (var stream = Files.newInputStream(configFile)) {
-                desc = (BinaryManagerRootDescriptor) xmap.load(stream);
-            }
-        } else {
-            desc = new BinaryManagerRootDescriptor();
-            desc.digest = DigestConfiguration.DEFAULT_DIGEST_ALGORITHM;
-            desc.depth = DEFAULT_DEPTH;
-            if (create) {
-                desc.write(configFile.toFile()); // may throw IOException
-            }
+            return readConfiguration(configFile);
         }
-        return desc;
+        var configuration = new BinaryStoreConfiguration(DigestConfiguration.DEFAULT_DIGEST_ALGORITHM, DEFAULT_DEPTH);
+        if (create) {
+            writeConfiguration(configFile, configuration);
+        }
+        return configuration;
+    }
+
+    public static BinaryStoreConfiguration readConfiguration(Path file) throws IOException {
+        try (var stream = Files.newInputStream(file)) {
+            return XML_MAPPER.readValue(stream, BinaryStoreConfiguration.class);
+        } catch (JacksonException e) {
+            throw new IOException("Cannot read binary-store configuration " + file, e);
+        }
+    }
+
+    public static void writeConfiguration(Path file, BinaryStoreConfiguration configuration) throws IOException {
+        try (var stream = Files.newOutputStream(file)) {
+            XML_MAPPER.writeValue(stream, configuration);
+        } catch (JacksonException e) {
+            throw new IOException("Cannot write binary-store configuration " + file, e);
+        }
     }
 
 }

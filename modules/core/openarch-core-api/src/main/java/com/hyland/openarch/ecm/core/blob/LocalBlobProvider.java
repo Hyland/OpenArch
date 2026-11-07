@@ -48,7 +48,7 @@ public class LocalBlobProvider extends BlobStoreBlobProvider {
         KeyStrategy keyStrategy = getKeyStrategy();
         PathStrategy pathStrategy;
         if (keyStrategy.useDeDuplication()) {
-            pathStrategy = new PathStrategySubDirs(config.storageDir, config.descriptor.depth);
+            pathStrategy = new PathStrategySubDirs(config.storageDir, config.layout.depth());
         } else {
             pathStrategy = new PathStrategyFlat(config.storageDir);
         }

@@ -34,7 +34,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
-import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerRootDescriptor;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -70,10 +69,8 @@ class LocalBlobProviderTest {
     @Test
     void honorsThePersistedDirectoryDepthAndKeepsNamespacedProvidersSeparate() throws Exception {
         var base = Files.createDirectories(directory.resolve("binaries"));
-        var descriptor = new BinaryManagerRootDescriptor();
-        descriptor.digest = "SHA-256";
-        descriptor.depth = 3;
-        descriptor.write(base.resolve("config.xml").toFile());
+        LocalBlobStoreConfiguration.writeConfiguration(base.resolve("config.xml"),
+                new BinaryStoreConfiguration("SHA-256", 3));
         runner().run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(BlobService.class);
