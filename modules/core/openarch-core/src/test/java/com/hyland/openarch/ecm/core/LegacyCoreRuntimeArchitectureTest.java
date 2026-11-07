@@ -29,7 +29,6 @@ class LegacyCoreRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreSessionServices.java",
-            "LegacyRepositoryRuntimeServices.java",
             "LegacyDocumentModelResolver.java",
             "LegacyDBSRuntimeServices.java",
             "LegacyDeltaConfiguration.java");
@@ -120,6 +119,10 @@ class LegacyCoreRuntimeArchitectureTest {
     @Test
     void repositoryServiceXmlAndImplicitCollaboratorsAreRetired() throws Exception {
         assertThat(Path.of("src/main/resources/OSGI-INF/RepositoryService.xml")).doesNotExist();
+        for (String name : List.of("LegacyRepositoryRuntimeServices", "LegacyRepositoryService",
+                "RepositoryInitializationHandler")) {
+            assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/repository/" + name + ".java")).doesNotExist();
+        }
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/repository/RepositoryService.java")))
                 .doesNotContain("getLegacy", "RepositoryService()", "repositoryManager == null",

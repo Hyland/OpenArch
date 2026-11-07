@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -21,10 +21,7 @@ import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
 import com.hyland.openarch.runtime.api.Framework;
@@ -89,6 +86,16 @@ class LegacyRepositoryServiceOwnershipTest {
     }
 
     @Test
+    void compatibilityStartupDurationUsesValidatedSpringProperties() {
+        try (var framework = mockStatic(Framework.class)) {
+            runner.withPropertyValues(RepositoryService.CLUSTER_START_DURATION_PROP + "=0ms")
+                    .run(context -> assertThat(context).hasFailed()
+                            .getFailure().hasStackTraceContaining("Repository cluster startup duration must be positive"));
+            framework.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void firstConsumerStartupFailureIsPropagatedWithoutPublishingAnOwner() {
         try (var transactions = mockStatic(TransactionHelper.class);
                 var framework = mockStatic(Framework.class)) {
@@ -110,40 +117,36 @@ class LegacyRepositoryServiceOwnershipTest {
     }
 
     @Test
-    void initializationUsesTheInjectedSessionAndRestoresTheCallerOnHandlerFailure() {
-        var sessions = mock(CoreSessionService.class);
-        var session = mock(CoreSession.class);
-        when(sessions.createCoreSession("default", new SystemPrincipal())).thenReturn(session);
-        var handler = mock(RepositoryInitializationHandler.class);
+    void initializationUsesTheSuppliedInitializerAndRestoresTheCallerOnFailure() {
+        var initializer = mock(RepositoryContentInitializer.class);
         var principal = mock(RepositoryPrincipal.class);
         var logins = new LoginServiceImpl(name -> () -> name);
+        doAnswer(invocation -> {
+            assertThat(LoginContext.getCurrentPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
+            return null;
+        }).when(initializer).initialize("default");
         try (var transactions = mockStatic(TransactionHelper.class);
-                var framework = mockStatic(Framework.class);
-                var handlers = mockStatic(RepositoryInitializationHandler.class)) {
+                var framework = mockStatic(Framework.class)) {
             transactions.when(() -> TransactionHelper.runInTransaction(any(Runnable.class))).thenAnswer(invocation -> {
                 invocation.<Runnable>getArgument(0).run();
                 return null;
             });
-            framework.when(() -> Framework.getService(LoginService.class)).thenReturn(logins);
-            handlers.when(RepositoryInitializationHandler::getInstance).thenReturn(null);
-            runner.withBean(CoreSessionService.class, () -> sessions)
+            runner.withBean(LoginService.class, () -> logins)
+                  .withBean(RepositoryContentInitializer.class, () -> initializer)
                   .withBean(Repository.class, () -> new Repository("default", "Default", true, false,
                           (RepositoryFactory) () -> mock(com.hyland.openarch.ecm.core.model.Repository.class),
                           new PoolConfiguration())).run(context -> {
                       var service = context.getBean(RepositoryService.class);
-                      service.initRepositories();
-                      verifyNoInteractions(sessions);
-                      framework.verify(() -> Framework.getService(LoginService.class), org.mockito.Mockito.never());
-                      handlers.when(RepositoryInitializationHandler::getInstance).thenReturn(handler);
                       try (var caller = new LoginContext(principal)) {
                           service.initRepositories();
-                          verify(handler).initializeRepository(session);
+                          verify(initializer).initialize("default");
                           assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-                          doThrow(new IllegalStateException("handler failed")).when(handler).initializeRepository(session);
-                          assertThatThrownBy(service::initRepositories).hasMessage("handler failed");
+                          doThrow(new IllegalStateException("initializer failed")).when(initializer).initialize("default");
+                          assertThatThrownBy(service::initRepositories).hasMessage("initializer failed");
                           assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
                       }
                       assertThat(LoginContext.getCurrentPrincipal()).isNull();
+                      framework.verifyNoInteractions();
                   });
         }
     }

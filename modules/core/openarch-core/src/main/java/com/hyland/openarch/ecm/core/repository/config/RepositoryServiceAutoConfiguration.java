@@ -29,10 +29,6 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
-import com.hyland.openarch.ecm.core.repository.LegacyRepositoryService;
-import com.hyland.openarch.ecm.core.repository.LegacyRepositoryRuntimeServices;
-import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -68,14 +64,16 @@ public class RepositoryServiceAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(RepositoryService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    @EnableConfigurationProperties(RepositoryStartupProperties.class)
     static class CompatibilityRepositoryServiceConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
-        LegacyRepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster,
-                ObjectProvider<CoreSessionService> sessions) {
-            return new LegacyRepositoryService(manager, cluster,
-                    new CoreSessionAccess(sessions::getObject, LegacyRepositoryRuntimeServices::logins));
+        RepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster,
+                RepositoryStartupProperties properties, ObjectProvider<RepositoryContentInitializer> initializers,
+                ObjectProvider<LoginService> logins, TransactionManager transactions) {
+            return new RepositoryService(manager, cluster, properties.getDuration(), initializers.orderedStream().toList(),
+                    () -> logins.getObject().loginSystem());
         }
 
         @Bean
