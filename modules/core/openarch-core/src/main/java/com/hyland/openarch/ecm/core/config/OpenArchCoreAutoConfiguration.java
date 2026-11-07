@@ -15,8 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import com.hyland.openarch.ecm.core.storage.FulltextSupportProvider;
-import com.hyland.openarch.ecm.core.storage.config.FulltextSpringContext;
 import com.hyland.openarch.ecm.core.storage.config.FulltextSupportConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Import;
@@ -32,8 +30,6 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @Import({
         FulltextSupportConfiguration.class,
-        FulltextSpringContext.class,
-        FulltextSupportProvider.class,
 })
 public class OpenArchCoreAutoConfiguration {
 }

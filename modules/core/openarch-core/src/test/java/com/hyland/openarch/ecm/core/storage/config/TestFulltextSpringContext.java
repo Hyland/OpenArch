@@ -16,21 +16,24 @@
 package com.hyland.openarch.ecm.core.storage.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.storage.FulltextExtractionSupport;
 import com.hyland.openarch.ecm.core.storage.FulltextSupport;
 import com.hyland.openarch.ecm.core.storage.TestStubFulltextSupport;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
 public class TestFulltextSpringContext {
@@ -38,18 +41,9 @@ public class TestFulltextSpringContext {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner();
 
     @Test
-    public void getFulltextSupport_withoutSupportBean_returnsFallback() {
+    public void getFulltextSupport_withoutSupportBean_failsExplicitly() {
         contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class).run(context -> {
-            FulltextSpringContext springContext = context.getBean(FulltextSpringContext.class);
-
-            FulltextSupport first = springContext.getFulltextSupport();
-            FulltextSupport second = springContext.getFulltextSupport();
-
-            assertNotNull(first);
-            assertNotNull(second);
-            assertInstanceOf(FulltextExtractionSupport.class, first);
-            assertInstanceOf(FulltextExtractionSupport.class, second);
-            assertNotSame(first, second);
+            assertThrows(NoSuchBeanDefinitionException.class, () -> context.getBean(FulltextSupport.class));
         });
     }
 
@@ -58,7 +52,7 @@ public class TestFulltextSpringContext {
         contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, FulltextSupportConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean(FulltextSupport.class);
-                    FulltextSupport actual = context.getBean(FulltextSpringContext.class).getFulltextSupport();
+                    FulltextSupport actual = context.getBean(FulltextSupport.class);
 
                     assertSame(expected, actual);
                     assertInstanceOf(FulltextExtractionSupport.class, actual);
@@ -70,7 +64,7 @@ public class TestFulltextSpringContext {
         contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, CustomSupportConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean("dummyStubFulltextSupport", FulltextSupport.class);
-                    FulltextSupport actual = context.getBean(FulltextSpringContext.class).getFulltextSupport();
+                    FulltextSupport actual = context.getBean(FulltextSupport.class);
 
                     assertEquals(1, context.getBeansOfType(FulltextSupport.class).size());
                     assertSame(expected, actual);
@@ -83,7 +77,7 @@ public class TestFulltextSpringContext {
         contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class, MultipleSupportWithPrimaryConfiguration.class)
                 .run(context -> {
                     FulltextSupport expected = context.getBean("primaryFulltextSupport", FulltextSupport.class);
-                    FulltextSupport actual = context.getBean(FulltextSpringContext.class).getFulltextSupport();
+                    FulltextSupport actual = context.getBean(FulltextSupport.class);
 
                     assertSame(expected, actual);
                     assertInstanceOf(PrimaryStubFulltextSupport.class, actual);
@@ -94,15 +88,28 @@ public class TestFulltextSpringContext {
     public void getFulltextSupport_withMultipleBeansWithoutPrimary_throwsNoUniqueBeanDefinitionException() {
         contextRunner.withUserConfiguration(OnlySpringContextConfiguration.class,
                 MultipleSupportWithoutPrimaryConfiguration.class).run(context -> {
-                    FulltextSpringContext springContext = context.getBean(FulltextSpringContext.class);
-
-                    assertThrows(NoUniqueBeanDefinitionException.class, springContext::getFulltextSupport);
+                    assertThrows(NoUniqueBeanDefinitionException.class, () -> context.getBean(FulltextSupport.class));
                 });
     }
 
     @TestConfiguration
-    @Import(FulltextSpringContext.class)
     static class OnlySpringContextConfiguration {
+    }
+
+    @Test
+    public void defaultSupportBelongsToItsOriginatingContext() {
+        contextRunner.withUserConfiguration(FulltextSupportConfiguration.class).run(first ->
+                contextRunner.withUserConfiguration(FulltextSupportConfiguration.class).run(second ->
+                        assertNotSame(first.getBean(FulltextSupport.class), second.getBean(FulltextSupport.class))));
+    }
+
+    @Test
+    public void singletonProviderAndFallbackWrappersAreRetired() {
+        for (String path : new String[] { "FulltextSupportProvider.java", "LegacyFulltextExtractionSupport.java",
+                "config/FulltextSpringContext.java" }) {
+            assertFalse(Files.exists(Path.of(
+                    "src/main/java/com/hyland/openarch/ecm/core/storage", path)));
+        }
     }
 
     @TestConfiguration

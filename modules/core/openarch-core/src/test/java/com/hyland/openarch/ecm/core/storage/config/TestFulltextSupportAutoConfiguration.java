@@ -35,25 +35,23 @@ import org.springframework.context.annotation.Bean;
 public class TestFulltextSupportAutoConfiguration {
 
     @Nested
-    @SpringBootTest(classes = { FulltextSupportConfiguration.class, FulltextSpringContext.class })
+    @SpringBootTest(classes = FulltextSupportConfiguration.class)
     class DefaultConfigurationContext {
 
         @Autowired
         protected ApplicationContext context;
 
         @Test
-        public void autoConfiguration_registersSpringContextAndDefaultSupport() {
+        public void autoConfiguration_registersDefaultSupport() {
             Map<String, FulltextSupport> supportBeans = context.getBeansOfType(FulltextSupport.class);
 
             assertEquals(1, supportBeans.size());
             assertInstanceOf(FulltextExtractionSupport.class, context.getBean(FulltextSupport.class));
-            assertInstanceOf(FulltextSpringContext.class, context.getBean(FulltextSpringContext.class));
         }
     }
 
     @Nested
-    @SpringBootTest(classes = { CustomFulltextSupportConfiguration.class, FulltextSupportConfiguration.class,
-            FulltextSpringContext.class })
+    @SpringBootTest(classes = { CustomFulltextSupportConfiguration.class, FulltextSupportConfiguration.class })
     class CustomSupportContext {
 
         @Autowired
@@ -65,7 +63,6 @@ public class TestFulltextSupportAutoConfiguration {
 
             assertEquals(1, supportBeans.size());
             assertSame(context.getBean("customFulltextSupport"), context.getBean(FulltextSupport.class));
-            assertInstanceOf(FulltextSpringContext.class, context.getBean(FulltextSpringContext.class));
         }
     }
 
