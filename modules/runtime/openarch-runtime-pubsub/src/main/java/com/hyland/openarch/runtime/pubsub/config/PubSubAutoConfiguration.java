@@ -19,15 +19,20 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.core.annotation.Order;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.pubsub.MemPubSubProvider;
 import com.hyland.openarch.runtime.pubsub.PubSubProviderFactory;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
 import com.hyland.openarch.runtime.pubsub.PubSubServiceImpl;
 
-/** Explicit native publish/subscribe assembly, with a replaceable provider factory and one lifecycle owner. */
+/** Publish/subscribe assembly with a replaceable provider factory and one lifecycle owner. */
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class PubSubAutoConfiguration {
 
     @Bean
@@ -38,7 +43,29 @@ public class PubSubAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(PubSubService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public PubSubServiceImpl pubSubService(PubSubProviderFactory providerFactory) {
         return new PubSubServiceImpl(providerFactory::create);
+    }
+
+    @Bean(initMethod = "start", destroyMethod = "close")
+    @Lazy
+    @ConditionalOnMissingBean(PubSubService.class)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    PubSubServiceImpl legacyPubSubService(PubSubProviderFactory providerFactory) {
+        return new PubSubServiceImpl(providerFactory::create);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<PubSubService> legacyPubSubServiceBinding(ObjectProvider<PubSubService> service) {
+        return new LegacyServiceBinding<>(PubSubService.class, service::getObject);
+    }
+
+    @Bean
+    @Order(-490)
+    @ConditionalOnBean(name = "legacyPubSubService")
+    ApplicationRunner legacyPubSubStartup(ObjectProvider<PubSubService> service) {
+        return arguments -> service.getObject();
     }
 }

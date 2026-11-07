@@ -10,10 +10,6 @@
   <artifactId>openarch-runtime-pubsub</artifactId>
   <name>OpenArch Runtime Publish/Subscribe Service</name>
 
-  <properties>
-    <manifest.file>src/main/resources/META-INF/MANIFEST.MF</manifest.file>
-  </properties>
-
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -63,4 +59,15 @@
     </dependency>
   </dependencies>
 
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <archive combine.self="override" />
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

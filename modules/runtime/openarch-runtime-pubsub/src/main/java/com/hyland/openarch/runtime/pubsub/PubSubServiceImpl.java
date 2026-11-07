@@ -30,8 +30,6 @@ import java.util.function.Supplier;
  */
 public class PubSubServiceImpl implements PubSubService, AutoCloseable {
 
-    public static final String XP_CONFIG = "configuration";
-
     /** The currently-configured provider. */
     protected volatile PubSubProvider provider;
 

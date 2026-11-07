@@ -33,6 +33,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 
 class PubSubAutoConfigurationTest {
 
@@ -40,13 +43,15 @@ class PubSubAutoConfigurationTest {
             AutoConfigurations.of(PubSubAutoConfiguration.class));
 
     @Test
-    void registersNativeAutoConfigurationAndLeavesLegacyModeToRuntime() throws Exception {
+    void discoversTheServiceAndDefersLegacyInitialization() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertThat(imports).contains(PubSubAutoConfiguration.class.getName());
 
         runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean(PubSubService.class);
+            assertThat(context).hasNotFailed().hasSingleBean(PubSubService.class);
+            assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyPubSubService"))
+                    .isFalse();
         });
     }
 
@@ -63,6 +68,22 @@ class PubSubAutoConfigurationTest {
             assertThatThrownBy(() -> service.publish("topic", "message")).isInstanceOf(IllegalStateException.class);
             assertThat(Framework.isInitialized()).isFalse();
         });
+        assertThat(provider.closeCount).isEqualTo(1);
+    }
+
+    @Test
+    void legacyConsumerGetsAStartedServiceAndRunnerDoesNotStartItAgain() {
+        var provider = new RecordingProvider();
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(PubSubProviderFactory.class, () -> () -> provider).run(context -> {
+                    assertThat(context.getSourceApplicationContext().getBeanFactory()
+                            .containsSingleton("legacyPubSubService")).isFalse();
+                    assertThat(context.getBean(LegacyServiceBinding.class).resolve())
+                            .isSameAs(context.getBean(PubSubService.class));
+                    assertThat(provider.initializeCount).isEqualTo(1);
+                    context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
+                    assertThat(provider.initializeCount).isEqualTo(1);
+                });
         assertThat(provider.closeCount).isEqualTo(1);
     }
 

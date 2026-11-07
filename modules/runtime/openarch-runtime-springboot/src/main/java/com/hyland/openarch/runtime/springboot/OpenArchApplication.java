@@ -62,6 +62,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.env.AbstractEnvironment;
 import org.springframework.core.env.MapPropertySource;
@@ -95,6 +96,8 @@ public class OpenArchApplication implements LegacyRuntimeStatus {
     protected String status = STATUS_NONE;
 
     private final ServiceProvider serviceProvider;
+
+    private ApplicationContext owningContext;
 
     public OpenArchApplication() {
         this(null);
@@ -309,14 +312,24 @@ public class OpenArchApplication implements LegacyRuntimeStatus {
         if (!STATUS_STARTED.equals(getStatus())) {
             log.info("Starting OpenArch Runtime after startup event");
             start(event.getApplicationContext());
+            owningContext = event.getApplicationContext();
         }
         setApplicationContexts(event.getApplicationContext());
     }
 
+    @EventListener(ContextClosedEvent.class)
+    void onContextClosed(ContextClosedEvent event) {
+        if (event.getApplicationContext() == owningContext && STATUS_STARTED.equals(getStatus())) {
+            stop();
+        }
+    }
+
     @PreDestroy
     void onStop() {
-        log.info("Stopping OpenArch Runtime after shutdown event");
-        stop();
+        if (!STATUS_STOPPED.equals(getStatus())) {
+            log.info("Stopping OpenArch Runtime after shutdown event");
+            stop();
+        }
     }
 
 }

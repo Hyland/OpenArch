@@ -1,4 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 2
-Bundle-SymbolicName: com.hyland.openarch.runtime.pubsub
-Repository-Component: OSGI-INF/pubsub-service.xml
