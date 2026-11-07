@@ -70,4 +70,12 @@ class LegacyUserManagerRuntimeArchitectureTest {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/UserService.xml"));
         assertThat(descriptor).contains("com.hyland.openarch.ecm.platform.usermanager.LegacyUserServiceComponent");
     }
+
+    @Test
+    void nativeResolverContextsHideFrameworkInsteadOfMockingIt() throws Exception {
+        var source = Files.readString(Path.of(
+                "src/test/java/com/hyland/openarch/ecm/platform/usermanager/NativeUserManagerResolverTest.java"));
+        assertThat(source).doesNotContain("mockStatic(Framework.class)", "Framework.getService")
+                .contains("new FilteredClassLoader(\"com.hyland.openarch.runtime.api.Framework\")");
+    }
 }

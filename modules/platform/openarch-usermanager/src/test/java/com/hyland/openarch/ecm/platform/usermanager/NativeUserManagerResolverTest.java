@@ -18,14 +18,16 @@ package com.hyland.openarch.ecm.platform.usermanager;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
@@ -34,24 +36,29 @@ import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
-import com.hyland.openarch.runtime.api.Framework;
 
 class NativeUserManagerResolverTest {
 
     @Test
+    void moduleDiscoversNativeResolverButLeavesLegacyXmlAuthoritative() throws Exception {
+        assertThat(Files.readAllLines(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .containsExactly(UserManagerResolverAutoConfiguration.class.getName());
+        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                assertThat(context).hasNotFailed().doesNotHaveBean(ObjectResolverFactory.class));
+    }
+
+    @Test
     void factoriesDeferManagerAcquisitionAndPreserveSystemReferences() {
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().run(context -> {
-                assertThat(context).hasNotFailed().doesNotHaveBean(UserManager.class);
-                var resolver = resolver(context.getBean(ObjectResolverFactory.class), Map.of());
-                assertThat(resolver.getManagedClasses()).containsExactly(RepositoryPrincipal.class, RepositoryGroup.class);
-                assertThat(resolver.fetch("system")).isInstanceOf(SystemPrincipal.class);
-                assertThat(resolver.fetch(RepositoryPrincipal.PREFIX + "system")).isInstanceOf(SystemPrincipal.class);
-                assertThatThrownBy(() -> resolver.fetch("missing-user"))
-                        .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
-            });
-            legacy.verifyNoInteractions();
-        }
+        runner().run(context -> {
+            assertThat(context).hasNotFailed().doesNotHaveBean(UserManager.class);
+            var resolver = resolver(context.getBean(ObjectResolverFactory.class), Map.of());
+            assertThat(resolver.getManagedClasses()).containsExactly(RepositoryPrincipal.class, RepositoryGroup.class);
+            assertThat(resolver.fetch("system")).isInstanceOf(SystemPrincipal.class);
+            assertThat(resolver.fetch(RepositoryPrincipal.PREFIX + "system")).isInstanceOf(SystemPrincipal.class);
+            assertThatThrownBy(() -> resolver.fetch("missing-user"))
+                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+        });
     }
 
     @Test
@@ -64,26 +71,23 @@ class NativeUserManagerResolverTest {
         when(firstManager.getPrincipal("alice")).thenReturn(firstPrincipal);
         when(secondManager.getPrincipal("alice")).thenReturn(secondPrincipal);
         when(firstManager.getGroup("team")).thenReturn(group);
-        try (var legacy = mockStatic(Framework.class)) {
-            runner().withBean(UserManager.class, () -> firstManager).run(first ->
-                    runner().withBean(UserManager.class, () -> secondManager).run(second -> {
-                        assertThat(first).hasNotFailed();
-                        assertThat(second).hasNotFailed();
-                        var firstResolver = resolver(first.getBean(ObjectResolverFactory.class), Map.of());
-                        var secondResolver = resolver(second.getBean(ObjectResolverFactory.class), Map.of());
-                        assertThat(firstResolver.fetch("alice")).isSameAs(firstPrincipal);
-                        assertThat(secondResolver.fetch("alice")).isSameAs(secondPrincipal);
-                        assertThat(firstResolver.fetch(RepositoryGroup.PREFIX + "team")).isSameAs(group);
-                        assertThat(firstResolver.getReference(firstPrincipal))
-                                .isEqualTo(RepositoryPrincipal.PREFIX + "alice");
-                        assertThat(firstResolver.getReference(group)).isEqualTo(RepositoryGroup.PREFIX + "team");
-                        var groupsOnly = resolver(first.getBean(ObjectResolverFactory.class), Map.of("type", "group"));
-                        assertThat(groupsOnly.getManagedClasses()).containsExactly(RepositoryGroup.class);
-                        assertThat(groupsOnly.fetch("team")).isSameAs(group);
-                        assertThat(groupsOnly.getReference(firstPrincipal)).isNull();
-                    }));
-            legacy.verifyNoInteractions();
-        }
+        runner().withBean(UserManager.class, () -> firstManager).run(first ->
+                runner().withBean(UserManager.class, () -> secondManager).run(second -> {
+                    assertThat(first).hasNotFailed();
+                    assertThat(second).hasNotFailed();
+                    var firstResolver = resolver(first.getBean(ObjectResolverFactory.class), Map.of());
+                    var secondResolver = resolver(second.getBean(ObjectResolverFactory.class), Map.of());
+                    assertThat(firstResolver.fetch("alice")).isSameAs(firstPrincipal);
+                    assertThat(secondResolver.fetch("alice")).isSameAs(secondPrincipal);
+                    assertThat(firstResolver.fetch(RepositoryGroup.PREFIX + "team")).isSameAs(group);
+                    assertThat(firstResolver.getReference(firstPrincipal))
+                            .isEqualTo(RepositoryPrincipal.PREFIX + "alice");
+                    assertThat(firstResolver.getReference(group)).isEqualTo(RepositoryGroup.PREFIX + "team");
+                    var groupsOnly = resolver(first.getBean(ObjectResolverFactory.class), Map.of("type", "group"));
+                    assertThat(groupsOnly.getManagedClasses()).containsExactly(RepositoryGroup.class);
+                    assertThat(groupsOnly.fetch("team")).isSameAs(group);
+                    assertThat(groupsOnly.getReference(firstPrincipal)).isNull();
+                }));
     }
 
     private UserManagerResolver resolver(ObjectResolverFactory factory, Map<String, String> parameters) {
@@ -93,6 +97,7 @@ class NativeUserManagerResolverTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(UserManagerResolverAutoConfiguration.class));
     }
 }
