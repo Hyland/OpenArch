@@ -46,7 +46,6 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 public class TaskServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(TaskService.class)
     static class DefaultTaskServiceConfiguration {
 
@@ -62,6 +61,7 @@ public class TaskServiceAutoConfiguration {
         }
 
         @Bean(destroyMethod = "close")
+        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
         TaskServiceImpl taskService(ObjectProvider<TaskProcessorConfiguration<?>> processors,
                 TaskRunnerFactory runnerFactory, KeyValueService keyValueService,
                 ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> clusterService) {
@@ -70,6 +70,7 @@ public class TaskServiceAutoConfiguration {
         }
 
         @Bean
+        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
         SmartLifecycle taskServiceLifecycle(TaskServiceImpl service) {
             return new SmartLifecycle() {
                 @Override
@@ -93,21 +94,20 @@ public class TaskServiceAutoConfiguration {
                 }
             };
         }
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    @ConditionalOnMissingBean(TaskService.class)
-    static class CompatibilityTaskServiceConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
         @Lazy
-        TaskServiceImpl legacyTaskService() {
-            return new TaskServiceImpl();
+        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+        TaskServiceImpl legacyTaskService(ObjectProvider<TaskProcessorConfiguration<?>> processors,
+                TaskRunnerFactory runnerFactory, KeyValueService keyValues,
+                ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> cluster) {
+            return new TaskServiceImpl(processors.orderedStream().toList(), runnerFactory, keyValues,
+                    repositories::getIfAvailable, cluster.getIfAvailable());
         }
 
         @Bean
         @Order(-160)
+        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
         ApplicationRunner initializeCompatibilityTasks(ObjectProvider<TaskService> service) {
             return arguments -> service.getObject();
         }

@@ -19,6 +19,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 import java.nio.file.Path;
 
@@ -37,33 +38,42 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.ComputeDigestHelper;
+import com.hyland.openarch.ecm.core.async.tasks.LegacyDeleteBatchTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.LegacyCleanupOrphansTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.LegacyUpdateACEStatusTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.LegacyRetentionExpiredBatchTaskProcessor;
+import com.hyland.openarch.ecm.core.async.tasks.LegacyComputeDigestTaskProcessor;
+import com.hyland.openarch.ecm.core.blob.LegacyBlobGarbageCollectorTaskProcessor;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class CoreTaskProcessorsAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "deletionTask")
     public TaskProcessorConfiguration<BatchTask> deletionTask(TaskProcessorServices services) {
         return new TaskProcessorConfiguration<>(new DeleteBatchTaskProcessor(services));
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "cleanupOrphansTask")
     public TaskProcessorConfiguration<CleanupOrphansTask> cleanupOrphansTask(TaskProcessorServices services) {
         return new TaskProcessorConfiguration<>(new CleanupOrphansTaskProcessor(services));
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "updateAceStatusTask")
     public TaskProcessorConfiguration<RepositoryTask> updateAceStatusTask(TaskProcessorServices services) {
         return new TaskProcessorConfiguration<>(new UpdateACEStatusTaskProcessor(services));
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "blobGarbageCollectorTask")
     public TaskProcessorConfiguration<RepositoryTask> blobGarbageCollectorTask(TaskProcessorServices services,
             DocumentBlobService blobs) {
@@ -71,12 +81,14 @@ public class CoreTaskProcessorsAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "retentionExpiredTask")
     public TaskProcessorConfiguration<BatchTask> retentionExpiredTask(TaskProcessorServices services, EventService events) {
         return new TaskProcessorConfiguration<>(new RetentionExpiredBatchTaskProcessor(services, events));
     }
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(name = "computeDigestTask")
     public TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask(TaskProcessorServices services,
             BlobService blobs, RepositoryManager repositories, CoreSessionAccess sessions,
@@ -84,5 +96,46 @@ public class CoreTaskProcessorsAutoConfiguration {
         return new TaskProcessorConfiguration<>(new ComputeDigestTaskProcessor(services,
                 (provider, key) -> new ComputeDigestHelper(provider, key, blobs, repositories, sessions,
                         temporaryDirectory)));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    static class CompatibilityCoreTaskConfiguration {
+
+        @Bean("deletionTask")
+        @ConditionalOnMissingBean(name = "deletionTask")
+        TaskProcessorConfiguration<BatchTask> deletionTask() {
+            return new TaskProcessorConfiguration<>(new LegacyDeleteBatchTaskProcessor());
+        }
+
+        @Bean("cleanupOrphansTask")
+        @ConditionalOnMissingBean(name = "cleanupOrphansTask")
+        TaskProcessorConfiguration<CleanupOrphansTask> cleanupOrphansTask() {
+            return new TaskProcessorConfiguration<>(new LegacyCleanupOrphansTaskProcessor());
+        }
+
+        @Bean("updateAceStatusTask")
+        @ConditionalOnMissingBean(name = "updateAceStatusTask")
+        TaskProcessorConfiguration<RepositoryTask> updateAceStatusTask() {
+            return new TaskProcessorConfiguration<>(new LegacyUpdateACEStatusTaskProcessor());
+        }
+
+        @Bean("blobGarbageCollectorTask")
+        @ConditionalOnMissingBean(name = "blobGarbageCollectorTask")
+        TaskProcessorConfiguration<RepositoryTask> blobGarbageCollectorTask() {
+            return new TaskProcessorConfiguration<>(new LegacyBlobGarbageCollectorTaskProcessor());
+        }
+
+        @Bean("retentionExpiredTask")
+        @ConditionalOnMissingBean(name = "retentionExpiredTask")
+        TaskProcessorConfiguration<BatchTask> retentionExpiredTask() {
+            return new TaskProcessorConfiguration<>(new LegacyRetentionExpiredBatchTaskProcessor());
+        }
+
+        @Bean("computeDigestTask")
+        @ConditionalOnMissingBean(name = "computeDigestTask")
+        TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask() {
+            return new TaskProcessorConfiguration<>(new LegacyComputeDigestTaskProcessor());
+        }
     }
 }

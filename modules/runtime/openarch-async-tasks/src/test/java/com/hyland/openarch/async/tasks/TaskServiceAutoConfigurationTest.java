@@ -169,7 +169,7 @@ class TaskServiceAutoConfigurationTest {
                         TaskServiceAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
                 .run(context -> {
-                    assertThat(context).hasNotFailed().doesNotHaveBean(TaskRunnerFactory.class)
+                    assertThat(context).hasNotFailed().hasSingleBean(TaskRunnerFactory.class)
                             .doesNotHaveBean("taskServiceLifecycle");
                     assertThat(context.containsBean("legacyTaskService")).isTrue();
                     assertThat(context.getBeanFactory().containsSingleton("legacyTaskService")).isFalse();

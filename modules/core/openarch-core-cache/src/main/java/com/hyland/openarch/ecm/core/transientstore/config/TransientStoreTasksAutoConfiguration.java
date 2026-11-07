@@ -33,6 +33,7 @@ import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCScheduledJob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStorageGCTaskProcessor;
 import com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCScheduledJob;
+import com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCTaskProcessor;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 
 @AutoConfiguration(after = { TransientStoreAutoConfiguration.class, TaskServiceAutoConfiguration.class })
@@ -68,6 +69,12 @@ public class TransientStoreTasksAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
     static class CompatibilityTransientStoreScheduleConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(name = "transientStorageGCTask")
+        TaskProcessorConfiguration<RepositoryTask> transientStorageGCTask() {
+            return new TaskProcessorConfiguration<>(new LegacyTransientStorageGCTaskProcessor());
+        }
 
         @Bean
         @ConditionalOnMissingBean(name = "transientStoreGC")

@@ -17,15 +17,12 @@ package com.hyland.openarch.async.tasks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -38,6 +35,8 @@ import org.springframework.context.event.ContextClosedEvent;
 
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueStore;
 
 class LegacyTaskServiceOwnershipTest {
 
@@ -45,14 +44,11 @@ class LegacyTaskServiceOwnershipTest {
     void bindingStartsTheServiceOnceAndQuiescesItsRunnersBeforeRuntimeShutdown() {
         var owned = new AtomicReference<TaskServiceImpl>();
         var quiesced = new AtomicBoolean();
-        TaskRunner<?> runner = mock(TaskRunner.class);
-        var processor = processor();
+        var factory = new TaskServiceAutoConfigurationTest.RecordingFactory(false);
         try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
-            var descriptor = mock(TaskRunnerDescriptor.class);
-            when(descriptor.createTaskRunner()).thenAnswer(_ -> runner);
-            legacy.when(LegacyAsyncTasksRuntimeServices::getTasksRunnerContribution).thenReturn(descriptor);
-            legacy.when(LegacyAsyncTasksRuntimeServices::getTaskProcessorContributions).thenReturn(List.of(processor));
-            contextRunner().run(context -> {
+            contextRunner().withBean(TaskRunnerFactory.class, () -> factory)
+                    .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(
+                            "probe", 101, 17, new TaskServiceAutoConfigurationTest.PassiveProcessor())).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context.getBeanFactory().containsSingleton("legacyTaskService")).isFalse();
                 legacy.verifyNoInteractions();
@@ -64,19 +60,19 @@ class LegacyTaskServiceOwnershipTest {
                 assertThat(binding.resolve()).isSameAs(service);
                 context.getBean("initializeCompatibilityTasks", ApplicationRunner.class)
                         .run(new DefaultApplicationArguments());
-                verify(runner).initTaskProcessor(any());
-                legacy.verify(LegacyAsyncTasksRuntimeServices::getTasksRunnerContribution);
-                legacy.verify(LegacyAsyncTasksRuntimeServices::getTaskProcessorContributions);
+                assertThat(factory.runners).hasSize(1);
+                assertThat(context.getBean(TaskProcessorConfiguration.class).batchSize()).isEqualTo(17);
+                legacy.verifyNoInteractions();
                 context.addApplicationListener(event -> {
                     if (event instanceof ContextClosedEvent) {
                         quiesced.set(!service.isRunning());
-                        verify(runner).stopRunner();
+                        assertThat(factory.runners.getFirst().stopped).isTrue();
                     }
                 });
             });
             assertThat(quiesced).isTrue();
             assertThat(owned.get().isRunning()).isFalse();
-            verify(runner).stopRunner();
+            assertThat(factory.runners.getFirst().stopped).isTrue();
         }
     }
 
@@ -96,36 +92,31 @@ class LegacyTaskServiceOwnershipTest {
 
     @Test
     void failedRunnerInitializationClosesTheRunnerAndFailsCompatibilityStartup() {
-        TaskRunner<?> runner = mock(TaskRunner.class);
-        doThrow(new IllegalStateException("runner failed")).when(runner).initTaskProcessor(any());
-        var processor = processor();
+        var factory = new TaskServiceAutoConfigurationTest.RecordingFactory(true);
         try (var legacy = mockStatic(LegacyAsyncTasksRuntimeServices.class)) {
-            var descriptor = mock(TaskRunnerDescriptor.class);
-            when(descriptor.createTaskRunner()).thenAnswer(_ -> runner);
-            legacy.when(LegacyAsyncTasksRuntimeServices::getTasksRunnerContribution).thenReturn(descriptor);
-            legacy.when(LegacyAsyncTasksRuntimeServices::getTaskProcessorContributions).thenReturn(List.of(processor));
-            contextRunner().run(context -> {
+            contextRunner().withBean(TaskRunnerFactory.class, () -> factory)
+                    .withBean("first", TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(
+                            "first", 100, 25, new TaskServiceAutoConfigurationTest.PassiveProcessor()))
+                    .withBean("second", TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(
+                            "second", 100, 25, new TaskServiceAutoConfigurationTest.PassiveProcessor())).run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThatThrownBy(() -> context.getBean("initializeCompatibilityTasks", ApplicationRunner.class)
-                        .run(new DefaultApplicationArguments())).hasStackTraceContaining("runner failed");
-                verify(runner).stopRunner();
+                        .run(new DefaultApplicationArguments())).hasStackTraceContaining("runner initialization failed");
+                assertThat(factory.runners).hasSize(2).allMatch(runner -> runner.stopped);
             });
+            legacy.verifyNoInteractions();
         }
-    }
-
-    private TaskProcessorDescriptor processor() {
-        var descriptor = mock(TaskProcessorDescriptor.class);
-        TaskProcessor<?> processor = mock(TaskProcessor.class);
-        when(descriptor.getName()).thenReturn("probe");
-        when(descriptor.getBatchSize()).thenReturn(25);
-        when(descriptor.isEnabled()).thenReturn(true);
-        when(descriptor.createTaskProcessor()).thenAnswer(_ -> processor);
-        return descriptor;
     }
 
     private ApplicationContextRunner contextRunner() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy");
+                .withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(KeyValueService.class, () -> {
+                    var keys = mock(KeyValueService.class);
+                    var store = mock(KeyValueStore.class);
+                    when(keys.getKeyValueStore(anyString())).thenReturn(store);
+                    return keys;
+                });
     }
 }

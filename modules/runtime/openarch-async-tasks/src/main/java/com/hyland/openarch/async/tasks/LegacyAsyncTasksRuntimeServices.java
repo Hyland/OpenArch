@@ -15,18 +15,14 @@
  */
 package com.hyland.openarch.async.tasks;
 
-import java.util.List;
 import java.util.function.Consumer;
 
 import javax.security.auth.login.LoginException;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
 import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
-import com.hyland.openarch.common.xmap.registry.SingleRegistry;
 import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
 
 /** Provides Framework/CoreInstance access for legacy task-service construction and processors. */
@@ -43,23 +39,6 @@ public final class LegacyAsyncTasksRuntimeServices {
 
     public static <T> T getService(Class<T> serviceType) {
         return Framework.getService(serviceType);
-    }
-
-    public static TaskRunnerDescriptor getTasksRunnerContribution() {
-        SingleRegistry registry = (SingleRegistry) Framework.getRuntime().getComponentManager()
-                .getExtensionPointRegistry(TaskServiceImpl.NAME, TaskServiceImpl.XP_TASKS_RUNNER)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown registry for extension point '%s--%s'".formatted(TaskServiceImpl.NAME, TaskServiceImpl.XP_TASKS_RUNNER)));
-        return (TaskRunnerDescriptor) registry.getContribution()
-                .orElseThrow(() -> new RepositoryException("No Async Tasks runner has been defined"));
-    }
-
-    public static List<TaskProcessorDescriptor> getTaskProcessorContributions() {
-        MapRegistry registry = (MapRegistry) Framework.getRuntime().getComponentManager()
-                .getExtensionPointRegistry(TaskServiceImpl.NAME, TaskServiceImpl.XP_TASKS)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unknown registry for extension point '%s--%s'".formatted(TaskServiceImpl.NAME, TaskServiceImpl.XP_TASKS)));
-        return registry.getContributionValues();
     }
 
     public static LoginContext loginUserOrSystem(String username) throws LoginException {

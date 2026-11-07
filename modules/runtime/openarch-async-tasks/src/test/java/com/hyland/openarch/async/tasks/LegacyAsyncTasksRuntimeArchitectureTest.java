@@ -35,8 +35,9 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                 "src/main/java/com/hyland/openarch/async/tasks/scroller/AbstractScrollerTaskProcessor.java"));
         assertTrue(!source.contains("LegacyAsyncTasksRuntimeServices") && !source.contains("services == null")
                 && !source.contains("protected AbstractScrollerTaskProcessor()"));
-        var xml = Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-service.xml"));
-        assertTrue(xml.contains("scroller.LegacyBatchingScrollerTaskProcessor"));
+        var configuration = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/async/tasks/config/DefaultTaskProcessorsAutoConfiguration.java"));
+        assertTrue(configuration.contains("new LegacyBatchingScrollerTaskProcessor()"));
     }
 
     @Test
@@ -76,7 +77,15 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
         }
         assertTrue(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/async/tasks/LegacyTaskServiceComponent.java")));
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-service.xml"));
-        assertTrue(!descriptor.contains("<implementation") && !descriptor.contains("<service>"));
+        assertTrue(Files.notExists(Path.of("src/main/resources/OSGI-INF/async-tasks-service.xml")));
+        assertTrue(Files.notExists(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")));
+        assertTrue(Files.notExists(Path.of("src/main/resources/META-INF/MANIFEST.MF")));
+        assertTrue(Files.notExists(Path.of("src/main/java/com/hyland/openarch/async/tasks/TaskProcessorDescriptor.java")));
+        assertTrue(Files.notExists(Path.of("src/main/java/com/hyland/openarch/async/tasks/TaskRunnerDescriptor.java")));
+        for (var source : java.util.List.of("TaskServiceImpl.java", "mem/MemTaskRunner.java", "mem/MemTaskQueue.java")) {
+            String content = Files.readString(Path.of("src/main/java/com/hyland/openarch/async/tasks", source));
+            assertTrue(!content.contains("LegacyAsyncTasksRuntimeServices") && !content.contains("configuredProcessors == null")
+                    && !content.contains("taskService == null"), source);
+        }
     }
 }

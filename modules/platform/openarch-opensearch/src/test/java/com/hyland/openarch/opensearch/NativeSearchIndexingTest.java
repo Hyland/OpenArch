@@ -77,8 +77,11 @@ class NativeSearchIndexingTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(OpenSearchInlineListener.class)
-                            .doesNotHaveBean(TaskProcessorConfiguration.class);
+                    assertThat(context).hasNotFailed().hasSingleBean(OpenSearchInlineListener.class);
+                    assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
+                            .extracting(TaskProcessorConfiguration::name).containsExactlyInAnyOrder(
+                                    "scroller", "setProperties", "setSystemProperties", "updateReadAcls",
+                                    "indexing", "bucketIndexing", "scrollerIndexing");
                     var definition = context.getBean("openSearchInlineListenerDescriptor", EventListenerDescriptor.class);
                     assertThat(definition.getName()).isEqualTo("openSearchInlineListener");
                     assertThat(definition.getPriority()).isEqualTo(500);

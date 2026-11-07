@@ -3,5 +3,4 @@ Bundle-ManifestVersion: 1
 Bundle-Name: ElasticSearch core service integration
 Bundle-SymbolicName: com.hyland.openarch.opensearch.core;singleton:=true
 Repository-Component: OSGI-INF/opensearch-service.xml,
- OSGI-INF/opensearch-config.xml,
- OSGI-INF/async-tasks-contrib.xml
+ OSGI-INF/opensearch-config.xml

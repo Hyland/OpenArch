@@ -27,11 +27,15 @@ import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfigura
 class DocumentEventTasksAutoConfigurationTest {
 
     @Test
-    void nativeDocumentEventTasksAreNotSelectedInLegacyMode() {
+    void compatibilityTrashTaskUsesTypedRegistrationWithoutNativeCollaborators() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(DocumentEventTasksAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(TaskProcessorConfiguration.class));
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(TaskProcessorConfiguration.class);
+                    var definition = context.getBean("trashTask", TaskProcessorConfiguration.class);
+                    assertThat(definition.name()).isEqualTo("trash");
+                    assertThat(definition.processor().getClass().getSimpleName()).isEqualTo("LegacyTrashBatchTaskProcessor");
+                });
     }
 }

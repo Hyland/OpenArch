@@ -34,13 +34,13 @@ class NativeTransientStoreArchitectureTest {
                 }
             }
         }
-        var config = Files.readString(Path.of("src/main/resources/OSGI-INF/transientstore-config.xml"));
+        assertThat(Path.of("src/main/resources/OSGI-INF/transientstore-config.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Path.of("src/main/resources/OSGI-INF/transientstore-service.xml")).doesNotExist();
         var schedules = Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/transientstore/config/TransientStoreTasksAutoConfiguration.java"));
-        assertThat(config).contains("LegacyTransientStorageGCTaskProcessor")
-                .doesNotContain("<store", "TransientStoreConfig", "LegacyKeyValueBlobTransientStore");
-        assertThat(schedules).contains("LegacyTransientStorageGCScheduledJob", "new ScheduleDefinition");
+        assertThat(schedules).contains("LegacyTransientStorageGCScheduledJob", "LegacyTransientStorageGCTaskProcessor",
+                "new ScheduleDefinition", "new TaskProcessorConfiguration");
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/transientstore/TransientStorageComponent.java")))
                         .doesNotContain("legacyDescriptor", "legacyWarning", "configurations == null");

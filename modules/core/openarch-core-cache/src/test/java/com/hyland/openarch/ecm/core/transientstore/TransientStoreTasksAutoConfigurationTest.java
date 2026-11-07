@@ -65,7 +65,10 @@ class TransientStoreTasksAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(TransientStoreTasksAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy");
         compatibility.run(context -> {
-            assertThat(context).hasNotFailed().doesNotHaveBean("transientStorageGCTask");
+            assertThat(context).hasNotFailed();
+            var task = context.getBean("transientStorageGCTask", TaskProcessorConfiguration.class);
+            assertThat(task.name()).isEqualTo("transientStorageGC");
+            assertThat(task.processor()).isInstanceOf(LegacyTransientStorageGCTaskProcessor.class);
             var definition = context.getBean("transientStoreGC", ScheduleDefinition.class);
             assertThat(definition.cronExpression()).isEqualTo("0 0/20 * * * ?");
             assertThat(definition.jobs().get()).isInstanceOf(LegacyTransientStorageGCScheduledJob.class);

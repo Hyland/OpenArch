@@ -98,9 +98,11 @@ class LegacyOpenSearchRuntimeArchitectureTest {
     }
 
     @Test
-    void indexingScrollerXmlTargetsTheNamedLegacyConstructor() throws Exception {
-        assertThat(Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")))
-                .contains("tasks.LegacyIndexingScrollerTaskProcessor");
+    void indexingScrollerXmlIsRetiredInFavorOfItsTypedCompatibilityConstructor() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/async-tasks-contrib.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/opensearch/NativeSearchIndexingAutoConfiguration.java")))
+                .contains("new LegacyIndexingScrollerTaskProcessor()");
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/opensearch/tasks/IndexingScrollerTaskProcessor.java")))
                 .doesNotContain("public IndexingScrollerTaskProcessor()", "LegacyAsyncTasksRuntimeServices");

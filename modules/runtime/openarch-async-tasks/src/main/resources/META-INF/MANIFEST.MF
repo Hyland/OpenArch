@@ -1,5 +1,0 @@
-Manifest-Version: 1.0
-Bundle-ManifestVersion: 2
-Bundle-SymbolicName: com.hyland.openarch.async.tasks;singleton:=true
-Repository-Component: OSGI-INF/async-tasks-service.xml,
-    OSGI-INF/async-tasks-contrib.xml

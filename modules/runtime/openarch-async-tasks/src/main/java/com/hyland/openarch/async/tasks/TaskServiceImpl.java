@@ -67,12 +67,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(TaskServiceImpl.class);
 
-    static final String NAME = "com.hyland.openarch.async.tasks.AsyncTasksService";
-
-    static final String XP_TASKS = "asyncTasks";
-
-    static final String XP_TASKS_RUNNER = "runner";
-
     private static final String ASYNC_TASKS_KV_STORE_NAME = "asyncTasks";
 
     private static final String ASYNC_STATUS_PREFIX = "asyncStatus:";
@@ -113,8 +107,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
 
     private final Map<String, TaskRunner<?>> runners = new HashMap<>();
 
-    private TaskRunnerDescriptor runnerDescriptor;
-
     private final Map<String, Integer> batchSizes = new HashMap<>();
 
     private final List<TaskProcessorConfiguration<?>> configuredProcessors;
@@ -128,14 +120,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     private final ClusterService clusterService;
 
     private volatile boolean running;
-
-    public TaskServiceImpl() {
-        configuredProcessors = null;
-        runnerFactory = null;
-        keyValueService = null;
-        repositoryManager = null;
-        clusterService = null;
-    }
 
     public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
             KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService) {
@@ -158,12 +142,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
         }
         running = true;
         try {
-            if (configuredProcessors == null) {
-                runnerDescriptor = getTasksRunnerContribution();
-                getEnabledDescriptors().forEach(this::initTaskProcessor);
-            } else {
-                configuredProcessors.forEach(this::initTaskProcessor);
-            }
+            configuredProcessors.forEach(this::initTaskProcessor);
         } catch (RuntimeException | Error e) {
             close();
             throw e;
@@ -172,10 +151,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
 
     public boolean isRunning() {
         return running;
-    }
-
-    private TaskRunnerDescriptor getTasksRunnerContribution() {
-        return LegacyAsyncTasksRuntimeServices.getTasksRunnerContribution();
     }
 
     /**
@@ -235,35 +210,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
         }
     }
 
-    private List<TaskProcessorDescriptor> getEnabledDescriptors() {
-        List<TaskProcessorDescriptor> contributions = LegacyAsyncTasksRuntimeServices.getTaskProcessorContributions();
-        return contributions.stream()
-                .filter(TaskProcessorDescriptor::isEnabled)
-                .filter(this::isActivatedByConditionalProperty)
-                .toList();
-    }
-
-    /**
-     * Tells whether a task descriptor gated by a {@code conditionalOnProperty} may be activated. A task with no such
-     * property is always eligible; a task that declares one is only activated when that property resolves to a non-blank
-     * value. The property is read the same way the AWS task runner reads the SQS queue name it needs
-     * ({@link System#getProperty}), so the gate and the runner agree on whether the backing resource is configured. This
-     * lets a task ship disabled by default and be turned on purely by configuration, without aborting the runtime when
-     * the backing resource (e.g. an SQS queue) has not been provisioned.
-     */
-    private boolean isActivatedByConditionalProperty(TaskProcessorDescriptor descriptor) {
-        String conditionalOnProperty = descriptor.getConditionalOnProperty();
-        if (StringUtils.isBlank(conditionalOnProperty)) {
-            return true;
-        }
-        if (StringUtils.isNotBlank(System.getProperty(conditionalOnProperty))) {
-            return true;
-        }
-        log.info("Async task '{}' is disabled because required property '{}' is missing or empty",
-                descriptor.getName(), conditionalOnProperty);
-        return false;
-    }
-
     @Override
     public String submitTask(Task task, boolean throwOnError) {
         String taskName = task.getTaskName();
@@ -276,9 +222,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
         }
 
         // Check that the repository exists
-        RepositoryManager repoManager = configuredProcessors == null
-                ? LegacyAsyncTasksRuntimeServices.getService(RepositoryManager.class)
-                : repositoryManager.get();
+        RepositoryManager repoManager = repositoryManager.get();
         if (repoManager != null) {
             // It is possible to have a task triggered with a null repository because it's not related to documents
             if (repositoryName != null && repoManager.getRepository(repositoryName) == null) {
@@ -344,14 +288,6 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     @Override
     public String submitTask(Task task) {
         return submitTask(task, false);
-    }
-
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    private void initTaskProcessor(TaskProcessorDescriptor descriptor) {
-        var runner = runnerDescriptor.createTaskRunner();
-        runners.put(descriptor.getName(), runner);
-        runner.initTaskProcessor((TaskProcessor) descriptor.createTaskProcessor());
-        batchSizes.put(descriptor.getName(), descriptor.getBatchSize());
     }
 
     private <T extends Task> void initTaskProcessor(TaskProcessorConfiguration<T> configuration) {
@@ -450,10 +386,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     }
 
     private KeyValueStore getKvStore() {
-        KeyValueService service = configuredProcessors == null
-                ? LegacyAsyncTasksRuntimeServices.getService(KeyValueService.class)
-                : keyValueService;
-        return service.getKeyValueStore(ASYNC_TASKS_KV_STORE_NAME);
+        return keyValueService.getKeyValueStore(ASYNC_TASKS_KV_STORE_NAME);
     }
 
     private String serializeStatus(TaskStatus status) {
@@ -548,9 +481,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
     @Override
     public void addExtraInfoToTaskMessage(Task task) {
         if (task.getNodeId() == null && task instanceof AbstractTask abstractTask) {
-            ClusterService service = configuredProcessors == null
-                    ? LegacyAsyncTasksRuntimeServices.getService(ClusterService.class)
-                    : clusterService;
+            ClusterService service = clusterService;
             if (service != null) {
                 abstractTask.setNodeId(service.getNodeId());
             }

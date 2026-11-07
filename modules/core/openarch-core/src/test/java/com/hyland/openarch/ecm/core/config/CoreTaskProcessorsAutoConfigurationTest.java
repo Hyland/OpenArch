@@ -26,11 +26,22 @@ import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 class CoreTaskProcessorsAutoConfigurationTest {
 
     @Test
-    void nativeCoreTaskProcessorsAreNotSelectedInLegacyMode() {
+    void compatibilityCoreTasksKeepTheirTypedNamesSizesAndLegacyProcessors() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(CoreTaskProcessorsAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(TaskProcessorConfiguration.class));
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
+                            .extracting(TaskProcessorConfiguration::name).containsExactlyInAnyOrder(
+                                    "deletion", "cleanupOrphans", "computeDigest", "updateAceStatus",
+                                    "blobGarbageCollector", "retentionExpired");
+                    assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
+                            .allSatisfy(definition -> {
+                                assertThat(definition.bucketSize()).isEqualTo(100);
+                                assertThat(definition.batchSize()).isEqualTo(25);
+                                assertThat(definition.processor().getClass().getSimpleName()).startsWith("Legacy");
+                            });
+                });
     }
 }

@@ -39,17 +39,13 @@ public class MemTaskRunner<T extends Task> implements TaskRunner<T> {
 
     private MemTaskQueue<T> queue;
 
-    public MemTaskRunner() {
-        taskService = null;
-    }
-
     public MemTaskRunner(TaskService taskService) {
         this.taskService = Objects.requireNonNull(taskService);
     }
 
     @Override
     public void initTaskProcessor(TaskProcessor<T> processor) {
-        this.queue = taskService == null ? new MemTaskQueue<>(processor) : new MemTaskQueue<>(processor, taskService);
+        this.queue = new MemTaskQueue<>(processor, taskService);
         threadQueue = newSingleThreadExecutor();
         threadQueue.submit(queue);
         threadQueue.shutdown();

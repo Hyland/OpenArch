@@ -68,8 +68,7 @@ class LegacyEventRuntimeArchitectureTest {
         assertThat(Path.of("src/main/resources/OSGI-INF/EventService.xml")).doesNotExist();
         assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/event/impl/EventListenerRegistry.java"))
                 .doesNotExist();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("EventService.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/event/impl/EventListenerDescriptor.java")))
                 .doesNotContain("XNode", "XObject", "XRegistry", "initListener(", "getDeclaredConstructor");
@@ -81,8 +80,7 @@ class LegacyEventRuntimeArchitectureTest {
     void documentEventXmlAndExtensionRegistryAreRetired() throws Exception {
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/document-event-sender-service.xml"))).isTrue();
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/document-event-raiser-service.xml"))).isTrue();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("document-event-raiser-service.xml", "document-event-sender-service.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/event/raiser/DocumentEventRaiserRegistry.java"))).isTrue();
     }
@@ -94,8 +92,7 @@ class LegacyEventRuntimeArchitectureTest {
                 .doesNotExist();
         assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/scheduler/ScheduleDescriptor.java"))
                 .doesNotExist();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("scheduler-service.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/scheduler/ScheduledJobRunner.java")))
                 .doesNotContain("LegacySchedulerRuntimeServices", "Class.forName", "getDeclaredConstructor",

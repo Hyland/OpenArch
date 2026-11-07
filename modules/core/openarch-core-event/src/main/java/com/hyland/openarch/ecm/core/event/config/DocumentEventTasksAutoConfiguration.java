@@ -20,6 +20,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -27,15 +28,17 @@ import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.async.TrashBatchTaskProcessor;
+import com.hyland.openarch.ecm.core.event.async.LegacyTrashBatchTaskProcessor;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class DocumentEventTasksAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "trashTask")
-    public TaskProcessorConfiguration<BatchTask> trashTask(TaskProcessorServices services,
-            ObjectProvider<TrashService> trash, EventService events) {
-        return new TaskProcessorConfiguration<>(new TrashBatchTaskProcessor(services, trash::getObject, events));
+    public TaskProcessorConfiguration<BatchTask> trashTask(ObjectProvider<TaskProcessorServices> services,
+            ObjectProvider<TrashService> trash, ObjectProvider<EventService> events, Environment environment) {
+        return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
+                ? new LegacyTrashBatchTaskProcessor()
+                : new TrashBatchTaskProcessor(services.getObject(), trash::getObject, events.getObject()));
     }
 }

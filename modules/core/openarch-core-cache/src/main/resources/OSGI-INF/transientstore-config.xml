@@ -1,6 +1,0 @@
-<?xml version="1.0"?>
-<component name="com.hyland.openarch.ecm.core.transient.store.config">
-  <extension target="com.hyland.openarch.async.tasks.AsyncTasksService" point="asyncTasks">
-    <asyncTask name="transientStorageGC" class="com.hyland.openarch.ecm.core.transientstore.LegacyTransientStorageGCTaskProcessor"/>
-  </extension>
-</component>

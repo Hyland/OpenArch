@@ -22,15 +22,26 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 
 class DefaultTaskProcessorsAutoConfigurationTest {
 
     @Test
-    void defaultTaskProcessorsAreNotSelectedInLegacyMode() {
+    void compatibilityDefaultsAreTypedAndDoNotRequireNativeServices() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(DefaultTaskProcessorsAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean(TaskProcessorServices.class));
+                .run(context -> {
+                    assertThat(context).hasNotFailed().doesNotHaveBean(TaskProcessorServices.class);
+                    assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
+                            .extracting(TaskProcessorConfiguration::name)
+                            .containsExactlyInAnyOrder("scroller", "setProperties", "setSystemProperties", "updateReadAcls");
+                    assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
+                            .allSatisfy(definition -> {
+                                assertThat(definition.bucketSize()).isEqualTo(100);
+                                assertThat(definition.batchSize()).isEqualTo(25);
+                                assertThat(definition.processor().getClass().getSimpleName()).startsWith("Legacy");
+                            });
+                });
     }
 }
