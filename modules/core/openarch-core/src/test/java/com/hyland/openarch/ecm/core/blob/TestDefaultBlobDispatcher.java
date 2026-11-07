@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -33,7 +32,8 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
-import com.hyland.openarch.ecm.core.model.InternalSession;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 
 public class TestDefaultBlobDispatcher {
 
@@ -42,7 +42,8 @@ public class TestDefaultBlobDispatcher {
     protected static final String CUSTOM = "custom";
 
     protected DefaultBlobDispatcher dispatcherWith(String clause) {
-        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher();
+        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
+                mock(RepositoryManager.class));
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put(clause, CUSTOM);
         properties.put("default", DEFAULT); // NOSONAR
@@ -523,15 +524,14 @@ public class TestDefaultBlobDispatcher {
 
     @Test
     public void testCheckBlobCanBeDeletedThrowsWhenUnderRetentionAndNotAllowed() {
-        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher();
+        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
+                mock(RepositoryManager.class), new RetentionAccessPolicy(false, true));
         InternalDocument doc = mock(InternalDocument.class);
         when(doc.isUnderRetentionOrLegalHold()).thenReturn(true);
         when(doc.getId()).thenReturn("id1");
 
-        try (MockedStatic<RepositoryPrincipal> principals = mockStatic(RepositoryPrincipal.class);
-             MockedStatic<InternalSession> sessions = mockStatic(InternalSession.class)) {
-            principals.when(RepositoryPrincipal::getCurrent).thenReturn(null);
-            sessions.when(() -> InternalSession.canDeleteUndeletable(any())).thenReturn(false);
+        try (MockedStatic<RepositoryPrincipal> principals = mockStatic(RepositoryPrincipal.class)) {
+            principals.when(RepositoryPrincipal::getCurrent).thenReturn(mock(RepositoryPrincipal.class));
 
             assertThrows(DocumentSecurityException.class,
                     () -> dispatcher.checkBlobCanBeDeleted(doc, SYSFILE_BLOB));
@@ -540,7 +540,8 @@ public class TestDefaultBlobDispatcher {
 
     @Test
     public void testCheckBlobCanBeDeletedAllowedWhenNotUnderRetention() {
-        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher();
+        DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
+                mock(RepositoryManager.class));
         InternalDocument doc = mock(InternalDocument.class);
         when(doc.isUnderRetentionOrLegalHold()).thenReturn(false);
 

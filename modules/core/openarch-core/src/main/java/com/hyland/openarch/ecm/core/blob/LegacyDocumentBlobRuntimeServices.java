@@ -15,22 +15,15 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.runtime.api.Framework;
 
-/** Provides Framework dependencies for the legacy default blob dispatcher. */
-public class LegacyDefaultBlobDispatcher extends DefaultBlobDispatcher {
+/** Defers the blob-provider owner while its XML registry remains active. */
+public final class LegacyDocumentBlobRuntimeServices {
 
-    public LegacyDefaultBlobDispatcher() {
+    private LegacyDocumentBlobRuntimeServices() {
     }
 
-    @Override
-    protected BlobService getBlobService() {
+    public static BlobService blobs() {
         return Framework.getService(BlobService.class);
-    }
-
-    @Override
-    protected RepositoryManager getRepositoryManager() {
-        return Framework.getService(RepositoryManager.class);
     }
 }

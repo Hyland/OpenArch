@@ -47,7 +47,6 @@ import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalDocument.BlobAccessor;
-import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.model.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -60,10 +59,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     private static final Logger log = LogManager.getLogger(DocumentBlobServiceImpl.class);
-
-    protected static final String XP = "configuration";
-
-    protected static final BlobDispatcher DEFAULT_BLOB_DISPATCHER = new LegacyDefaultBlobDispatcher();
 
     // public for tests
     public BlobDispatcher blobDispatcher;
@@ -78,20 +73,13 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
      */
     public static int GC_SLOT_PREFIX_LENGTH = 1; // NOSONAR
 
-    private final BlobService blobService;
+    private final Supplier<BlobService> blobService;
 
     private final BlobDispatcher configuredDispatcher;
 
     private final Supplier<RepositoryService> repositories;
 
     private final RetentionAccessPolicy retention;
-
-    public DocumentBlobServiceImpl() {
-        blobService = null;
-        configuredDispatcher = null;
-        repositories = null;
-        retention = null;
-    }
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories) {
@@ -100,6 +88,15 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
+        Objects.requireNonNull(blobService);
+        this.blobService = () -> blobService;
+        configuredDispatcher = Objects.requireNonNull(dispatcher);
+        this.repositories = Objects.requireNonNull(repositories);
+        this.retention = Objects.requireNonNull(retention);
+    }
+
+    public DocumentBlobServiceImpl(Supplier<BlobService> blobService, BlobDispatcher dispatcher,
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
         this.blobService = Objects.requireNonNull(blobService);
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
@@ -107,11 +104,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     }
 
     public void start() {
-        if (configuredDispatcher != null) {
-            blobDispatcher = configuredDispatcher;
-        } else {
-            blobDispatcher = getLegacyDispatcher();
-        }
+        blobDispatcher = configuredDispatcher;
     }
 
     public void stop() {
@@ -119,15 +112,11 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     }
 
     protected BlobService getBlobService() {
-        return Objects.requireNonNull(blobService, "Blob service is not configured");
-    }
-
-    protected BlobDispatcher getLegacyDispatcher() {
-        throw new IllegalStateException("Blob dispatcher is not configured");
+        return Objects.requireNonNull(blobService.get(), "Blob service is unavailable");
     }
 
     protected RepositoryService getRepositoryService() {
-        return Objects.requireNonNull(repositories, "Repository service is not configured").get();
+        return Objects.requireNonNull(repositories.get(), "Repository service is unavailable");
     }
 
     protected BlobDispatcher getBlobDispatcher() {
@@ -195,8 +184,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
         if (blob == null) {
             if (SYSFILE_BLOB.equals(xpath) && doc.isUnderRetentionOrLegalHold()) {
                 RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
-                boolean allowed = retention == null ? InternalSession.canDeleteUndeletable(principal)
-                        : retention.canDeleteUndeletable(principal);
+                boolean allowed = retention.canDeleteUndeletable(principal);
                 if (!allowed) {
                     throw new DocumentSecurityException(
                             "Cannot delete blob FROM SysContent " + doc.getId() + ", it is under retention / hold");

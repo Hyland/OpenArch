@@ -37,8 +37,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyRepositoryRuntimeServices.java",
             "LegacyBlobDeleteScheduledJob.java",
             "LegacyUpdateACEStatusTaskProcessor.java",
-            "LegacyDocumentBlobServiceImpl.java",
-            "LegacyDefaultBlobDispatcher.java",
+            "LegacyDocumentBlobRuntimeServices.java",
             "LegacyRetentionExpiredBatchTaskProcessor.java",
             "LegacyAsyncDigestListener.java",
             "LegacyFulltextExtractionSupport.java",
@@ -49,7 +48,6 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyCleanupOrphansTaskProcessor.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyDocumentBlobServiceComponent.java",
             "DBSRepositoryService.java");
 
     private static final Pattern RUNTIME_ACCESS = Pattern.compile(
@@ -89,10 +87,8 @@ class LegacyCoreRuntimeArchitectureTest {
     }
 
     @Test
-    void coreXmlTargetsTheNamedBlobCompatibilityComponent() throws Exception {
-        var blobDescriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/documentblob-service.xml"));
-        assertThat(blobDescriptor)
-                .contains("com.hyland.openarch.ecm.core.blob.LegacyDocumentBlobServiceComponent");
+    void documentBlobAndTrashXmlOwnershipIsRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/documentblob-service.xml")).doesNotExist();
         assertThat(Path.of("src/main/resources/OSGI-INF/trash-service.xml")).doesNotExist();
     }
 

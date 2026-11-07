@@ -38,6 +38,7 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,7 +52,6 @@ import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalDocument.BlobAccessor;
-import com.hyland.openarch.ecm.core.model.InternalSession;
 
 /**
  * Default blob dispatcher, that uses the repository name as the blob provider.
@@ -162,23 +162,25 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     // public for tests
     public String defaultProviderId;
 
-    private final BlobService blobService;
+    private final Supplier<BlobService> blobService;
 
     private final RepositoryManager repositoryManager;
 
     private final RetentionAccessPolicy retention;
-
-    public DefaultBlobDispatcher() {
-        blobService = null;
-        repositoryManager = null;
-        retention = null;
-    }
 
     public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager) {
         this(blobService, repositoryManager, RetentionAccessPolicy.DEFAULT);
     }
 
     public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager,
+            RetentionAccessPolicy retention) {
+        Objects.requireNonNull(blobService);
+        this.blobService = () -> blobService;
+        this.repositoryManager = Objects.requireNonNull(repositoryManager);
+        this.retention = Objects.requireNonNull(retention);
+    }
+
+    public DefaultBlobDispatcher(Supplier<BlobService> blobService, RepositoryManager repositoryManager,
             RetentionAccessPolicy retention) {
         this.blobService = Objects.requireNonNull(blobService);
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
@@ -511,7 +513,7 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     }
 
     protected BlobService getBlobService() {
-        return Objects.requireNonNull(blobService, "Blob service is not configured");
+        return Objects.requireNonNull(blobService.get(), "Blob service is unavailable");
     }
 
     protected RepositoryManager getRepositoryManager() {
@@ -521,8 +523,7 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     protected void checkBlobCanBeDeleted(InternalDocument doc, String xpath) {
         if (SYSFILE_BLOB.equals(xpath) && doc.isUnderRetentionOrLegalHold()) {
             RepositoryPrincipal principal = RepositoryPrincipal.getCurrent();
-            boolean allowed = retention == null ? InternalSession.canDeleteUndeletable(principal)
-                    : retention.canDeleteUndeletable(principal);
+            boolean allowed = retention.canDeleteUndeletable(principal);
             if (!allowed) {
                 throw new DocumentSecurityException(
                         "Cannot remove main blob FROM SysContent " + doc.getId() + ", it is under retention / hold");

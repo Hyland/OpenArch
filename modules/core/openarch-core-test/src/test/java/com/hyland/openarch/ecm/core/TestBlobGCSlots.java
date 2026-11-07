@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
@@ -47,6 +48,9 @@ import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcher;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
@@ -106,7 +110,8 @@ public class TestBlobGCSlots extends NativeRepositoryTest {
     public void testGCDefaultPartitioning() {
         assertEquals(1, DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH);
         List<BlobKeySlot> slots = new ArrayList<>();
-        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl() {
+        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
+                () -> mock(RepositoryService.class)) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);
@@ -187,7 +192,8 @@ public class TestBlobGCSlots extends NativeRepositoryTest {
         RuntimeException failure1 = new RuntimeException("slot 3");
         RuntimeException failure2 = new RuntimeException("slot Z");
         List<BlobKeySlot> slots = new ArrayList<>();
-        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl() {
+        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
+                () -> mock(RepositoryService.class)) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);

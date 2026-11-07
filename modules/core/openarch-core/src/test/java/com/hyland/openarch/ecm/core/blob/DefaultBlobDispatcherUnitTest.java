@@ -31,13 +31,15 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher.Clause;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher.Op;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 
 /**
  * Pure unit tests for the clause parsing and matching logic of {@link DefaultBlobDispatcher}.
  */
 class DefaultBlobDispatcherUnitTest {
 
-    private final DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher();
+    private final DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
+            mock(RepositoryManager.class));
 
     @Test
     void getClauseParsesEveryOperator() {
