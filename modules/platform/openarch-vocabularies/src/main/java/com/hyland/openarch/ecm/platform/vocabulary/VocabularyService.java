@@ -18,12 +18,10 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import java.util.Comparator;
 import java.util.List;
 
-import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.PathRefUtils;
@@ -43,20 +41,9 @@ public class VocabularyService {
 
     private final Function<String, CoreSession> sessions;
 
-    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions,
-            Environment environment) {
+    public VocabularyService(InternalVocabularyMapper internalVocabularyMapper, ObjectProvider<CoreSessionAccess> sessions) {
         this.internalVocabularyMapper = internalVocabularyMapper;
-        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
-        this.sessions = repository -> {
-            var access = sessions.getIfAvailable();
-            if (access != null) {
-                return access.getSession(repository);
-            }
-            if (legacyMode) {
-                return LegacyVocabularyRuntimeServices.getCoreSession(repository);
-            }
-            throw new IllegalStateException("CoreSessionAccess bean is required in native mode");
-        };
+        this.sessions = repository -> sessions.getObject().getSession(repository);
     }
 
     public VocabularyWrapper createVocabulary(String repositoryId, CreateVocabulary vocabulary) {

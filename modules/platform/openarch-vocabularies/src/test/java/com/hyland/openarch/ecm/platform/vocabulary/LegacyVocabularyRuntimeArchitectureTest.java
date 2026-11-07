@@ -29,7 +29,7 @@ import org.springframework.core.env.MapPropertySource;
 class LegacyVocabularyRuntimeArchitectureTest {
 
     @Test
-    void resolverFactoriesAreDiscoveredWithoutReplacingTheLegacyVocabularyService() throws Exception {
+    void resolverFactoriesAndServiceAreDiscoveredInBothRuntimeModes() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertTrue(imports.contains(VocabularyAutoConfiguration.class.getName()));
@@ -43,17 +43,18 @@ class LegacyVocabularyRuntimeArchitectureTest {
                     .addFirst(new MapPropertySource("test", Map.of("openarch.runtime.mode", "legacy")));
             legacyContext.register(VocabularyAutoConfiguration.class);
             legacyContext.refresh();
-            assertFalse(legacyContext.containsBean("vocabularyService"));
+            assertTrue(legacyContext.containsBean("vocabularyService"));
             assertTrue(legacyContext.containsBean("vocabularyResolver"));
         }
     }
 
     @Test
-    void runtimeAndGlobalSpringContextAccessIsConfinedToLegacyAdapter() throws Exception {
+    void runtimeAndGlobalSpringContextAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
+        assertFalse(Files.exists(sourceRoot.resolve(
+                "com/hyland/openarch/ecm/platform/vocabulary/LegacyVocabularyRuntimeServices.java")));
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyVocabularyRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             String source = Files.readString(path);

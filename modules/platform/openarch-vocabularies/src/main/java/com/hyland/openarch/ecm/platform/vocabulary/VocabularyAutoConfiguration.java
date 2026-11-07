@@ -18,9 +18,7 @@ package com.hyland.openarch.ecm.platform.vocabulary;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
@@ -32,31 +30,21 @@ public class VocabularyAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     InternalVocabularyMapper internalVocabularyMapper() {
         return new InternalVocabularyMapper();
     }
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
-    VocabularyService vocabularyService(InternalVocabularyMapper mapper, ObjectProvider<CoreSessionAccess> sessions,
-            Environment environment) {
-        return new VocabularyService(mapper, sessions, environment);
+    VocabularyService vocabularyService(InternalVocabularyMapper mapper, ObjectProvider<CoreSessionAccess> sessions) {
+        return new VocabularyService(mapper, sessions);
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "vocabularyResolver")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     ObjectResolverFactory vocabularyResolver(ObjectProvider<VocabularyService> services, ObjectProvider<LoginService> logins) {
         return new ObjectResolverFactory("vocabularyResolver", () -> new VocabularyEntryResolver(services::getObject,
                 logins::getObject));
     }
 
-    @Bean(name = "vocabularyResolver")
-    @ConditionalOnMissingBean(name = "vocabularyResolver")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    ObjectResolverFactory legacyVocabularyResolver() {
-        return new ObjectResolverFactory("vocabularyResolver", VocabularyEntryResolver::new);
-    }
 }

@@ -70,11 +70,6 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
 
     private final Supplier<LoginService> logins;
 
-    public VocabularyEntryResolver() {
-        services = LegacyVocabularyRuntimeServices::getVocabularyService;
-        logins = null;
-    }
-
     public VocabularyEntryResolver(Supplier<VocabularyService> services, Supplier<LoginService> logins) {
         this.services = Objects.requireNonNull(services);
         this.logins = Objects.requireNonNull(logins);
@@ -115,12 +110,9 @@ public class VocabularyEntryResolver extends AbstractObjectResolver implements O
     @Override
     public Object fetch(Object value) {
         checkConfig();
-        if (logins != null) {
-            try (var login = logins.get().loginSystem()) {
-                return fetchEntry(value);
-            }
+        try (var login = logins.get().loginSystem()) {
+            return fetchEntry(value);
         }
-        return LegacyVocabularyRuntimeServices.doPrivileged(() -> fetchEntry(value));
     }
 
     private Object fetchEntry(Object value) {

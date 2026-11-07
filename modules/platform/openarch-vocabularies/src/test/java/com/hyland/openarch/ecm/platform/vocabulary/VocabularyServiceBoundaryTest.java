@@ -15,17 +15,24 @@
  */
 package com.hyland.openarch.ecm.platform.vocabulary;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.DocumentRef;
+import com.hyland.openarch.ecm.core.api.VocabularyConstants;
 import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabulary;
+import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyWrapper;
 import com.hyland.openarch.runtime.api.Framework;
 
 class VocabularyServiceBoundaryTest {
@@ -34,33 +41,31 @@ class VocabularyServiceBoundaryTest {
     void nativeServiceRequiresContextOwnedSessionAccess() {
         var beans = new StaticListableBeanFactory();
         var service = new VocabularyService(mock(InternalVocabularyMapper.class),
-                beans.getBeanProvider(CoreSessionAccess.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+                beans.getBeanProvider(CoreSessionAccess.class));
 
         try (var legacy = mockStatic(Framework.class)) {
-            var exception = assertThrows(IllegalStateException.class,
+            assertThrows(NoSuchBeanDefinitionException.class,
                     () -> service.createVocabulary("repository", new CreateVocabulary("vocabulary")));
-            assertEquals("CoreSessionAccess bean is required in native mode", exception.getMessage());
             legacy.verifyNoInteractions();
         }
     }
 
     @Test
-    void runtimeModeParsingIsCaseInsensitiveAndRejectsUnsupportedValues() {
+    void serviceResolvesOnlyLateSuppliedVocabularyRepositorySessions() {
         var beans = new StaticListableBeanFactory();
-        var uppercaseNative = new VocabularyService(mock(InternalVocabularyMapper.class),
-                beans.getBeanProvider(CoreSessionAccess.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "NATIVE"));
+        var mapper = mock(InternalVocabularyMapper.class);
+        var service = new VocabularyService(mapper, beans.getBeanProvider(CoreSessionAccess.class));
         try (var legacy = mockStatic(Framework.class)) {
-            var nativeFailure = assertThrows(IllegalStateException.class,
-                    () -> uppercaseNative.createVocabulary("repository", new CreateVocabulary("vocabulary")));
-            assertEquals("CoreSessionAccess bean is required in native mode", nativeFailure.getMessage());
-
-            var unsupported = assertThrows(IllegalStateException.class,
-                    () -> new VocabularyService(mock(InternalVocabularyMapper.class),
-                            beans.getBeanProvider(CoreSessionAccess.class),
-                            new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid")));
-            assertEquals("openarch.runtime.mode must be 'native' or 'legacy'", unsupported.getMessage());
+            assertThrows(NoSuchBeanDefinitionException.class, () -> service.getVocabulary("repository", "reference"));
+            var access = mock(CoreSessionAccess.class);
+            var session = mock(CoreSession.class);
+            var document = mock(DocumentModel.class);
+            var vocabulary = mock(VocabularyWrapper.class);
+            when(access.getSession("repository" + VocabularyConstants.VOCABULARY_REPOSITORY_SUFFIX)).thenReturn(session);
+            when(session.getDocument(any(DocumentRef.class))).thenReturn(document);
+            when(mapper.toVocabularyWrapper(document)).thenReturn(vocabulary);
+            beans.addBean("sessions", access);
+            assertSame(vocabulary, service.getVocabulary("repository", "reference"));
             legacy.verifyNoInteractions();
         }
     }
