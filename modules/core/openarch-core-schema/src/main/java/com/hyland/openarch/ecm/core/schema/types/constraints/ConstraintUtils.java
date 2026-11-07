@@ -127,8 +127,11 @@ public final class ConstraintUtils {
             EnumConstraint::fromMap, //
             PatternConstraint::fromMap));
 
+    /** Builds basic constraints without a runtime; external references require an explicit resolver service. */
     public static Set<Constraint> constraintsFromMap(Object o) {
-        return buildConstraints(o, ObjectResolverConstraint::fromMap);
+        return constraintsFromMap(o, (name, parameters) -> {
+            throw new IllegalArgumentException("Object resolver service must be supplied for resolver constraint: " + name);
+        });
     }
 
     public static Set<Constraint> constraintsFromMap(Object o, ObjectResolverService resolverService) {

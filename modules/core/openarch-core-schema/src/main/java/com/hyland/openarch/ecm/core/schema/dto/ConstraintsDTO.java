@@ -219,7 +219,7 @@ public record ConstraintsDTO( //
         return fromMap(map);
     }
 
-    /** Builds the schema layer's {@link Constraint} objects from this constraint set. */
+    /** Builds basic constraints; resolver constraints require {@link #toConstraints(ObjectResolverService)}. */
     public Set<Constraint> toConstraints() {
         return ConstraintUtils.constraintsFromMap(toMap());
     }

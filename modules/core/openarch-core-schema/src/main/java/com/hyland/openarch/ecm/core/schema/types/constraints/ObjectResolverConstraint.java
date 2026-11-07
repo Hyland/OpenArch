@@ -25,11 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.ecm.core.schema.LegacySchemaRuntimeServices;
 
 /**
  * External references are document field with a simple type whose value refers to an external business entity. This
@@ -47,17 +45,8 @@ public final class ObjectResolverConstraint extends AbstractConstraint {
         this.resolver = resolver;
     }
 
-    public static ObjectResolverConstraint fromMap(Map<String, Object> map) {
-        return fromMap(map, LegacySchemaRuntimeServices::objectResolvers);
-    }
-
     public static ObjectResolverConstraint fromMap(Map<String, Object> map, ObjectResolverService resolverService) {
         Objects.requireNonNull(resolverService, "Object resolver service must not be null");
-        return fromMap(map, () -> resolverService);
-    }
-
-    private static ObjectResolverConstraint fromMap(Map<String, Object> map,
-            Supplier<ObjectResolverService> resolverServices) {
         if (!(map.get(RESOLVER) instanceof Map<?, ?> resolverMap)) {
             return null;
         }
@@ -65,7 +54,7 @@ public final class ObjectResolverConstraint extends AbstractConstraint {
         resolverMap.forEach((k, v) -> parameters.put(Objects.toString(k, null), Objects.toString(v, null)));
         String name = parameters.remove(NAME_KEY);
 
-        ObjectResolver resolver = resolverServices.get().getResolver(name, parameters);
+        ObjectResolver resolver = resolverService.getResolver(name, parameters);
         return new ObjectResolverConstraint(resolver);
     }
 

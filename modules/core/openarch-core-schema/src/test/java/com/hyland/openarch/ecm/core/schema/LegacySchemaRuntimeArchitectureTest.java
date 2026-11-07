@@ -69,4 +69,13 @@ class LegacySchemaRuntimeArchitectureTest {
         assertThat(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/schema/types/resolver/ObjectResolverDescriptor.java"))).isTrue();
     }
+
+    @Test
+    void constraintBuildersCannotSelectLegacyServicesImplicitly() throws Exception {
+        var constraint = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/schema/types/constraints/ObjectResolverConstraint.java"));
+        assertThat(constraint).doesNotContain("LegacySchemaRuntimeServices", "Framework", "Supplier");
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/schema/TypeServiceImpl.java")))
+                .doesNotContain("objectResolvers == null");
+    }
 }

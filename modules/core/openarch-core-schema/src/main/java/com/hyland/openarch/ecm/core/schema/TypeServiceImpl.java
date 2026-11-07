@@ -168,8 +168,7 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
             log.warn("Content model for repository {} is stored in the legacy shape; "
                     + "it will be rewritten in the current shape the next time the model is updated", repositoryName);
         }
-        return objectResolvers == null ? new SchemaManagerDTO(model, violations, false)
-                : new SchemaManagerDTO(model, violations, false, objectResolvers);
+        return new SchemaManagerDTO(model, violations, false, objectResolvers);
     }
 
     /**
@@ -181,8 +180,7 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
      */
     private SchemaManager withCoreSystemDefinitions(SchemaManager schemaManager) {
         ContentModelDTO model = withCoreSystemDefinitions(schemaManager.toContentModel());
-        return objectResolvers == null ? new SchemaManagerDTO(model, new ArrayList<>(), false)
-                : new SchemaManagerDTO(model, new ArrayList<>(), false, objectResolvers);
+        return new SchemaManagerDTO(model, new ArrayList<>(), false, objectResolvers);
     }
 
     /**

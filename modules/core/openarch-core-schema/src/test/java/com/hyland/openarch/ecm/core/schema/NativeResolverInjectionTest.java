@@ -61,6 +61,15 @@ class NativeResolverInjectionTest {
     }
 
     @Test
+    void offlineConstraintBuildersRejectResolverConstraintsWithoutAnOwner() {
+        assertEquals(1, ConstraintsDTO.fromMap(Map.of("minLength", 1)).toConstraints().size());
+        var dto = ConstraintsDTO.fromMap(Map.of("resolver", Map.of("name", "colors", "mode", "PRIMARY")));
+        var failure = assertThrows(IllegalArgumentException.class, dto::toConstraints);
+        assertTrue(failure.getMessage().contains("Object resolver service must be supplied"));
+        assertThrows(SchemaValidationException.class, () -> new SchemaManagerDTO(model(), null, false));
+    }
+
+    @Test
     void constructsAndReconstructsTheSchemaWithoutGlobalLookup() {
         var manager = new SchemaManagerDTO(model(), new ArrayList<>(), false, RESOLVERS);
         var resolver = manager.getType("nativeColor").getObjectResolver();

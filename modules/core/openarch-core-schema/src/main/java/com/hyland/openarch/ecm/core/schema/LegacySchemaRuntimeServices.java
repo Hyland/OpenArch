@@ -16,10 +16,9 @@
 package com.hyland.openarch.ecm.core.schema;
 
 import com.hyland.openarch.config.ConfigurationService;
-import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.runtime.api.Framework;
 
-/** Provides Framework dependencies for legacy schema construction and constraint conversion. */
+/** Acquires the existing legacy configuration owner during compatibility schema startup. */
 public final class LegacySchemaRuntimeServices {
 
     private LegacySchemaRuntimeServices() {
@@ -29,7 +28,4 @@ public final class LegacySchemaRuntimeServices {
         return Framework.getService(ConfigurationService.class);
     }
 
-    public static ObjectResolverService objectResolvers() {
-        return Framework.getService(ObjectResolverService.class);
-    }
 }
