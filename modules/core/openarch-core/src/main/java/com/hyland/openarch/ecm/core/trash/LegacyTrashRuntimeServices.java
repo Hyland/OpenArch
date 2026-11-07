@@ -15,29 +15,26 @@
  */
 package com.hyland.openarch.ecm.core.trash;
 
-import java.util.function.Consumer;
-
 import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.ecm.core.api.CoreInstance;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.api.login.LoginService;
 
-/** Provides Framework services for legacy trash-service construction. */
-public class LegacyTrashServiceImpl extends TrashServiceImpl {
+/** Defers collaborators still owned by compatibility event, task, and login services. */
+public final class LegacyTrashRuntimeServices {
 
-    @Override
-    protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
-        CoreInstance.doPrivileged(repositoryName, operation);
+    private LegacyTrashRuntimeServices() {
     }
 
-    @Override
-    protected TaskService getTaskService() {
+    public static TaskService tasks() {
         return Framework.getService(TaskService.class);
     }
 
-    @Override
-    protected EventService getEventService() {
+    public static EventService events() {
         return Framework.getService(EventService.class);
+    }
+
+    public static LoginService logins() {
+        return Framework.getService(LoginService.class);
     }
 }

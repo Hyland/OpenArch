@@ -31,7 +31,7 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyCoreSessionServices.java",
             "LegacyBlobGarbageCollectorScheduledJob.java",
             "LegacyBlobGarbageCollectorTaskProcessor.java",
-            "LegacyTrashServiceImpl.java",
+            "LegacyTrashRuntimeServices.java",
             "LegacySecurityServices.java",
             "LegacyComputeDigestHelper.java",
             "LegacyRepositoryService.java",
@@ -113,6 +113,13 @@ class LegacyCoreRuntimeArchitectureTest {
                     "src/main/java/com/hyland/openarch/ecm/core/security/" + name + ".java")))
                     .doesNotContain("LegacySecurityServices", "services == null", "taskService == null");
         }
+    }
+
+    @Test
+    void trashRequiresItsSuppliedSessionAndDeferredEventTaskOwners() throws Exception {
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/trash/TrashServiceImpl.java")))
+                .doesNotContain("CoreInstance", "LegacyTrash", "TrashServiceImpl()", "sessions = null");
     }
 
     @Test

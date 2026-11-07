@@ -75,17 +75,11 @@ public class TrashServiceImpl implements TrashService {
 
     private static final Logger log = LogManager.getLogger(TrashServiceImpl.class);
 
-    private final EventService events;
+    private final Supplier<EventService> events;
 
     private final Supplier<TaskService> tasks;
 
     private final CoreSessionAccess sessions;
-
-    protected TrashServiceImpl() {
-        events = null;
-        tasks = null;
-        sessions = null;
-    }
 
     public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, Supplier<CoreSessionService> sessions,
             Supplier<LoginService> logins) {
@@ -93,6 +87,13 @@ public class TrashServiceImpl implements TrashService {
     }
 
     public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, CoreSessionAccess sessions) {
+        Objects.requireNonNull(events);
+        this.events = () -> events;
+        this.tasks = Objects.requireNonNull(tasks);
+        this.sessions = Objects.requireNonNull(sessions);
+    }
+
+    public TrashServiceImpl(Supplier<EventService> events, Supplier<TaskService> tasks, CoreSessionAccess sessions) {
         this.events = Objects.requireNonNull(events);
         this.tasks = Objects.requireNonNull(tasks);
         this.sessions = Objects.requireNonNull(sessions);
@@ -238,15 +239,15 @@ public class TrashServiceImpl implements TrashService {
     }
 
     protected void doPrivileged(String repositoryName, java.util.function.Consumer<CoreSession> operation) {
-        Objects.requireNonNull(sessions, "Core session access is not configured").doPrivileged(repositoryName, operation);
+        sessions.doPrivileged(repositoryName, operation);
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(tasks, "Task service is not configured").get();
+        return Objects.requireNonNull(tasks.get(), "Task service is unavailable");
     }
 
     protected EventService getEventService() {
-        return Objects.requireNonNull(events, "Event service is not configured");
+        return Objects.requireNonNull(events.get(), "Event service is unavailable");
     }
 
     private static class TrashInfo {

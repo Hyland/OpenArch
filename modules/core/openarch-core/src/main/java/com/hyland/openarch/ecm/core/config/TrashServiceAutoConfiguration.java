@@ -25,11 +25,12 @@ import org.springframework.context.annotation.Lazy;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.trash.TrashServiceImpl;
-import com.hyland.openarch.ecm.core.trash.LegacyTrashServiceImpl;
+import com.hyland.openarch.ecm.core.trash.LegacyTrashRuntimeServices;
 
 @AutoConfiguration(after = CoreSessionAccessAutoConfiguration.class)
 public class TrashServiceAutoConfiguration {
@@ -45,8 +46,9 @@ public class TrashServiceAutoConfiguration {
     @Lazy
     @ConditionalOnMissingBean(TrashService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    LegacyTrashServiceImpl legacyTrashService() {
-        return new LegacyTrashServiceImpl();
+    TrashServiceImpl legacyTrashService(ObjectProvider<CoreSessionService> sessions) {
+        var access = new CoreSessionAccess(sessions::getObject, LegacyTrashRuntimeServices::logins);
+        return new TrashServiceImpl(LegacyTrashRuntimeServices::events, LegacyTrashRuntimeServices::tasks, access);
     }
 
     @Bean
