@@ -18,26 +18,16 @@ package com.hyland.openarch.runtime.kv;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeMap;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
 
 /**
- * Descriptor of Key/Value store contribution.
+ * Initialization parameters for a key/value store provider.
  *
  * @since 9.1
  */
-@XObject("store")
-@XRegistry(compatWarnOnMerge = true)
 public class KeyValueStoreDescriptor {
 
-    @XNode("@name")
-    @XRegistryId
     public String name;
 
-    @XNode("@class")
     public Class<? extends KeyValueStoreProvider> klass;
 
     /**
@@ -45,10 +35,8 @@ public class KeyValueStoreDescriptor {
      *
      * @since 10.10
      */
-    @XNode("namespace")
     public String namespace;
 
-    @XNodeMap(value = "property", key = "@name", type = HashMap.class, componentType = String.class)
     public Map<String, String> properties = new HashMap<>();
 
     /**
@@ -57,7 +45,6 @@ public class KeyValueStoreDescriptor {
      * <p>
      * Only stores whose implementation supports transactions may be declared transactional.
      */
-    @XNode("@transactional")
     public boolean transactional;
     /**
      * Empty constructor.

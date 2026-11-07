@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.inject.Inject;
 
@@ -59,7 +60,8 @@ public class LegacyRuntimeServicesTest {
     KeyValueService injectedLegacyService;
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(LegacyRuntimeServicesConfiguration.class, KeyValueAutoConfiguration.class));
+            AutoConfigurations.of(LegacyRuntimeServicesConfiguration.class, KeyValueAutoConfiguration.class))
+            .withPropertyValues("openarch.runtime.mode=legacy");
 
     private RuntimeHarnessImpl harness;
 
@@ -68,11 +70,7 @@ public class LegacyRuntimeServicesTest {
         SpringBootFrameworkLoader.stop();
         harness = new RuntimeHarnessImpl(getClass());
         harness.start();
-        harness.deployBundle("com.hyland.openarch.runtime.kv");
         harness.fireFrameworkStarted();
-        Guice.createInjector(binder -> binder.bind(KeyValueService.class)
-                                             .toProvider(new ServiceProvider<>(KeyValueService.class)))
-             .injectMembers(this);
     }
 
     @AfterEach
@@ -83,10 +81,12 @@ public class LegacyRuntimeServicesTest {
     }
 
     @Test
-    void sharesTheLegacyStoreAndPreservesGuiceEnumeration() {
+    void sharesTheSpringStoreWithFrameworkAndGuiceWithoutComponentRegistration() {
         withBridge(context -> {
+            Guice.createInjector(binder -> binder.bind(KeyValueService.class)
+                    .toProvider(new ServiceProvider<>(KeyValueService.class))).injectMembers(this);
             KeyValueService springService = context.getBean(KeyValueService.class);
-            assertThat(springService).isInstanceOf(LegacyKeyValueService.class)
+            assertThat(springService).isInstanceOf(DefaultKeyValueService.class)
                                      .isSameAs(Framework.getService(KeyValueService.class));
             KeyValueStore store = springService.getKeyValueStore("shared");
             assertThat(store).isSameAs(injectedLegacyService.getKeyValueStore("shared"));
@@ -94,23 +94,26 @@ public class LegacyRuntimeServicesTest {
             assertThat(Framework.getService(KeyValueService.class).getKeyValueStore("shared").getString("key"))
                     .isEqualTo("value");
             assertThat(Framework.getRuntime().getComponentManager().getServices())
-                    .contains(KeyValueService.class.getName());
+                    .doesNotContain(KeyValueService.class.getName());
         });
     }
 
     @Test
-    void followsComponentReplacementWithoutOwningItsShutdown() {
+    void componentRestartDoesNotReplaceSpringStoresAndContextClosureDoesCloseThem() {
+        var owner = new AtomicReference<KeyValueService>();
         withBridge(context -> {
             KeyValueService service = context.getBean(KeyValueService.class);
+            owner.set(service);
             KeyValueStore previous = service.getKeyValueStore("restarted");
             previous.put("key", "value");
             Framework.getRuntime().getComponentManager().restart(false);
             assertThat(Framework.getService(KeyValueService.class)).isSameAs(service);
             KeyValueStore current = service.getKeyValueStore("restarted");
-            assertThat(current).isNotSameAs(previous);
-            assertThat(current.getString("key")).isNull();
+            assertThat(current).isSameAs(previous);
+            assertThat(current.getString("key")).isEqualTo("value");
         });
-        Framework.getService(KeyValueService.class).getKeyValueStore("after-context-close").put("key", "value");
+        assertThatThrownBy(() -> owner.get().getKeyValueStore("after-context-close"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("closed");
     }
 
     @Test
@@ -150,19 +153,19 @@ public class LegacyRuntimeServicesTest {
     }
 
     @Test
-    void rejectsSpringContributionsRatherThanIgnoringThemInHybridMode() {
+    void acceptsTypedStoreContributionsInCompatibilityMode() {
         runner.withBean(KeyValueStoreConfiguration.class,
                 () -> new KeyValueStoreConfiguration("custom", MemKeyValueStore::new)).run(context -> {
-                    assertThat(context).hasFailed();
-                    assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(IllegalStateException.class)
-                                                          .hasStackTraceContaining(
-                                                                  "hybrid applications still compose store configuration through XML");
+                    assertThat(context).hasNotFailed();
+                    var store = context.getBean(KeyValueService.class).getKeyValueStore("custom");
+                    store.put("key", "value");
+                    assertThat(store.getString("key")).isEqualTo("value");
                 });
     }
 
     @Test
     void limitsTheBridgeToExplicitlyRegisteredTypes() {
-        var service = new LegacyKeyValueService();
+        KeyValueService service = name -> null;
         var provider = new SpringRuntimeServiceProvider(Map.of(KeyValueService.class, service));
         assertThat(provider.getService(KeyValueService.class)).isSameAs(service);
         assertThat(provider.getService(Runnable.class)).isNull();

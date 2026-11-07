@@ -24,22 +24,33 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
+import com.hyland.openarch.ecm.core.mongodb.kv.LegacyMongoDBKeyValueRuntimeServices;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 
-/** Native MongoDB-backed default key/value store. */
-@AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
-@ConditionalOnBean(MongoDBConnectionService.class)
+/** MongoDB-backed default key/value store with deferred compatibility connections. */
+@AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class, before = KeyValueAutoConfiguration.class)
 public class MongoDBKeyValueAutoConfiguration {
 
     @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
+    @ConditionalOnBean(MongoDBConnectionService.class)
     @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
     public KeyValueStoreConfiguration defaultKeyValueStoreConfiguration(MongoDBConnectionService connection) {
         return new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID,
                 () -> new MongoDBKeyValueStore(connection), null,
+                Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
+    }
+
+    @Bean(name = "defaultKeyValueStoreConfiguration")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
+    KeyValueStoreConfiguration legacyDefaultKeyValueStoreConfiguration() {
+        return new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID,
+                LegacyMongoDBKeyValueRuntimeServices::createStore, null,
                 Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
     }
 }

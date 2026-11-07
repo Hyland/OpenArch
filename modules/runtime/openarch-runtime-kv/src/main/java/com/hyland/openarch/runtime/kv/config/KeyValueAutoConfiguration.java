@@ -20,20 +20,19 @@ import java.util.ArrayList;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
 /**
- * Spring-native key/value service assembly. Hybrid applications first expose their legacy-owned service through the
- * runtime compatibility configuration, so this configuration backs off instead of creating independent stores.
+ * Spring-owned key/value service assembly with context-local typed store definitions.
  */
-@AutoConfiguration(afterName = {
-        "com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration",
-        "com.hyland.openarch.runtime.springboot.config.LegacyRuntimeServicesConfiguration" })
+@AutoConfiguration
 public class KeyValueAutoConfiguration {
 
     @Bean
@@ -44,5 +43,11 @@ public class KeyValueAutoConfiguration {
             stores.add(new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID, MemKeyValueStore::new));
         }
         return new DefaultKeyValueService(stores);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<KeyValueService> legacyKeyValueServiceBinding(ObjectProvider<KeyValueService> service) {
+        return new LegacyServiceBinding<>(KeyValueService.class, service::getObject);
     }
 }

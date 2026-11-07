@@ -23,15 +23,18 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.model.ComponentManager;
 import com.hyland.openarch.runtime.springboot.config.OpenArchApplicationConfiguration;
 import com.hyland.openarch.runtime.springboot.application.loader.SpringBootFrameworkLoader;
 import com.hyland.openarch.runtime.springboot.mock.IMockComponent;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @SpringBootTest(classes = { OpenArchApplicationConfiguration.class })
+@ImportAutoConfiguration(KeyValueAutoConfiguration.class)
 @TestPropertySource(locations = { "classpath:application.properties" }, properties = "openarch.runtime.mode=legacy")
 public class OpenArchRuntimeSpringBootTest {
 

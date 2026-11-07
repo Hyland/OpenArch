@@ -149,13 +149,13 @@ class MongoDBKeyValueStoreInjectionTest {
     }
 
     @Test
-    void nativeConfigurationIsNotSelectedInLegacyMode() {
+    void compatibilityConfigurationDefersMongoDBConnections() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(MongoDBKeyValueAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy")
                 .withBean(MongoDBConnectionService.class, () -> mongoService)
                 .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean("defaultKeyValueStoreConfiguration"));
+                        .hasSingleBean(KeyValueStoreConfiguration.class));
     }
 
     @Test

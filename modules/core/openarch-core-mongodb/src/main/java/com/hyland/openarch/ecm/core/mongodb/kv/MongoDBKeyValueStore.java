@@ -96,22 +96,12 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
 
     private final MongoDBConnectionService mongoService;
 
-    /**
-     * Legacy XML construction path. Spring-native factories should use the dependency-injecting constructor.
-     */
-    public MongoDBKeyValueStore() {
-        mongoService = null;
-    }
-
     public MongoDBKeyValueStore(MongoDBConnectionService mongoService) {
         this.mongoService = Objects.requireNonNull(mongoService, "MongoDB connection service must not be null");
     }
 
     private MongoDBConnectionService getMongoService() {
-        if (mongoService != null) {
-            return mongoService;
-        }
-        return LegacyMongoDBKeyValueRuntimeServices.connection();
+        return mongoService;
     }
 
     @Override

@@ -32,11 +32,10 @@ class LegacyKeyValueRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToLegacyAdapter() throws Exception {
+    void productionCodeDoesNotInheritTheComponentRuntime() throws Exception {
         try (var files = Files.walk(Path.of("src/main/java/com/hyland/openarch/runtime/kv"))) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
                     .filter(LegacyKeyValueRuntimeArchitectureTest::hasComponentRuntimeAccess)
-                    .filter(path -> !path.endsWith("LegacyKeyValueServiceComponent.java"))
                     .toList();
             assertThat(violations).isEmpty();
         }
@@ -54,10 +53,9 @@ class LegacyKeyValueRuntimeArchitectureTest {
     }
 
     @Test
-    void legacyXmlUsesTheNamedComponentAdapter() throws Exception {
-        String descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/keyvalue-service.xml"));
-        assertThat(descriptor).contains("LegacyKeyValueServiceComponent")
-                .doesNotContain("KeyValueServiceImpl");
+    void legacyComponentMetadataIsRetired() {
+        assertThat(Path.of("src/main/resources/OSGI-INF/keyvalue-service.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
     }
 
     @Test

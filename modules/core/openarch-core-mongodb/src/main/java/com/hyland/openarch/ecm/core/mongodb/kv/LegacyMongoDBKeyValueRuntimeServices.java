@@ -20,14 +20,15 @@ import java.util.Objects;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
-/** Provides Framework services for the legacy XML key/value store construction path. */
-final class LegacyMongoDBKeyValueRuntimeServices {
+/** Defers compatibility connection acquisition until a Spring-owned store is requested. */
+public final class LegacyMongoDBKeyValueRuntimeServices {
 
     private LegacyMongoDBKeyValueRuntimeServices() {
     }
 
-    static MongoDBConnectionService connection() {
-        return Objects.requireNonNull(Framework.getService(MongoDBConnectionService.class),
+    public static MongoDBKeyValueStore createStore() {
+        var connection = Objects.requireNonNull(Framework.getService(MongoDBConnectionService.class),
                 "MongoDB connection service is not registered");
+        return new MongoDBKeyValueStore(connection);
     }
 }

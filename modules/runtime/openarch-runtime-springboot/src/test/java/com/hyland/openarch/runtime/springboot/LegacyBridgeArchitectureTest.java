@@ -28,8 +28,7 @@ import org.junit.jupiter.api.Test;
 class LegacyBridgeArchitectureTest {
 
     private static final Set<String> FRAMEWORK_ADAPTERS = Set.of(
-            "OpenArchApplication.java",
-            "LegacyKeyValueService.java");
+            "OpenArchApplication.java");
 
     private static final Set<String> OSGI_ADAPTERS = Set.of(
             "OpenArchApplication.java",

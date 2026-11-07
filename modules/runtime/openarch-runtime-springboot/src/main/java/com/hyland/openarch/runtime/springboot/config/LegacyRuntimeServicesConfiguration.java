@@ -18,34 +18,17 @@ package com.hyland.openarch.runtime.springboot.config;
 import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
-import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
-import com.hyland.openarch.runtime.springboot.framework.LegacyKeyValueService;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
 
 @Configuration(proxyBeanMethods = false)
 public class LegacyRuntimeServicesConfiguration {
 
     @Bean
-    @ConditionalOnMissingBean(KeyValueService.class)
-    public KeyValueService legacyKeyValueService(ObjectProvider<KeyValueStoreConfiguration> configurations) {
-        if (configurations.stream().findAny().isPresent()) {
-            throw new IllegalStateException(
-                    "Spring key/value store definitions require a runtime-free application; hybrid applications "
-                            + "still compose store configuration through XML");
-        }
-        return new LegacyKeyValueService();
-    }
-
-    @Bean
-    public SpringRuntimeServiceProvider springRuntimeServiceProvider(KeyValueService keyValueService,
-            ObjectProvider<LegacyServiceBinding<?>> bindings) {
-        return new SpringRuntimeServiceProvider(Map.of(KeyValueService.class, keyValueService),
-                bindings.orderedStream().toList());
+    public SpringRuntimeServiceProvider springRuntimeServiceProvider(ObjectProvider<LegacyServiceBinding<?>> bindings) {
+        return new SpringRuntimeServiceProvider(Map.of(), bindings.orderedStream().toList());
     }
 }
