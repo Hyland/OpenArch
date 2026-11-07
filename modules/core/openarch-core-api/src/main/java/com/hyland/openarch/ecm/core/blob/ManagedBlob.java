@@ -15,14 +15,11 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-
 import com.hyland.openarch.ecm.core.api.Blob;
 
 /**
  * Interface for {@link Blob}s created and managed by the {@link BlobService}.
+ * Implementations use an explicit provider context to access stored content.
  *
  * @since 7.2
  */
@@ -41,25 +38,5 @@ public interface ManagedBlob extends Blob {
      * @return the stored representation
      */
     String getKey();
-
-    @Override
-    default InputStream getStream() throws IOException {
-        BlobService blobService = LegacyBlobRuntimeServices.blobs();
-        BlobProvider blobProvider = blobService.getBlobProvider(this);
-        if (blobProvider == null) {
-            return null;
-        }
-        return blobProvider.getStream(this);
-    }
-
-    @Override
-    default File getFile() {
-        BlobService blobService = LegacyBlobRuntimeServices.blobs();
-        BlobProvider blobProvider = blobService.getBlobProvider(this);
-        if (blobProvider == null) {
-            return null;
-        }
-        return blobProvider.getFile(this);
-    }
 
 }

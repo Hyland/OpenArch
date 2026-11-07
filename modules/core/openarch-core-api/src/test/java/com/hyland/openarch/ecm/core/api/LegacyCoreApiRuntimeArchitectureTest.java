@@ -151,4 +151,13 @@ class LegacyCoreApiRuntimeArchitectureTest {
                     "services == null", "services != null");
         }
     }
+
+    @Test
+    void managedBlobContentAccessRequiresAnExplicitProvider() throws Exception {
+        for (var name : Set.of("ManagedBlob.java", "SimpleManagedBlob.java", "FilesystemBlobProvider.java")) {
+            var source = Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/blob", name));
+            assertThat(source).as(name).doesNotContain("LegacyBlobRuntimeServices", "ManagedBlob.super.",
+                    "configuredRoot == null", "public FilesystemBlobProvider()");
+        }
+    }
 }

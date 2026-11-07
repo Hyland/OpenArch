@@ -81,7 +81,8 @@ public abstract class AbstractBlobProvider implements BlobProvider {
         return Boolean.parseBoolean(properties.get(ALLOW_BYTE_RANGE));
     }
 
-    public String getBlobProviderId () {
+    @Override
+    public String getBlobProviderId() {
         return blobProviderId;
     }
 

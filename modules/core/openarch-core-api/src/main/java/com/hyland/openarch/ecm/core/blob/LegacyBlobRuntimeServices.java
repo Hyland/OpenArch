@@ -20,14 +20,10 @@ import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.services.event.Event;
 import java.util.HashMap;
 
-/** Provides Framework services for blob APIs and stores on their legacy construction paths. */
+/** Delivers compatibility digest requests through the inherited runtime event service. */
 public final class LegacyBlobRuntimeServices {
 
     private LegacyBlobRuntimeServices() {
-    }
-
-    public static BlobService blobs() {
-        return Framework.getService(BlobService.class);
     }
 
     public static EventService events() {

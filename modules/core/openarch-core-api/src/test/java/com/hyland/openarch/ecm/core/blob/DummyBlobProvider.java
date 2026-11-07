@@ -99,7 +99,7 @@ public class DummyBlobProvider extends AbstractBlobProvider {
         if (content == null) {
             throw new IOException("Unknown binary: " + key);
         }
-        return new SimpleManagedBlob(getBlobProviderId(), blobInfo) {
+        return new SimpleManagedBlob(this, blobInfo) {
             private static final long serialVersionUID = 1L;
 
             @Override
@@ -128,7 +128,7 @@ public class DummyBlobProvider extends AbstractBlobProvider {
         blobInfo.setFilename("extracted-" + start + "-" + end + ".ext");
         blobInfo.setLength(Long.valueOf(end - start + 1));
         blobInfo.setDigest("dead0000cafe");
-        return new SimpleManagedBlob(getBlobProviderId(), blobInfo) {
+        return new SimpleManagedBlob(this, blobInfo) {
             private static final long serialVersionUID = 1L;
 
             /*
@@ -156,7 +156,7 @@ public class DummyBlobProvider extends AbstractBlobProvider {
         if (!blobs.containsKey(k)) {
             throw new IOException("Unknown blob: " + key);
         }
-        return new SimpleManagedBlob(getBlobProviderId(), blobInfo) {
+        return new SimpleManagedBlob(this, blobInfo) {
             private static final long serialVersionUID = 1L;
 
             @Override

@@ -33,14 +33,12 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 /**
  * Blob provider that can reference files on the filesystem.
  * <p>
- * This blob provider MUST be configured with a "root" property that specifies the minimum root path for all files:
+ * This blob provider requires an explicit root path that specifies the minimum root path for all files:
  *
  * <pre>
  * <code>
- * &lt;blobprovider name="myfsblobprovider"&gt;
- *   &lt;class&gt;com.hyland.openarch.ecm.core.blob.FilesystemBlobProvider&lt;/class&gt;
- *   &lt;property name="root"&gt;/base/directory/for/files&lt;/property&gt;
- * &lt;/blobprovider&gt;
+ * new BlobProviderConfiguration("files",
+ *         () -&gt; new FilesystemBlobProvider(Path.of("/base/directory/for/files")), Map.of())
  * </code>
  * </pre>
  * <p>
@@ -60,10 +58,6 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
 
     private final Path configuredRoot;
 
-    public FilesystemBlobProvider() {
-        configuredRoot = null;
-    }
-
     public FilesystemBlobProvider(Path root) {
         configuredRoot = Objects.requireNonNull(root).toAbsolutePath().normalize();
     }
@@ -71,8 +65,8 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
     @Override
     public void initialize(String blobProviderId, Map<String, String> properties) throws IOException {
         super.initialize(blobProviderId, properties);
-        root = configuredRoot == null ? properties.get(ROOT_PROP) : configuredRoot.toString();
-        if (configuredRoot != null && properties.containsKey(ROOT_PROP)
+        root = configuredRoot.toString();
+        if (properties.containsKey(ROOT_PROP)
                 && !Paths.get(properties.get(ROOT_PROP)).toAbsolutePath().normalize().equals(configuredRoot)) {
             throw new RepositoryException("Conflicting configured filesystem roots for " + blobProviderId);
         }
@@ -186,8 +180,7 @@ public class FilesystemBlobProvider extends AbstractBlobProvider {
     }
 
     private SimpleManagedBlob managedBlob(BlobInfo info) {
-        return configuredRoot == null ? new SimpleManagedBlob(info)
-                : new SimpleManagedBlob(getBlobProviderId(), info, this);
+        return new SimpleManagedBlob(this, info);
     }
 
 }

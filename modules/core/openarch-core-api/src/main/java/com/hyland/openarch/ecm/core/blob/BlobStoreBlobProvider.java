@@ -205,7 +205,7 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
 
     @Override
     public Blob readBlob(BlobInfo blobInfo) throws IOException {
-        ManagedBlob blob = new SimpleManagedBlob(getBlobProviderId(), blobInfo, this);
+        ManagedBlob blob = new SimpleManagedBlob(this, blobInfo);
         fixupDigest(blob, blob.getKey());
         return blob;
     }

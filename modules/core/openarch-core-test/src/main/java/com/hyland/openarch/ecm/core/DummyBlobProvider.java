@@ -61,7 +61,7 @@ public class DummyBlobProvider extends AbstractBlobProvider {
 
     @Override
     public Blob readBlob(BlobInfo blobInfo) {
-        return new SimpleManagedBlob(getBlobProviderId(), blobInfo) {
+        return new SimpleManagedBlob(this, blobInfo) {
             @Serial
             private static final long serialVersionUID = 1L;
 

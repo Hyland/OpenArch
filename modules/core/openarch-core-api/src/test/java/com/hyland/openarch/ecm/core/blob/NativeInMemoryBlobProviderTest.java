@@ -77,26 +77,6 @@ class NativeInMemoryBlobProviderTest {
     }
 
     @Test
-    void equalProviderNamesInDifferentContextsStillCopyFromTheOriginatingProvider() {
-        runner().run(first -> runner().run(second -> {
-            assertThat(first).hasNotFailed();
-            assertThat(second).hasNotFailed();
-            var source = first.getBean(BlobService.class).getBlobProvider("default");
-            var destinationService = second.getBean(BlobService.class);
-            var destination = destinationService.getBlobProvider("default");
-            String key = source.writeBlob(new StringBlob("origin"));
-            String otherKey = source.writeBlob(new StringBlob("other origin blob"));
-            destinationService.setBlobKeyReplacement("default", key, otherKey);
-            var blob = read(source, key);
-            assertThat(blob.getString()).isEqualTo("origin");
-            assertThat(destinationService.getBlobProvider(blob)).isSameAs(source);
-            assertThat(destination).isNotSameAs(source);
-            assertThat(destination.writeBlob(blob)).isEqualTo(key);
-            assertThat(read(destination, key).getString()).isEqualTo("origin");
-        }));
-    }
-
-    @Test
     void emulatedLocalFilesUseTheReceivingTemporaryDirectoryWithoutRuntimeTracking() {
         runner().run(context -> {
             var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
@@ -116,10 +96,15 @@ class NativeInMemoryBlobProviderTest {
     }
 
     @Test
-    void serializedNativeBlobsRequireAnExplicitReceivingContextInsteadOfGlobalLookup() throws Exception {
+    void serializedDetachedBlobsRequireAnExplicitProviderBeforeAccessingContent() throws Exception {
         runner().run(context -> {
             var provider = context.getBean(BlobService.class).getBlobProvider("default");
-            var blob = read(provider, provider.writeBlob(new StringBlob("serialized")));
+            var stored = read(provider, provider.writeBlob(new StringBlob("serialized")));
+            var info = new BlobInfo();
+            info.setKey(stored.getKey());
+            info.setMimeType(stored.getMimeType());
+            info.setLength(stored.getLength());
+            var blob = new SimpleManagedBlob("default", info);
             var bytes = new ByteArrayOutputStream();
             try (var output = new ObjectOutputStream(bytes)) {
                 output.writeObject(blob);
@@ -128,9 +113,16 @@ class NativeInMemoryBlobProviderTest {
             try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
                 detached = (SimpleManagedBlob) input.readObject();
             }
+            assertThat(context.getBean(BlobService.class).getBlobProvider(detached)).isSameAs(provider);
             assertThatThrownBy(detached::getStream).isInstanceOf(RepositoryException.class)
-                    .hasMessage("Native managed blob requires a receiving provider context");
+                    .hasMessage("Managed blob requires a provider context");
             assertThatThrownBy(detached::getFile).isInstanceOf(RepositoryException.class);
+            var rebound = new SimpleManagedBlob(provider, info);
+            assertThat(rebound.getString()).isEqualTo("serialized");
+            assertThat(rebound.getKey()).isEqualTo(detached.getKey());
+            assertThat(rebound.getLength()).isEqualTo(detached.getLength());
+            assertThat(rebound.withKeyAndDigest(rebound.getKey(), rebound.getDigest()).getString())
+                    .isEqualTo("serialized");
         });
     }
 

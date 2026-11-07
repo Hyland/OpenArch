@@ -261,9 +261,6 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     @Override
     public BlobProvider getBlobProvider(Blob blob) {
-        if (blob instanceof SimpleManagedBlob simple && simple.isContextBound()) {
-            return simple.getContextProvider();
-        }
         if (!(blob instanceof ManagedBlob managedBlob)) {
             return null;
         }

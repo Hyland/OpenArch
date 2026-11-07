@@ -39,22 +39,20 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
 
     private Long length;
 
-    private final boolean contextBound;
+    private final BlobProvider provider;
 
-    private final transient BlobProvider provider;
-
+    /** Creates detached metadata; use the provider-bound constructor before accessing stored content. */
     public SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo) {
-        this(blobProviderId, blobInfo, null, false);
+        this(blobProviderId, blobInfo, null);
     }
 
-    public SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider) {
-        this(blobProviderId, blobInfo, Objects.requireNonNull(provider), true);
+    public SimpleManagedBlob(BlobProvider provider, BlobInfo blobInfo) {
+        this(Objects.requireNonNull(provider).getBlobProviderId(), blobInfo, provider);
     }
 
-    private SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider, boolean contextBound) {
+    private SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider) {
         this.blobProviderId = blobProviderId;
         this.provider = provider;
-        this.contextBound = contextBound;
         key = blobInfo.getKey();
         setMimeType(blobInfo.getMimeType());
         setEncoding(blobInfo.getEncoding());
@@ -67,11 +65,7 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
         this(blobProviderIdFromKey(blobInfo.getKey()), blobInfo);
     }
 
-    /**
-     * Returns a copy of this blob with a new key and digest.
-     *
-     * @since 11.5
-     */
+    /** Returns a copy of this blob with a new key and digest. */
     public SimpleManagedBlob withKeyAndDigest(String newKey, String newDigest) {
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey(newKey);
@@ -80,7 +74,7 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
         blobInfo.setFilename(filename);
         blobInfo.setLength(length);
         blobInfo.setDigest(newDigest);
-        return new SimpleManagedBlob(blobProviderId, blobInfo, provider, contextBound);
+        return provider == null ? new SimpleManagedBlob(blobProviderId, blobInfo) : new SimpleManagedBlob(provider, blobInfo);
     }
 
     @Override
@@ -104,23 +98,19 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
 
     @Override
     public InputStream getStream() throws IOException {
-        return contextBound ? getContextProvider().getStream(this) : ManagedBlob.super.getStream();
+        return getBlobProvider().getStream(this);
     }
 
-    boolean isContextBound() {
-        return contextBound;
-    }
-
-    BlobProvider getContextProvider() {
+    BlobProvider getBlobProvider() {
         if (provider == null) {
-            throw new RepositoryException("Native managed blob requires a receiving provider context");
+            throw new RepositoryException("Managed blob requires a provider context");
         }
         return provider;
     }
 
     @Override
     public File getFile() {
-        return contextBound ? getContextProvider().getFile(this) : ManagedBlob.super.getFile();
+        return getBlobProvider().getFile(this);
     }
 
     @Override

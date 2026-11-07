@@ -39,6 +39,11 @@ import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 public interface BlobProvider {
 
     /**
+     * Returns the id of this blob provider.
+     */
+    String getBlobProviderId();
+
+    /**
      * Initializes the blob provider.
      *
      * @param blobProviderId the blob provider id for this binary manager
