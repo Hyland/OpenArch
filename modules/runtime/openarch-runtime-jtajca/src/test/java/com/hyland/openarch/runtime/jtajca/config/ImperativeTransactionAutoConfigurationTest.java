@@ -44,7 +44,6 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.jtajca.ExternalTransactionInstallation;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -81,18 +80,16 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void explicitLegacyFacilityConfigurationKeepsSharedMetricsCompatibility() {
-        var metrics = new MetricRegistry();
+    void compatibilityDefaultRegistryDoesNotInitializeGlobalMetrics() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
-            shared.when(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName())).thenReturn(metrics);
             runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
                 assertThat(context).hasNotFailed();
-                assertThat(context.getBean(MetricRegistry.class)).isSameAs(metrics);
+                var metrics = context.getBean(MetricRegistry.class);
                 TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
+                assertThat(metrics.timer(MetricRegistry.name("nuxeo", "transactions", "timer")).getCount()).isEqualTo(1);
             });
-            assertThat(metrics.timer(MetricRegistry.name("nuxeo", "transactions", "timer")).getCount()).isEqualTo(1);
             assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            shared.verify(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()));
+            shared.verifyNoInteractions();
         }
     }
 
@@ -177,7 +174,7 @@ class ImperativeTransactionAutoConfigurationTest {
 
     @Test
     void closingANativeLeaseDoesNotClearAnExternalReplacement() {
-        var lease = ImperativeTransactionFacility.open(300);
+        var lease = ImperativeTransactionFacility.open(300, new MetricRegistry());
         var external = new ExternalTransactionInstallation();
         external.deactivate();
         try {

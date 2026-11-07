@@ -31,6 +31,8 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import io.dropwizard.metrics5.MetricRegistry;
+
 public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
 
     @TempDir
@@ -68,7 +70,7 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
     @BeforeEach
     @Override
     public void setUp() throws IOException {
-        transactions = ImperativeTransactionFacility.open(300);
+        transactions = ImperativeTransactionFacility.open(300, new MetricRegistry());
         context = new AnnotationConfigApplicationContext();
         context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
         context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class);

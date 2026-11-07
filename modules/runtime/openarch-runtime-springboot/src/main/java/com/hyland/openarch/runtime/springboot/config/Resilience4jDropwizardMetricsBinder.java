@@ -15,13 +15,15 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
+import java.lang.ref.WeakReference;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.ToLongFunction;
 
@@ -31,6 +33,7 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.core.EventConsumer;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiter;
@@ -42,13 +45,13 @@ import io.dropwizard.metrics5.MetricRegistry;
 import com.hyland.openarch.common.resilience.Resilience4jRegistries;
 
 /**
- * Binds resilience4j registries into OpenArch's shared Dropwizard 5 registry.
+ * Binds resilience4j registries into the receiving Dropwizard 5 registry.
  * <p>
  * The resilience4j Dropwizard module still targets the legacy Codahale package names, so OpenArch exposes the same
  * Standard 7 counters and gauges directly through Dropwizard 5.
  * <p>
  * Implements explicit lifecycle management: binding occurs at {@link #afterPropertiesSet()} (after all
- * registries are injected), and cleanup (listener detachment, metric unregistration) occurs at
+ * registries are injected), and cleanup (listener invalidation, metric unregistration) occurs at
  * {@link #destroy()} (when the Spring context closes).
  */
 final class Resilience4jDropwizardMetricsBinder implements InitializingBean, DisposableBean {
@@ -94,7 +97,7 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
 
     private ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries;
 
-    private final Set<MetricName> registeredMetrics = new HashSet<>();
+    private final Map<MetricName, Gauge<Long>> registeredMetrics = new HashMap<>();
 
     private boolean destroyed = false;
 
@@ -107,52 +110,66 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
         this.timeLimiterRegistries = timeLimiterRegistries;
     }
 
-    void bindRetryRegistry(RetryRegistry retryRegistry) {
+    synchronized void bindRetryRegistry(RetryRegistry retryRegistry) {
         if (!markBound(retryRegistry)) {
             return;
         }
         retryRegistry.getAllRetries().forEach(this::bindRetry);
         retryRegistry.getEventPublisher()
-                     .onEntryAdded(event -> bindRetry(event.getAddedEntry()))
-                     .onEntryRemoved(event -> removeRetry(event.getRemovedEntry().getName()))
-                     .onEntryReplaced(event -> {
-                         removeRetry(event.getOldEntry().getName());
-                         bindRetry(event.getNewEntry());
-                     });
+                     .onEntryAdded(listener((binder, event) -> binder.bindRetry(event.getAddedEntry())))
+                     .onEntryRemoved(listener((binder, event) -> binder.removeRetry(event.getRemovedEntry().getName())))
+                     .onEntryReplaced(listener((binder, event) -> {
+                         binder.removeRetry(event.getOldEntry().getName());
+                         binder.bindRetry(event.getNewEntry());
+                     }));
     }
 
-    void bindCircuitBreakerRegistry(CircuitBreakerRegistry circuitBreakerRegistry) {
+    synchronized void bindCircuitBreakerRegistry(CircuitBreakerRegistry circuitBreakerRegistry) {
         if (!markBound(circuitBreakerRegistry)) {
             return;
         }
         circuitBreakerRegistry.getAllCircuitBreakers().forEach(this::bindCircuitBreaker);
         circuitBreakerRegistry.getEventPublisher()
-                              .onEntryAdded(event -> bindCircuitBreaker(event.getAddedEntry()))
-                              .onEntryRemoved(event -> removeCircuitBreaker(event.getRemovedEntry().getName()))
-                              .onEntryReplaced(event -> {
-                                  removeCircuitBreaker(event.getOldEntry().getName());
-                                  bindCircuitBreaker(event.getNewEntry());
-                              });
+                              .onEntryAdded(listener((binder, event) -> binder.bindCircuitBreaker(event.getAddedEntry())))
+                              .onEntryRemoved(listener((binder, event) ->
+                                      binder.removeCircuitBreaker(event.getRemovedEntry().getName())))
+                              .onEntryReplaced(listener((binder, event) -> {
+                                  binder.removeCircuitBreaker(event.getOldEntry().getName());
+                                  binder.bindCircuitBreaker(event.getNewEntry());
+                              }));
     }
 
-    void bindTimeLimiterRegistry(TimeLimiterRegistry timeLimiterRegistry) {
+    synchronized void bindTimeLimiterRegistry(TimeLimiterRegistry timeLimiterRegistry) {
         if (!markBound(timeLimiterRegistry)) {
             return;
         }
         timeLimiterRegistry.getAllTimeLimiters().forEach(this::bindTimeLimiter);
         timeLimiterRegistry.getEventPublisher()
-                           .onEntryAdded(event -> bindTimeLimiter(event.getAddedEntry()))
-                           .onEntryRemoved(event -> removeTimeLimiter(event.getRemovedEntry().getName()))
-                           .onEntryReplaced(event -> {
-                               removeTimeLimiter(event.getOldEntry().getName());
-                               bindTimeLimiter(event.getNewEntry());
-                           });
+                           .onEntryAdded(listener((binder, event) -> binder.bindTimeLimiter(event.getAddedEntry())))
+                           .onEntryRemoved(listener((binder, event) ->
+                                   binder.removeTimeLimiter(event.getRemovedEntry().getName())))
+                           .onEntryReplaced(listener((binder, event) -> {
+                               binder.removeTimeLimiter(event.getOldEntry().getName());
+                               binder.bindTimeLimiter(event.getNewEntry());
+                           }));
+    }
+
+    private <T> EventConsumer<T> listener(BiConsumer<Resilience4jDropwizardMetricsBinder, T> consumer) {
+        var owner = new WeakReference<>(this);
+        return event -> {
+            var binder = owner.get();
+            if (binder != null) {
+                synchronized (binder) {
+                    if (!binder.destroyed) {
+                        consumer.accept(binder, event);
+                    }
+                }
+            }
+        };
     }
 
     private boolean markBound(Object registry) {
-        synchronized (boundRegistries) {
-            return boundRegistries.add(registry);
-        }
+        return !destroyed && boundRegistries.add(registry);
     }
 
     private void bindRetry(Retry retry) {
@@ -162,7 +179,7 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
 
     private void removeRetry(String retryName) {
         RETRY_KINDS.keySet()
-                   .forEach(kind -> dropwizardRegistry.remove(metricName(RETRY_CALLS_METRIC, retryName, kind)));
+                   .forEach(kind -> removeGauge(metricName(RETRY_CALLS_METRIC, retryName, kind)));
     }
 
     private void bindCircuitBreaker(CircuitBreaker circuitBreaker) {
@@ -178,10 +195,10 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
 
     private void removeCircuitBreaker(String circuitBreakerName) {
         CIRCUIT_BREAKER_CALL_KINDS.keySet()
-                                   .forEach(kind -> dropwizardRegistry.remove(
+                                   .forEach(kind -> removeGauge(
                                            metricName(CIRCUIT_BREAKER_CALLS_METRIC, circuitBreakerName, kind)));
         for (CircuitBreaker.State state : CircuitBreaker.State.values()) {
-            dropwizardRegistry.remove(stateMetricName(circuitBreakerName, state));
+            removeGauge(stateMetricName(circuitBreakerName, state));
         }
     }
 
@@ -204,7 +221,7 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
 
     private void removeTimeLimiter(String name) {
         for (String kind : TIME_LIMITER_KINDS) {
-            dropwizardRegistry.remove(metricName(TIME_LIMITER_CALLS_METRIC, name, kind));
+            removeGauge(metricName(TIME_LIMITER_CALLS_METRIC, name, kind));
             timeLimiterCounters.remove(name + "|" + kind);
         }
     }
@@ -219,16 +236,25 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
     }
 
     private void registerGauge(MetricName metricName, LongSupplier supplier) {
-        // unconditional replace: deterministic last-writer-wins, and no stale gauge can
-        // survive a rebind against the JVM-global SharedMetricRegistries instance
-        dropwizardRegistry.remove(metricName);
         Gauge<Long> gauge = supplier::getAsLong;
-        dropwizardRegistry.register(metricName, gauge);
-        registeredMetrics.add(metricName);
+        synchronized (dropwizardRegistry) {
+            dropwizardRegistry.remove(metricName);
+            dropwizardRegistry.register(metricName, gauge);
+            registeredMetrics.put(metricName, gauge);
+        }
+    }
+
+    private void removeGauge(MetricName name) {
+        var owned = registeredMetrics.remove(name);
+        synchronized (dropwizardRegistry) {
+            if (owned != null && dropwizardRegistry.getMetrics().get(name) == owned) {
+                dropwizardRegistry.remove(name);
+            }
+        }
     }
 
     @Override
-    public void afterPropertiesSet() throws Exception {
+    public synchronized void afterPropertiesSet() throws Exception {
         // Guard against rebind after destroy in scenarios with multiple Spring contexts (e.g., @SpringBootTest),
         // which would stack duplicate listeners on the JVM-global registries.
         if (destroyed) {
@@ -246,30 +272,12 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
     }
 
     @Override
-    public void destroy() throws Exception {
-        // On context close, detach listeners and unregister all metrics this binder registered.
-        // This prevents dead binders from staying attached to the JVM-global registries.
-
-        // Unregister all metrics to release strong references to resilience4j objects
-        for (MetricName metricName : registeredMetrics) {
-            dropwizardRegistry.remove(metricName);
-        }
-        registeredMetrics.clear();
-
-        // Clear counters (metric objects are now unreachable from registries)
-        timeLimiterCounters.clear();
-
-        // Mark as destroyed to prevent rebind attempts in afterPropertiesSet() when multiple
-        // Spring contexts are active (e.g., @SpringBootTest). The JVM-global registries will
-        // continue to fire events on dead listeners (they cannot be unsubscribed), but we
-        // block this binder from participating in further binding that would stack listeners.
+    public synchronized void destroy() throws Exception {
         destroyed = true;
-
-        // Note: We cannot explicitly detach listeners from resilience4j registries
-        // because EventPublisher does not expose an unsubscribe API. However, removing
-        // all metrics prevents the listeners from retaining strong references to those
-        // objects, allowing garbage collection. Dead listeners will still receive events
-        // from the shared registries, but those events fail silently when trying to
-        // register metrics that have already been removed.
+        for (var name : Set.copyOf(registeredMetrics.keySet())) {
+            removeGauge(name);
+        }
+        timeLimiterCounters.clear();
+        boundRegistries.clear();
     }
 }

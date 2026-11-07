@@ -29,6 +29,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -60,10 +62,12 @@ class NativeMetricsServiceTest {
         }
     }
 
-    @Test
-    void nativeContextsOwnIndependentInstanceCountersWithoutRuntimeOrSharedRegistry() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void contextsOwnIndependentInstanceCountersWithoutRuntimeOrSharedRegistry(String mode) {
         var runner = new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=" + mode);
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner.run(first -> {
                 assertThat(first).hasNotFailed();

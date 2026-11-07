@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.springboot.config;
 
 import com.hyland.openarch.runtime.springboot.actuator.OpenArchApplicationHealthIndicator;
+import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -23,6 +24,7 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.availability.ApplicationAvailability;
 import org.springframework.boot.availability.ReadinessState;
@@ -48,6 +50,11 @@ import org.springframework.boot.health.contributor.Health;
         OpenArchApplicationHealthIndicator.class,
 })
 public class OpenArchRuntimeSpringbootAutoConfiguration {
+
+    @Bean
+    RuntimeMode configuredRuntimeMode(Environment environment) {
+        return RuntimeMode.parse(environment.getProperty("openarch.runtime.mode"));
+    }
 
     @Bean(name = "openArchApplicationHealthIndicator")
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)

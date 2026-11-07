@@ -21,7 +21,6 @@ import jakarta.transaction.UserTransaction;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -29,7 +28,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.apache.geronimo.transaction.manager.TransactionManagerImpl;
 
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
-import com.hyland.openarch.runtime.jtajca.LegacyTransactionRuntimeServices;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -40,13 +38,6 @@ import io.dropwizard.metrics5.MetricRegistry;
 @EnableConfigurationProperties(RepositoryTransactionProperties.class)
 @ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 public class ImperativeTransactionAutoConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean(MetricRegistry.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    public MetricRegistry legacyImperativeMetricRegistry() {
-        return LegacyTransactionRuntimeServices.getMetricRegistry();
-    }
 
     @Bean(destroyMethod = "close")
     public ImperativeTransactionFacility imperativeTransactionFacility(RepositoryTransactionProperties properties,

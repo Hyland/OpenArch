@@ -19,7 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 
-import com.hyland.openarch.runtime.metrics.MetricsService;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 import org.junit.jupiter.api.Test;
@@ -112,18 +111,15 @@ class NativeRuntimeModeTest {
     }
 
     @Test
-    void legacyModeReusesSharedMetricRegistry() {
-        MetricRegistry sharedRegistry = new MetricRegistry();
+    void compatibilityModeUsesContextOwnedMetricRegistry() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
-            shared.when(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()))
-                    .thenReturn(sharedRegistry);
             applicationContextRunner().withUserConfiguration(Resilience4jDropwizardMetricsConfiguration.class)
                     .withPropertyValues("openarch.runtime.mode=legacy")
                     .run(context -> {
                         assertThat(context).hasNotFailed();
-                        assertThat(context.getBean(MetricRegistry.class)).isSameAs(sharedRegistry);
+                        assertThat(context).hasSingleBean(MetricRegistry.class);
                     });
-            shared.verify(() -> SharedMetricRegistries.getOrCreate(MetricsService.class.getName()));
+            shared.verifyNoInteractions();
         }
     }
 

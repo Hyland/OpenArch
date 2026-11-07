@@ -18,9 +18,9 @@ package com.hyland.openarch.runtime.springboot.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.core.env.Environment;
-import com.hyland.openarch.common.RuntimeMode;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+
+import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -28,14 +28,8 @@ import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import io.dropwizard.metrics5.MetricRegistry;
 
 @Configuration(proxyBeanMethods = false)
+@ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 class Resilience4jDropwizardMetricsConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean(MetricRegistry.class)
-    MetricRegistry dropwizardMetricRegistry(Environment environment) {
-        return !RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode")) ? new MetricRegistry()
-                : LegacyMetricsRuntimeServices.sharedRegistry();
-    }
 
     @Bean
     Resilience4jDropwizardMetricsBinder resilience4jDropwizardMetricsBinder(MetricRegistry dropwizardMetricRegistry,

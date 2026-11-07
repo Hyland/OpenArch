@@ -64,6 +64,8 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import io.dropwizard.metrics5.MetricRegistry;
+
 class LegacySchedulerOwnershipTest {
 
     @Test
@@ -120,7 +122,7 @@ class LegacySchedulerOwnershipTest {
                     transactional.set(TransactionHelper.isTransactionActive());
                     fired.countDown();
                 }, Map.of());
-        try (var transactions = ImperativeTransactionFacility.open(300);
+        try (var transactions = ImperativeTransactionFacility.open(300, new MetricRegistry());
                 var legacy = mockStatic(LegacySchedulerRuntimeServices.class)) {
             legacy.when(() -> LegacySchedulerRuntimeServices.quartzProperties(any()))
                     .thenReturn(memoryProperties("CompatibilityExecutionQuartz"));

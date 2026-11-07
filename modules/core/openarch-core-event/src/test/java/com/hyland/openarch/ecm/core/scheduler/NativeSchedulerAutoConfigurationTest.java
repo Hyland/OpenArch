@@ -64,6 +64,8 @@ import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import io.dropwizard.metrics5.MetricRegistry;
+
 class NativeSchedulerAutoConfigurationTest {
 
     private ImperativeTransactionFacility transactions;
@@ -71,7 +73,7 @@ class NativeSchedulerAutoConfigurationTest {
     @BeforeEach
     void startExistingImperativeTransactionFacility() {
         assertThat(Framework.isInitialized()).isFalse();
-        transactions = ImperativeTransactionFacility.open(300);
+        transactions = ImperativeTransactionFacility.open(300, new MetricRegistry());
     }
 
     @AfterEach

@@ -48,13 +48,6 @@ public final class ImperativeTransactionFacility implements AutoCloseable {
         this.owned = owned;
     }
 
-    public static ImperativeTransactionFacility open(int timeoutSeconds) {
-        if (timeoutSeconds <= 0) {
-            throw new IllegalArgumentException("Transaction timeout must be positive");
-        }
-        return open(timeoutSeconds, LegacyTransactionRuntimeServices.getMetricRegistry());
-    }
-
     public static ImperativeTransactionFacility open(int timeoutSeconds, MetricRegistry metrics) {
         if (timeoutSeconds <= 0) {
             throw new IllegalArgumentException("Transaction timeout must be positive");

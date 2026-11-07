@@ -34,7 +34,7 @@ class LegacyBridgeArchitectureTest {
             "OpenArchApplication.java",
             "SpringBootFrameworkLoader.java");
 
-    private static final Set<String> METRICS_ADAPTERS = Set.of("LegacyMetricsRuntimeServices.java");
+    private static final Set<String> METRICS_ADAPTERS = Set.of();
 
     @Test
     void frameworkAccessIsConfinedToLegacyBridgeAdapters() throws IOException {
@@ -47,7 +47,10 @@ class LegacyBridgeArchitectureTest {
     }
 
     @Test
-    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws IOException {
+    void sharedMetricRegistryAccessIsRetired() throws IOException {
+        assertThat(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/springboot/config/LegacyMetricsRuntimeServices.java"))
+                .doesNotExist();
         assertAccessConfinedTo(METRICS_ADAPTERS, "import\\s+io\\.dropwizard\\.metrics5\\.SharedMetricRegistries;",
                 "SharedMetricRegistries\\.getOrCreate");
     }

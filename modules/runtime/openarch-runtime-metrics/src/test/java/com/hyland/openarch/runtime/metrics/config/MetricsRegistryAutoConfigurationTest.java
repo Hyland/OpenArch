@@ -21,6 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -34,7 +36,7 @@ class MetricsRegistryAutoConfigurationTest {
             AutoConfigurations.of(MetricsRegistryAutoConfiguration.class));
 
     @Test
-    void moduleDiscoversMetricsWithoutTakingOwnershipInLegacyMode() throws Exception {
+    void moduleDiscoversReceivingMetricsInCompatibilityMode() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .containsExactly(MetricsRegistryAutoConfiguration.class.getName(),
@@ -42,16 +44,20 @@ class MetricsRegistryAutoConfigurationTest {
         runner.withConfiguration(AutoConfigurations.of(MetricsServiceAutoConfiguration.class))
                 .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
                     assertThat(context).hasNotFailed()
-                            .doesNotHaveBean(MetricRegistry.class).doesNotHaveBean(MetricsService.class);
+                            .hasSingleBean(MetricRegistry.class).hasSingleBean(MetricsService.class);
+                    assertThat(context.getBean("dropwizardMetricRegistry"))
+                            .isSameAs(context.getBean(MetricRegistry.class));
                 });
     }
 
-    @Test
-    void isolatesRegistriesBetweenContexts() {
-        runner.run(first -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void isolatesRegistriesBetweenContexts(String mode) {
+        var receiving = runner.withPropertyValues("openarch.runtime.mode=" + mode);
+        receiving.run(first -> {
             MetricRegistry registry = first.getBean(MetricRegistry.class);
             registry.counter("example").inc();
-            runner.run(second -> {
+            receiving.run(second -> {
                 assertThat(second).hasSingleBean(MetricRegistry.class);
                 assertThat(second.getBean(MetricRegistry.class)).isNotSameAs(registry);
                 assertThat(second.getBean(MetricRegistry.class).counter("example").getCount()).isZero();
@@ -60,10 +66,12 @@ class MetricsRegistryAutoConfigurationTest {
         });
     }
 
-    @Test
-    void reusesAnApplicationSuppliedRegistry() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void reusesAnApplicationSuppliedRegistry(String mode) {
         var registry = new MetricRegistry();
-        runner.withBean(MetricRegistry.class, () -> registry).run(context -> {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+                .withBean(MetricRegistry.class, () -> registry).run(context -> {
             assertThat(context).hasSingleBean(MetricRegistry.class);
             assertThat(context.getBean(MetricRegistry.class)).isSameAs(registry);
         });
