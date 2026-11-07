@@ -16,12 +16,14 @@
 package com.hyland.openarch.runtime.jtajca.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import javax.transaction.xa.XAResource;
 import javax.transaction.xa.Xid;
@@ -155,11 +157,7 @@ class ImperativeTransactionAutoConfigurationTest {
     @Test
     void borrowedLegacyInstallationIsNotUninstalledByANativeContext() {
         var legacyOwner = new ExternalTransactionInstallation();
-        try (var legacyProperties = mockStatic(Framework.class)) {
-            legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                    RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-            legacyOwner.activate();
-        }
+        legacyOwner.activate(300, new MetricRegistry());
         try {
             var manager = RepositoryContainer.getTransactionManager();
             try (var legacy = mockStatic(Framework.class)) {
@@ -178,11 +176,7 @@ class ImperativeTransactionAutoConfigurationTest {
         var external = new ExternalTransactionInstallation();
         external.deactivate();
         try {
-            try (var legacyProperties = mockStatic(Framework.class)) {
-                legacyProperties.when(() -> Framework.getProperty(RepositoryContainer.TX_TIMEOUT_PROPERTY,
-                        RepositoryContainer.TX_TIMEOUT_PROPERTY_DEFAULT)).thenReturn("300");
-                external.activate();
-            }
+            external.activate(300, new MetricRegistry());
             var replacement = RepositoryContainer.getTransactionManager();
             lease.close();
             lease.close();
@@ -218,5 +212,25 @@ class ImperativeTransactionAutoConfigurationTest {
             framework.verifyNoInteractions();
             shared.verifyNoInteractions();
         }
+    }
+
+    @Test
+    void transactionWrappersRequireOwnersBeforeRegisteringMetrics() {
+        var metrics = mock(MetricRegistry.class);
+        assertThatThrownBy(() -> new RepositoryContainer.UserTransactionImpl(null, metrics))
+                .isInstanceOf(NullPointerException.class).hasMessage("Transaction manager is required");
+        verifyNoInteractions(metrics);
+        var manager = mock(TransactionManager.class);
+        assertThatThrownBy(() -> new RepositoryContainer.UserTransactionImpl(manager, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("Transaction metrics registry is required");
+        verifyNoInteractions(manager);
+    }
+
+    @Test
+    void missingFacilityMetricsFailBeforeInstallingATransactionManager() {
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
+        assertThatThrownBy(() -> ImperativeTransactionFacility.open(300, null))
+                .isInstanceOf(NullPointerException.class).hasMessage("metrics");
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 }

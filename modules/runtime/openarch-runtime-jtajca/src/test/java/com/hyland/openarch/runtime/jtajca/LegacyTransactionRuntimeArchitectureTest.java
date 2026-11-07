@@ -30,11 +30,12 @@ class LegacyTransactionRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAccessIsRetired() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/jtajca/LegacyTransactionRuntimeServices.java"))
+                .doesNotExist();
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyTransactionRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");
@@ -48,11 +49,10 @@ class LegacyTransactionRuntimeArchitectureTest {
     }
 
     @Test
-    void sharedMetricRegistryAccessIsConfinedToLegacyAdapter() throws Exception {
+    void sharedMetricRegistryAccessIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyTransactionRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("SharedMetricRegistries");

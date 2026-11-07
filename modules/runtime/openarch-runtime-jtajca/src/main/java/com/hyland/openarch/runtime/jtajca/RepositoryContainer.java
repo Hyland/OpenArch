@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.jtajca;
 
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.transaction.HeuristicMixedException;
@@ -53,7 +54,7 @@ import io.opencensus.trace.Tracing;
 /**
  * Internal helper for the OpenArch-defined transaction manager and connection manager.
  * <p>
- * This code is called by the factories registered through JNDI, or by unit tests mimicking JNDI bindings.
+ * Spring owns installation through {@link ImperativeTransactionFacility}; transaction boundaries remain caller-owned.
  */
 public class RepositoryContainer {
 
@@ -85,13 +86,6 @@ public class RepositoryContainer {
         }
     }
 
-    /**
-     * Install naming and bind transaction and connection management factories "by hand".
-     */
-    protected static synchronized void install() {
-        installTransactionManager();
-    }
-
     protected static void uninstall() {
         log.trace("Uninstalling Repository container");
         tm = null;
@@ -118,15 +112,6 @@ public class RepositoryContainer {
         return ut;
     }
 
-    protected static synchronized TransactionManager initTransactionManager() {
-        TransactionManagerImpl impl = createTransactionManager();
-        tm = impl;
-        tmRecoverable = impl;
-        tmSynchRegistry = impl;
-        ut = new UserTransactionImpl(tm);
-        return tm;
-    }
-
     protected static TransactionManagerWrapper wrapTransactionManager(TransactionManager tm) {
         if (tm == null) {
             return null;
@@ -135,25 +120,6 @@ public class RepositoryContainer {
             return tMW;
         }
         return new TransactionManagerWrapper(tm);
-    }
-
-    protected static void installTransactionManager() {
-        if (tm != null) {
-            return;
-        }
-        tm = createTransactionManager();
-        tmRecoverable = wrapTransactionManager(tm);
-        ut = new UserTransactionImpl(tm);
-        tmSynchRegistry = (TransactionSynchronizationRegistry) tm;
-    }
-
-    protected static TransactionManagerImpl createTransactionManager() {
-        String prop = LegacyTransactionRuntimeServices.getProperty(TX_TIMEOUT_PROPERTY, TX_TIMEOUT_PROPERTY_DEFAULT);
-        try {
-            return createTransactionManager(Integer.parseInt(prop));
-        } catch (NumberFormatException e) {
-            throw new RuntimeException("Invalid transaction timeout", e);
-        }
     }
 
     protected static TransactionManagerImpl createTransactionManager(int transactionTimeoutSeconds) {
@@ -184,12 +150,9 @@ public class RepositoryContainer {
 
         protected final ConcurrentHashMap<Transaction, Timer.Context> timers = new ConcurrentHashMap<>();
 
-        public UserTransactionImpl(TransactionManager manager) {
-            this(manager, LegacyTransactionRuntimeServices.getMetricRegistry());
-        }
-
         public UserTransactionImpl(TransactionManager manager, MetricRegistry registry) {
-            transactionManager = manager;
+            transactionManager = Objects.requireNonNull(manager, "Transaction manager is required");
+            Objects.requireNonNull(registry, "Transaction metrics registry is required");
             rollbackCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "rollbacks"));
             concurrentCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency"));
             concurrentMaxCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency", "max"));

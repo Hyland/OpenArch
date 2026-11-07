@@ -15,11 +15,23 @@
  */
 package com.hyland.openarch.runtime.jtajca;
 
+import io.dropwizard.metrics5.MetricRegistry;
+
 /** Simulates a transaction facility installed outside Spring's lifecycle leases. */
 public class ExternalTransactionInstallation {
 
-    public void activate() {
-        RepositoryContainer.install();
+    public void activate(int timeoutSeconds, MetricRegistry metrics) {
+        synchronized (RepositoryContainer.class) {
+            if (RepositoryContainer.tm != null) {
+                return;
+            }
+            var manager = RepositoryContainer.createTransactionManager(timeoutSeconds);
+            var transaction = new RepositoryContainer.UserTransactionImpl(manager, metrics);
+            RepositoryContainer.tm = manager;
+            RepositoryContainer.tmRecoverable = RepositoryContainer.wrapTransactionManager(manager);
+            RepositoryContainer.tmSynchRegistry = manager;
+            RepositoryContainer.ut = transaction;
+        }
     }
 
     public void deactivate() {
