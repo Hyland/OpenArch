@@ -86,16 +86,11 @@ public class TestBasicClusterService {
 
     @Test
     public void testLegacyFactoryReadsRepositoryClusterProperties() {
-        try (var legacy = mockStatic(Framework.class)) {
-            legacy.when(() -> Framework.isBooleanPropertyTrue("repository.clustering.enabled")).thenReturn(true);
-            legacy.when(() -> Framework.getProperty("repository.clustering.id")).thenReturn(" legacy-node ");
-
-            var service = LegacyClusterApiRuntimeServices.createBasicClusterService();
-            service.start();
-
+        check(runner.withPropertyValues("openarch.runtime.mode=legacy", "repository.clustering.enabled=true",
+                "repository.clustering.id= legacy-node "), service -> {
             assertTrue(service.isEnabled());
             assertEquals("legacy-node", service.getNodeId());
-        }
+        });
     }
 
     @Test

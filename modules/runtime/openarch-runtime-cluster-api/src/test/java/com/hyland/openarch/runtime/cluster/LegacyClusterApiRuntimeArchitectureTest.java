@@ -34,7 +34,6 @@ class LegacyClusterApiRuntimeArchitectureTest {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyClusterApiRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");
@@ -52,7 +51,6 @@ class LegacyClusterApiRuntimeArchitectureTest {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyClusterApiRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("IdempotencyHandler.instance()");
@@ -63,6 +61,10 @@ class LegacyClusterApiRuntimeArchitectureTest {
                     .toList();
             assertThat(violations).isEmpty();
         }
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/runtime/idempotency/IdempotencyHandler.java")))
+                .doesNotContain("LegacyClusterApiRuntimeServices", "static IdempotencyHandler instance()");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/cluster/LegacyClusterApiRuntimeServices.java"))
+                .doesNotExist();
     }
 
     @Test

@@ -18,7 +18,6 @@ package com.hyland.openarch.runtime.idempotency;
 import java.time.Duration;
 import java.util.function.Supplier;
 
-import com.hyland.openarch.runtime.cluster.LegacyClusterApiRuntimeServices;
 
 /**
  * Handles idempotent operation execution by caching results based on an idempotency key.
@@ -45,17 +44,6 @@ public interface IdempotencyHandler {
 
     /** Runtime property holding the environment identifier used as tenant segment of a key. */
     String ENVIRONMENT_PROP = "environment.identifier";
-
-    /**
-     * Returns the shared default handler, backed by the default key-value store, namespace and TTL.
-     * This compatibility accessor delegates to the legacy runtime adapter; native Spring callers
-     * should inject the context-owned {@link IdempotencyHandler} bean instead.
-     *
-     * @return the shared default idempotency handler
-     */
-    static IdempotencyHandler instance() {
-        return LegacyClusterApiRuntimeServices.idempotencyHandler();
-    }
 
     /**
      * Executes an operation idempotently, caching and returning the result.

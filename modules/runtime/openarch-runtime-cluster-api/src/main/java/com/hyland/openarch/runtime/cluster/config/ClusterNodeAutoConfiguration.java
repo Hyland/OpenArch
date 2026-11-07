@@ -27,7 +27,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
-import com.hyland.openarch.runtime.cluster.LegacyClusterApiRuntimeServices;
 import com.hyland.openarch.runtime.cluster.BasicClusterService;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
@@ -47,8 +46,8 @@ public class ClusterNodeAutoConfiguration {
     @Lazy
     @ConditionalOnMissingBean(ClusterService.class)
     @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    BasicClusterService legacyBasicClusterService() {
-        return LegacyClusterApiRuntimeServices.createBasicClusterService();
+    BasicClusterService legacyBasicClusterService(ClusterNodeProperties properties) {
+        return new BasicClusterService(properties.enabled(), properties.id());
     }
 
     @Bean

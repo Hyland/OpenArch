@@ -36,16 +36,13 @@ class LegacyClusterNodeOwnershipTest {
     @Test
     void firstCompatibilityLookupReturnsAStartedNodeWithoutRepeatingInitialization() {
         try (var framework = mockStatic(Framework.class)) {
-            runner.run(context -> {
+            runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id= community ")
+                    .run(context -> {
                 framework.verifyNoInteractions();
-                framework.when(() -> Framework.isBooleanPropertyTrue(ClusterService.CLUSTERING_ENABLED_OLD_PROP))
-                        .thenReturn(true);
-                framework.when(() -> Framework.getProperty(ClusterService.NODE_ID_OLD_PROP)).thenReturn(" community ");
                 var service = context.getBean(LegacyServiceBinding.class).resolve();
                 assertThat(service).isSameAs(context.getBean(ClusterService.class));
                 assertThat(context.getBean(ClusterService.class).getNodeId()).isEqualTo("community");
                 assertThat(context.getBean(ClusterService.class).isEnabled()).isTrue();
-                framework.clearInvocations();
                 context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
                 framework.verifyNoInteractions();
             });
