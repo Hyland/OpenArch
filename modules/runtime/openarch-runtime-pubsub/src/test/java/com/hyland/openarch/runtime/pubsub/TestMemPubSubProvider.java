@@ -16,7 +16,6 @@
 package com.hyland.openarch.runtime.pubsub;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.Collections;
@@ -26,19 +25,17 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 
 @SpringJUnitConfig(PubSubAutoConfiguration.class)
 public class TestMemPubSubProvider {
 
-    @Inject
+    @Autowired
     protected PubSubService pubSubService;
 
     protected List<String> messages = new CopyOnWriteArrayList<>();
@@ -47,7 +44,6 @@ public class TestMemPubSubProvider {
 
     @BeforeEach
     public void setUp() {
-        assertFalse(Framework.isInitialized());
         messages.clear();
     }
 

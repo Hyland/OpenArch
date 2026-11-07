@@ -28,10 +28,12 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import org.springframework.boot.ApplicationRunner;
@@ -39,8 +41,9 @@ import org.springframework.boot.DefaultApplicationArguments;
 
 class PubSubAutoConfigurationTest {
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(PubSubAutoConfiguration.class));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+            .withConfiguration(AutoConfigurations.of(PubSubAutoConfiguration.class));
 
     @Test
     void discoversTheServiceAndDefersLegacyInitialization() throws Exception {
@@ -66,7 +69,6 @@ class PubSubAutoConfigurationTest {
             service.close();
             assertThat(provider.closeCount).isEqualTo(1);
             assertThatThrownBy(() -> service.publish("topic", "message")).isInstanceOf(IllegalStateException.class);
-            assertThat(Framework.isInitialized()).isFalse();
         });
         assertThat(provider.closeCount).isEqualTo(1);
     }
@@ -110,9 +112,10 @@ class PubSubAutoConfigurationTest {
         });
     }
 
-    @Test
-    void unregistersTheSameBrokerCallbackItRegistered() {
-        runner.run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void brokerKeepsItsReceivingOwnerAndUnregistersTheSameCallback(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
             var received = new ArrayList<String>();
             PubSubService service = context.getBean(PubSubService.class);
             var broker = new AbstractPubSubBroker<Message>(service) {
@@ -127,6 +130,9 @@ class PubSubAutoConfigurationTest {
                 }
             };
             broker.initialize("topic", "local");
+            runner.withPropertyValues("openarch.runtime.mode=" + mode).run(second ->
+                    second.getBean(PubSubService.class).publish("topic", "other:not-shared"));
+            assertThat(received).isEmpty();
             service.publish("topic", "other:first");
             broker.close();
             service.publish("topic", "other:ignored");

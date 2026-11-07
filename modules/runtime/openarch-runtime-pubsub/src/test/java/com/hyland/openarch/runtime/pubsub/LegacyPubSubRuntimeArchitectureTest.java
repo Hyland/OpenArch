@@ -16,6 +16,7 @@
 package com.hyland.openarch.runtime.pubsub;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -45,6 +46,16 @@ class LegacyPubSubRuntimeArchitectureTest {
     void providerXmlAndBundleManifestAreRetired() throws Exception {
         assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF/pubsub-service.xml"))).isTrue();
         assertThat(Files.notExists(Path.of("src/main/resources/META-INF/MANIFEST.MF"))).isTrue();
+        assertThat(Path.of("src/main/java/com/hyland/openarch/runtime/pubsub/LegacyPubSubService.java")).doesNotExist();
+    }
+
+    @Test
+    void brokerAndItsTestClasspathExcludeTheRuntimeImplementation() throws Exception {
+        assertThatThrownBy(() -> Class.forName("com.hyland.openarch.runtime.api.Framework", false,
+                getClass().getClassLoader())).isInstanceOf(ClassNotFoundException.class);
+        String broker = Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/runtime/pubsub/AbstractPubSubBroker.java"));
+        assertThat(broker).doesNotContain("LegacyPubSubService", "protected AbstractPubSubBroker()");
     }
 
     @Test

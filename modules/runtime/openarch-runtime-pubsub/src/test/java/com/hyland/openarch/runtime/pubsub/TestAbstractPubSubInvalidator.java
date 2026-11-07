@@ -44,6 +44,11 @@ public class TestAbstractPubSubInvalidator {
     protected PubSubService pubSubService;
 
     @Test
+    void requiresAnExplicitInvalidationOwner() {
+        assertThrows(NullPointerException.class, () -> new DummyInvalidator(null));
+    }
+
+    @Test
     public void testDummyInvalidations() throws IOException {
         DummyInvalidations invals = new DummyInvalidations();
         DummyInvalidations invals2 = new DummyInvalidations();

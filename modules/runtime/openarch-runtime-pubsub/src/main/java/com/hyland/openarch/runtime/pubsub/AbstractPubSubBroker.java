@@ -18,7 +18,6 @@ package com.hyland.openarch.runtime.pubsub;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 
 import org.apache.commons.io.output.StringBuilderWriter;
 import com.hyland.openarch.common.utils.TooLargeException;
@@ -49,25 +48,12 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
 
     protected String discriminatorAndSep;
 
-    private final Supplier<PubSubService> pubSubService;
+    private final PubSubService pubSubService;
 
     private final BiConsumer<String, String> subscriber = this::subscriber;
 
-    protected AbstractPubSubBroker() {
-        this(LegacyPubSubService::get);
-    }
-
     protected AbstractPubSubBroker(PubSubService pubSubService) {
-        PubSubService requiredPubSubService = Objects.requireNonNull(pubSubService);
-        this.pubSubService = () -> requiredPubSubService;
-    }
-
-    AbstractPubSubBroker(Supplier<PubSubService> pubSubService) {
         this.pubSubService = Objects.requireNonNull(pubSubService);
-    }
-
-    private PubSubService getPubSubService() {
-        return Objects.requireNonNull(pubSubService.get());
     }
 
     /** Deserializes a message, or returns {@code null}. */
@@ -86,14 +72,14 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
                     "Invalid discriminator, must not contain separator '" + DISCRIMINATOR_SEP + "': " + discriminator);
         }
         this.discriminatorAndSep = discriminator + DISCRIMINATOR_SEP;
-        getPubSubService().registerSubscriber(topic, subscriber);
+        pubSubService.registerSubscriber(topic, subscriber);
     }
 
     /**
      * Closes this broker and releases resources.
      */
     public void close() {
-        getPubSubService().unregisterSubscriber(topic, subscriber);
+        pubSubService.unregisterSubscriber(topic, subscriber);
     }
 
     /**
@@ -104,7 +90,6 @@ public abstract class AbstractPubSubBroker<T extends SerializableMessage> {
         if (messageString == null) {
             return;
         }
-        PubSubService pubSubService = getPubSubService();
         try {
             pubSubService.publish(topic, messageString);
         } catch (TooLargeException e) {
