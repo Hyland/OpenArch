@@ -16,6 +16,7 @@
 package com.hyland.openarch.config;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,11 +31,12 @@ class LegacyConfigRuntimeArchitectureTest {
                     + "extends\\s+DefaultComponent)");
 
     @Test
-    void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAcquisitionIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
+        assertTrue(Files.notExists(sourceRoot.resolve("com/hyland/openarch/config/LegacyConfigRuntimeServices.java")));
+        assertFalse(Configurable.class.getMethod("getConfigurationService").isDefault());
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyConfigRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");

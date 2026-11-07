@@ -206,6 +206,8 @@ public class TestConfigurationService {
      */
     private static class HookedConfigurable implements Configurable<String> {
 
+        private final ConfigurationService configurationService;
+
         private volatile String state = "";
 
         private final List<String> events;
@@ -213,9 +215,15 @@ public class TestConfigurationService {
         /** Run at the start of the set, i.e. inside the critical section. */
         private final Runnable whileSetting;
 
-        HookedConfigurable(List<String> events, Runnable whileSetting) {
+        HookedConfigurable(ConfigurationService configurationService, List<String> events, Runnable whileSetting) {
+            this.configurationService = configurationService;
             this.events = events;
             this.whileSetting = whileSetting;
+        }
+
+        @Override
+        public ConfigurationService getConfigurationService() {
+            return configurationService;
         }
 
         @Override
@@ -275,7 +283,7 @@ public class TestConfigurationService {
         // The prober persists, then waits inside the critical section for the other writer to break in. It cannot wait
         // for that writer to finish, which is what it is meant to be prevented from doing, so it waits for as long as a
         // violation would take and reports whether one happened.
-        Configurable<String> prober = new HookedConfigurable(events, () -> {
+        Configurable<String> prober = new HookedConfigurable(configurationService, events, () -> {
             proberInside.countDown();
             try {
                 brokeIn.set(wroteWhileProberInside.await(VIOLATION_WINDOW.toMillis(), TimeUnit.MILLISECONDS));
@@ -285,7 +293,7 @@ public class TestConfigurationService {
             }
         });
         // the other writer describes the same configuration, so it contends for the same lock
-        Configurable<String> other = new HookedConfigurable(events, null);
+        Configurable<String> other = new HookedConfigurable(configurationService, events, null);
 
         // record the writes as they reach the persistence engine, interleaved with the local changes. The prober's own
         // write comes before it is inside, so any write seen after that is the other writer breaking in.
@@ -551,7 +559,7 @@ public class TestConfigurationService {
         for (boolean engineFirst : List.of(false, true)) {
             ConfigurationServiceImpl service = new ConfigurationServiceImpl();
             List<String> events = new ArrayList<>();
-            HookedConfigurable configurable = new HookedConfigurable(events, null);
+            HookedConfigurable configurable = new HookedConfigurable(service, events, null);
             IO engine = new IO();
             Map<String, Object> stored = Map.of(SETTINGS, List.of("invalid"), "custom", "preserved");
             engine.data.put(CONFIG_DUMMY, stored);
@@ -575,7 +583,7 @@ public class TestConfigurationService {
     public void testPersistedConfigurationIsNotRewrittenWhenLoadingSucceeds() {
         ConfigurationServiceImpl service = new ConfigurationServiceImpl();
         List<String> events = new ArrayList<>();
-        HookedConfigurable configurable = new HookedConfigurable(events, null);
+        HookedConfigurable configurable = new HookedConfigurable(service, events, null);
         IO engine = new IO();
         Map<String, Object> stored = Map.of(SETTINGS, "persisted", "custom", "preserved");
         engine.data.put(CONFIG_DUMMY, stored);
@@ -593,7 +601,7 @@ public class TestConfigurationService {
     public void testEmptyPersistedConfigurationIsNotOverwritten() {
         ConfigurationServiceImpl service = new ConfigurationServiceImpl();
         List<String> events = new ArrayList<>();
-        HookedConfigurable configurable = new HookedConfigurable(events, null);
+        HookedConfigurable configurable = new HookedConfigurable(service, events, null);
         IO engine = new IO();
         engine.data.put(CONFIG_DUMMY, Map.of());
         engine.onWrite = () -> events.add("write");
@@ -609,7 +617,7 @@ public class TestConfigurationService {
     public void testBootstrapIsPersistedWhenConfigurationIsAbsent() {
         ConfigurationServiceImpl service = new ConfigurationServiceImpl();
         List<String> events = new ArrayList<>();
-        HookedConfigurable configurable = new HookedConfigurable(events, null);
+        HookedConfigurable configurable = new HookedConfigurable(service, events, null);
         configurable.setLocalState(DUMMY_REPO, "bootstrap");
         events.clear();
         IO engine = new IO();

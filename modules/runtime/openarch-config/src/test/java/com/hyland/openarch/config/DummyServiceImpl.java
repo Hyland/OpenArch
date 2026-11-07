@@ -31,17 +31,13 @@ public class DummyServiceImpl implements DummyService, Configurable<String> {
 
     private final ConfigurationService configurationService;
 
-    public DummyServiceImpl() {
-        configurationService = null;
-    }
-
     public DummyServiceImpl(ConfigurationService configurationService) {
         this.configurationService = Objects.requireNonNull(configurationService);
     }
 
     @Override
     public ConfigurationService getConfigurationService() {
-        return configurationService == null ? Configurable.super.getConfigurationService() : configurationService;
+        return configurationService;
     }
 
     public void start() {

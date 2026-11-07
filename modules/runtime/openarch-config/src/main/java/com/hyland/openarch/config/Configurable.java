@@ -37,12 +37,9 @@ import java.util.function.UnaryOperator;
 public interface Configurable<T> {
 
     /**
-     * The persistence dependency. Native services override this accessor with their constructor-injected service;
-     * the default is retained only for unmigrated legacy components.
+     * The receiving service's supplied persistence dependency.
      */
-    default ConfigurationService getConfigurationService() {
-        return LegacyConfigRuntimeServices.configurationService();
-    }
+    ConfigurationService getConfigurationService();
 
     /**
      * Gets the config name used for this {@link Configurable}.
