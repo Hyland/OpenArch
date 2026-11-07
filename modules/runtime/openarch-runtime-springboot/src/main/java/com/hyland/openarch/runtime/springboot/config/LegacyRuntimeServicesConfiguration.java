@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.springboot.framework.LegacyKeyValueService;
 import com.hyland.openarch.runtime.springboot.framework.SpringRuntimeServiceProvider;
@@ -42,7 +43,9 @@ public class LegacyRuntimeServicesConfiguration {
     }
 
     @Bean
-    public SpringRuntimeServiceProvider springRuntimeServiceProvider(KeyValueService keyValueService) {
-        return new SpringRuntimeServiceProvider(Map.of(KeyValueService.class, keyValueService));
+    public SpringRuntimeServiceProvider springRuntimeServiceProvider(KeyValueService keyValueService,
+            ObjectProvider<LegacyServiceBinding<?>> bindings) {
+        return new SpringRuntimeServiceProvider(Map.of(KeyValueService.class, keyValueService),
+                bindings.orderedStream().toList());
     }
 }

@@ -19,8 +19,10 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.ObjectProvider;
 
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 /** Spring-owned sender with deferred legacy repository and event-service acquisition. */
 @AutoConfiguration(before = DocumentEventRaiserAutoConfiguration.class)
@@ -31,5 +33,17 @@ public class LegacyDocumentEventSenderAutoConfiguration {
     @ConditionalOnMissingBean(DocumentEventSenderService.class)
     DocumentEventSenderService legacyDocumentEventSender() {
         return new LegacyDocumentEventSenderService();
+    }
+
+    @Bean
+    LegacyServiceBinding<DocumentEventSenderService> legacyDocumentEventSenderBinding(
+            ObjectProvider<DocumentEventSenderService> service) {
+        return new LegacyServiceBinding<>(DocumentEventSenderService.class, service::getObject);
+    }
+
+    @Bean
+    LegacyServiceBinding<DocumentEventRaiserService> legacyDocumentEventRaiserBinding(
+            ObjectProvider<DocumentEventRaiserService> service) {
+        return new LegacyServiceBinding<>(DocumentEventRaiserService.class, service::getObject);
     }
 }

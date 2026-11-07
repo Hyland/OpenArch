@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.inject.Inject;
 
@@ -32,7 +33,10 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.ObjectProvider;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -166,6 +170,38 @@ public class LegacyRuntimeServicesTest {
                 .isInstanceOf(ClassCastException.class);
     }
 
+    @Test
+    void resolvesExplicitSpringBindingThroughRealFrameworkWithoutEagerConstruction() {
+        runner.withUserConfiguration(BoundService.class).run(context -> {
+            try {
+                OpenArchApplication.setRuntimeServiceProvider(context);
+                var resolutions = context.getBean(AtomicInteger.class);
+                assertThat(resolutions.get()).isZero();
+                var service = Framework.getService(Runnable.class);
+                assertThat(service).isSameAs(context.getBean(Runnable.class));
+                assertThat(Framework.getService(Runnable.class)).isSameAs(service);
+                assertThat(resolutions.get()).isEqualTo(1);
+                assertThat(Framework.getRuntime().getComponentManager().getServices())
+                        .doesNotContain(Runnable.class.getName());
+            } finally {
+                Framework.getRuntime().setServiceProvider(null);
+            }
+        });
+    }
+
+    @Test
+    void rejectsDuplicateOrMissingExplicitServiceBindings() {
+        var binding = new LegacyServiceBinding<>(Runnable.class, () -> () -> {});
+        assertThatThrownBy(() -> new SpringRuntimeServiceProvider(Map.of(), List.of(binding, binding)))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Duplicate legacy Spring service binding");
+        assertThatThrownBy(() -> new SpringRuntimeServiceProvider(Map.of(Runnable.class, (Runnable) () -> {}),
+                List.of(binding))).isInstanceOf(IllegalStateException.class);
+        var missing = new SpringRuntimeServiceProvider(Map.of(),
+                List.of(new LegacyServiceBinding<>(Runnable.class, () -> null)));
+        assertThatThrownBy(() -> missing.getService(Runnable.class)).isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("No Spring service for legacy binding");
+    }
+
     private void withBridge(Consumer<AssertableApplicationContext> test) {
         runner.run(context -> {
             try {
@@ -183,6 +219,27 @@ public class LegacyRuntimeServicesTest {
         @Bean
         DefaultKeyValueService applicationKeyValueService() {
             return new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class BoundService {
+
+        @Bean
+        AtomicInteger resolutions() {
+            return new AtomicInteger();
+        }
+
+        @Bean
+        @Lazy
+        Runnable boundService(AtomicInteger resolutions) {
+            resolutions.incrementAndGet();
+            return () -> {};
+        }
+
+        @Bean
+        LegacyServiceBinding<Runnable> boundServiceBinding(ObjectProvider<Runnable> service) {
+            return new LegacyServiceBinding<>(Runnable.class, service::getObject);
         }
     }
 }

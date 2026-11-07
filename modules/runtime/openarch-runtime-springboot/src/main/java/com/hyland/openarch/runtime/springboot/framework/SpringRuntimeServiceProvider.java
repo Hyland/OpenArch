@@ -16,7 +16,10 @@
 package com.hyland.openarch.runtime.springboot.framework;
 
 import java.util.Map;
+import java.util.List;
+import java.util.HashMap;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.ServiceProvider;
 
 /**
@@ -26,13 +29,32 @@ public class SpringRuntimeServiceProvider implements ServiceProvider {
 
     private final Map<Class<?>, Object> services;
 
+    private final Map<Class<?>, LegacyServiceBinding<?>> bindings;
+
     public SpringRuntimeServiceProvider(Map<Class<?>, Object> services) {
+        this(services, List.of());
+    }
+
+    public SpringRuntimeServiceProvider(Map<Class<?>, Object> services, List<LegacyServiceBinding<?>> bindings) {
         services.forEach((type, service) -> type.cast(service));
         this.services = Map.copyOf(services);
+        var mapped = new HashMap<Class<?>, LegacyServiceBinding<?>>();
+        for (var binding : bindings) {
+            if (services.containsKey(binding.serviceType())
+                    || mapped.putIfAbsent(binding.serviceType(), binding) != null) {
+                throw new IllegalStateException("Duplicate legacy Spring service binding: "
+                        + binding.serviceType().getName());
+            }
+        }
+        this.bindings = Map.copyOf(mapped);
     }
 
     @Override
     public <T> T getService(Class<T> serviceClass) {
+        var binding = bindings.get(serviceClass);
+        if (binding != null) {
+            return serviceClass.cast(binding.resolve());
+        }
         return serviceClass.cast(services.get(serviceClass));
     }
 }

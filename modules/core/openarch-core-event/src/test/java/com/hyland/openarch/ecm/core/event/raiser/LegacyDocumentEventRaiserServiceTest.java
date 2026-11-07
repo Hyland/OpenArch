@@ -39,6 +39,7 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.LegacyEventRuntimeServices;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 class LegacyDocumentEventRaiserServiceTest {
 
@@ -62,6 +63,8 @@ class LegacyDocumentEventRaiserServiceTest {
                         .hasSingleBean(DocumentEventRaiserService.class);
                 assertThat(context.getBean(DocumentEventSenderService.class))
                         .isInstanceOf(LegacyDocumentEventSenderService.class);
+                context.getBeanProvider(LegacyServiceBinding.class).stream().forEach(binding ->
+                        assertThat(binding.resolve()).isSameAs(context.getBean(binding.serviceType())));
                 legacy.verifyNoInteractions();
                 context.getBean(DocumentEventRaiserService.class).raiseEvent(new DocumentEventRaiserContext(session,
                         null, Map.of("doc", Map.of("kind", "property")), Map.of("blob", Map.of("kind", "blob")),
