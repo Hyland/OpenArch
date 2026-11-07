@@ -40,7 +40,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
  * Unauthenticated requests receive a {@code 401 Unauthorized} response. Use Spring Security's
  * {@code @WithMockUser} for authenticated requests.
  */
-@TestConfiguration
+@TestConfiguration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class UserManagerMockTestConfiguration {
 

@@ -66,7 +66,7 @@ import jakarta.transaction.Synchronization;
 })
 class TransactionFilterTest {
 
-    @TestConfiguration
+    @TestConfiguration(proxyBeanMethods = false)
     @Import(ImperativeTransactionAutoConfiguration.class)
     static class LoginTestConfiguration {
 
