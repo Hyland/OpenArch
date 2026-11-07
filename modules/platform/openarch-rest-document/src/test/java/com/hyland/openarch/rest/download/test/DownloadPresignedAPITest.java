@@ -26,8 +26,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 
-@Import(NativePresignedUrlTestConfiguration.class)
-class DownloadPresignedAPITest extends NativeDownloadAPITest {
+@Import(PresignedUrlTestConfiguration.class)
+class DownloadPresignedAPITest extends SpringDownloadAPITest {
 
     @Test
     void testGetDownloadUrl() throws Exception {

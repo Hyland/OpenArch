@@ -26,8 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.hyland.openarch.rest.document.test.NativeAPITest;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.document.test.APITest;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -35,9 +35,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 @Import({ SecurityPolicyAPI.class, SecurityPolicyManager.class, SecurityPolicyConfigMapper.class,
-        NativeQueryDocumentModelConfiguration.class, AbstractSecurityPolicyAPITest.PolicyModel.class })
+        QueryDocumentModelConfiguration.class, AbstractSecurityPolicyAPITest.PolicyModel.class })
 @TestPropertySource(properties = { "logging.level.com.hyland.openarch.rest.security.SecurityPolicyManager=INFO" })
-public abstract class AbstractSecurityPolicyAPITest extends NativeAPITest {
+public abstract class AbstractSecurityPolicyAPITest extends APITest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class PolicyModel {

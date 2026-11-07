@@ -37,7 +37,7 @@ import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Indexes;
 
 @ContextConfiguration(classes = TestMongoDBIndexMigration.OldIndex.class)
-public class TestMongoDBIndexMigration extends AbstractNativeMongoDBTest {
+public class TestMongoDBIndexMigration extends AbstractMongoDBTest {
 
     @Test
     public void testMigration() {

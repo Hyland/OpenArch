@@ -54,7 +54,7 @@ import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyC
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-@ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
+@ContextConfiguration(classes = SecurityLevelModelTestConfiguration.class)
 public class TestSecurityPoliciesProperty extends SpringRepositoryTest {
 
     private static final String REPOSITORY = "test";

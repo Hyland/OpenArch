@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
  * Abstract base class for {@link UserAPI} tests, shared between variants.
  * Subclasses provide the Spring configuration and the {@link UserManager} implementation.
  */
-public abstract class AbstractUserAPITest extends NativeIdentityAPITest {
+public abstract class AbstractUserAPITest extends IdentityAPITest {
 
     static final String TEST_USER_ID = "ff7b0360-3594-416c-b587-2fa4dd0839ce";
 

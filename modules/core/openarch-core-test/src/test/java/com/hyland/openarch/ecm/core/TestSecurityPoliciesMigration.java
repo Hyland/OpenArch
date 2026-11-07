@@ -82,7 +82,7 @@ public class TestSecurityPoliciesMigration extends SpringRepositoryTest {
     @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
     static class MongoSeed {
         @Bean
-        @DependsOn("nativeTestDatabase")
+        @DependsOn("testDatabase")
         InitializingBean oldSecurityPolicies(MongoDBConnectionService mongo) {
             return () -> {
                 MongoCollection<Document> config = mongo.getDatabase().getCollection("test.config");

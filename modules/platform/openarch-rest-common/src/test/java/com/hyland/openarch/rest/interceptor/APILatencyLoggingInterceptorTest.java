@@ -27,10 +27,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestAuthFilter;
 import com.hyland.openarch.rest.interceptor.config.APILatencyLoggingInterceptorTestConfig.TestEndpointBean;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
-import com.hyland.openarch.rest.user.NativeIdentityAPITest;
-import com.hyland.openarch.rest.auth.NativeWebSecurityTestConfiguration;
+import com.hyland.openarch.web.transaction.TransactionFilter;
+import com.hyland.openarch.rest.user.IdentityAPITest;
+import com.hyland.openarch.rest.auth.WebSecurityTestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
@@ -75,8 +75,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = { APILatencyLoggingInterceptorTestConfig.class, APILatencyLoggingInterceptor.class })
 @TestPropertySource(properties = { "spring.profiles.active=default" })
 @ExtendWith(OutputCaptureExtension.class)
-@Import({ NativeWebSecurityTestConfiguration.class, TestAuthFilter.class, TestEndpointBean.class })
-public class APILatencyLoggingInterceptorTest extends NativeIdentityAPITest {
+@Import({ WebSecurityTestConfiguration.class, TestAuthFilter.class, TestEndpointBean.class })
+public class APILatencyLoggingInterceptorTest extends IdentityAPITest {
 
     @BeforeEach
     public void setup(@Autowired WebApplicationContext context, @Autowired APILatencyLoggingInterceptor interceptor,

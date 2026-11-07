@@ -54,8 +54,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import jakarta.ws.rs.core.Response.Status;
 
 @Tag("useOpenSearch")
-@Import(NativeQueryEmbeddingsTestConfiguration.class)
-public class EmbeddingQueryAPITest extends NativeQueryAPITest {
+@Import(QueryEmbeddingsTestConfiguration.class)
+public class EmbeddingQueryAPITest extends SpringQueryAPITest {
 
     static final String EMBEDDING_TYPE = "some_embedding_type_123";
 

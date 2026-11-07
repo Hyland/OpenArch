@@ -41,16 +41,16 @@ import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.schema.MixinNames;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
-import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
-import com.hyland.openarch.rest.query.test.NativeQueryEmbeddingsTestConfiguration;
+import com.hyland.openarch.rest.query.test.SpringQueryAPITest;
+import com.hyland.openarch.rest.query.test.QueryEmbeddingsTestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
 
 @Tag("useOpenSearch")
 @Import({ EmbeddingAPI.class, EmbeddingManager.class,
-        NativeQueryEmbeddingsTestConfiguration.class })
-public class EmbeddingAPITest extends NativeQueryAPITest {
+        QueryEmbeddingsTestConfiguration.class })
+public class EmbeddingAPITest extends SpringQueryAPITest {
 
     @TempDir
     Path temporaryDirectory;

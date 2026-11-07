@@ -39,7 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.rest.copy.CopyAPI;
 import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
@@ -49,7 +49,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Copy Rest API tests.
  */
 @Import(CopyAPI.class)
-public class CopyAPITest extends NativeDocumentAPITest {
+public class CopyAPITest extends DocumentAPITest {
 
     DocumentModel doc;
 

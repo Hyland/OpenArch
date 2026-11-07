@@ -47,7 +47,7 @@ public class OpenSearchServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(OpenSearchService.class)
-    static class NativeSearch {
+    static class SpringSearch {
         @Bean
         @ConditionalOnMissingBean(EmbeddingsParser.class)
         EmbeddingsParser embeddingsParser(@Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path directory)
@@ -77,7 +77,7 @@ public class OpenSearchServiceAutoConfiguration {
         }
 
         @Bean
-        SmartInitializingSingleton nativeSearchStartupReindex(OpenSearchServiceImpl service) {
+        SmartInitializingSingleton searchStartupReindex(OpenSearchServiceImpl service) {
             return service::reindexOnStartup;
         }
     }

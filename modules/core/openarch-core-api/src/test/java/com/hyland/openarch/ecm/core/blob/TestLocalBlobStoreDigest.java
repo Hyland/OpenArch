@@ -34,7 +34,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 
-public class TestLocalBlobStoreDigest extends NativeBlobStoreTest {
+public class TestLocalBlobStoreDigest extends BlobStoreTest {
 
     @Override
     protected BlobProvider newProvider(BlobStoreServices services) {

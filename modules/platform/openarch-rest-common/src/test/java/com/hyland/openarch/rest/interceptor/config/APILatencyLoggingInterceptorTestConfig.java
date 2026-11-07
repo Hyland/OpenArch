@@ -26,8 +26,9 @@ import java.nio.charset.StandardCharsets;
 import com.hyland.openarch.rest.config.RestInterceptorConfiguration;
 import com.hyland.openarch.rest.interceptor.APILatencyLoggingInterceptor;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
-import com.hyland.openarch.runtime.springboot.transaction.TransactionFilter;
 import com.hyland.openarch.runtime.api.RepositoryLoginRequestAttributes;
+import com.hyland.openarch.web.transaction.TransactionFilter;
+import com.hyland.openarch.web.config.WebFiltersAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -40,7 +41,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @TestConfiguration
-@Import({RestInterceptorConfiguration.class})
+@Import({RestInterceptorConfiguration.class, WebFiltersAutoConfiguration.class})
 public class APILatencyLoggingInterceptorTestConfig {
 
     public static Boolean authenticated = true;

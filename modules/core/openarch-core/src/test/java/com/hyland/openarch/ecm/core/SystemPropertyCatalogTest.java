@@ -33,10 +33,10 @@ import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.config.NativeCoreModelTestConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreModelTestConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
-@SpringJUnitConfig(NativeCoreModelTestConfiguration.class)
+@SpringJUnitConfig(CoreModelTestConfiguration.class)
 public class SystemPropertyCatalogTest {
 
     @Inject

@@ -33,7 +33,7 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 
-@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
+@SpringJUnitConfig(SecurityPolicyTestConfiguration.class)
 public class SecurityPolicyServiceImplTest {
 
     private static final String REPO_ID = "test";

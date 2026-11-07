@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
@@ -54,7 +54,7 @@ import net.minidev.json.JSONArray;
 @Import({ UploadApiTestConfiguration.class, UploadAPI.class })
 @ImportAutoConfiguration(TransientStoreAutoConfiguration.class)
 @TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
-public class UploadAPITestUsingKVBlobTransientStore extends NativeAPITest {
+public class UploadAPITestUsingKVBlobTransientStore extends APITest {
 
     protected static final String REPO_ID = "test";
 

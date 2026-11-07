@@ -45,7 +45,7 @@ import com.hyland.openarch.async.tasks.message.ScrollerTask;
  * or Memory).
  */
 @ContextConfiguration(classes = TestAsyncTasksService.FailureTasks.class)
-public class TestAsyncTasksService extends NativeAsyncTasksServiceTest {
+public class TestAsyncTasksService extends AsyncTasksServiceTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FailureTasks {

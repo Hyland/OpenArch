@@ -46,7 +46,7 @@ class DBSCachingRepositoryTest {
     /** Builds a caching repository with a mocked backend and cluster service active during construction. */
     private DBSCachingRepository build(boolean transactions, boolean clusterEnabled,
             Class<? extends DBSClusterInvalidator> invalidatorClass, String name) {
-        var fixture = new NativeDBSConstructionTest.Fixture();
+        var fixture = new DBSConstructionTest.Fixture();
         backend = fixture.repository;
         when(backend.supportsTransactions()).thenReturn(transactions);
         when(backend.getName()).thenReturn(name);
@@ -106,7 +106,7 @@ class DBSCachingRepositoryTest {
 
     @Test
     void suppliedClusterInvalidatorFailurePreservesTheErrorAndClosesTheBackend() {
-        var fixture = new NativeDBSConstructionTest.Fixture();
+        var fixture = new DBSConstructionTest.Fixture();
         when(fixture.repository.supportsTransactions()).thenReturn(true);
         when(fixture.repository.getName()).thenReturn("cachingRepoTestC");
         DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();

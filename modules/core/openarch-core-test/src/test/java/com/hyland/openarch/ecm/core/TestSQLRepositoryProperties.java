@@ -80,7 +80,7 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
+@ContextConfiguration(classes = { RepositoryValueModelTestConfiguration.class,
         TestSQLRepositoryProperties.Restrictions.class })
 public class TestSQLRepositoryProperties extends SpringRepositoryTest {
 
@@ -94,12 +94,12 @@ public class TestSQLRepositoryProperties extends SpringRepositoryTest {
     static class Restrictions {
         @Bean
         ContentModelResource restrictionSchemas() {
-            return NativeRepositoryValueModelTestConfiguration.model("test-restriction-contrib-schemas.json", false);
+            return RepositoryValueModelTestConfiguration.model("test-restriction-contrib-schemas.json", false);
         }
 
         @Bean
         ContentModelResource restrictionTypes() {
-            return NativeRepositoryValueModelTestConfiguration.model("test-restriction-contrib-types.json", false);
+            return RepositoryValueModelTestConfiguration.model("test-restriction-contrib-types.json", false);
         }
     }
 

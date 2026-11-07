@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 
 @Tag("useOpenSearch")
-public class QueryAPITotalCountTest extends NativeQueryAPITest {
+public class QueryAPITotalCountTest extends SpringQueryAPITest {
 
     @BeforeEach
     void setUpQueryDocuments() throws Exception {

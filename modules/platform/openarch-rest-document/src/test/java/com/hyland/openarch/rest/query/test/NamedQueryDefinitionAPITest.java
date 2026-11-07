@@ -52,7 +52,7 @@ import jakarta.ws.rs.core.Response.Status;
 
 @Tag("useOpenSearch")
 @Import(TestNamedQueryConfig.class)
-public class NamedQueryDefinitionAPITest extends NativeQueryAPITest {
+public class NamedQueryDefinitionAPITest extends SpringQueryAPITest {
 
     @BeforeEach
     void createDocuments() throws Exception {

@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.document.DownloadEvent;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.download.DownloadAPI;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
@@ -52,7 +52,7 @@ import org.skyscreamer.jsonassert.JSONCompareMode;
 
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
 @TestPropertySource("classpath:usage-application.properties")
-class DownloadEventTest extends NativeDocumentAPITest {
+class DownloadEventTest extends DocumentAPITest {
 
     private static final String EVENT_NAME = DownloadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(DownloadEvent.EVENT_NAME_PREFIX, DownloadEvent.GENERIC_TYPE_KEY_SUFFIX);
 

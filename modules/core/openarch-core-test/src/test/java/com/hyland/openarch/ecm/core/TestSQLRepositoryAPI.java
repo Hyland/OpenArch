@@ -180,7 +180,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import com.hyland.openarch.async.tasks.TaskService;
 
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
     private long previousWriteTTL;

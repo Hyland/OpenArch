@@ -48,7 +48,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import jakarta.ws.rs.core.Response.Status;
 
 @Tag("useOpenSearch")
-public class AdvancedQueryAPITest extends NativeQueryAPITest {
+public class AdvancedQueryAPITest extends SpringQueryAPITest {
 
     @BeforeEach
     void createDocuments() throws Exception {

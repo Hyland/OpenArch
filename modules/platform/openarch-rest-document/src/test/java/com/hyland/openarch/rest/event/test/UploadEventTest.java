@@ -31,22 +31,22 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.document.UploadEvent;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
 import com.hyland.openarch.rest.document.DocumentAPI;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.document.test.DocumentAPITestConfiguration;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.upload.test.NativeUploadTestConfiguration;
+import com.hyland.openarch.rest.upload.test.UploadTestConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
-@Import({ DocumentAPITestConfiguration.class, DocumentAPI.class, NativeQueryDocumentModelConfiguration.class,
-        NativeUploadTestConfiguration.class })
+@Import({ DocumentAPITestConfiguration.class, DocumentAPI.class, QueryDocumentModelConfiguration.class,
+        UploadTestConfiguration.class })
 @TestPropertySource("classpath:usage-application.properties")
-class UploadEventTest extends NativeAPITest {
+class UploadEventTest extends APITest {
 
     private static final String EVENT_NAME = UploadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(UploadEvent.EVENT_NAME_PREFIX, UploadEvent.GENERIC_TYPE_KEY_SUFFIX);
 

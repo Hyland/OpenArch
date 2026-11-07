@@ -78,8 +78,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 @Tag("useOpenSearch")
-@Import(NativeQueryDocumentModelConfiguration.class)
-public class QueryAPITest extends NativeQueryAPITest {
+@Import(QueryDocumentModelConfiguration.class)
+public class QueryAPITest extends SpringQueryAPITest {
 
     @Autowired
     TypeService typeService;

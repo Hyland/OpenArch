@@ -29,7 +29,7 @@ import jakarta.ws.rs.core.MediaType;
 
 import org.junit.jupiter.api.Test;
 
-public class AclBlockInheritanceMultipleAcesTest extends NativeDocumentAPITest {
+public class AclBlockInheritanceMultipleAcesTest extends DocumentAPITest {
 
     private String aclFolderSysId;
 

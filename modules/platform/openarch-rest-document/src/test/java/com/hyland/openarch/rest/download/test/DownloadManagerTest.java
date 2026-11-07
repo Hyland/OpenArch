@@ -54,7 +54,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-public class DownloadManagerTest extends NativeDownloadManagerTest {
+public class DownloadManagerTest extends SpringDownloadManagerTest {
 
     @Test
     public void testBasicDownloadGet() throws IOException {

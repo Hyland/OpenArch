@@ -48,7 +48,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 public class TestBlobGCSharedStorage extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import(NativeRepositoryValueModelTestConfiguration.class)
+    @Import(RepositoryValueModelTestConfiguration.class)
     static class SharedStorageConfiguration {
         @Bean
         BlobProviderConfiguration firstProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {

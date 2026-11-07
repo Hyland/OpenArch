@@ -42,7 +42,7 @@ import com.hyland.openarch.ecm.core.storage.State.StateDiff;
  * Exercises the NXQL operator branches of {@link com.hyland.openarch.ecm.core.storage.ExpressionEvaluator} through the concrete
  * {@link DBSExpressionEvaluator}, evaluating each operator against a hand-built {@link State}.
  */
-@SpringJUnitConfig(NativeComplexModelTestConfiguration.class)
+@SpringJUnitConfig(ComplexModelTestConfiguration.class)
 public class DBSExpressionEvaluatorOperatorTest {
 
     @Inject

@@ -33,7 +33,7 @@ import com.hyland.openarch.async.tasks.message.DocumentTask;
 public class TestAsyncTasksServiceAdmin {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(NativeTaskTestConfiguration.class, NativeTaskTestConfiguration.DummyTasks.class);
+            .withUserConfiguration(TaskTestConfiguration.class, TaskTestConfiguration.DummyTasks.class);
 
     @Test
     public void serviceCanDefineAsyncTasksRunner() {

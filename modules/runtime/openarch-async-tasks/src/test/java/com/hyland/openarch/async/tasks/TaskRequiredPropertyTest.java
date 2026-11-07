@@ -30,11 +30,12 @@ import org.springframework.util.StringUtils;
 public class TaskRequiredPropertyTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(RequiredPropertyTasksFeature.class);
+            .withUserConfiguration(RequiredPropertyTasksTestConfiguration.class);
 
     @Test
     public void activatesTaskWhenRequiredPropertyIsPresent() {
-        runner.withPropertyValues(RequiredPropertyTasksFeature.PRESENT_PROPERTY + "=content-lake-test-evStoreWrite")
+        runner.withPropertyValues(RequiredPropertyTasksTestConfiguration.PRESENT_PROPERTY
+                + "=content-lake-test-evStoreWrite")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(TaskServiceImpl.class).isTaskAvailable("gatedPresentTask")).isTrue();
@@ -52,7 +53,7 @@ public class TaskRequiredPropertyTest {
     @ParameterizedTest
     @ValueSource(strings = { "", " ", "false", "topic-arn" })
     void retainsNonblankPropertySemanticsRatherThanBooleanFlagSemantics(String value) {
-        runner.withPropertyValues(RequiredPropertyTasksFeature.PRESENT_PROPERTY + "=" + value)
+        runner.withPropertyValues(RequiredPropertyTasksTestConfiguration.PRESENT_PROPERTY + "=" + value)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(TaskServiceImpl.class).isTaskAvailable("gatedPresentTask"))

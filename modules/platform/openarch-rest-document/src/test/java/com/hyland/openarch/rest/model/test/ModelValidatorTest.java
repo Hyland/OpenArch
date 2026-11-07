@@ -30,7 +30,7 @@ import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.rest.document.ObjectMapperConfiguration;
 import com.hyland.openarch.rest.model.exception.ModelValidationException;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
@@ -45,7 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 public class ModelValidatorTest {
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import({ ModelValidator.class, ObjectMapperConfiguration.class, NativeQueryDocumentModelConfiguration.class })
+    @Import({ ModelValidator.class, ObjectMapperConfiguration.class, QueryDocumentModelConfiguration.class })
     @ImportAutoConfiguration({ SchemaAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
             ConfigurationPersistenceAutoConfiguration.class, JacksonAutoConfiguration.class })
     static class Configuration {

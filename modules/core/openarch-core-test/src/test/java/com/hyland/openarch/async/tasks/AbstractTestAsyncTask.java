@@ -20,11 +20,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration;
-import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.RepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.test.DocumentSetRepositoryInit;
 
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 @ImportAutoConfiguration(DocumentEventTasksAutoConfiguration.class)
 public class AbstractTestAsyncTask extends SpringRepositoryTest {
 

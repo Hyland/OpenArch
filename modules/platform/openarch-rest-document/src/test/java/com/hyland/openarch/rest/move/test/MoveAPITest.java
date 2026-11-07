@@ -41,7 +41,7 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import com.hyland.openarch.rest.move.MoveAPI;
 import com.hyland.openarch.rest.utils.QueryParameters;
@@ -53,7 +53,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Move Rest API tests.
  */
 @Import(MoveAPI.class)
-public class MoveAPITest extends NativeDocumentAPITest {
+public class MoveAPITest extends DocumentAPITest {
 
     DocumentModel doc;
 

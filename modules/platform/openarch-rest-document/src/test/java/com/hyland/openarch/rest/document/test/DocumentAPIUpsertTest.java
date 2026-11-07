@@ -59,7 +59,7 @@ import org.springframework.test.context.TestPropertySource;
 
 @Import(DocumentMultipartController.class)
 @TestPropertySource(properties = "hxpr.core.allowSetIdOnCreation=true")
-public class DocumentAPIUpsertTest extends NativeDocumentAPITest {
+public class DocumentAPIUpsertTest extends DocumentAPITest {
 
     private static final String NOTE_PATH = PATH + "/path/note?upsert=true";
 

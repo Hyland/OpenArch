@@ -22,7 +22,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-public class TestCachingBlobStore extends NativeBlobStoreTest {
+public class TestCachingBlobStore extends BlobStoreTest {
 
     @Override
     protected Map<String, String> providerProperties(String name) {

@@ -29,7 +29,7 @@ import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-@ContextConfiguration(classes = NativeFulltextModelTestConfiguration.class)
+@ContextConfiguration(classes = FulltextModelTestConfiguration.class)
 @TestPropertySource(properties = "native.test.repository.fulltext.enabled=false")
 public class TestFulltextDisabledNoQuery extends SpringRepositoryTest {
 

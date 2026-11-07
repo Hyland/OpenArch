@@ -31,8 +31,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.document.test.APITest;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
 import org.springframework.boot.test.context.TestConfiguration;
@@ -40,9 +40,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 @Import({ SecurityPolicyAPI.class, ExternalUserRelationsSecurityPolicyAPI.class, SecurityPolicyManager.class,
-        SecurityPolicyConfigMapper.class, NativeQueryDocumentModelConfiguration.class,
+        SecurityPolicyConfigMapper.class, QueryDocumentModelConfiguration.class,
         ExternalUserRelationsSecurityPolicyTest.PolicyModel.class })
-class ExternalUserRelationsSecurityPolicyTest extends NativeAPITest {
+class ExternalUserRelationsSecurityPolicyTest extends APITest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class PolicyModel {

@@ -46,7 +46,7 @@ public class TestRepositoriesAutoConfiguration {
     @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
     static class Mongo {
         @Bean
-        @DependsOn("nativeTestDatabase")
+        @DependsOn("testDatabase")
         @ConditionalOnMissingBean(Repository.class)
         Repository repository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {

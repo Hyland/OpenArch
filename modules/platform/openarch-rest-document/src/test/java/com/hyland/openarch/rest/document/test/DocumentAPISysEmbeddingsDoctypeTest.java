@@ -42,8 +42,8 @@ import com.hyland.openarch.ecm.core.SysEmbeddingsViolation;
 import com.hyland.openarch.rest.document.DocumentAPI;
 import com.hyland.openarch.rest.document.DocumentMultipartController;
 import org.springframework.context.annotation.Import;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
-import com.hyland.openarch.rest.upload.test.NativeUploadStoreTestConfiguration;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.upload.test.UploadStoreTestConfiguration;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
@@ -70,9 +70,9 @@ import jakarta.ws.rs.core.Response.StatusType;
  * maintenance and understanding of the business logic at the REST API layer.
  */
 @Import({ DocumentAPI.class, DocumentMultipartController.class, DocumentAPITestConfiguration.class,
-        NativeQueryDocumentModelConfiguration.class, NativeUploadStoreTestConfiguration.class })
+        QueryDocumentModelConfiguration.class, UploadStoreTestConfiguration.class })
 @TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
-public class DocumentAPISysEmbeddingsDoctypeTest extends NativeAPITest {
+public class DocumentAPISysEmbeddingsDoctypeTest extends APITest {
 
     public static final String SYSEMB_EMBEDDINGS_FILENAME = SYSEMB_EMBEDDINGS + "." + KEY_BLOB_FILENAME;
     public static final String SYSEMB_EMBEDDINGS_DIGEST = SYSEMB_EMBEDDINGS + "." + KEY_BLOB_DIGEST;

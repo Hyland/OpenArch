@@ -41,16 +41,16 @@ public class CoreManagementAutoConfiguration {
 
     @Bean(initMethod = "install", destroyMethod = "uninstall")
     @ConditionalOnMissingBean(CoreSessionMonitor.class)
-    DefaultCoreSessionMonitor nativeCoreSessionMonitor(CoreSessionService sessions, MetricRegistry metrics,
+    DefaultCoreSessionMonitor coreSessionMonitor(CoreSessionService sessions, MetricRegistry metrics,
             MBeanExporter exporter) {
-        exporter.addExcludedBean("nativeCoreSessionMonitor");
+        exporter.addExcludedBean("coreSessionMonitor");
         return new DefaultCoreSessionMonitor(sessions, metrics, exporter);
     }
 
     @Bean(initMethod = "install", destroyMethod = "uninstall")
     @ConditionalOnMissingBean(TransactionMonitor.class)
-    DefaultTransactionMonitor nativeTransactionMonitor(TransactionManager manager, MBeanExporter exporter) {
-        exporter.addExcludedBean("nativeTransactionMonitor");
+    DefaultTransactionMonitor transactionMonitor(TransactionManager manager, MBeanExporter exporter) {
+        exporter.addExcludedBean("transactionMonitor");
         return new DefaultTransactionMonitor(manager, exporter);
     }
 

@@ -62,7 +62,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-@ContextConfiguration(classes = NativeSecurityLevelModelTestConfiguration.class)
+@ContextConfiguration(classes = SecurityLevelModelTestConfiguration.class)
 public class TestSecurityLevelSecurityPolicy extends SpringRepositoryTest {
 
     private static final String REPOSITORY = "test";

@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.version.test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.springframework.test.context.ContextConfiguration;
-import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.RepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
@@ -26,7 +26,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 /**
  * @since 9.1
  */
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public abstract class AbstractTestVersioning extends SpringRepositoryTest {
 
     protected static final String MY_FILE = "MyFile";

@@ -39,7 +39,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 /**
  * Test that the MongoDB unique index on parent id + child name does its job.
  */
-public class TestMongoDBIndices extends AbstractNativeMongoDBTest {
+public class TestMongoDBIndices extends AbstractMongoDBTest {
 
     @Autowired
     protected CoreSessionAccess sessions;

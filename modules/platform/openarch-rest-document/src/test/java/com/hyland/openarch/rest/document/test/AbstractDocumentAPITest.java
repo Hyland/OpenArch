@@ -133,9 +133,9 @@ import org.springframework.test.context.TestPropertySource;
 /**
  * Unit-test version of the server document api rest testing.
  */
-@Import(NativeDocumentContractTestConfiguration.class)
+@Import(DocumentContractTestConfiguration.class)
 @TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
-public abstract class AbstractDocumentAPITest extends NativeAPITest {
+public abstract class AbstractDocumentAPITest extends APITest {
 
     protected static final String TEST_ADMIN_USER = ADMIN_USER;
 

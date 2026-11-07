@@ -22,14 +22,14 @@ import static com.hyland.openarch.rest.upload.UploadAPI.PATH;
 import static org.springframework.http.HttpMethod.POST;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.utils.Versions;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 
-@Import({ UploadAPI.class, NativeUploadTestConfiguration.class })
-public class ExternalUrlFFDisabledTest extends NativeAPITest {
+@Import({ UploadAPI.class, UploadTestConfiguration.class })
+public class ExternalUrlFFDisabledTest extends APITest {
 
     @Test
     public void testUploadReturnsBadRequestWhenExternalURIFeatureFlagIsDisabled() throws Exception {

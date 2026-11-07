@@ -63,13 +63,13 @@ import com.mongodb.client.MongoDatabase;
 public class SpringRepositoryTestConfiguration {
 
     @Bean(destroyMethod = "close")
-    OwnedStorage nativeTestStorage() throws IOException {
+    OwnedStorage testStorage() throws IOException {
         return new OwnedStorage(Files.createTempDirectory("native-repository-tests-"),
                 "native_repository_" + UUID.randomUUID().toString().replace("-", ""));
     }
 
     @Bean
-    DynamicPropertyRegistrar nativeRepositoryProperties(OwnedStorage storage, Environment environment) {
+    DynamicPropertyRegistrar repositoryProperties(OwnedStorage storage, Environment environment) {
         String backend = environment.getProperty("nuxeo.test.core", "mongodb");
         if (backend.isBlank() || "${nuxeo.test.core}".equals(backend)) {
             backend = "mongodb";
@@ -139,7 +139,7 @@ public class SpringRepositoryTestConfiguration {
     @ImportAutoConfiguration(RepositoryMongoDBAutoConfiguration.class)
     static class Mongo {
         @Bean(destroyMethod = "drop")
-        MongoDatabase nativeTestDatabase(MongoDBConnectionService mongo, OwnedStorage storage) {
+        MongoDatabase testDatabase(MongoDBConnectionService mongo, OwnedStorage storage) {
             var database = mongo.getDatabase();
             if (!storage.database().equals(database.getName())) {
                 throw new IllegalStateException("Native repository tests require their owned UUID database");

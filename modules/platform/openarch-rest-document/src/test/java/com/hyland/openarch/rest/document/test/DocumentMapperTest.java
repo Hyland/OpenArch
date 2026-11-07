@@ -65,7 +65,7 @@ import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
-import com.hyland.openarch.rest.upload.test.NativeUploadTestConfiguration;
+import com.hyland.openarch.rest.upload.test.UploadTestConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -78,7 +78,7 @@ public class DocumentMapperTest extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     @Import({ DocumentMapper.class, ACLMapper.class, ACEMapper.class, ObjectMapperConfiguration.class,
-            NativeUploadTestConfiguration.class })
+            UploadTestConfiguration.class })
     @ImportAutoConfiguration({ JacksonAutoConfiguration.class, UserManagerResolverAutoConfiguration.class })
     static class MapperConfiguration {
         @Bean

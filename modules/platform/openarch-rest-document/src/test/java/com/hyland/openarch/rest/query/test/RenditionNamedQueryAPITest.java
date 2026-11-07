@@ -60,7 +60,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Tag("useOpenSearch")
 @Import(TestNamedQueryConfig.class)
-class RenditionNamedQueryAPITest extends NativeQueryAPITest {
+class RenditionNamedQueryAPITest extends SpringQueryAPITest {
 
     private static final String SOURCE_NAME = "HXCS-5382-NDA";
 

@@ -24,7 +24,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
-import com.hyland.openarch.ecm.core.NativeRepositoryValueModelTestConfiguration;
+import com.hyland.openarch.ecm.core.RepositoryValueModelTestConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -38,7 +38,7 @@ import com.hyland.openarch.expr.ast.Expr;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocument;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public class TestExprEvaluatorOnInternalDocument extends SpringRepositoryTest {
 
     private Object evaluateValue(String string) {

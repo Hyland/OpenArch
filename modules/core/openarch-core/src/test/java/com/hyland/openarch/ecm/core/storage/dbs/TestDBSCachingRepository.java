@@ -87,7 +87,7 @@ public class TestDBSCachingRepository {
         invalidator = mock(DBSClusterInvalidator.class);
         DBSRepositoryDescriptor descriptor = newDBSRepositoryDescriptor();
         DBSRepository subRepository = mock(DBSRepository.class);
-        var fixture = new NativeDBSConstructionTest.Fixture();
+        var fixture = new DBSConstructionTest.Fixture();
         metrics = fixture.services.metrics();
         when(subRepository.getServices()).thenReturn(fixture.services);
         when(subRepository.getName()).thenReturn("test");
@@ -418,7 +418,7 @@ public class TestDBSCachingRepository {
 
     @Test
     public void testCreateClusterInvalidatorUsesInjectedFactory() {
-        var fixture = new NativeDBSConstructionTest.Fixture();
+        var fixture = new DBSConstructionTest.Fixture();
         var candidate = new DBSCachingRepository(fixture.repository, newDBSRepositoryDescriptor(),
                 DummyClusterInvalidator::new);
         try {

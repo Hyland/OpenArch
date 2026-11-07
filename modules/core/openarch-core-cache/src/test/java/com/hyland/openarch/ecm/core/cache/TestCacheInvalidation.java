@@ -38,7 +38,7 @@ import com.hyland.openarch.runtime.pubsub.PubSubService;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
-@SpringJUnitConfig({ NativeCacheTestConfiguration.class, TestCacheInvalidation.LocalCacheConfiguration.class })
+@SpringJUnitConfig({ CacheTestConfiguration.class, TestCacheInvalidation.LocalCacheConfiguration.class })
 @TestPropertySource(properties = { "repository.clustering.enabled=true", "repository.clustering.id=123" })
 public class TestCacheInvalidation {
 
@@ -73,7 +73,7 @@ public class TestCacheInvalidation {
     }
 
     @Inject
-    @Named(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
+    @Named(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
     protected Cache cache;
 
     @Inject
@@ -88,7 +88,7 @@ public class TestCacheInvalidation {
     public void setUp() {
         CacheManagement local = (CacheManagement) cache;
         local.invalidateLocalAll();
-        local.putLocal(NativeCacheTestConfiguration.KEY, NativeCacheTestConfiguration.VAL);
+        local.putLocal(CacheTestConfiguration.KEY, CacheTestConfiguration.VAL);
         invalidator = new DummyCachePubSubInvalidator(pubSubService);
         invalidator.initialize(CacheServiceImpl.CACHE_INVAL_PUBSUB_TOPIC, NODE2);
     }
@@ -108,7 +108,7 @@ public class TestCacheInvalidation {
         // check invalidation
         assertEquals(1, receivedInvalidations.size());
         CacheInvalidation inval = receivedInvalidations.get(0);
-        assertEquals(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
+        assertEquals(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
         assertEquals("key2", inval.key);
 
         // remove an entry from the cache
@@ -118,7 +118,7 @@ public class TestCacheInvalidation {
         // check invalidation
         assertEquals(1, receivedInvalidations.size());
         inval = receivedInvalidations.get(0);
-        assertEquals(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
+        assertEquals(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
         assertEquals("key2", inval.key);
 
         // invalidate all the keys
@@ -128,7 +128,7 @@ public class TestCacheInvalidation {
         // check invalidation for all keys
         assertEquals(1, receivedInvalidations.size());
         inval = receivedInvalidations.get(0);
-        assertEquals(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
+        assertEquals(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, inval.cacheName);
         assertEquals(AbstractCachePubSubInvalidator.ALL_KEYS, inval.key);
     }
 
@@ -138,7 +138,7 @@ public class TestCacheInvalidation {
         assertEquals("val1", cache.get("key1"));
 
         // send an invalidation
-        invalidator.sendInvalidation(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, "key1");
+        invalidator.sendInvalidation(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME, "key1");
         // no need to wait, everything is synchronous for in-memory pubsub
 
         // check the entry is gone

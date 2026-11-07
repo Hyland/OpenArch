@@ -36,7 +36,7 @@ public class MongoQuartzAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(SchedulerFactory.class)
-    public SchedulerFactory nativeMongoSchedulerFactory(MongoDBConnectionService mongo, Environment environment) {
+    public SchedulerFactory mongoSchedulerFactory(MongoDBConnectionService mongo, Environment environment) {
         var properties = new Properties();
         properties.putAll(Binder.get(environment)
                 .bind("spring.quartz.properties", Bindable.mapOf(String.class, String.class)).orElse(Map.of()));

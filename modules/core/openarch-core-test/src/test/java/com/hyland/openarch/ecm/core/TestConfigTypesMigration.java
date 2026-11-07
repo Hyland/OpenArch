@@ -75,7 +75,7 @@ public class TestConfigTypesMigration extends SpringRepositoryTest {
     @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
     static class MongoSeed {
         @Bean
-        @DependsOn("nativeTestDatabase")
+        @DependsOn("testDatabase")
         InitializingBean oldContentModel(MongoDBConnectionService mongo) {
             return () -> {
                 MongoCollection<Document> config = mongo.getDatabase().getCollection("test.config");

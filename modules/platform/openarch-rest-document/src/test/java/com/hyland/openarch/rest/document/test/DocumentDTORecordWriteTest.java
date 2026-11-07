@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 
 @Import(DocumentDTORecordWriteTest.RecordStorage.class)
-class DocumentDTORecordWriteTest extends NativeDocumentDTOWriteTest {
+class DocumentDTORecordWriteTest extends SpringDocumentDTOWriteTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordStorage {

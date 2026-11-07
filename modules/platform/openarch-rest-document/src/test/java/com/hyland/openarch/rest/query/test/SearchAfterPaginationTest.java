@@ -40,7 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * Integration tests for search_after pagination functionality.
  */
 @Tag("useOpenSearch")
-public class SearchAfterPaginationTest extends NativeQueryAPITest {
+public class SearchAfterPaginationTest extends SpringQueryAPITest {
 
     @BeforeEach
     void setUpQueryDocuments() throws Exception {

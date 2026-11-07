@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
-import com.hyland.openarch.async.tasks.NativeTaskTestConfiguration;
+import com.hyland.openarch.async.tasks.TaskTestConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskStatus;
@@ -118,7 +118,7 @@ public class ScrollerTaskProcessorTest {
      */
     @Test
     public void handleFinalProcessingObservesAlreadyPersistedCompletedStatus() {
-        new ApplicationContextRunner().withUserConfiguration(NativeTaskTestConfiguration.class)
+        new ApplicationContextRunner().withUserConfiguration(TaskTestConfiguration.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var service = context.getBean(TaskService.class);

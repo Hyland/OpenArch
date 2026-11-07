@@ -57,7 +57,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
@@ -83,8 +83,8 @@ import jakarta.ws.rs.core.Response.StatusType;
 import net.minidev.json.JSONArray;
 
 @Import({ UploadAPI.class, UploadServiceConfiguration.class, UploadHandlerCleaner.class,
-        NativeUploadStoreTestConfiguration.class })
-public abstract class AbstractUploadAPITest extends NativeAPITest {
+        UploadStoreTestConfiguration.class })
+public abstract class AbstractUploadAPITest extends APITest {
 
     private static final String PATH_CREATE = PATH + "/create";
 

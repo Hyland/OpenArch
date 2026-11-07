@@ -39,11 +39,11 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 
-@SpringJUnitConfig(NativeCacheTestConfiguration.class)
+@SpringJUnitConfig(CacheTestConfiguration.class)
 public class TestCacheInMemory {
 
     @Inject
-    @Named(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
+    @Named(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
     protected Cache defaultCache;
 
     @Inject
@@ -53,14 +53,14 @@ public class TestCacheInMemory {
     void seedCache() {
         CacheManagement cache = (CacheManagement) defaultCache;
         cache.invalidateLocalAll();
-        cache.putLocal(NativeCacheTestConfiguration.KEY, NativeCacheTestConfiguration.VAL);
+        cache.putLocal(CacheTestConfiguration.KEY, CacheTestConfiguration.VAL);
     }
 
     @Test
     public void getValue() throws IOException {
-        String cachedVal = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
-        assertTrue(defaultCache.hasEntry(NativeCacheTestConfiguration.KEY));
-        assertEquals(NativeCacheTestConfiguration.VAL, cachedVal);
+        String cachedVal = (String) defaultCache.get(CacheTestConfiguration.KEY);
+        assertTrue(defaultCache.hasEntry(CacheTestConfiguration.KEY));
+        assertEquals(CacheTestConfiguration.VAL, cachedVal);
     }
 
     @Test
@@ -72,7 +72,7 @@ public class TestCacheInMemory {
 
     @Test
     public void keySet() {
-        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
+        assertNotNull(defaultCache.get(CacheTestConfiguration.KEY));
         defaultCache.put("key2", "val2");
         Set<String> keys = defaultCache.keySet();
         assertTrue(keys.contains("key2"));
@@ -87,8 +87,8 @@ public class TestCacheInMemory {
     @Test
     public void putUpdateGet() throws IOException {
         String val2 = "val2";
-        defaultCache.put(NativeCacheTestConfiguration.KEY, val2);
-        val2 = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
+        defaultCache.put(CacheTestConfiguration.KEY, val2);
+        val2 = (String) defaultCache.get(CacheTestConfiguration.KEY);
         assertEquals("val2", val2);
     }
 
@@ -107,24 +107,24 @@ public class TestCacheInMemory {
     public void ttlExpire() throws InterruptedException, IOException {
         // Default config test set the TTL to 1mn, so wait 1mn and 1s
         Thread.sleep(61000);
-        String expiredVal = (String) defaultCache.get(NativeCacheTestConfiguration.KEY);
+        String expiredVal = (String) defaultCache.get(CacheTestConfiguration.KEY);
         assertNull(expiredVal);
     }
 
     @Test
     public void invalidateKey() throws IOException {
-        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
-        defaultCache.invalidate(NativeCacheTestConfiguration.KEY);
-        assertNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
+        assertNotNull(defaultCache.get(CacheTestConfiguration.KEY));
+        defaultCache.invalidate(CacheTestConfiguration.KEY);
+        assertNull(defaultCache.get(CacheTestConfiguration.KEY));
     }
 
     @Test
     public void invalidateAll() {
-        assertNotNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
+        assertNotNull(defaultCache.get(CacheTestConfiguration.KEY));
         defaultCache.put("key2", "val2");
         assertNotNull(defaultCache.get("key2"));
         defaultCache.invalidateAll();
-        assertNull(defaultCache.get(NativeCacheTestConfiguration.KEY));
+        assertNull(defaultCache.get(CacheTestConfiguration.KEY));
         assertNull(defaultCache.get("key2"));
     }
 

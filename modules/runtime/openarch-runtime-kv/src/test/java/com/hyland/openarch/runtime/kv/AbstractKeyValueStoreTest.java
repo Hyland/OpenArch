@@ -50,7 +50,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 /**
  * @since 9.1
  */
-@SpringJUnitConfig(NativeKeyValueTestConfiguration.class)
+@SpringJUnitConfig(KeyValueTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractKeyValueStoreTest {
 

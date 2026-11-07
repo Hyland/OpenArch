@@ -46,7 +46,7 @@ import org.springframework.boot.health.contributor.Health;
 public class OpenArchRuntimeSpringbootAutoConfiguration {
 
     @Bean(name = "openArchApplicationHealthIndicator")
-    HealthIndicator nativeApplicationHealth(ApplicationAvailability availability) {
+    HealthIndicator applicationHealth(ApplicationAvailability availability) {
         return () -> availability.getReadinessState() == ReadinessState.ACCEPTING_TRAFFIC
                 ? Health.up().build() : Health.down().build();
     }

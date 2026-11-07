@@ -49,14 +49,14 @@ public class VocabularyRepositoryTestConfiguration {
     @ConditionalOnProperty(name = "nuxeo.test.core", havingValue = "mongodb", matchIfMissing = true)
     static class Mongo {
         @Bean
-        @DependsOn("nativeTestDatabase")
+        @DependsOn("testDatabase")
         Repository repository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {
             return SpringRepositoryTestConfiguration.mongoRepository(services, mongo, configurations, environment);
         }
 
         @Bean
-        @DependsOn("nativeTestDatabase")
+        @DependsOn("testDatabase")
         Repository vocabularyRepository(ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService mongo,
                 ConfigurationService configurations, Environment environment) {
             return SpringRepositoryTestConfiguration.mongoRepository("test_vocabularies", false, services, mongo,

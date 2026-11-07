@@ -41,7 +41,7 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.rest.acl.DocumentPermissionsAPI;
 import com.hyland.openarch.rest.acl.PermissionsManager;
 import com.hyland.openarch.rest.acl.PermissionsMapper;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.document.test.RestTestDocuments;
 import com.hyland.openarch.rest.utils.Versions;
 import org.springframework.context.annotation.Import;
@@ -56,7 +56,7 @@ import net.minidev.json.JSONArray;
  * Permissions REST API tests.
  */
 @Import({ DocumentPermissionsAPI.class, PermissionsMapper.class, PermissionsManager.class })
-public class DocumentPermissionsAPITest extends NativeDocumentAPITest {
+public class DocumentPermissionsAPITest extends DocumentAPITest {
 
     DocumentModel doc;
 

@@ -37,10 +37,10 @@ public class BasicClusterService implements ClusterService {
 
     protected static final Random RANDOM = new Random(); // NOSONAR (doesn't need cryptographic strength)
 
-    private final NodeConfiguration nativeConfiguration;
+    private final NodeConfiguration nodeConfiguration;
 
     public BasicClusterService(boolean enabled, String nodeId) {
-        nativeConfiguration = new NodeConfiguration(enabled, nodeId);
+        nodeConfiguration = new NodeConfiguration(enabled, nodeId);
     }
 
     public int getApplicationStartedOrder() {
@@ -48,7 +48,7 @@ public class BasicClusterService implements ClusterService {
     }
 
     public void start() {
-        setupNode(nativeConfiguration.enabled(), nativeConfiguration.nodeId());
+        setupNode(nodeConfiguration.enabled(), nodeConfiguration.nodeId());
     }
 
     protected void setupNode(boolean enabled, String id) {

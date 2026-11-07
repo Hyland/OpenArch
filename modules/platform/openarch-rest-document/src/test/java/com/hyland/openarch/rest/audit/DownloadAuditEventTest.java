@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.download.DownloadAPI;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
@@ -51,7 +51,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 @Import({ DownloadStudioFormDataAPI.class, DownloadAPI.class, DownloadManager.class })
 @TestPropertySource("classpath:audit-application.properties")
-class DownloadAuditEventTest extends NativeDocumentAPITest {
+class DownloadAuditEventTest extends DocumentAPITest {
 
     @Autowired
     EventService events;

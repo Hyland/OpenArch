@@ -38,12 +38,12 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.IdRef;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 
 @Import(CheckInAPI.class)
-class CheckInAPITest extends NativeDocumentAPITest {
+class CheckInAPITest extends DocumentAPITest {
 
     protected CoreSession coreSession;
 

@@ -28,7 +28,7 @@ public class LoginAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(LoginService.class)
-    public LoginService nativeLoginService(PrincipalFactory principalFactory) {
+    public LoginService loginService(PrincipalFactory principalFactory) {
         return new LoginServiceImpl(principalFactory);
     }
 }

@@ -35,7 +35,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 public class EventExecutionTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(NativeEventTestConfiguration.class)
+            .withUserConfiguration(EventTestConfiguration.class)
             .withPropertyValues("com.hyland.openarch.ecm.core.event.tx.post-commit-executor.timeout-ms=100",
                     "com.hyland.openarch.ecm.core.event.tx.bulk-executor.timeout=1");
 

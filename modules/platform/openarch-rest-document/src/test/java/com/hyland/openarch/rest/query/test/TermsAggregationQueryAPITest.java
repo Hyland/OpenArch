@@ -58,9 +58,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.ResultActions;
 
 @Tag("useOpenSearch")
-@Import({ NativeQueryDocumentModelConfiguration.class, TermsAggregationQueryAPITest.ModelConfiguration.class })
+@Import({ QueryDocumentModelConfiguration.class, TermsAggregationQueryAPITest.ModelConfiguration.class })
 @Disabled("Temporarily disabled due to limit behavior change")
-public class TermsAggregationQueryAPITest extends NativeQueryAPITest {
+public class TermsAggregationQueryAPITest extends SpringQueryAPITest {
 
     static final String STRING_LIST_PROP_PATH = "any_obj.myStringList";
 

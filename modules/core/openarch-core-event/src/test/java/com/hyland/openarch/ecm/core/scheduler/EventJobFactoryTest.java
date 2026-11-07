@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class EventJobFactoryTest {
     @Test
     public void test() throws SchedulerException {
-        new ApplicationContextRunner().withUserConfiguration(NativeSchedulerTestConfiguration.class)
+        new ApplicationContextRunner().withUserConfiguration(SchedulerTestConfiguration.class)
                 .withPropertyValues("test.schedule.id=testScheduler", "test.schedule.cron=0 0 0 1 1 ? 2099",
                         "spring.quartz.properties.org.quartz.threadPool.threadCount=1",
                         "spring.quartz.wait-for-jobs-to-complete-on-shutdown=true")

@@ -58,12 +58,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
 import com.hyland.openarch.rest.model.ModelAPI;
 import com.hyland.openarch.rest.model.ModelManager;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -76,8 +76,8 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 /**
  * Model REST API tests.
  */
-@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, NativeQueryDocumentModelConfiguration.class })
-class ModelAPITest extends NativeAPITest {
+@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, QueryDocumentModelConfiguration.class })
+class ModelAPITest extends APITest {
 
     private static final String PATH_VALIDATE_ONLY_TRUE = API_PATH + PARAM_VALIDATE_ONLY_TRUE;
 

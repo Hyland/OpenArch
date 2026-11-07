@@ -40,7 +40,7 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-public abstract class TestLocalBlobStoreTxAbstract extends NativeBlobStoreTest {
+public abstract class TestLocalBlobStoreTxAbstract extends BlobStoreTest {
 
     @Override
     protected BlobProvider newProvider(BlobStoreServices services) {

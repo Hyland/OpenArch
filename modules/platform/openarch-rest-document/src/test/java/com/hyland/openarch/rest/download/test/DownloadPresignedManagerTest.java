@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 
-@Import(NativePresignedUrlTestConfiguration.class)
-class DownloadPresignedManagerTest extends NativeDownloadManagerTest {
+@Import(PresignedUrlTestConfiguration.class)
+class DownloadPresignedManagerTest extends SpringDownloadManagerTest {
 
     @Test
     void testGeneratePresignedUrlWithoutFilename() throws IOException {

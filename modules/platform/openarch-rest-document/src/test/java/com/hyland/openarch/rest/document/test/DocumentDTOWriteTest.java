@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 
-public class DocumentDTOWriteTest extends NativeDocumentDTOWriteTest {
+public class DocumentDTOWriteTest extends SpringDocumentDTOWriteTest {
 
     @Test
     public void testGovernableForNonRecord() throws Exception {

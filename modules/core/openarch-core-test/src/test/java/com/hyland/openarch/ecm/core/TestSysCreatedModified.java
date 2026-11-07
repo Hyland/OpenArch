@@ -44,7 +44,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public class TestSysCreatedModified extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";

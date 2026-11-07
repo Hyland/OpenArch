@@ -32,22 +32,22 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 /**
  * @author Maxime Hilaire
  */
-@SpringJUnitConfig(NativeCacheTestConfiguration.class)
+@SpringJUnitConfig(CacheTestConfiguration.class)
 public class TestInMemoryCacheService {
 
     @Inject
-    @Named(NativeCacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
+    @Named(CacheTestConfiguration.DEFAULT_TEST_CACHE_NAME)
     Cache defaultCache;
 
     @Inject
-    @Named(NativeCacheTestConfiguration.MAXSIZE_TEST_CACHE_NAME)
+    @Named(CacheTestConfiguration.MAXSIZE_TEST_CACHE_NAME)
     Cache maxSizeCache;
 
     @BeforeEach
     void seedCache() {
         CacheManagement cache = (CacheManagement) defaultCache;
         cache.invalidateLocalAll();
-        cache.putLocal(NativeCacheTestConfiguration.KEY, NativeCacheTestConfiguration.VAL);
+        cache.putLocal(CacheTestConfiguration.KEY, CacheTestConfiguration.VAL);
     }
 
     @Test

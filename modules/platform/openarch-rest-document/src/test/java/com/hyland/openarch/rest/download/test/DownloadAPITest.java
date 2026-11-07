@@ -59,7 +59,7 @@ import jakarta.ws.rs.core.Response;
 /**
  * Download Rest API tests.
  */
-public class DownloadAPITest extends NativeDownloadAPITest {
+public class DownloadAPITest extends SpringDownloadAPITest {
 
     protected ResultActions checkResponseStatus(HttpMethod method, Response.Status expectedStatus, HttpHeaders headers,
             String docId, String xpath) throws Exception {

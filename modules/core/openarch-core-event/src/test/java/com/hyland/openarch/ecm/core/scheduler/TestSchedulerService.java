@@ -30,7 +30,7 @@ public class TestSchedulerService {
     public static final DateTimeFormatter CRON_EXPRESSION_FORMATTER = DateTimeFormatter.ofPattern("s m H d M ? yyyy");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(NativeSchedulerTestConfiguration.class)
+            .withUserConfiguration(SchedulerTestConfiguration.class)
             .withPropertyValues("spring.quartz.properties.org.quartz.threadPool.threadCount=1",
                     "spring.quartz.wait-for-jobs-to-complete-on-shutdown=true");
 

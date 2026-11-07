@@ -67,7 +67,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.common.function.ThrowableRunnable;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";

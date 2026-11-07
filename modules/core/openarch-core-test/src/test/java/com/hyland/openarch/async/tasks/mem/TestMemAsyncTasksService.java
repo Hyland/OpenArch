@@ -19,10 +19,10 @@ import static com.hyland.openarch.async.tasks.DummyBatchTaskProcessor.DUMMY_TASK
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.async.tasks.NativeAsyncTasksServiceTest;
+import com.hyland.openarch.async.tasks.AsyncTasksServiceTest;
 import com.hyland.openarch.async.tasks.TaskServiceImpl;
 
-public class TestMemAsyncTasksService extends NativeAsyncTasksServiceTest {
+public class TestMemAsyncTasksService extends AsyncTasksServiceTest {
 
     @Test
     public void testRunnerImplementation() {

@@ -33,7 +33,7 @@ import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
-@Import(NativeUploadTestConfiguration.class)
+@Import(UploadTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 public class DefaultUploadHandlerTest extends SpringRepositoryTest implements UploadHandlerContract {
 

@@ -36,10 +36,10 @@ import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
-import com.hyland.openarch.ecm.core.security.NativeSecurityPolicyTestConfiguration;
+import com.hyland.openarch.ecm.core.security.SecurityPolicyTestConfiguration;
 import com.hyland.openarch.ecm.core.security.SecurityPolicyServices;
 
-@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
+@SpringJUnitConfig(SecurityPolicyTestConfiguration.class)
 public class TestUserAttributeExpressionSecurityPolicy {
 
     @Autowired

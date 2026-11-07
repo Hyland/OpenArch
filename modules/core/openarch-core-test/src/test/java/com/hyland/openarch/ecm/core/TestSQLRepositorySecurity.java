@@ -78,7 +78,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@ContextConfiguration(classes = { NativeRepositoryValueModelTestConfiguration.class,
+@ContextConfiguration(classes = { RepositoryValueModelTestConfiguration.class,
         TestSQLRepositorySecurity.Permissions.class })
 public class TestSQLRepositorySecurity extends SpringRepositoryTest {
 

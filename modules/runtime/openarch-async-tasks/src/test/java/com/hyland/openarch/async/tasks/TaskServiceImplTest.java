@@ -47,7 +47,7 @@ import com.hyland.openarch.async.tasks.message.Task;
 class TaskServiceImplTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(
-            NativeTaskTestConfiguration.class, NativeTaskTestConfiguration.DummyTasks.class, FailingRunner.class);
+            TaskTestConfiguration.class, TaskTestConfiguration.DummyTasks.class, FailingRunner.class);
 
     private static final class TestTask extends AbstractTask {
 

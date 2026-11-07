@@ -26,14 +26,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
 import com.hyland.openarch.rest.document.test.ContentTestHelper;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.upload.UploadAPI;
 import com.hyland.openarch.rest.utils.Versions;
 
 class UploadUriPolicyAPITest {
 
-    @Import({ UploadAPI.class, NativeUploadTestConfiguration.class })
-    abstract static class PolicyContext extends NativeAPITest {
+    @Import({ UploadAPI.class, UploadTestConfiguration.class })
+    abstract static class PolicyContext extends APITest {
         void assertRejected() throws Exception {
             String uri = "https://www.example.com/images/earth/earth-night.jpeg";
             var headers = getBaseHeaders();

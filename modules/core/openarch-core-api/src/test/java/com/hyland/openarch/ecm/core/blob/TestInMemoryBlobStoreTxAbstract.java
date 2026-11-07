@@ -24,7 +24,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-public abstract class TestInMemoryBlobStoreTxAbstract extends NativeBlobStoreTest {
+public abstract class TestInMemoryBlobStoreTxAbstract extends BlobStoreTest {
 
     @Override
     protected Map<String, String> providerProperties(String name) {

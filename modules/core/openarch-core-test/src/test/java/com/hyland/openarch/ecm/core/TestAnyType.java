@@ -38,12 +38,12 @@ public class TestAnyType extends SpringRepositoryTest {
     static class Model {
         @Bean
         ContentModelResource anySchemas() {
-            return NativeRepositoryValueModelTestConfiguration.model("test-anytype-contrib-schemas.json", false);
+            return RepositoryValueModelTestConfiguration.model("test-anytype-contrib-schemas.json", false);
         }
 
         @Bean
         ContentModelResource anyTypes() {
-            return NativeRepositoryValueModelTestConfiguration.model("test-anytype-contrib-types.json", false);
+            return RepositoryValueModelTestConfiguration.model("test-anytype-contrib-types.json", false);
         }
     }
 

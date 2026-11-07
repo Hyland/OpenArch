@@ -38,7 +38,7 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 
-@SpringJUnitConfig(NativeComplexModelTestConfiguration.class)
+@SpringJUnitConfig(ComplexModelTestConfiguration.class)
 public class TestDBSExpressionEvaluator {
 
     @Inject

@@ -34,17 +34,17 @@ import com.hyland.openarch.ecm.core.api.event.DocumentEventTypes;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
-import com.hyland.openarch.rest.document.test.NativeDocumentAPITest;
+import com.hyland.openarch.rest.document.test.DocumentAPITest;
 import com.hyland.openarch.rest.download.DownloadAPI;
 import com.hyland.openarch.rest.download.DownloadManager;
 import com.hyland.openarch.rest.download.DownloadStudioFormDataAPI;
-import com.hyland.openarch.rest.download.test.NativePresignedUrlTestConfiguration;
+import com.hyland.openarch.rest.download.test.PresignedUrlTestConfiguration;
 import com.hyland.openarch.rest.utils.Versions;
 
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class,
-        NativePresignedUrlTestConfiguration.class })
+        PresignedUrlTestConfiguration.class })
 @TestPropertySource("classpath:audit-application.properties")
-class DownloadPresignedAuditEventTest extends NativeDocumentAPITest {
+class DownloadPresignedAuditEventTest extends DocumentAPITest {
 
     @Autowired
     EventService events;

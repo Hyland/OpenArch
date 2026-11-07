@@ -65,7 +65,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 public class TestBlobGCSlots extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import(NativeRepositoryValueModelTestConfiguration.class)
+    @Import(RepositoryValueModelTestConfiguration.class)
     static class SlotConfiguration {
         @Bean
         BlobProviderConfiguration otherProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {

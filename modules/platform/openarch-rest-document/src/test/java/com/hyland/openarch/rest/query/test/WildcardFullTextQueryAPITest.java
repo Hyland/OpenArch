@@ -32,9 +32,9 @@ import com.hyland.openarch.rest.utils.Versions;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 
-@Import(NativeQueryDocumentModelConfiguration.class)
+@Import(QueryDocumentModelConfiguration.class)
 @Tag("useOpenSearch")
-public class WildcardFullTextQueryAPITest extends NativeQueryAPITest {
+public class WildcardFullTextQueryAPITest extends SpringQueryAPITest {
 
     @BeforeEach
     void createDocument() throws Exception {

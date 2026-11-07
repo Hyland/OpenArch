@@ -74,7 +74,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
  *
  * @since 7.3
  */
-@ContextConfiguration(classes = NativeRepositoryValueModelTestConfiguration.class)
+@ContextConfiguration(classes = RepositoryValueModelTestConfiguration.class)
 public class TestDocument extends SpringRepositoryTest {
 
     protected CoreSession coreSession;

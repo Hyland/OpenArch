@@ -39,7 +39,7 @@ import org.springframework.context.annotation.Import;
  * Unit tests for {@link UploadHandlerCleaner}, which frees the blob storage of the uploads a request consumed once
  * that request's transaction has committed.
  */
-@Import(NativeUploadTestConfiguration.class)
+@Import(UploadTestConfiguration.class)
 public class UploadHandlerCleanerTest extends SpringRepositoryTest {
 
     @Autowired

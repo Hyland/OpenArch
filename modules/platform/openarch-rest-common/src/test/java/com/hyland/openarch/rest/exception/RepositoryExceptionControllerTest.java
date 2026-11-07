@@ -63,7 +63,7 @@ import com.hyland.openarch.ecm.core.schema.validation.ValidationReport;
 import com.hyland.openarch.ecm.core.schema.validation.violations.InvalidObjectViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.TypeRecursionViolation;
 import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMockTestConfiguration;
-import com.hyland.openarch.rest.user.NativeIdentityAPITest;
+import com.hyland.openarch.rest.user.IdentityAPITest;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.slf4j.LoggerFactory;
@@ -92,7 +92,7 @@ import tools.jackson.databind.DatabindException;
  */
 @Import(UserManagerMockTestConfiguration.class)
 @SpringBootTest(classes = { RepositoryExceptionController.class, RepositoryExceptionControllerTest.ExceptionTestResource.class })
-class RepositoryExceptionControllerTest extends NativeIdentityAPITest {
+class RepositoryExceptionControllerTest extends IdentityAPITest {
 
     @RestController
     @EnableWebMvc

@@ -54,7 +54,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
 
     private static final Logger log = LogManager.getLogger(OpenSearchInlineListener.class);
 
-    private static final ThreadLocal<Set<Map<String, IndexingCommands>>> nativeStacks =
+    private static final ThreadLocal<Set<Map<String, IndexingCommands>>> indexingStacks =
             ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private final ThreadLocal<Map<String, IndexingCommands>> localCommands = ThreadLocal.withInitial(HashMap::new);
@@ -89,7 +89,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
             super.set(value);
             if (Boolean.TRUE.equals(value)) {
                 // switch existing stack to sync
-                for (var stack : nativeStacks.get()) {
+                for (var stack : indexingStacks.get()) {
                     stack.values().forEach(commands -> commands.getCommands().forEach(IndexingCommand::makeSync));
                 }
             }
@@ -133,7 +133,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
             // try to enlist our listener
             enlisted.set(registerSynchronization(this));
             if (enlisted.get()) {
-                nativeStacks.get().add(localCommands.get());
+                indexingStacks.get().add(localCommands.get());
             }
         }
         if (!(event.getContext() instanceof DocumentEventContext)) {
@@ -165,11 +165,11 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
             OpenSearchService oss = search.get();
             oss.runIndexingWorker(commandList);
         } finally {
-            nativeStacks.get().remove(localCommands.get());
+            indexingStacks.get().remove(localCommands.get());
             localCommands.remove();
             localEnlisted.remove();
-            if (nativeStacks.get().isEmpty()) {
-                nativeStacks.remove();
+            if (indexingStacks.get().isEmpty()) {
+                indexingStacks.remove();
                 useSyncIndexing.remove();
             }
         }

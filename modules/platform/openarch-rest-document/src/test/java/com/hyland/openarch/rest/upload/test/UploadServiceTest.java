@@ -43,7 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 
-@Import(NativeUploadTestConfiguration.class)
+@Import(UploadTestConfiguration.class)
 public class UploadServiceTest extends SpringRepositoryTest {
 
     @Autowired

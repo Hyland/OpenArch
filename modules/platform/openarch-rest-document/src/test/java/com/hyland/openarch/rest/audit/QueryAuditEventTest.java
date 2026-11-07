@@ -27,7 +27,7 @@ import com.hyland.openarch.ecm.core.event.test.CapturingEventListener;
 import com.hyland.openarch.rest.query.RepositoryQueryManager;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryResultDTO;
-import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
+import com.hyland.openarch.rest.query.test.SpringQueryAPITest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
@@ -48,7 +48,7 @@ import static org.springframework.http.HttpMethod.POST;
 
 @Tag("useOpenSearch")
 @TestPropertySource("classpath:audit-application.properties")
-public class QueryAuditEventTest extends NativeQueryAPITest {
+public class QueryAuditEventTest extends SpringQueryAPITest {
 
     @Autowired
     EventService events;

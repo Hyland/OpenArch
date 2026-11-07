@@ -31,7 +31,7 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.SecurityLevelSecurityPolicyConfig;
 
-@SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
+@SpringJUnitConfig(SecurityPolicyTestConfiguration.class)
 public class SecurityLevelSecurityPolicyTest {
 
     private static final String REPO_ID = "test";

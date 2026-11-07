@@ -56,7 +56,7 @@ import com.mongodb.client.ClientSession;
  * {@link MongoDBRepository#TRANSACTIONS_ENABLED_PROP}.
  */
 @TestPropertySource(properties = MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=true")
-public class TestMongoDBTransactions extends AbstractNativeMongoDBTest {
+public class TestMongoDBTransactions extends AbstractMongoDBTest {
 
     @Autowired
     protected KeyValueService keyValueService;

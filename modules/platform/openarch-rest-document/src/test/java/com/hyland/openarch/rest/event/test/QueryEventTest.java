@@ -32,7 +32,7 @@ import com.hyland.openarch.rest.query.OpenSearchQueryManager;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentNamedQueryDTO;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
-import com.hyland.openarch.rest.query.test.NativeQueryAPITest;
+import com.hyland.openarch.rest.query.test.SpringQueryAPITest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.skyscreamer.jsonassert.Customization;
@@ -44,7 +44,7 @@ import com.hyland.openarch.ecm.core.event.impl.query.QueryEvent;
 
 @Tag("useOpenSearch")
 @TestPropertySource("classpath:usage-application.properties")
-class QueryEventTest extends NativeQueryAPITest {
+class QueryEventTest extends SpringQueryAPITest {
 
     @Autowired
     EventService events;

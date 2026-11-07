@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Import;
  * degrading into repeated creates.
  */
 @Import(DocumentMultipartController.class)
-public class DocumentAPIUpsertByIdDisabledTest extends NativeDocumentAPITest {
+public class DocumentAPIUpsertByIdDisabledTest extends DocumentAPITest {
 
     @Test
     public void testUpsertByIdRequiresAllowSetIdOnCreation() throws Exception {

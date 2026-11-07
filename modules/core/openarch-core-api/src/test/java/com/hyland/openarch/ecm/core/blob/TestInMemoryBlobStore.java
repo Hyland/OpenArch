@@ -17,7 +17,7 @@ package com.hyland.openarch.ecm.core.blob;
 
 import java.util.Map;
 
-public class TestInMemoryBlobStore extends NativeBlobStoreTest {
+public class TestInMemoryBlobStore extends BlobStoreTest {
 
     @Override
     protected Map<String, String> providerProperties(String name) {

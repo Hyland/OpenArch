@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
-import com.hyland.openarch.rest.user.NativeIdentityAPITest;
+import com.hyland.openarch.rest.user.IdentityAPITest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,8 +35,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest(classes = { TestEndpoint.class, DenySystemSecurityPolicy.class })
-@Import(NativeWebSecurityTestConfiguration.class)
-public class TestSystemDenySecurityPolicy extends NativeIdentityAPITest {
+@Import(WebSecurityTestConfiguration.class)
+public class TestSystemDenySecurityPolicy extends IdentityAPITest {
 
     protected static final String USER = "regularUser";
 

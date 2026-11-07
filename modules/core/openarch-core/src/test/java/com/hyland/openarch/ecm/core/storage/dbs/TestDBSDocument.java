@@ -62,7 +62,7 @@ import com.hyland.openarch.ecm.core.schema.DocumentType;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
-import com.hyland.openarch.ecm.core.config.NativeCoreModelTestConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreModelTestConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.Field;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics;
 import com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.ValueSource;
@@ -87,7 +87,7 @@ public class TestDBSDocument {
     private SecurityPolicyService securityPolicyService;
 
     @Configuration(proxyBeanMethods = false)
-    @Import(NativeCoreModelTestConfiguration.class)
+    @Import(CoreModelTestConfiguration.class)
     static class DocumentModelConfiguration {
 
         @Bean

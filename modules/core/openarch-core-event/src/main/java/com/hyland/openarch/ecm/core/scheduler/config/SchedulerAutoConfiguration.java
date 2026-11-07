@@ -46,8 +46,8 @@ public class SchedulerAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(SchedulerFactoryBean.class)
-    public SchedulerFactoryBean nativeSchedulerFactory(
-            @Qualifier("nativeScheduledJobFactory") SpringBeanJobFactory jobs, Environment environment,
+    public SchedulerFactoryBean schedulerFactoryBean(
+            @Qualifier("scheduledJobFactory") SpringBeanJobFactory jobs, Environment environment,
             ObjectProvider<SchedulerFactory> schedulerFactories) {
         var factory = new SchedulerFactoryBean();
         var properties = new Properties();
@@ -72,7 +72,7 @@ public class SchedulerAutoConfiguration {
     }
 
     @Bean
-    public SpringBeanJobFactory nativeScheduledJobFactory(ObjectProvider<QuartzSchedulerService> services,
+    public SpringBeanJobFactory scheduledJobFactory(ObjectProvider<QuartzSchedulerService> services,
             CoreSessionAccess sessions) {
         return new SpringBeanJobFactory() {
             @Override
@@ -90,7 +90,7 @@ public class SchedulerAutoConfiguration {
     @Bean
     public QuartzSchedulerService schedulerService(SchedulerFactoryBean factory, ClusterService cluster,
             ObjectProvider<ScheduleDefinition> definitions, Environment environment,
-            @Qualifier("nativeScheduledJobFactory") SpringBeanJobFactory jobs) throws SchedulerException {
+            @Qualifier("scheduledJobFactory") SpringBeanJobFactory jobs) throws SchedulerException {
         if (factory.isAutoStartup()) {
             throw new IllegalArgumentException("Native schedule reconciliation requires Quartz factory autoStartup=false");
         }

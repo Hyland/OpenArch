@@ -42,13 +42,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.rest.document.test.NativeAPITest;
+import com.hyland.openarch.rest.document.test.APITest;
 import com.hyland.openarch.rest.model.Constants;
 import com.hyland.openarch.rest.model.ModelAPI;
 import com.hyland.openarch.rest.model.ModelManager;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
 import com.hyland.openarch.rest.utils.Versions;
-import com.hyland.openarch.rest.query.test.NativeQueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
@@ -63,8 +63,8 @@ import org.springframework.test.web.servlet.ResultActions;
  * a configuration document with no version field. That is exactly the "pre-optimistic-locking" state, so every test
  * starts from version {@code 0}.
  */
-@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, NativeQueryDocumentModelConfiguration.class })
-class ModelAPIV2Test extends NativeAPITest {
+@Import({ ModelAPI.class, ModelManager.class, ModelValidator.class, QueryDocumentModelConfiguration.class })
+class ModelAPIV2Test extends APITest {
 
     @Autowired
     ObjectProvider<MongoDatabase> mongo;
