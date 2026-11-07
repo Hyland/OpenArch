@@ -28,7 +28,6 @@ class LegacyCoreApiRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java",
-            "LegacyBlobProviderRuntimeServices.java",
             "LegacyBlobRuntimeServices.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
@@ -64,8 +63,7 @@ class LegacyCoreApiRuntimeArchitectureTest {
         for (var descriptor : java.util.List.of("DocumentValidationService.xml",
                 "DocumentValidationService-activation.xml")) {
             assertThat(Files.notExists(Path.of("src/main/resources/OSGI-INF", descriptor))).isTrue();
-            assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                    .doesNotContain(descriptor);
+            assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         }
         assertThat(Files.notExists(Path.of(
                 "src/main/java/com/hyland/openarch/ecm/core/api/validation/DocumentValidationDescriptor.java"))).isTrue();
@@ -74,18 +72,20 @@ class LegacyCoreApiRuntimeArchitectureTest {
     @Test
     void repositoryManagerXmlOwnershipIsRetired() throws Exception {
         assertThat(Path.of("src/main/resources/OSGI-INF/RepositoryManager.xml")).doesNotExist();
-        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
-                .doesNotContain("RepositoryManager.xml");
+        assertThat(Path.of("src/main/resources/META-INF/MANIFEST.MF")).doesNotExist();
         assertThat(Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains("com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration");
     }
 
     @Test
-    void blobServiceXmlRetainsOnlyTheProviderRegistry() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/blob-service.xml"));
-        assertThat(descriptor).contains("<extension-point name=\"configuration\">")
-                .doesNotContain("<implementation", "<service>");
+    void blobServiceAndProviderXmlAreRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/blob-service.xml")).doesNotExist();
+        assertThat(Path.of("src/main/resources/OSGI-INF/blobprovider-config.xml")).doesNotExist();
+        assertThat(Path.of("src/test/resources/META-INF/MANIFEST.MF")).doesNotExist();
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/blob/BlobProviderDescriptor.java")))
+                .doesNotContain("XNode", "XRegistry", "XObject", "newInstance");
         assertThat(Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains("com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration");

@@ -137,7 +137,7 @@ class NativeLocalBlobProviderTest {
         });
         runner().withPropertyValues("nuxeo.core.binarymanager=custom.Backend").run(context -> {
             assertThat(context).hasFailed().getFailure().hasRootCauseMessage(
-                    "Native default blob provider does not support custom.Backend; supply a defaultBlobProvider "
+                    "Default blob provider does not support custom.Backend; supply a defaultBlobProvider "
                             + "BlobProviderConfiguration bean for this backend");
         });
     }
@@ -157,11 +157,11 @@ class NativeLocalBlobProviderTest {
     }
 
     @Test
-    void nativeLocalProviderIsNotSelectedInLegacyMode() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(DefaultLocalBlobProviderAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .doesNotHaveBean("defaultBlobProvider"));
+    void legacyModeUsesTheSameInjectedLocalProviderWithoutXml() {
+        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(BlobService.class).getBlobProvider("default")).isInstanceOf(LocalBlobProvider.class);
+            assertThat(directory.resolve("binaries")).isDirectory();
+        });
     }
 }

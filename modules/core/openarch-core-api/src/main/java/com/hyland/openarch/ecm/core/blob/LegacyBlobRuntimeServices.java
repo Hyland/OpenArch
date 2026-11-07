@@ -18,6 +18,8 @@ package com.hyland.openarch.ecm.core.blob;
 import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.services.event.EventService;
+import com.hyland.openarch.runtime.services.event.Event;
+import java.util.HashMap;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Provides Framework services for blob APIs and stores on their legacy construction paths. */
@@ -36,5 +38,12 @@ public final class LegacyBlobRuntimeServices {
 
     public static EventService events() {
         return Framework.getService(EventService.class);
+    }
+
+    public static void requestDigest(String provider, String key) {
+        var data = new HashMap<String, String>();
+        data.put("blobProviderId", provider);
+        data.put("key", key);
+        events().sendEvent(new Event("asyncDigest", null, null, data));
     }
 }

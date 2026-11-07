@@ -74,12 +74,14 @@ class NativeFulltextBlobProviderConfigurationTest {
     }
 
     @Test
-    void legacyModeUsesTypedRoutingWithoutReplacingTheXmlProviderOwner() {
+    void legacyModeUsesTypedRoutingAndProviderOwnership() {
         var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class), Map.of());
         runner.withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
                 .withPropertyValues("nuxeo.vcs.fulltext.storedInBlob=true", "openarch.runtime.mode=legacy")
                 .run(context -> {
-                    assertThat(context).hasNotFailed().doesNotHaveBean("fulltextBlobProvider");
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean("fulltextBlobProvider", BlobProviderConfiguration.class).factory())
+                            .isSameAs(defaults.factory());
                     assertThat(context.getBean("fulltextBlobDispatchRule", BlobDispatcherRule.class))
                             .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext"));
                 });

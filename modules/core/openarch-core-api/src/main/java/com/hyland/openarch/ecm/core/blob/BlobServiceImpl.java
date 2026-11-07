@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,7 +74,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     protected Map<String, BlobProvider> blobProviders = new ConcurrentHashMap<>();
 
-    private final Supplier<Map<String, BlobProviderConfiguration>> configurations;
+    private final Map<String, BlobProviderConfiguration> configurations;
 
     private final KeyValueService keyValueService;
 
@@ -92,20 +91,10 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay, Clock clock) {
-        var catalog = indexConfigurations(configurations);
-        this.configurations = () -> catalog;
+        this.configurations = indexConfigurations(configurations);
         this.keyValueService = Objects.requireNonNull(keyValueService);
         this.deletionDelay = Objects.requireNonNull(deletionDelay);
         this.clock = Objects.requireNonNull(clock);
-    }
-
-    public BlobServiceImpl(Supplier<Collection<BlobProviderConfiguration>> configurations, KeyValueService keyValueService,
-            Duration deletionDelay) {
-        Objects.requireNonNull(configurations);
-        this.configurations = () -> indexConfigurations(configurations.get());
-        this.keyValueService = Objects.requireNonNull(keyValueService);
-        this.deletionDelay = Objects.requireNonNull(deletionDelay);
-        clock = Clock.systemUTC();
     }
 
     private static Map<String, BlobProviderConfiguration> indexConfigurations(
@@ -159,20 +148,11 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     }
 
     private Optional<BlobProviderConfiguration> configuration(String id) {
-        return Optional.ofNullable(configurations.get().get(id));
+        return Optional.ofNullable(configurations.get(id));
     }
 
     private Collection<BlobProviderConfiguration> configurations() {
-        return configurations.get().values();
-    }
-
-    // public for tests
-    public synchronized void registerBlobProvider(BlobProviderDescriptor descr) {
-        checkOpen();
-        closeOldBlobProvider(descr.name);
-        BlobProvider blobProvider = createBlobProvider(descr);
-        blobProviders.put(descr.name, blobProvider);
-        checkSharedStorage(descr.name, blobProvider);
+        return configurations.values();
     }
 
     public synchronized void registerBlobProvider(BlobProviderConfiguration configuration) {
@@ -211,13 +191,6 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
         }
     }
 
-    // public for tests
-    public synchronized void unregisterBlobProvider(BlobProviderDescriptor descr) {
-        checkOpen();
-        closeOldBlobProvider(descr.name);
-        blobProviders.remove(descr.name);
-    }
-
     /**
      * We're about to change something about a contributed blob provider. Close the old one.
      */
@@ -232,10 +205,6 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
      * Delayed blob provider creation: the blob provider initialization may require a connection that has not been
      * registered yet.
      */
-    protected BlobProvider createBlobProvider(BlobProviderDescriptor descr) {
-        return createBlobProvider(descr.toConfiguration());
-    }
-
     private BlobProvider createBlobProvider(BlobProviderConfiguration configuration) {
         BlobProvider blobProvider = Objects.requireNonNull(configuration.factory().get(),
                 "Blob provider factory returned null: " + configuration.name());

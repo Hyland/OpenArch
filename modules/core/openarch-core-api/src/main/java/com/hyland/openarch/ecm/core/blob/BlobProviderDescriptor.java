@@ -15,22 +15,10 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import java.util.HashMap;
-import java.util.Map;
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-
-import com.hyland.openarch.common.xmap.annotation.XNode;
-import com.hyland.openarch.common.xmap.annotation.XNodeMap;
-import com.hyland.openarch.common.xmap.annotation.XObject;
-import com.hyland.openarch.common.xmap.registry.XRegistry;
-import com.hyland.openarch.common.xmap.registry.XRegistryId;
-
 /**
- * Descriptor for a {@link BlobProvider}.
+ * Configuration keys for a {@link BlobProvider}; retained under the original name for source compatibility.
  */
-@XObject(value = "blobprovider")
-@XRegistry
-public class BlobProviderDescriptor {
+public final class BlobProviderDescriptor {
 
     public static final String PREVENT_USER_UPDATE = "preventUserUpdate";
 
@@ -93,36 +81,6 @@ public class BlobProviderDescriptor {
      */
     public static final String CREATE_FROM_KEY_GROUPS = "createFromKey.groups";
 
-    @XNode("@name")
-    @XRegistryId
-    public String name = "";
-
-    @XNode("class")
-    public Class<?> klass;
-
-    @XNodeMap(value = "property", key = "@name", type = HashMap.class, componentType = String.class)
-    public Map<String, String> properties = new HashMap<>();
-
-    public BlobProviderDescriptor() {
+    private BlobProviderDescriptor() {
     }
-
-    /** Copy constructor. */
-    public BlobProviderDescriptor(BlobProviderDescriptor other) {
-        name = other.name;
-        klass = other.klass;
-        properties = new HashMap<>(other.properties);
-    }
-
-    public BlobProviderConfiguration toConfiguration() {
-        Class<?> providerClass = klass;
-        String providerName = name;
-        return new BlobProviderConfiguration(providerName, () -> {
-            try {
-                return providerClass.asSubclass(BlobProvider.class).getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException | ClassCastException e) {
-                throw new RepositoryException("Cannot create blob provider: " + providerName, e);
-            }
-        }, properties);
-    }
-
 }

@@ -26,6 +26,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobService;
@@ -39,7 +40,6 @@ import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 @AutoConfiguration(before = { BlobServiceAutoConfiguration.class, TransientStoreAutoConfiguration.class })
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(UploadStoreProperties.class)
 public class NativeUploadStoreAutoConfiguration {
 
@@ -49,6 +49,7 @@ public class NativeUploadStoreAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "uploadTransientStoreDefinition")
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     TransientStoreConfiguration uploadTransientStoreDefinition(UploadStoreProperties properties,
             KeyValueService keyValues, BlobService blobs) {
         return new TransientStoreConfiguration(descriptor(properties),
@@ -59,8 +60,11 @@ public class NativeUploadStoreAutoConfiguration {
     @ConditionalOnMissingBean(name = BLOB_PROVIDER_NAME)
     BlobProviderConfiguration uploadTransientBlobProvider(
             @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider,
-            @Value("${nuxeo.binarystores.root:/tmp}") Path directory) {
-        var properties = new HashMap<>(defaultProvider.properties());
+            @Value("${nuxeo.binarystores.root:/tmp}") Path directory, Environment environment) {
+        var properties = new HashMap<String, String>();
+        if (!"legacy".equals(environment.getProperty("openarch.runtime.mode"))) {
+            properties.putAll(defaultProvider.properties());
+        }
         properties.putAll(Map.of("path", directory.resolve("binaries/uploadTransient").toString(),
                 "transient", "true", "keyStrategy", "managed", "bucket.prefix", "uploadTransient/"));
         return new BlobProviderConfiguration(BLOB_PROVIDER_NAME, defaultProvider.factory(), properties);

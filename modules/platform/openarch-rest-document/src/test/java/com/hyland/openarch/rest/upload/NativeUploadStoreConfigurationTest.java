@@ -141,8 +141,10 @@ class NativeUploadStoreConfigurationTest {
     void doesNotRegisterASecondStoreInLegacyMode(@TempDir Path directory) {
         runner(directory).withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean("uploadTransientStoreDefinition")
-                    .doesNotHaveBean("uploadTransientBlobProvider");
+            assertThat(context).doesNotHaveBean("uploadTransientStoreDefinition").hasBean("uploadTransientBlobProvider");
+            assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).properties())
+                    .containsEntry("transient", "true").containsEntry("keyStrategy", "managed")
+                    .doesNotContainKey("custom-setting");
         });
     }
 

@@ -1,4 +1,0 @@
-Manifest-Version: 1.0
-Bundle-Name: ReST Document
-Bundle-SymbolicName: com.hyland.openarch.springboot.rest.document;singleton:=true
-Repository-Component: OSGI-INF/upload-contrib.xml

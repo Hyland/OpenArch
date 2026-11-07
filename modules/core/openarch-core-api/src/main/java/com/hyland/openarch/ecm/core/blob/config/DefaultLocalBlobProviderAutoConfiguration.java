@@ -20,7 +20,6 @@ import java.util.Map;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -30,9 +29,8 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 
-/** Explicit native equivalent of blobprovider-config.xml; alternate backends supply a typed default provider bean. */
+/** Default local provider; alternate backends supply a typed default provider bean. */
 @AutoConfiguration(before = BlobServiceAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @EnableConfigurationProperties(DefaultLocalBlobProviderAutoConfiguration.LocalBlobProperties.class)
 public class DefaultLocalBlobProviderAutoConfiguration {
 
@@ -41,7 +39,7 @@ public class DefaultLocalBlobProviderAutoConfiguration {
     BlobProviderConfiguration defaultBlobProvider(BlobStoreServices stores, LocalBlobProperties properties) {
         String implementation = properties.core().binarymanager();
         if (!LocalBlobProvider.class.getName().equals(implementation)) {
-            throw new IllegalArgumentException("Native default blob provider does not support " + implementation
+            throw new IllegalArgumentException("Default blob provider does not support " + implementation
                     + "; supply a defaultBlobProvider BlobProviderConfiguration bean for this backend");
         }
         return new BlobProviderConfiguration("default", () -> new LocalBlobProvider(stores, properties.data().dir()),

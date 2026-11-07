@@ -18,6 +18,7 @@ package com.hyland.openarch.ecm.core.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -33,6 +34,8 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.async.tasks.ComputeDigestTask;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.runtime.api.Framework;
+import com.hyland.openarch.runtime.services.event.EventService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 class BlobStoreServicesAutoConfigurationTest {
@@ -59,5 +62,30 @@ class BlobStoreServicesAutoConfigurationTest {
                         verify(tasks).submitTask(argThat(task -> task instanceof ComputeDigestTask digest
                                 && "provider".equals(digest.getBlobProviderId()) && "key".equals(digest.getKey())));
                     });
+    }
+
+    @Test
+    void compatibilityStoresUseInjectedOwnersAndRetainDeferredDigestEventPayload(@TempDir Path directory) {
+        var blobs = mock(BlobService.class);
+        var events = mock(EventService.class);
+        try (var framework = mockStatic(Framework.class)) {
+            framework.when(() -> Framework.getService(EventService.class)).thenReturn(events);
+            new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
+                            BlobStoreServicesAutoConfiguration.class))
+                    .withBean(BlobService.class, () -> blobs)
+                    .withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.tmp.dir=" + directory).run(context -> {
+                        assertThat(context).hasNotFailed();
+                        framework.verifyNoInteractions();
+                        var services = context.getBean(BlobStoreServices.class);
+                        assertThat(services.blobs().get()).isSameAs(blobs);
+                        assertThat(services.temporaryDirectory()).isEqualTo(directory);
+                        services.digestRequests().accept("provider", "key");
+                        verify(events).sendEvent(argThat(event -> "asyncDigest".equals(event.getTopic())
+                                && event.getId() == null && event.getSource() == null
+                                && java.util.Map.of("blobProviderId", "provider", "key", "key").equals(event.getData())));
+                        framework.verify(() -> Framework.getService(EventService.class));
+                    });
+        }
     }
 }

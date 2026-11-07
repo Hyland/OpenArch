@@ -38,7 +38,6 @@ public class FulltextBlobProviderAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "fulltextBlobProvider")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     BlobProviderConfiguration fulltextBlobProvider(
             @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider, LocalBlobProperties properties) {
         return new BlobProviderConfiguration("fulltext", defaultProvider.factory(),
