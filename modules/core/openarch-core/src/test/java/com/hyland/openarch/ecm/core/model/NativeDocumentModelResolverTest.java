@@ -29,7 +29,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreInstance;
@@ -94,12 +97,41 @@ class NativeDocumentModelResolverTest {
         }
     }
 
-    @Test
-    void nativeFactoryIsLazyAndCreatesIndependentResolverInstances() {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void factoryUsesLateReceivingOwnersAndCreatesIndependentResolverInstances(String mode) {
+        var access = mock(CoreSessionAccess.class);
+        var session = mock(CoreSession.class);
+        var document = mock(DocumentModel.class);
+        var ref = new IdRef("document");
+        when(access.getSession("repository")).thenReturn(session);
+        when(session.exists(ref)).thenReturn(true);
+        when(session.getDocument(ref)).thenReturn(document);
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
+                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+                .withPropertyValues("openarch.runtime.mode=" + mode)
                 .run(context -> {
                     var factory = context.getBean("documentResolver", ObjectResolverFactory.class);
-                    assertNotSame(factory.factory().get(), factory.factory().get());
+                    var resolver = (DocumentModelResolver) factory.factory().get();
+                    assertNotSame(resolver, factory.factory().get());
+                    resolver.configure(Map.of());
+                    verifyNoInteractions(access);
+                    context.getBeanFactory().registerSingleton("receivingSessionAccess", access);
+                    assertSame(document, resolver.fetch("repository:document"));
+                    verify(access).getSession("repository");
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void suppliedFactorySuppressesDefaultResolverInBothModes(String mode) {
+        var supplied = new ObjectResolverFactory("documentResolver", () ->
+                new DocumentModelResolver(() -> mock(CoreSessionAccess.class)));
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
+                .withPropertyValues("openarch.runtime.mode=" + mode)
+                .withBean("documentResolver", ObjectResolverFactory.class, () -> supplied).run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class);
+                    assertSame(supplied, context.getBean("documentResolver", ObjectResolverFactory.class));
                 });
     }
 }

@@ -39,7 +39,9 @@ import com.hyland.openarch.ecm.core.model.DocumentModelResolver.REF;
 class DocumentModelResolverTest {
 
     private static DocumentModelResolver configured(String store) {
-        DocumentModelResolver resolver = new DocumentModelResolver();
+        DocumentModelResolver resolver = new DocumentModelResolver(() -> {
+            throw new AssertionError("Reference metadata must not resolve session owners");
+        });
         Map<String, String> params = new HashMap<>();
         params.put("name", "documentResolver");
         if (store != null) {
@@ -145,7 +147,9 @@ class DocumentModelResolverTest {
 
     @Test
     void shouldSkipValidationWhenDisabled() {
-        DocumentModelResolver resolver = new DocumentModelResolver();
+        DocumentModelResolver resolver = new DocumentModelResolver(() -> {
+            throw new AssertionError("Disabled validation must not resolve session owners");
+        });
         Map<String, String> params = new HashMap<>();
         params.put("name", "documentResolver");
         params.put("validation", "false");

@@ -39,7 +39,7 @@ class LegacyCoreRuntimeArchitectureTest {
                 .doesNotContain("public DBSPubSubInvalidator()");
     }
 
-    private static final Set<String> LEGACY_ADAPTERS = Set.of("LegacyDocumentModelResolver.java");
+    private static final Set<String> LEGACY_ADAPTERS = Set.of();
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
@@ -189,6 +189,8 @@ class LegacyCoreRuntimeArchitectureTest {
 
     @Test
     void nativeCoreSessionTestsDoNotUseFrameworkDirectly() throws Exception {
+        assertThat(Path.of("src/main/java/com/hyland/openarch/ecm/core/model/LegacyDocumentModelResolver.java"))
+                .doesNotExist();
         var source = Files.readString(Path.of("src/test/java/com/hyland/openarch/ecm/core/NativeCoreSessionTest.java"));
         assertThat(source).doesNotContain("import com.hyland.openarch.runtime.api.Framework;",
                 "mockStatic(Framework.class)", "Framework.getService");

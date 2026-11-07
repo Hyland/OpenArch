@@ -112,16 +112,12 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
 
     private final Supplier<CoreSessionAccess> sessions;
 
-    protected DocumentModelResolver() {
-        sessions = null;
-    }
-
     public DocumentModelResolver(Supplier<CoreSessionAccess> sessions) {
         this.sessions = Objects.requireNonNull(sessions);
     }
 
     protected CoreSession openSession(String repositoryName) {
-        return Objects.requireNonNull(sessions, "Core session access is not configured").get().getSession(repositoryName);
+        return Objects.requireNonNull(sessions.get(), "Core session access is required").getSession(repositoryName);
     }
 
     public MODE getMode() {
