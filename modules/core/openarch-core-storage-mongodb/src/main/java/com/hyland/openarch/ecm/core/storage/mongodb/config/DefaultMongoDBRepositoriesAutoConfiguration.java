@@ -43,7 +43,7 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "defaultRepository")
     Repository defaultRepository(MongoDBRepositoriesProperties properties, ObjectProvider<DBSRepositoryServices> services,
-            ObjectProvider<MongoDBConnectionService> connections, ConfigurationService configurations,
+            MongoDBConnectionService connections, ConfigurationService configurations,
             Environment environment) {
         return repository("default", DBSRepositoryDescriptor.FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT, properties, services,
                 connections, configurations, environment);
@@ -52,7 +52,7 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "vocabulariesRepository")
     Repository vocabulariesRepository(MongoDBRepositoriesProperties properties,
-            ObjectProvider<DBSRepositoryServices> services, ObjectProvider<MongoDBConnectionService> connections,
+            ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService connections,
             ConfigurationService configurations, Environment environment) {
         return repository("default_vocabularies", 131072, properties, services, connections, configurations, environment);
     }
@@ -60,19 +60,19 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "configurationRepository")
     Repository configurationRepository(MongoDBRepositoriesProperties properties,
-            ObjectProvider<DBSRepositoryServices> services, ObjectProvider<MongoDBConnectionService> connections,
+            ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService connections,
             ConfigurationService configurations, Environment environment) {
         return repository("default_configuration", 131072, properties, services, connections, configurations, environment);
     }
 
     private Repository repository(String name, int fulltextLimit, MongoDBRepositoriesProperties properties,
-            ObjectProvider<DBSRepositoryServices> services, ObjectProvider<MongoDBConnectionService> connections,
+            ObjectProvider<DBSRepositoryServices> services, MongoDBConnectionService connections,
             ConfigurationService configurations, Environment environment) {
         var descriptor = properties.descriptor(name, fulltextLimit);
         boolean transactionsEnabled = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class,
                 false);
         RepositoryFactory factory = () -> new DBSCachingRepository(new MongoDBRepository(descriptor, services.getObject(),
-                connections.getObject(), configurations, transactionsEnabled), descriptor);
+                connections, configurations, transactionsEnabled), descriptor);
         return new Repository(name, descriptor.label, descriptor.isDefault(), descriptor.isHeadless(), factory,
                 descriptor.pool);
     }

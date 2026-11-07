@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.repository.config;
 
+import java.util.List;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -42,10 +44,10 @@ public class RepositoryServiceAutoConfiguration {
     static class DefaultRepositoryServiceConfiguration {
         @Bean(initMethod = "start", destroyMethod = "close")
         RepositoryService repositoryService(RepositoryManager manager, ClusterService cluster,
-                RepositoryStartupProperties properties, ObjectProvider<RepositoryContentInitializer> initializers,
+                RepositoryStartupProperties properties, List<RepositoryContentInitializer> initializers,
                 ObjectProvider<LoginService> logins, TransactionManager transactions) {
             // The dependency initializes the helper facility before the service's start callback opens transactions.
-            return new RepositoryService(manager, cluster, properties.getDuration(), initializers.orderedStream().toList(),
+            return new RepositoryService(manager, cluster, properties.getDuration(), initializers,
                     () -> logins.getObject().loginSystem());
         }
 

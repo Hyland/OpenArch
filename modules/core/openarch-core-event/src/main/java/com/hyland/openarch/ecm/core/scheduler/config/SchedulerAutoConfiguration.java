@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.scheduler.config;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -89,7 +90,7 @@ public class SchedulerAutoConfiguration {
 
     @Bean
     public QuartzSchedulerService schedulerService(SchedulerFactoryBean factory, ClusterService cluster,
-            ObjectProvider<ScheduleDefinition> definitions, Environment environment,
+            List<ScheduleDefinition> definitions, Environment environment,
             @Qualifier("scheduledJobFactory") SpringBeanJobFactory jobs) throws SchedulerException {
         if (factory.isAutoStartup()) {
             throw new IllegalArgumentException("Schedule reconciliation requires Quartz factory autoStartup=false");
@@ -100,7 +101,7 @@ public class SchedulerAutoConfiguration {
         jobs.setSchedulerContext(factory.getScheduler().getContext());
         factory.getScheduler().setJobFactory(jobs);
         return new QuartzSchedulerService(factory.getScheduler(), cluster, duration,
-                definitions.orderedStream().toList(),
+                definitions,
                 environment.getProperty("spring.quartz.auto-startup", Boolean.class, true));
     }
 }

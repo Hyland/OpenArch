@@ -28,6 +28,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.async.tasks.executors.DummyTask;
@@ -44,6 +47,30 @@ class TaskServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(KeyValueAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
                     TaskServiceAutoConfiguration.class));
+
+    @Test
+    void startsWithoutTaskProcessors() {
+        var factory = new RecordingFactory(false);
+        runner.withBean(TaskRunnerFactory.class, () -> factory).run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(TaskService.class);
+            var service = context.getBean(TaskServiceImpl.class);
+            assertThat(service.isRunning()).isTrue();
+            assertThat(factory.runners).isEmpty();
+            assertThat(service.awaitCompletion(Duration.ZERO)).isTrue();
+        });
+    }
+
+    @Test
+    void startsRunnersInProcessorConfigurationOrder() {
+        var factory = new RecordingFactory(false);
+        runner.withBean(TaskRunnerFactory.class, () -> factory)
+              .withUserConfiguration(OrderedProcessors.class)
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(factory.runners).extracting(candidate -> candidate.processor.getName())
+                                             .containsExactly("early", "late");
+              });
+    }
 
     @Test
     void ownsRunnersAndUsesInjectedServices() {
@@ -164,6 +191,31 @@ class TaskServiceAutoConfigurationTest {
         assertThat(defaults.batchSize()).isEqualTo(25);
         assertThatThrownBy(() -> new TaskProcessorConfiguration<>("dummyTask", 100, 0, new PassiveProcessor()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OrderedProcessors {
+
+        @Bean
+        @Order(20)
+        TaskProcessorConfiguration<?> lateProcessor() {
+            return namedProcessor("late");
+        }
+
+        @Bean
+        @Order(10)
+        TaskProcessorConfiguration<?> earlyProcessor() {
+            return namedProcessor("early");
+        }
+
+        private TaskProcessorConfiguration<?> namedProcessor(String name) {
+            return new TaskProcessorConfiguration<>(new PassiveProcessor() {
+                @Override
+                public String getName() {
+                    return name;
+                }
+            });
+        }
     }
 
     static class PassiveProcessor implements TaskProcessor<DummyTask> {

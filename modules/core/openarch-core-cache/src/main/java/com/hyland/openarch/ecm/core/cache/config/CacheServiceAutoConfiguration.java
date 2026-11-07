@@ -16,9 +16,9 @@
 package com.hyland.openarch.ecm.core.cache.config;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -42,14 +42,14 @@ public class CacheServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(CacheService.class)
-    public CacheServiceImpl cacheService(ObjectProvider<CacheConfiguration> configurations, CacheProperties properties,
+    public CacheServiceImpl cacheService(List<CacheConfiguration> configurations, CacheProperties properties,
             ClusterService clusterService, PubSubService pubSubService, MetricRegistry metricRegistry) {
         return createService(configurations, properties, clusterService, pubSubService, metricRegistry);
     }
 
-    private CacheServiceImpl createService(ObjectProvider<CacheConfiguration> configurations, CacheProperties properties,
+    private CacheServiceImpl createService(List<CacheConfiguration> configurations, CacheProperties properties,
             ClusterService clusterService, PubSubService pubSubService, MetricRegistry metricRegistry) {
-        var definitions = new ArrayList<>(configurations.stream().toList());
+        var definitions = new ArrayList<>(configurations);
         if (definitions.stream().noneMatch(definition -> CacheServiceImpl.DEFAULT_CACHE_ID.equals(definition.name()))) {
             definitions.add(new CacheConfiguration(CacheServiceImpl.DEFAULT_CACHE_ID, properties.ttl(),
                     Map.of(CacheDescriptor.OPTION_MAX_SIZE, Integer.toString(properties.maxSize()),

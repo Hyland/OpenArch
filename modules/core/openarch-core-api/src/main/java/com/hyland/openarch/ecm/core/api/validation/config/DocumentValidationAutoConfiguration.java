@@ -20,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -34,8 +33,8 @@ public class DocumentValidationAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DocumentValidationService.class)
-    public DocumentValidationServiceImpl documentValidationService(ObjectProvider<ValidationActivation> activations) {
-        return new DocumentValidationServiceImpl(activationsWithDefaults(activations.stream().toList()));
+    public DocumentValidationServiceImpl documentValidationService(List<ValidationActivation> activations) {
+        return new DocumentValidationServiceImpl(activationsWithDefaults(activations));
     }
 
     static List<ValidationActivation> activationsWithDefaults(List<ValidationActivation> contributions) {

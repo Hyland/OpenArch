@@ -38,7 +38,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.SessionImpl;
@@ -78,9 +77,9 @@ class TestExternalUserRelationsSecurityPolicy extends SpringRepositoryTest {
 
         @Bean
         SecurityPolicyServices policyValidationServices(SecurityService security, TypeService types,
-                ConfigurationService configurations, ObjectProvider<TaskService> tasks,
+                ConfigurationService configurations, TaskService tasks,
                 RetentionAccessPolicy retention) {
-            return new SecurityPolicyServices(security, types, configurations, tasks::getObject, retention);
+            return new SecurityPolicyServices(security, types, configurations, () -> tasks, retention);
         }
 
         private static ContentModelResource model(String name) {

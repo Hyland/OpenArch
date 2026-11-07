@@ -15,7 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import org.springframework.beans.factory.ObjectProvider;
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -29,7 +30,7 @@ public class DocumentEnrichmentAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DocumentEnrichmentService.class)
-    public DocumentEnrichmentServiceImpl documentEnrichmentService(ObjectProvider<DocumentEnricher> enrichers) {
-        return new DocumentEnrichmentServiceImpl(enrichers.orderedStream().toList());
+    public DocumentEnrichmentServiceImpl documentEnrichmentService(List<DocumentEnricher> enrichers) {
+        return new DocumentEnrichmentServiceImpl(enrichers);
     }
 }

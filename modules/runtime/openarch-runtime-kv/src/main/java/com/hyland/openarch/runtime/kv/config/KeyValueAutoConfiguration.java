@@ -16,8 +16,8 @@
 package com.hyland.openarch.runtime.kv.config;
 
 import java.util.ArrayList;
+import java.util.List;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -35,8 +35,8 @@ public class KeyValueAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(KeyValueService.class)
-    public DefaultKeyValueService keyValueService(ObjectProvider<KeyValueStoreConfiguration> configurations) {
-        var stores = new ArrayList<>(configurations.stream().toList());
+    public DefaultKeyValueService keyValueService(List<KeyValueStoreConfiguration> configurations) {
+        var stores = new ArrayList<>(configurations);
         if (stores.stream().noneMatch(store -> DefaultKeyValueService.DEFAULT_STORE_ID.equals(store.name()))) {
             stores.add(new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID, MemKeyValueStore::new));
         }

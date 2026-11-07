@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.security.auth.login.LoginException;
 
@@ -126,7 +127,27 @@ class DefaultMongoDBRepositoriesTest {
     }
 
     @Test
-    void factoriesCaptureDescriptorsAndLateSuppliedOwnersWithoutARegistry() {
+    void definitionsCaptureConnectionsEagerlyWithoutResolvingRepositoryServices() {
+        var creations = new AtomicInteger();
+        try (var backends = mockConstruction(MongoDBRepository.class)) {
+            new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(DefaultMongoDBRepositoriesAutoConfiguration.class))
+                    .withBean(ConfigurationService.class, () -> mock(ConfigurationService.class))
+                    .withBean(MongoDBConnectionService.class, () -> {
+                        creations.incrementAndGet();
+                        return mock(MongoDBConnectionService.class);
+                    }, definition -> definition.setLazyInit(true))
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(creations).hasValue(1);
+                        assertThat(context).doesNotHaveBean(DBSRepositoryServices.class);
+                        assertThat(backends.constructed()).isEmpty();
+                    });
+        }
+    }
+
+    @Test
+    void factoriesCaptureInfrastructureAndDescriptorsButResolveRepositoryServicesLate() {
         var descriptor = new AtomicReference<MongoDBRepositoryDescriptor>();
         var connections = new AtomicReference<MongoDBConnectionService>();
         var configurations = new AtomicReference<ConfigurationService>();

@@ -16,10 +16,10 @@
 package com.hyland.openarch.ecm.core.transientstore.config;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -43,15 +43,15 @@ public class TransientStoreAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(TransientStoreService.class)
-    public TransientStoreServiceImpl transientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
+    public TransientStoreServiceImpl transientStoreService(List<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, KeyValueService keyValueService, BlobService blobService) {
         return createService(configurations, properties,
                 () -> new KeyValueBlobTransientStore(keyValueService, blobService));
     }
 
-    private TransientStoreServiceImpl createService(ObjectProvider<TransientStoreConfiguration> configurations,
+    private TransientStoreServiceImpl createService(List<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, Supplier<? extends TransientStoreProvider> defaultFactory) {
-        var definitions = new ArrayList<>(configurations.stream().toList());
+        var definitions = new ArrayList<>(configurations);
         if (definitions.stream().noneMatch(definition -> "default".equals(definition.name()))) {
             var descriptor = new TransientStoreConfig("default", null, -1, -1, properties.ttl(), properties.ttl2(), Map.of());
             definitions.add(new TransientStoreConfiguration(descriptor, defaultFactory));

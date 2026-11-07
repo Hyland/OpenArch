@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_REPOSITORY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,9 @@ import static org.mockito.ArgumentMatchers.any;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
@@ -38,6 +42,40 @@ class DocumentBlobServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(
                     AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
+
+    @Test
+    void dispatchesOverlappingRulesInSpringOrderRatherThanRegistrationOrder() {
+        var document = mock(InternalDocument.class);
+        when(document.getRepositoryName()).thenReturn("default");
+        runner.withUserConfiguration(OrderedRules.class)
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  var dispatcher = context.getBean(DefaultBlobDispatcher.class);
+                  assertThat(dispatcher.getProviderId(document, null, "file")).isEqualTo("earlier");
+              });
+    }
+
+    @Test
+    void rejectsConflictingRuleTargetsWithoutOverridingTheFirstContribution() {
+        runner.withBean(BlobService.class, () -> mock(BlobService.class))
+              .withBean("first", BlobDispatcherRule.class, () -> new BlobDispatcherRule("default", "one"))
+              .withBean("second", BlobDispatcherRule.class, () -> new BlobDispatcherRule("default", "two"))
+              .run(context -> {
+                  assertThat(context).hasFailed();
+                  assertThat(context.getStartupFailure()).hasStackTraceContaining("Conflicting blob dispatch rule: default");
+              });
+    }
+
+    @Test
+    void acceptsRepeatedRulesWithTheSameTarget() {
+        runner.withBean(BlobService.class, () -> mock(BlobService.class))
+              .withBean("first", BlobDispatcherRule.class, () -> new BlobDispatcherRule("default", "same"))
+              .withBean("second", BlobDispatcherRule.class, () -> new BlobDispatcherRule("default", "same"))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(BlobDispatcher.class).getBlobProviderIds()).containsExactly("same");
+              });
+    }
 
     @Test
     void managedKeyReuseUsesInjectedProvidersAndRetainsGarbageCollectionProtection() {
@@ -99,5 +137,20 @@ class DocumentBlobServiceAutoConfigurationTest {
 
     private static Repository repository(String name) {
         return new Repository(name, name, true, false, null, new PoolConfiguration());
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OrderedRules {
+        @Bean
+        @Order(20)
+        BlobDispatcherRule later() {
+            return new BlobDispatcherRule(SYS_REPOSITORY + "=default", "later");
+        }
+
+        @Bean
+        @Order(10)
+        BlobDispatcherRule earlier() {
+            return new BlobDispatcherRule(SYS_REPOSITORY + "!=other", "earlier");
+        }
     }
 }

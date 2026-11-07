@@ -15,7 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.blob.config;
 
-import org.springframework.beans.factory.ObjectProvider;
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -34,9 +35,9 @@ public class BlobServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(BlobService.class)
-    public BlobServiceImpl blobService(ObjectProvider<BlobProviderConfiguration> configurations,
+    public BlobServiceImpl blobService(List<BlobProviderConfiguration> configurations,
             KeyValueService keyValueService, BlobDeletionProperties properties) {
-        return new BlobServiceImpl(configurations.stream().toList(), keyValueService, properties.getDelay());
+        return new BlobServiceImpl(configurations, keyValueService, properties.getDelay());
     }
 
 }

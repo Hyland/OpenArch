@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.event.config;
 
+import java.util.List;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -39,9 +41,9 @@ public class EventServiceAutoConfiguration {
     static class DefaultEventServiceConfiguration {
 
         @Bean(initMethod = "start", destroyMethod = "close")
-        EventServiceImpl eventService(ObjectProvider<EventListenerDescriptor> listeners, EventExecutionProperties policy,
+        EventServiceImpl eventService(List<EventListenerDescriptor> listeners, EventExecutionProperties policy,
                 ObjectProvider<CoreSessionAccess> sessions) {
-            var catalog = new EventListenerList(listeners.orderedStream().toList());
+            var catalog = new EventListenerList(listeners);
             var executor = new PostCommitEventExecutor(policy.tx().postCommitExecutor().timeoutMs(),
                     Math.multiplyExact(policy.tx().bulkExecutor().timeout(), 1000), sessions::getObject);
             return new EventServiceImpl(catalog, executor, policy.shutdown().timeoutMillis());

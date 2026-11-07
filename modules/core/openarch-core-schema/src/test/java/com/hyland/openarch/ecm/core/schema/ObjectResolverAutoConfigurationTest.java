@@ -40,6 +40,14 @@ class ObjectResolverAutoConfigurationTest {
             ;
 
     @Test
+    void permitsAnEmptyFactoryCatalog() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverService.class);
+            assertThat(context.getBean(ObjectResolverService.class).getResolver("missing", Map.of())).isNull();
+        });
+    }
+
+    @Test
     void buildsFreshResolversLazilyWithoutMutatingCallerParameters() {
         var created = new AtomicInteger();
         runner

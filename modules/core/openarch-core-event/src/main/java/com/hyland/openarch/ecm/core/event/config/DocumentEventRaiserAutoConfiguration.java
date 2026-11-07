@@ -15,7 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.event.config;
 
-import org.springframework.beans.factory.ObjectProvider;
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -51,8 +52,8 @@ public class DocumentEventRaiserAutoConfiguration {
         }
 
         @Bean(initMethod = "start", destroyMethod = "stop")
-        DocumentEventRaiserServiceImpl documentEventRaiserService(ObjectProvider<DocumentEventRaiser> raisers) {
-            return new DocumentEventRaiserServiceImpl(raisers.orderedStream().toList());
+        DocumentEventRaiserServiceImpl documentEventRaiserService(List<DocumentEventRaiser> raisers) {
+            return new DocumentEventRaiserServiceImpl(raisers);
         }
     }
 }

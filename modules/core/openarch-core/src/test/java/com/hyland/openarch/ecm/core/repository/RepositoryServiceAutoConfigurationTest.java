@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.Ordered;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
@@ -57,6 +58,39 @@ class RepositoryServiceAutoConfigurationTest {
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
                     RepositoryServiceAutoConfiguration.class))
             ;
+
+    @Test
+    void invokesContentInitializersInSpringOrder() {
+        var calls = new ArrayList<String>();
+        class Initializer implements RepositoryContentInitializer, Ordered {
+            private final int order;
+
+            Initializer(int order) {
+                this.order = order;
+            }
+
+            @Override
+            public int getOrder() {
+                return order;
+            }
+
+            @Override
+            public void initialize(String name) {
+                calls.add(order + ":" + name);
+            }
+        }
+        try (var transactions = imperativeTransactions()) {
+            runner.withBean(Repository.class,
+                    () -> descriptor("default", () -> mock(com.hyland.openarch.ecm.core.model.Repository.class)))
+                  .withBean(LoginService.class, () -> new LoginServiceImpl(name -> () -> name))
+                  .withBean("later", RepositoryContentInitializer.class, () -> new Initializer(20))
+                  .withBean("earlier", RepositoryContentInitializer.class, () -> new Initializer(10))
+                  .run(context -> {
+                      assertThat(context).hasNotFailed();
+                      assertThat(calls).containsExactly("10:default", "20:default");
+                  });
+        }
+    }
 
     @Test
     void createsBeforeInitializingAndClosesOwnedRepositoriesAndPool() {

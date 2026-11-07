@@ -165,7 +165,7 @@ class MongoDBRepositoryIntegrationTest {
     static class MongoAssembly {
         @Bean
         Repository mongoRepository(ObjectProvider<DBSRepositoryServices> services,
-                ObjectProvider<MongoDBConnectionService> connections, ConfigurationService configurations,
+                MongoDBConnectionService connections, ConfigurationService configurations,
                 Environment environment) {
             boolean transactions = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP,
                     Boolean.class, false);
@@ -174,7 +174,7 @@ class MongoDBRepositoryIntegrationTest {
                 var descriptor = new MongoDBRepositoryDescriptor();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
-                var repository = new MongoDBRepository(descriptor, services.getObject(), connections.getObject(),
+                var repository = new MongoDBRepository(descriptor, services.getObject(), connections,
                         configurations, transactions);
                 if (!caching) {
                     return repository;

@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.security;
 import java.util.Objects;
 
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -32,8 +31,8 @@ class SecurityLevelModelTestConfiguration {
 
     @Bean
     SecurityPolicyServices policyValidationServices(SecurityService security, TypeService types,
-            ConfigurationService configurations, ObjectProvider<TaskService> tasks, RetentionAccessPolicy retention) {
-        return new SecurityPolicyServices(security, types, configurations, tasks::getObject, retention);
+            ConfigurationService configurations, TaskService tasks, RetentionAccessPolicy retention) {
+        return new SecurityPolicyServices(security, types, configurations, () -> tasks, retention);
     }
 
     @Bean

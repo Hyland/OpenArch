@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.blob.config;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -47,7 +48,7 @@ public class DocumentBlobServiceAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean(BlobDispatcher.class)
         DefaultBlobDispatcher blobDispatcher(BlobService blobs, RepositoryManager repositories,
-                RetentionAccessPolicy retention, ObjectProvider<BlobDispatcherRule> rules) {
+                RetentionAccessPolicy retention, List<BlobDispatcherRule> rules) {
             var dispatcher = new DefaultBlobDispatcher(blobs, repositories, retention);
             configureDispatcher(dispatcher, rules);
             return dispatcher;
@@ -60,9 +61,9 @@ public class DocumentBlobServiceAutoConfiguration {
         }
     }
 
-    private static void configureDispatcher(DefaultBlobDispatcher dispatcher, ObjectProvider<BlobDispatcherRule> rules) {
+    private static void configureDispatcher(DefaultBlobDispatcher dispatcher, List<BlobDispatcherRule> rules) {
         var properties = new LinkedHashMap<String, String>();
-        rules.orderedStream().forEach(rule -> {
+        rules.forEach(rule -> {
             var previous = properties.putIfAbsent(rule.condition(), rule.providerId());
             if (previous != null && !previous.equals(rule.providerId())) {
                 throw new IllegalArgumentException("Conflicting blob dispatch rule: " + rule.condition());

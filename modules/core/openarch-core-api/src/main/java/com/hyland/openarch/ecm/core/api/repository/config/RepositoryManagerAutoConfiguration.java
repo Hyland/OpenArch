@@ -15,7 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.api.repository.config;
 
-import org.springframework.beans.factory.ObjectProvider;
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -29,8 +30,8 @@ public class RepositoryManagerAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "stop")
     @ConditionalOnMissingBean(RepositoryManager.class)
-    public RepositoryManagerImpl repositoryManager(ObjectProvider<Repository> repositories) {
-        return new RepositoryManagerImpl(repositories.orderedStream().toList());
+    public RepositoryManagerImpl repositoryManager(List<Repository> repositories) {
+        return new RepositoryManagerImpl(repositories);
     }
 
 }

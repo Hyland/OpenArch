@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.async.tasks.config;
 
+import java.util.List;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -52,10 +54,10 @@ public class TaskServiceAutoConfiguration {
         }
 
         @Bean(destroyMethod = "close")
-        TaskServiceImpl taskService(ObjectProvider<TaskProcessorConfiguration<?>> processors,
+        TaskServiceImpl taskService(List<TaskProcessorConfiguration<?>> processors,
                 TaskRunnerFactory runnerFactory, KeyValueService keyValueService,
                 ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> clusterService) {
-            return new TaskServiceImpl(processors.orderedStream().toList(), runnerFactory, keyValueService,
+            return new TaskServiceImpl(processors, runnerFactory, keyValueService,
                     repositories::getIfAvailable, clusterService.getIfAvailable());
         }
 

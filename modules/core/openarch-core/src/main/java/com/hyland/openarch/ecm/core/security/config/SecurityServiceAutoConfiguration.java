@@ -54,17 +54,17 @@ public class SecurityServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(SecurityService.class)
-    public SecurityServiceImpl securityService(ObjectProvider<PermissionConfiguration> permissions,
+    public SecurityServiceImpl securityService(List<PermissionConfiguration> permissions,
             ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,
             RetentionAccessPolicy retention) {
         return createService(permissions, configurations, types, tasks::getObject, retention);
     }
 
-    private SecurityServiceImpl createService(ObjectProvider<PermissionConfiguration> permissions,
+    private SecurityServiceImpl createService(List<PermissionConfiguration> permissions,
             ConfigurationService configurations, TypeService types, Supplier<TaskService> tasks,
             RetentionAccessPolicy retention) {
         var overrides = new LinkedHashMap<String, PermissionConfiguration>();
-        permissions.orderedStream().forEach(permission -> {
+        permissions.forEach(permission -> {
             if (overrides.putIfAbsent(permission.name(), permission) != null) {
                 throw new IllegalArgumentException("Duplicate permission: " + permission.name());
             }

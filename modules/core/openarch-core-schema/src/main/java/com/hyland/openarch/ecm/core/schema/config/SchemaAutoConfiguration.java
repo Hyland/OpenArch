@@ -15,7 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.schema.config;
 
-import org.springframework.beans.factory.ObjectProvider;
+import java.util.List;
+
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -35,9 +36,9 @@ public class SchemaAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(TypeService.class)
-    public TypeServiceImpl typeService(ObjectProvider<ContentModelResource> resources,
+    public TypeServiceImpl typeService(List<ContentModelResource> resources,
             ConfigurationService configurationService, ObjectResolverService objectResolverService) {
-        return new TypeServiceImpl(resources.stream().toList(), configurationService, objectResolverService);
+        return new TypeServiceImpl(resources, configurationService, objectResolverService);
     }
 
 }
