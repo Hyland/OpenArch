@@ -59,7 +59,7 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
     }
 
     @Test
-    void componentRuntimeInheritanceIsConfinedToLegacyTaskServiceComponent() throws Exception {
+    void taskServiceHasNoComponentRuntimeInheritance() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
@@ -70,10 +70,13 @@ class LegacyAsyncTasksRuntimeArchitectureTest {
                             throw new java.io.UncheckedIOException(e);
                         }
                     })
-                    .filter(path -> !path.endsWith("LegacyTaskServiceComponent.java"))
                     .toList();
             assertTrue(violations.isEmpty(),
                     () -> "Unexpected component runtime inheritance: " + violations);
         }
+        assertTrue(Files.notExists(Path.of(
+                "src/main/java/com/hyland/openarch/async/tasks/LegacyTaskServiceComponent.java")));
+        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/async-tasks-service.xml"));
+        assertTrue(!descriptor.contains("<implementation") && !descriptor.contains("<service>"));
     }
 }

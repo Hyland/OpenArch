@@ -16,13 +16,21 @@
 package com.hyland.openarch.async.tasks.config;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskRunner;
 import com.hyland.openarch.async.tasks.TaskRunnerFactory;
@@ -35,10 +43,10 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class TaskServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnMissingBean(TaskService.class)
     static class DefaultTaskServiceConfiguration {
 
@@ -85,5 +93,38 @@ public class TaskServiceAutoConfiguration {
                 }
             };
         }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    @ConditionalOnMissingBean(TaskService.class)
+    static class CompatibilityTaskServiceConfiguration {
+
+        @Bean(initMethod = "start", destroyMethod = "close")
+        @Lazy
+        TaskServiceImpl legacyTaskService() {
+            return new TaskServiceImpl();
+        }
+
+        @Bean
+        @Order(-160)
+        ApplicationRunner initializeCompatibilityTasks(ObjectProvider<TaskService> service) {
+            return arguments -> service.getObject();
+        }
+
+        @EventListener
+        @Order(Ordered.HIGHEST_PRECEDENCE + 100)
+        void quiesceCompatibilityTasks(ContextClosedEvent event) {
+            if (event.getApplicationContext() instanceof ConfigurableApplicationContext context
+                    && context.getBeanFactory().containsSingleton("legacyTaskService")) {
+                context.getBean("legacyTaskService", TaskServiceImpl.class).close();
+            }
+        }
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<TaskService> legacyTaskServiceBinding(ObjectProvider<TaskService> tasks) {
+        return new LegacyServiceBinding<>(TaskService.class, tasks::getObject);
     }
 }

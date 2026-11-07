@@ -9,12 +9,6 @@
     </ul>
   </documentation>
 
-  <service>
-    <provide interface="com.hyland.openarch.async.tasks.TaskService" />
-  </service>
-
-  <implementation class="com.hyland.openarch.async.tasks.LegacyTaskServiceComponent" />
-
   <extension-point name="asyncTasks">
     <documentation>
       Allows to define the asynchronous tasks.
