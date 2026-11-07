@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.core.blob;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 
 import com.hyland.openarch.common.xmap.annotation.XNode;
 import com.hyland.openarch.common.xmap.annotation.XNodeMap;
@@ -110,6 +111,18 @@ public class BlobProviderDescriptor {
         name = other.name;
         klass = other.klass;
         properties = new HashMap<>(other.properties);
+    }
+
+    public BlobProviderConfiguration toConfiguration() {
+        Class<?> providerClass = klass;
+        String providerName = name;
+        return new BlobProviderConfiguration(providerName, () -> {
+            try {
+                return providerClass.asSubclass(BlobProvider.class).getDeclaredConstructor().newInstance();
+            } catch (ReflectiveOperationException | ClassCastException e) {
+                throw new RepositoryException("Cannot create blob provider: " + providerName, e);
+            }
+        }, properties);
     }
 
 }

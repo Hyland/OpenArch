@@ -28,10 +28,10 @@ class LegacyCoreApiRuntimeArchitectureTest {
 
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java",
+            "LegacyBlobProviderRuntimeServices.java",
             "LegacyBlobRuntimeServices.java");
 
-    private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyBlobServiceComponent.java");
+    private static final Set<String> LEGACY_COMPONENTS = Set.of();
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -82,9 +82,17 @@ class LegacyCoreApiRuntimeArchitectureTest {
     }
 
     @Test
-    void blobServiceXmlTargetsTheNamedCompatibilityComponent() throws Exception {
+    void blobServiceXmlRetainsOnlyTheProviderRegistry() throws Exception {
         var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/blob-service.xml"));
-        assertThat(descriptor).contains("com.hyland.openarch.ecm.core.blob.LegacyBlobServiceComponent");
+        assertThat(descriptor).contains("<extension-point name=\"configuration\">")
+                .doesNotContain("<implementation", "<service>");
+        assertThat(Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .contains("com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration");
+        assertThat(Files.readString(Path.of(
+                "src/main/java/com/hyland/openarch/ecm/core/blob/BlobServiceImpl.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "LegacyBlobRuntimeServices", "MapRegistry",
+                        "configurations == null", "public BlobServiceImpl()");
     }
 
     @Test

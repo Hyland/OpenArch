@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -35,10 +36,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 
 import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
+import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
@@ -174,5 +179,74 @@ class BlobServiceAutoConfigurationTest {
                 });
         verify(provider, times(1)).close();
         assertThatThrownBy(() -> service.get().getBlobProvider("provider")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void compatibilityBindingDefersTheXmlCatalogAndUsesSuppliedKeyValues() {
+        var provider = mock(BlobProvider.class);
+        var service = new AtomicReference<BlobServiceImpl>();
+        try (var catalog = mockStatic(LegacyBlobProviderRuntimeServices.class);
+                var framework = mockStatic(Framework.class)) {
+            catalog.when(LegacyBlobProviderRuntimeServices::configurations)
+                    .thenReturn(List.of(new BlobProviderConfiguration("default", () -> provider, Map.of())));
+            runner.withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.blobmanager.delete.delay=2h")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context.getBeanFactory().containsSingleton("legacyBlobService")).isFalse();
+                        var binding = context.getBean("legacyBlobServiceBinding", LegacyServiceBinding.class);
+                        service.set((BlobServiceImpl) binding.resolve());
+                        assertThat(binding.resolve()).isSameAs(service.get());
+                        context.getBean("legacyBlobStartup", ApplicationRunner.class).run(new DefaultApplicationArguments());
+                        catalog.verifyNoInteractions();
+                        service.get().setBlobKeyReplacement("default", "old", "new");
+                        assertThat(service.get().getBlobKeyReplacement("default", "old")).isEqualTo("new");
+                        service.get().markBlobForDeletion("default", "old");
+                        assertThat(context.getBean(KeyValueService.class).getKeyValueStore("blobToDelete")
+                                .getLong("default:old")).isNotNull();
+                        catalog.verifyNoInteractions();
+                        assertThat(service.get().getBlobProvider("default")).isSameAs(provider);
+                        catalog.verify(LegacyBlobProviderRuntimeServices::configurations);
+                        framework.verifyNoInteractions();
+                    });
+            verify(provider, times(1)).close();
+            assertThatThrownBy(() -> service.get().getBlobProvider("default")).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void compatibilityOverrideIsBoundWithoutStartingOrReadingTheDefaultCatalog() {
+        var supplied = mock(BlobService.class);
+        try (var catalog = mockStatic(LegacyBlobProviderRuntimeServices.class)) {
+            runner.withPropertyValues("openarch.runtime.mode=legacy").withBean(BlobService.class, () -> supplied)
+                    .run(context -> {
+                        assertThat(context).hasNotFailed().doesNotHaveBean("legacyBlobService")
+                                .doesNotHaveBean("legacyBlobStartup");
+                        assertThat(context.getBean("legacyBlobServiceBinding", LegacyServiceBinding.class).resolve())
+                                .isSameAs(supplied);
+                        catalog.verifyNoInteractions();
+                    });
+        }
+    }
+
+    @Test
+    void deferredCatalogRejectsDuplicateNamesAtFirstProviderUse() {
+        var definition = new BlobProviderConfiguration("duplicate", DummyBlobProvider::new, Map.of());
+        try (var keyValues = new DefaultKeyValueService(List.of(
+                new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+                var service = new BlobServiceImpl(() -> List.of(definition, definition), keyValues, Duration.ofHours(1))) {
+            service.start();
+            assertThatThrownBy(() -> service.getBlobProvider("duplicate")).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Duplicate blob provider");
+        }
+    }
+
+    @Test
+    void missingSuppliedStoresFailInsteadOfSilentlyDiscardingDeletionAndReplacementWrites() {
+        try (var service = new BlobServiceImpl(List.of(), mock(KeyValueService.class), Duration.ofHours(1))) {
+            assertThatThrownBy(() -> service.markBlobForDeletion("default", "key"))
+                    .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob deletion store");
+            assertThatThrownBy(() -> service.setBlobKeyReplacement("default", "old", "new"))
+                    .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob key replacement store");
+        }
     }
 }

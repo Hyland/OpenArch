@@ -29,7 +29,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import com.hyland.openarch.common.spring.LegacyServiceBinding;
-import com.hyland.openarch.ecm.core.blob.LegacyDocumentBlobRuntimeServices;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
@@ -75,18 +74,19 @@ public class DocumentBlobServiceAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean(BlobDispatcher.class)
-        DefaultBlobDispatcher legacyBlobDispatcher(RepositoryManager repositories, RetentionAccessPolicy retention,
+        DefaultBlobDispatcher legacyBlobDispatcher(ObjectProvider<BlobService> blobs, RepositoryManager repositories,
+                RetentionAccessPolicy retention,
                 ObjectProvider<BlobDispatcherRule> rules) {
-            var dispatcher = new DefaultBlobDispatcher(LegacyDocumentBlobRuntimeServices::blobs, repositories, retention);
+            var dispatcher = new DefaultBlobDispatcher(blobs::getObject, repositories, retention);
             configureDispatcher(dispatcher, rules);
             return dispatcher;
         }
 
         @Bean(initMethod = "start", destroyMethod = "stop")
         @Lazy
-        DocumentBlobServiceImpl legacyDocumentBlobService(BlobDispatcher dispatcher,
+        DocumentBlobServiceImpl legacyDocumentBlobService(ObjectProvider<BlobService> blobs, BlobDispatcher dispatcher,
                 ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention) {
-            return new DocumentBlobServiceImpl(LegacyDocumentBlobRuntimeServices::blobs, dispatcher,
+            return new DocumentBlobServiceImpl(blobs::getObject, dispatcher,
                     repositories::getObject, retention);
         }
     }

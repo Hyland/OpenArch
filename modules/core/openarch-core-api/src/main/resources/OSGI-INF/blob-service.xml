@@ -5,12 +5,6 @@
     Blob Manager, delegating logic to the appropriate Blob Provider.
   </documentation>
 
-  <implementation class="com.hyland.openarch.ecm.core.blob.LegacyBlobServiceComponent" />
-
-  <service>
-    <provide interface="com.hyland.openarch.ecm.core.blob.BlobService" />
-  </service>
-
   <extension-point name="configuration">
     <documentation>
       Extension points to register the blob providers.

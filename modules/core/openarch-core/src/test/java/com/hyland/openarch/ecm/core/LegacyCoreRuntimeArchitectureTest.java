@@ -37,7 +37,6 @@ class LegacyCoreRuntimeArchitectureTest {
             "LegacyRepositoryRuntimeServices.java",
             "LegacyBlobDeleteScheduledJob.java",
             "LegacyUpdateACEStatusTaskProcessor.java",
-            "LegacyDocumentBlobRuntimeServices.java",
             "LegacyRetentionExpiredBatchTaskProcessor.java",
             "LegacyAsyncDigestListener.java",
             "LegacyFulltextExtractionSupport.java",

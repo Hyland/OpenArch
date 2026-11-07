@@ -27,9 +27,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.ecm.core.api.LegacyCoreApiRuntimeServices;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.logging.log4j.LogManager;
@@ -39,7 +39,6 @@ import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
-import com.hyland.openarch.common.xmap.registry.MapRegistry;
 
 /**
  * Implementation of the service managing the storage and retrieval of {@link Blob}s, through internally-registered
@@ -50,8 +49,6 @@ import com.hyland.openarch.common.xmap.registry.MapRegistry;
 public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     private static final Logger log = LogManager.getLogger(BlobServiceImpl.class);
-
-    protected static final String XP = "configuration";
 
     public static final String DEFAULT_ID = "default";
 
@@ -78,7 +75,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     protected Map<String, BlobProvider> blobProviders = new ConcurrentHashMap<>();
 
-    private final Map<String, BlobProviderConfiguration> configurations;
+    private final Supplier<Map<String, BlobProviderConfiguration>> configurations;
 
     private final KeyValueService keyValueService;
 
@@ -88,14 +85,6 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     private boolean closed;
 
-    /** Legacy construction path. Native contexts provide the catalog, key/value service, and deletion policy. */
-    public BlobServiceImpl() {
-        configurations = null;
-        keyValueService = null;
-        deletionDelay = null;
-        clock = Clock.systemUTC();
-    }
-
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay) {
         this(configurations, keyValueService, deletionDelay, Clock.systemUTC());
@@ -103,16 +92,31 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
 
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay, Clock clock) {
+        var catalog = indexConfigurations(configurations);
+        this.configurations = () -> catalog;
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.deletionDelay = Objects.requireNonNull(deletionDelay);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    public BlobServiceImpl(Supplier<Collection<BlobProviderConfiguration>> configurations, KeyValueService keyValueService,
+            Duration deletionDelay) {
+        Objects.requireNonNull(configurations);
+        this.configurations = () -> indexConfigurations(configurations.get());
+        this.keyValueService = Objects.requireNonNull(keyValueService);
+        this.deletionDelay = Objects.requireNonNull(deletionDelay);
+        clock = Clock.systemUTC();
+    }
+
+    private static Map<String, BlobProviderConfiguration> indexConfigurations(
+            Collection<BlobProviderConfiguration> configurations) {
         var byName = new HashMap<String, BlobProviderConfiguration>();
         for (BlobProviderConfiguration configuration : configurations) {
             if (byName.putIfAbsent(configuration.name(), configuration) != null) {
                 throw new IllegalArgumentException("Duplicate blob provider: " + configuration.name());
             }
         }
-        this.configurations = Map.copyOf(byName);
-        this.keyValueService = Objects.requireNonNull(keyValueService);
-        this.deletionDelay = Objects.requireNonNull(deletionDelay);
-        this.clock = Objects.requireNonNull(clock);
+        return Map.copyOf(byName);
     }
 
     public void start() {
@@ -154,35 +158,12 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
         }
     }
 
-    private MapRegistry legacyRegistry() {
-        return LegacyCoreApiRuntimeServices
-                .extensionPointRegistry("com.hyland.openarch.ecm.core.blob.BlobService", XP)
-                        .orElseThrow(() -> new IllegalStateException("No blob provider registry"));
-    }
-
     private Optional<BlobProviderConfiguration> configuration(String id) {
-        return configurations == null
-                ? legacyRegistry().<BlobProviderDescriptor> getContribution(id).map(BlobServiceImpl::configuration)
-                : Optional.ofNullable(configurations.get(id));
+        return Optional.ofNullable(configurations.get().get(id));
     }
 
     private Collection<BlobProviderConfiguration> configurations() {
-        return configurations == null
-                ? legacyRegistry().<BlobProviderDescriptor> getContributionValues().stream()
-                                  .map(BlobServiceImpl::configuration).toList()
-                : configurations.values();
-    }
-
-    private static BlobProviderConfiguration configuration(BlobProviderDescriptor descriptor) {
-        Class<?> providerClass = descriptor.klass;
-        String name = descriptor.name;
-        return new BlobProviderConfiguration(name, () -> {
-            try {
-                return providerClass.asSubclass(BlobProvider.class).getDeclaredConstructor().newInstance();
-            } catch (ReflectiveOperationException | ClassCastException e) {
-                throw new RepositoryException("Cannot create blob provider: " + name, e);
-            }
-        }, descriptor.properties);
+        return configurations.get().values();
     }
 
     // public for tests
@@ -252,7 +233,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
      * registered yet.
      */
     protected BlobProvider createBlobProvider(BlobProviderDescriptor descr) {
-        return createBlobProvider(configuration(descr));
+        return createBlobProvider(descr.toConfiguration());
     }
 
     private BlobProvider createBlobProvider(BlobProviderConfiguration configuration) {
@@ -361,40 +342,31 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     }
 
     protected KeyValueStore getBlobKeyReplacementKeyValuestore() {
-        KeyValueService kvService = configurations == null ? LegacyBlobRuntimeServices.keyValues() : keyValueService;
-        return kvService == null ? null : kvService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV);
+        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV),
+                "Blob key replacement store is unavailable");
     }
 
     @Override
     public void setBlobKeyReplacement(String blobProviderId, String key, String newKey) {
         KeyValueStore kvStore = getBlobKeyReplacementKeyValuestore();
-        if (kvStore == null) {
-            return;
-        }
         kvStore.put(blobProviderId + ':' + key, newKey, BLOB_KEY_REPLACEMENT_TTL.getSeconds());
     }
 
     @Override
     public String getBlobKeyReplacement(String blobProviderId, String key) {
         KeyValueStore kvStore = getBlobKeyReplacementKeyValuestore();
-        if (kvStore == null) {
-            return key;
-        }
         String newKey = kvStore.getString(blobProviderId + ':' + key);
         return newKey == null ? key : newKey;
     }
 
     protected KeyValueStore getBlobDeletionKeyValueStore() {
-        KeyValueService kvService = configurations == null ? LegacyBlobRuntimeServices.keyValues() : keyValueService;
-        return kvService == null ? null : kvService.getKeyValueStore(BLOB_DELETION_KV);
+        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_DELETION_KV),
+                "Blob deletion store is unavailable");
     }
 
     @Override
     public void markBlobForDeletion(String blobProviderId, String key) {
         KeyValueStore kvStore = getBlobDeletionKeyValueStore();
-        if (kvStore == null) {
-            return;
-        }
         long now = clock.millis();
         // to mark a blob for deletion, we store in the key/value store
         // a key which is the blob provider id + ":" + the blob key
@@ -405,13 +377,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
     @Override
     public void deleteBlobsMarkedForDeletion() {
         KeyValueStoreProvider kvStore = (KeyValueStoreProvider) getBlobDeletionKeyValueStore();
-        if (kvStore == null) {
-            return;
-        }
-        Duration delay = configurations == null
-                ? LegacyCoreApiRuntimeServices.durationProperty(BLOB_DELETION_DELAY_PROP,
-                        BLOB_DELETION_DELAY_DEFAULT) : deletionDelay;
-        long maxTime = Instant.now(clock).minus(delay).toEpochMilli();
+        long maxTime = Instant.now(clock).minus(deletionDelay).toEpochMilli();
         kvStore.keyStream().forEach(k -> {
             Long v = kvStore.getLong(k);
             if (v == null) {

@@ -89,12 +89,14 @@ class DocumentBlobServiceAutoConfigurationTest {
 
     @Test
     void compatibilityBindingStartsOnceWithoutAcquiringTheProviderOwner() {
+        var blobs = mock(BlobService.class);
         try (var framework = mockStatic(Framework.class)) {
             new ApplicationContextRunner()
                     .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class,
                             DocumentBlobServiceAutoConfiguration.class))
                     .withPropertyValues("openarch.runtime.mode=legacy")
                     .withBean(Repository.class, () -> repository("default"))
+                    .withBean(BlobService.class, () -> blobs)
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         assertThat(context.getBeanFactory().containsSingleton("legacyDocumentBlobService")).isFalse();
@@ -107,10 +109,8 @@ class DocumentBlobServiceAutoConfigurationTest {
                         assertThat(binding.resolve()).isSameAs(service);
                         framework.verifyNoInteractions();
 
-                        var blobs = mock(BlobService.class);
-                        framework.when(() -> Framework.getService(BlobService.class)).thenReturn(blobs);
                         assertThat(service.getBlobService()).isSameAs(blobs);
-                        framework.verify(() -> Framework.getService(BlobService.class));
+                        framework.verifyNoInteractions();
                     });
         }
     }
