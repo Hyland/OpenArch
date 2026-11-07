@@ -29,7 +29,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.SessionImpl;
-import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.model.InternalDocument;

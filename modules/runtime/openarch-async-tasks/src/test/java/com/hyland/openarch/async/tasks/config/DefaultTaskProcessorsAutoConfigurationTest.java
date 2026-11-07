@@ -44,12 +44,12 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class DefaultTaskProcessorsAutoConfigurationTest {
 
     @Test
-    void compatibilityDefaultsAreTypedAndDoNotRequireNativeServices() {
+    void defaultsAreTypedAndUseSuppliedServices() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(DefaultTaskProcessorsAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
                 .run(context -> {
-                    assertThat(context).hasNotFailed().doesNotHaveBean(TaskProcessorServices.class);
+                    assertThat(context).hasNotFailed().hasSingleBean(TaskProcessorServices.class);
                     assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
                             .extracting(TaskProcessorConfiguration::name)
                             .containsExactlyInAnyOrder("scroller", "setProperties", "setSystemProperties", "updateReadAcls");
@@ -57,13 +57,12 @@ class DefaultTaskProcessorsAutoConfigurationTest {
                             .allSatisfy(definition -> {
                                 assertThat(definition.bucketSize()).isEqualTo(100);
                                 assertThat(definition.batchSize()).isEqualTo(25);
-                                assertThat(definition.processor().getClass().getSimpleName()).doesNotStartWith("Legacy");
                             });
                 });
     }
 
     @Test
-    void compatibilityDefaultBatchUsesSuppliedPartitionScopesAndStatusOwner() throws Exception {
+    void defaultBatchUsesSuppliedPartitionScopesAndStatusOwner() throws Exception {
         var tasks = mock(TaskService.class);
         var sessions = mock(CoreSessionAccess.class);
         var session = mock(CoreSession.class);
@@ -86,7 +85,6 @@ class DefaultTaskProcessorsAutoConfigurationTest {
                     });
             new ApplicationContextRunner()
                     .withConfiguration(AutoConfigurations.of(DefaultTaskProcessorsAutoConfiguration.class))
-                    .withPropertyValues("openarch.runtime.mode=legacy")
                     .withBean(TaskService.class, () -> tasks).withBean(CoreSessionAccess.class, () -> sessions)
                     .run(context -> {
                         assertThat(context).hasNotFailed();

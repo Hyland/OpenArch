@@ -22,5 +22,4 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(CoreSpringTestCallbacks.class)
 public abstract class AbstractSpringTest extends AbstractRestAssuredTest {
 
-
 }

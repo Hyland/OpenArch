@@ -36,8 +36,6 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -87,10 +85,9 @@ class NativeCommunityApplicationTest {
                 "DefaultMongoDBRepositoriesAutoConfiguration.class", "FulltextBlobProviderAutoConfiguration.class");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
+    @Test
     @EnabledIfSystemProperty(named = "native.community.packaged.jar", matches = ".+")
-    void runtimeFreeCommunityArchiveStartsServesAuthenticatedDocumentsAndShutsDown(String mode, @TempDir Path directory)
+    void runtimeFreeCommunityArchiveStartsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
             throws Exception {
         Path archive = Path.of(System.getProperty("native.community.packaged.jar"));
         assertThat(archive).isAbsolute();
@@ -122,7 +119,7 @@ class NativeCommunityApplicationTest {
                 port = socket.getLocalPort();
             }
             List<String> command = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                    "-jar", archive.toString(), "--server.port=" + port, "--openarch.runtime.mode=" + mode,
+                    "-jar", archive.toString(), "--server.port=" + port,
                     "--spring.profiles.active=native", "--spring.quartz.auto-startup=false",
                     "--nuxeo.mongodb.server=" + mongo, "--nuxeo.mongodb.dbname=" + database,
                     "--nuxeo.data.dir=" + directory.resolve("data"), "--nuxeo.tmp.dir=" + directory.resolve("tmp"),

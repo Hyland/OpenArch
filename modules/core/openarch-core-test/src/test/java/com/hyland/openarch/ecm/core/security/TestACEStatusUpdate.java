@@ -40,7 +40,6 @@ import jakarta.inject.Inject;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.test.NativeRepositoryTest;
 
-
 /**
  * @since 7.4
  */

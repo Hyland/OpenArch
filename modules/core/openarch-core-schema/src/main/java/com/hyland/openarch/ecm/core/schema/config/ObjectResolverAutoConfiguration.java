@@ -18,13 +18,11 @@ package com.hyland.openarch.ecm.core.schema.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
-import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 
 /** Owns resolver catalogs independently of native or XML schema assembly. */
 @AutoConfiguration
@@ -32,16 +30,8 @@ public class ObjectResolverAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(ObjectResolverService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public DefaultObjectResolverService objectResolverService(ObjectProvider<ObjectResolverFactory> factories) {
         return new DefaultObjectResolverService(factories.stream().toList());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(ObjectResolverService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    ObjectResolverService legacyObjectResolverService(ObjectProvider<ObjectResolverFactory> factories) {
-        return new ObjectResolverServiceImpl(factories.stream().toList());
     }
 
 }

@@ -92,7 +92,6 @@ public class TestUserAttributeExpressionSecurityPolicy {
         assertTrue(check);
     }
 
-
     @Test
     public void testOnBaseSecurityKeywordsEdgeCases() {
         InternalDocument idoc = mock(InternalDocument.class);

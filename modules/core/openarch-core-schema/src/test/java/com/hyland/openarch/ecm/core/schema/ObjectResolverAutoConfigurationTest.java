@@ -21,9 +21,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -41,11 +40,10 @@ class ObjectResolverAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(ObjectResolverAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void buildsFreshResolversLazilyAndPreservesModeSpecificConfigurationSemantics(String mode) {
+    @Test
+    void buildsFreshResolversLazilyWithoutMutatingCallerParameters() {
         var created = new AtomicInteger();
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        runner
                 .withBean(ObjectResolverFactory.class, () -> new ObjectResolverFactory("colors", () -> {
                     created.incrementAndGet();
                     return new TestingColorResolver();
@@ -59,32 +57,24 @@ class ObjectResolverAutoConfigurationTest {
                     assertThat(first).isNotSameAs(second);
                     assertThat(first.fetch("RED")).isEqualTo(TestingColorResolver.PrimaryColor.RED);
                     assertThat(created).hasValue(2);
-                    if ("legacy".equals(mode)) {
-                        assertThat(parameters).containsEntry(ObjectResolver.NAME_KEY, "colors");
-                        assertThat(context.getBean(ObjectResolverService.class)).isSameAs(service);
-                        assertThat(service.getResolver("colors", new HashMap<>())).isNull();
-                    } else {
-                        assertThat(parameters).doesNotContainKey(ObjectResolver.NAME_KEY);
-                    }
+                    assertThat(parameters).doesNotContainKey(ObjectResolver.NAME_KEY);
                     assertThat(service.getResolver("missing", parameters)).isNull();
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void bindsApplicationOverridesRatherThanConstructingTheDefault(String mode) {
+    @Test
+    void bindsApplicationOverridesRatherThanConstructingTheDefault() {
         var supplied = new DefaultObjectResolverService(List.of());
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        runner
                 .withBean(ObjectResolverService.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverService.class);
                     assertThat(context.getBean(ObjectResolverService.class)).isSameAs(supplied);
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void rejectsDuplicateResolverNames(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+    @Test
+    void rejectsDuplicateResolverNames() {
+        runner
                 .withBean("first", ObjectResolverFactory.class,
                         () -> new ObjectResolverFactory("colors", TestingColorResolver::new))
                 .withBean("second", ObjectResolverFactory.class,

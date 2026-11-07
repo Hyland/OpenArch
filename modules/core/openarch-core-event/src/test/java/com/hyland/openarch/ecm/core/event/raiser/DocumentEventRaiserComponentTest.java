@@ -33,7 +33,6 @@ class DocumentEventRaiserComponentTest {
 
         private final AtomicReference<DocumentEventRaiserContext> lastContext = new AtomicReference<>();
 
-
         @Override
         public void raise(DocumentEventRaiserContext context) {
             lastContext.set(context);

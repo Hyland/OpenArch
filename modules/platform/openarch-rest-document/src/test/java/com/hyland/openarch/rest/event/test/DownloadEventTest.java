@@ -50,7 +50,6 @@ import org.springframework.http.MediaType;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
-
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
 @TestPropertySource("classpath:usage-application.properties")
 class DownloadEventTest extends NativeDocumentAPITest {

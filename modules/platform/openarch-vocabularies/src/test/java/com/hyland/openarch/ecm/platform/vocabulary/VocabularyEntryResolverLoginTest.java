@@ -30,10 +30,7 @@ import java.util.Map;
 import java.security.Principal;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.core.env.MapPropertySource;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
@@ -46,9 +43,8 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 
 class VocabularyEntryResolverLoginTest {
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void configurationChecksAndEntryFetchShareAClosedPrivilegedScope(String mode) {
+    @Test
+    void configurationChecksAndEntryFetchShareAClosedPrivilegedScope() {
         assertNull(RepositoryPrincipal.getCurrent());
         var principals = new ArrayList<Principal>();
         var service = mock(VocabularyService.class);
@@ -63,8 +59,6 @@ class VocabularyEntryResolverLoginTest {
         });
         var logins = new LoginServiceImpl(name -> new UserPrincipal(name, List.of(), false));
         try (var context = new AnnotationConfigApplicationContext()) {
-            context.getEnvironment().getPropertySources()
-                    .addFirst(new MapPropertySource("test", Map.of("openarch.runtime.mode", mode)));
             context.registerBean(VocabularyService.class, () -> service);
             context.registerBean(LoginService.class, () -> logins);
             context.register(VocabularyAutoConfiguration.class);

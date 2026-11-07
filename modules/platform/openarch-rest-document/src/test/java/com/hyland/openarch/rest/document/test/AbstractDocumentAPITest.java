@@ -134,7 +134,7 @@ import org.springframework.test.context.TestPropertySource;
  * Unit-test version of the server document api rest testing.
  */
 @Import(NativeDocumentContractTestConfiguration.class)
-@TestPropertySource(properties = { "openarch.runtime.mode=native", "nuxeo.upload.handler.s3.enabled=false" })
+@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
 public abstract class AbstractDocumentAPITest extends NativeAPITest {
 
     protected static final String TEST_ADMIN_USER = ADMIN_USER;
@@ -2108,7 +2108,6 @@ public abstract class AbstractDocumentAPITest extends NativeAPITest {
                 REPO_ID, setRetainUntilJson(retainUntil), filePath).andExpectAll(jsonPath(SYSGOV_IS_RECORD).value("false"));
     }
 
-
     @Test
     public void testMarkAsRecordWithRetentionForGovernableDocumentTypePUT() throws Exception {
         createAndTestGovernableFileWithRetention(Instant.now().plusSeconds(5).toString());
@@ -2547,7 +2546,6 @@ public abstract class AbstractDocumentAPITest extends NativeAPITest {
         // checks if delete is allowed
         tryCleanupRecordsAfterRetentionTest();
     }
-
 
     @Test
     public void testACLWithNullDatesPATCH() throws Exception {

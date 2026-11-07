@@ -38,12 +38,10 @@ import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.TestPropertySource;
 
 @Import({ SecurityPolicyAPI.class, ExternalUserRelationsSecurityPolicyAPI.class, SecurityPolicyManager.class,
         SecurityPolicyConfigMapper.class, NativeQueryDocumentModelConfiguration.class,
         ExternalUserRelationsSecurityPolicyTest.PolicyModel.class })
-@TestPropertySource(properties = "openarch.runtime.mode=native")
 class ExternalUserRelationsSecurityPolicyTest extends NativeAPITest {
 
     @TestConfiguration(proxyBeanMethods = false)

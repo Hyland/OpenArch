@@ -68,7 +68,6 @@ public class QueryConfigBeanMethodsUnitTest {
         assertQueryConfigBindResult(result);
     }
 
-
     @Test
     public void testQueryConfigInfoBeanPropertyNamesWithOtherCommonReferences() {
         // A map of QueryConfig application properties with assorted ways of referencing the properties

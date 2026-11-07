@@ -123,5 +123,4 @@ public class TestMongoUpdateConflict {
         assertEquals(1, ub.conditionsAndUpdates.updates.size());
     }
 
-
 }

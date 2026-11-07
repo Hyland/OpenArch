@@ -52,7 +52,6 @@ import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 
-
 import tools.jackson.databind.JsonNode;
 
 /**

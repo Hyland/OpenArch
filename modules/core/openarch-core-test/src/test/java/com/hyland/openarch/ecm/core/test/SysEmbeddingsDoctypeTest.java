@@ -164,7 +164,6 @@ class SysEmbeddingsDoctypeTest extends NativeRepositoryTest {
         String name = EMBEDDINGS_NAME_PREFIX + "another";
         DocumentModel emb = createEmbeddingsWithBlob(doc, name, null);
 
-
         // then it succeeds and keeps the provided name
         assertEquals(name, emb.getName());
         assertTrue(doc.hasMixin(SYS_HAS_EMBEDDINGS), "Parent should still have SysHasEmbeddings mixin");

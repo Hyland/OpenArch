@@ -78,14 +78,12 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.TestPropertySource;
 
 import jakarta.ws.rs.core.Response.StatusType;
 import net.minidev.json.JSONArray;
 
 @Import({ UploadAPI.class, UploadServiceConfiguration.class, UploadHandlerCleaner.class,
         NativeUploadStoreTestConfiguration.class })
-@TestPropertySource(properties = "openarch.runtime.mode=native")
 public abstract class AbstractUploadAPITest extends NativeAPITest {
 
     private static final String PATH_CREATE = PATH + "/create";

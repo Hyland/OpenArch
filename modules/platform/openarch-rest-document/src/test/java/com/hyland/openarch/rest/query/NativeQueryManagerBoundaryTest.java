@@ -24,8 +24,6 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -49,11 +47,10 @@ import io.dropwizard.metrics5.SharedMetricRegistries;
 
 class NativeQueryManagerBoundaryTest {
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void receivingQueryContextsOwnTheirSessionsAndMetrics(String mode) {
+    @Test
+    void receivingQueryContextsOwnTheirSessionsAndMetrics() {
         var runner = new ApplicationContextRunner()
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .withBean(QueryConfig.class, () -> new QueryConfig(null, null, null, null, null))
                 .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
                 .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))

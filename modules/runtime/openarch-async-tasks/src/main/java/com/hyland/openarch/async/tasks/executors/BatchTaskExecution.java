@@ -29,7 +29,7 @@ import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 
-/** Explicit execution scopes shared by domain batch processors and their legacy adapters. */
+/** Explicit execution scopes shared by domain batch processors. */
 public record BatchTaskExecution(Supplier<TaskService> tasks, Function<String, CoreSession> sessions, Login login,
         BiConsumer<String, Consumer<CoreSession>> privileged) {
 

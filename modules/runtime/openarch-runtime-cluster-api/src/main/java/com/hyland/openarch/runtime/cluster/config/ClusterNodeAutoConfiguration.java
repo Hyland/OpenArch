@@ -17,14 +17,8 @@ package com.hyland.openarch.runtime.cluster.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.runtime.cluster.BasicClusterService;
 import com.hyland.openarch.runtime.cluster.ClusterService;
@@ -36,23 +30,8 @@ public class ClusterNodeAutoConfiguration {
 
     @Bean(initMethod = "start")
     @ConditionalOnMissingBean(ClusterService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public BasicClusterService clusterService(ClusterNodeProperties properties) {
         return new BasicClusterService(properties.enabled(), properties.id());
     }
 
-    @Bean(initMethod = "start")
-    @Lazy
-    @ConditionalOnMissingBean(ClusterService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    BasicClusterService legacyBasicClusterService(ClusterNodeProperties properties) {
-        return new BasicClusterService(properties.enabled(), properties.id());
-    }
-
-    @Bean
-    @Order(BasicClusterService.APPLICATION_STARTED_ORDER)
-    @ConditionalOnBean(name = "legacyBasicClusterService")
-    ApplicationRunner legacyBasicClusterStartup(ObjectProvider<ClusterService> service) {
-        return arguments -> service.getObject();
-    }
 }

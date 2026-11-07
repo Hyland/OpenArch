@@ -20,8 +20,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -42,12 +40,10 @@ class RetentionAccessPolicyTest {
         assertThat(new RetentionAccessPolicy(true, true).canDeleteUndeletable(null)).isTrue();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void bindsTheExistingDeploymentPropertyNames(String mode) {
+    @Test
+    void bindsTheExistingDeploymentPropertyNames() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(RetentionAccessPolicyAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=" + mode,
-                        InternalSession.PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS + "=true",
+                .withPropertyValues(InternalSession.PROP_ALLOW_DELETE_UNDELETABLE_DOCUMENTS + "=true",
                         InternalSession.PROP_RETENTION_COMPLIANCE_MODE_ENABLED + "=true").run(context -> {
                             var policy = context.getBean(RetentionAccessPolicy.class);
                             assertThat(policy.allowDeleteUndeletableDocuments()).isTrue();

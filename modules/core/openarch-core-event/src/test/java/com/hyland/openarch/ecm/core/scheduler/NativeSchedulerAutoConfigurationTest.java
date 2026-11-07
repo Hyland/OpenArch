@@ -60,7 +60,6 @@ import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -243,12 +242,6 @@ class NativeSchedulerAutoConfigurationTest {
                     assertThat(context).doesNotHaveBean(SchedulerFactoryBean.class);
                     assertThat(context).doesNotHaveBean(QuartzSchedulerService.class);
                 });
-    }
-
-    @Test
-    void nativeSchedulerIsNotSelectedInLegacyMode() {
-        runner().withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(SchedulerService.class));
     }
 
     @Test

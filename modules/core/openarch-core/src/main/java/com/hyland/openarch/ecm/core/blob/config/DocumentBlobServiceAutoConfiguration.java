@@ -20,14 +20,9 @@ import java.util.LinkedHashMap;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
@@ -48,7 +43,6 @@ public class DocumentBlobServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(DocumentBlobService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     static class DefaultDocumentBlobConfiguration {
         @Bean
         @ConditionalOnMissingBean(BlobDispatcher.class)
@@ -66,30 +60,6 @@ public class DocumentBlobServiceAutoConfiguration {
         }
     }
 
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnMissingBean(DocumentBlobService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    static class CompatibilityDocumentBlobConfiguration {
-
-        @Bean
-        @ConditionalOnMissingBean(BlobDispatcher.class)
-        DefaultBlobDispatcher legacyBlobDispatcher(ObjectProvider<BlobService> blobs, RepositoryManager repositories,
-                RetentionAccessPolicy retention,
-                ObjectProvider<BlobDispatcherRule> rules) {
-            var dispatcher = new DefaultBlobDispatcher(blobs::getObject, repositories, retention);
-            configureDispatcher(dispatcher, rules);
-            return dispatcher;
-        }
-
-        @Bean(initMethod = "start", destroyMethod = "stop")
-        @Lazy
-        DocumentBlobServiceImpl legacyDocumentBlobService(ObjectProvider<BlobService> blobs, BlobDispatcher dispatcher,
-                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention) {
-            return new DocumentBlobServiceImpl(blobs::getObject, dispatcher,
-                    repositories::getObject, retention);
-        }
-    }
-
     private static void configureDispatcher(DefaultBlobDispatcher dispatcher, ObjectProvider<BlobDispatcherRule> rules) {
         var properties = new LinkedHashMap<String, String>();
         rules.orderedStream().forEach(rule -> {
@@ -104,10 +74,4 @@ public class DocumentBlobServiceAutoConfiguration {
         }
     }
 
-    @Bean
-    @Order(-150)
-    @ConditionalOnBean(name = "legacyDocumentBlobService")
-    ApplicationRunner legacyDocumentBlobStartup(ObjectProvider<DocumentBlobService> service) {
-        return arguments -> service.getObject();
-    }
 }

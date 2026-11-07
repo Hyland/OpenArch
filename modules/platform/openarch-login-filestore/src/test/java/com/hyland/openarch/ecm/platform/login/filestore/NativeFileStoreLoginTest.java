@@ -48,28 +48,13 @@ class NativeFileStoreLoginTest {
             AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class,
                     UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
             .withUserConfiguration(StoreFixture.class).withBean(RepositoryLoginFilter.class)
-            .withPropertyValues("openarch.runtime.mode=native");
+            ;
 
     @Test
     void registersTheNativeUserManagerAutoConfigurationInItsModule() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertThat(imports).contains(FileStoreUserManagerAutoConfiguration.class.getName());
-    }
-
-    @Test
-    void compatibilityModeUsesTheSameTypedFileStoreOwner() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(FileStoreUserManagerAutoConfiguration.class))
-                .withUserConfiguration(StoreFixture.class).withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(UserManager.class);
-                    var manager = context.getBean(UserManager.class);
-                    assertThat(manager.getPrincipal("alice")).isNotNull();
-                    assertThat(context.getBean(UserManager.class))
-                            .isSameAs(manager);
-                    assertThat(context.getBean(AdministratorGroupsProvider.class))
-                            .isSameAs(manager);
-                });
     }
 
     @Test

@@ -399,7 +399,6 @@ public class TestDefaultBlobDispatcher {
         assertEquals(DEFAULT, dispatcher.getProviderId(doc, null, null));
     }
 
-
     // ===== Names =====
 
     @Test

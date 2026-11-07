@@ -44,7 +44,7 @@ class NativeUserManagerResolverTest {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .containsExactly(UserManagerResolverAutoConfiguration.class.getName());
-        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+        runner().run(context ->
                 assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class)
                         .doesNotHaveBean(UserManager.class));
     }

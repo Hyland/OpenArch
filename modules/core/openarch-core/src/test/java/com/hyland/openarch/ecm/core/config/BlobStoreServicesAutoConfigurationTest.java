@@ -62,33 +62,12 @@ class BlobStoreServicesAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityStoresUseInjectedOwnersAndSubmitTheSameTypedDigestPayload(@TempDir Path directory) {
-        var blobs = mock(BlobService.class);
-        var tasks = mock(TaskService.class);
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
-                        BlobStoreServicesAutoConfiguration.class))
-                .withBean(BlobService.class, () -> blobs)
-                .withBean(TaskService.class, () -> tasks)
-                .withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.tmp.dir=" + directory).run(context -> {
-                    assertThat(context).hasNotFailed();
-                    verifyNoInteractions(tasks);
-                    var services = context.getBean(BlobStoreServices.class);
-                    assertThat(services.blobs().get()).isSameAs(blobs);
-                    assertThat(services.temporaryDirectory()).isEqualTo(directory);
-                    services.digestRequests().accept("provider", "key");
-                    verify(tasks).submitTask(argThat(task -> task instanceof ComputeDigestTask digest
-                            && "provider".equals(digest.getBlobProviderId()) && "key".equals(digest.getKey())));
-                });
-    }
-
-    @Test
     void taskAcquisitionIsDeferredAndMissingOwnersFailOnSubmission(@TempDir Path directory) {
         new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         BlobStoreServicesAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy", "nuxeo.tmp.dir=" + directory)
+                .withPropertyValues("nuxeo.tmp.dir=" + directory)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     org.assertj.core.api.Assertions.assertThatThrownBy(() ->

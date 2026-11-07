@@ -178,7 +178,6 @@ public class SecurityPolicyConfigDeserializeTest {
                   }
                 }""");
 
-
         assertNotEquals(sorted, unsorted);
         assertEquals(sorted, new ArrayList<>(
                 ((SecurityLevelSecurityPolicyConfig) config.get("security clearance")).getContentTypes()));

@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -35,7 +34,7 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 
-@AutoConfiguration(before = LegacyCoreSessionServiceAutoConfiguration.class)
+@AutoConfiguration
 public class CoreSessionServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
@@ -52,9 +51,9 @@ public class CoreSessionServiceAutoConfiguration {
         }
 
         @Bean
-        @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
         CoreSessionServiceImpl coreSessionService(RepositoryManager manager, CoreSessionServices services) {
             return new CoreSessionServiceImpl(manager, services);
         }
+
     }
 }

@@ -43,7 +43,6 @@ import org.springframework.test.context.TestPropertySource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
-
 @Import({ DocumentAPITestConfiguration.class, DocumentAPI.class, NativeQueryDocumentModelConfiguration.class,
         NativeUploadTestConfiguration.class })
 @TestPropertySource("classpath:usage-application.properties")

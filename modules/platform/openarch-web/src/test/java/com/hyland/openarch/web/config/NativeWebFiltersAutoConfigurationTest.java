@@ -38,16 +38,6 @@ class NativeWebFiltersAutoConfigurationTest {
     }
 
     @Test
-    void suppliesTheSameReceivingRequestFiltersInLegacyAssemblyMode() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(NativeWebFiltersAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed()
-                        .hasSingleBean(RepositoryLoginFilter.class)
-                        .hasSingleBean(TransactionFilter.class));
-    }
-
-    @Test
     void doesNotRegisterFiltersThroughComponentScanning() {
         new ApplicationContextRunner()
                 .withUserConfiguration(WebComponentScanConfiguration.class)

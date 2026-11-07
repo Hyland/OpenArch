@@ -87,12 +87,4 @@ class ClusterNodeAutoConfigurationTest {
         });
     }
 
-    @Test
-    void defersCompatibilityNodeCreationInLegacyMode() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(ClusterService.class);
-            assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyBasicClusterService"))
-                    .isFalse();
-        });
-    }
 }

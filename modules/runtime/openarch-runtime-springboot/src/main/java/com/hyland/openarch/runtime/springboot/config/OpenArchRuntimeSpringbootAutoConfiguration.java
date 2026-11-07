@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
-import com.hyland.openarch.common.RuntimeMode;
+import org.springframework.beans.factory.InitializingBean;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -48,8 +48,13 @@ import org.springframework.boot.health.contributor.Health;
 public class OpenArchRuntimeSpringbootAutoConfiguration {
 
     @Bean
-    RuntimeMode configuredRuntimeMode(Environment environment) {
-        return RuntimeMode.parse(environment.getProperty("openarch.runtime.mode"));
+    InitializingBean springRuntimeConfiguration(Environment environment) {
+        return () -> {
+            if (environment.containsProperty("openarch.runtime.mode")) {
+                throw new IllegalStateException(
+                        "openarch.runtime.mode is no longer supported; remove it. Spring is the only runtime.");
+            }
+        };
     }
 
     @Bean(name = "openArchApplicationHealthIndicator")

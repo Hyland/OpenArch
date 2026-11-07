@@ -19,31 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.core.env.MapPropertySource;
 
-class LegacyVocabularyRuntimeArchitectureTest {
+class VocabularyAutoConfigurationTest {
 
     @Test
-    void resolverFactoriesAndServiceAreDiscoveredInBothRuntimeModes() throws Exception {
+    void resolverFactoriesAndServiceAreDiscoveredBySpring() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertTrue(imports.contains(VocabularyAutoConfiguration.class.getName()));
 
-        try (var nativeContext = new AnnotationConfigApplicationContext(VocabularyAutoConfiguration.class)) {
-            assertTrue(nativeContext.containsBean("vocabularyService"));
-        }
-
-        try (var legacyContext = new AnnotationConfigApplicationContext()) {
-            legacyContext.getEnvironment().getPropertySources()
-                    .addFirst(new MapPropertySource("test", Map.of("openarch.runtime.mode", "legacy")));
-            legacyContext.register(VocabularyAutoConfiguration.class);
-            legacyContext.refresh();
-            assertTrue(legacyContext.containsBean("vocabularyService"));
-            assertTrue(legacyContext.containsBean("vocabularyResolver"));
+        try (var context = new AnnotationConfigApplicationContext(VocabularyAutoConfiguration.class)) {
+            assertTrue(context.containsBean("vocabularyService"));
+            assertTrue(context.containsBean("vocabularyResolver"));
         }
     }
 }

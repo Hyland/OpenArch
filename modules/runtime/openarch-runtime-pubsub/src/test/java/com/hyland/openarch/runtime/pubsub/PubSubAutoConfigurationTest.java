@@ -20,42 +20,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.DefaultApplicationArguments;
 
 class PubSubAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(AutoConfigurations.of(PubSubAutoConfiguration.class));
-
-    @Test
-    void discoversTheServiceAndDefersLegacyInitialization() throws Exception {
-        var imports = Files.readString(Path.of(
-                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
-        assertThat(imports).contains(PubSubAutoConfiguration.class.getName());
-
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(PubSubService.class);
-            assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyPubSubService"))
-                    .isFalse();
-        });
-    }
 
     @Test
     void ownsTheProviderExactlyOnceAndRejectsUseAfterClose() {
@@ -69,21 +50,6 @@ class PubSubAutoConfigurationTest {
             assertThat(provider.closeCount).isEqualTo(1);
             assertThatThrownBy(() -> service.publish("topic", "message")).isInstanceOf(IllegalStateException.class);
         });
-        assertThat(provider.closeCount).isEqualTo(1);
-    }
-
-    @Test
-    void legacyConsumerGetsAStartedServiceAndRunnerDoesNotStartItAgain() {
-        var provider = new RecordingProvider();
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(PubSubProviderFactory.class, () -> () -> provider).run(context -> {
-                    assertThat(context.getSourceApplicationContext().getBeanFactory()
-                            .containsSingleton("legacyPubSubService")).isFalse();
-                    context.getBean(PubSubService.class);
-                    assertThat(provider.initializeCount).isEqualTo(1);
-                    context.getBean(ApplicationRunner.class).run(new DefaultApplicationArguments());
-                    assertThat(provider.initializeCount).isEqualTo(1);
-                });
         assertThat(provider.closeCount).isEqualTo(1);
     }
 
@@ -110,10 +76,9 @@ class PubSubAutoConfigurationTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void brokerKeepsItsReceivingOwnerAndUnregistersTheSameCallback(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
+    @Test
+    void brokerKeepsItsReceivingOwnerAndUnregistersTheSameCallback() {
+        runner.run(context -> {
             var received = new ArrayList<String>();
             PubSubService service = context.getBean(PubSubService.class);
             var broker = new AbstractPubSubBroker<Message>(service) {
@@ -128,7 +93,7 @@ class PubSubAutoConfigurationTest {
                 }
             };
             broker.initialize("topic", "local");
-            runner.withPropertyValues("openarch.runtime.mode=" + mode).run(second ->
+            runner.run(second ->
                     second.getBean(PubSubService.class).publish("topic", "other:not-shared"));
             assertThat(received).isEmpty();
             service.publish("topic", "other:first");

@@ -72,7 +72,6 @@ import org.mockito.MockedStatic;
 
 import com.sun.net.httpserver.HttpServer;
 
-
 public class TestRepositoryRetryHandler {
 
     protected final RepositoryRetryHandler handler = RepositoryRetryHandler.withDefaults();

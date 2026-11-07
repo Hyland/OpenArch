@@ -36,8 +36,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -56,15 +54,14 @@ class CoreDocumentEnrichersAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(CoreDocumentEnrichersAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class));
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void defaultsStampActingPrincipalsAndTimestampsAndRetainConditionalEmbeddingVersionUpdates(String mode) {
+    @Test
+    void defaultsStampActingPrincipalsAndTimestampsAndRetainConditionalEmbeddingVersionUpdates() {
         var fixture = new Fixture();
         var created = Instant.parse("2026-01-01T10:00:00Z");
         var modified = created.plusSeconds(5);
         var first = new SystemPrincipal("first-actor");
         var second = new SystemPrincipal("second-actor");
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        runner
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -93,13 +90,12 @@ class CoreDocumentEnrichersAutoConfigurationTest {
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void applicationCanReplaceAnIndividualDefaultUsingItsSpringBeanName(String mode) {
+    @Test
+    void applicationCanReplaceAnIndividualDefaultUsingItsSpringBeanName() {
         var override = mock(DocumentEnricher.class);
         var fixture = new Fixture();
         var input = new DocumentEnrichmentContext(new SystemPrincipal(), Instant.now(), fixture.document, Map.of());
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        runner
                 .withBean("systemPropertiesEnricher", DocumentEnricher.class, () -> override).run(context -> {
             assertThat(context).hasNotFailed().doesNotHaveBean(SystemPropertiesEnricher.class);
             context.getBean(DocumentEnrichmentService.class).enrichOnCreate(input);

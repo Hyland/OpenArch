@@ -16,20 +16,34 @@
 package com.hyland.openarch.ecm.core.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
+import com.hyland.openarch.async.tasks.TaskProcessorServices;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
+import com.hyland.openarch.ecm.core.event.EventService;
 
 class CoreTaskProcessorsAutoConfigurationTest {
 
     @Test
-    void compatibilityCoreTasksKeepTheirTypedNamesSizesAndLegacyProcessors() {
+    void coreTasksKeepTheirTypedNamesAndBatchSizesWithSuppliedCollaborators() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(CoreTaskProcessorsAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
+                .withBean(TaskProcessorServices.class,
+                        () -> new TaskProcessorServices(() -> mock(TaskService.class), mock(CoreSessionAccess.class)))
+                .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                .withBean(DocumentBlobService.class, () -> mock(DocumentBlobService.class))
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class))
+                .withBean(EventService.class, () -> mock(EventService.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBeansOfType(TaskProcessorConfiguration.class).values())
@@ -40,7 +54,6 @@ class CoreTaskProcessorsAutoConfigurationTest {
                             .allSatisfy(definition -> {
                                 assertThat(definition.bucketSize()).isEqualTo(100);
                                 assertThat(definition.batchSize()).isEqualTo(25);
-                                assertThat(definition.processor().getClass().getSimpleName()).doesNotStartWith("Legacy");
                             });
                 });
     }

@@ -18,13 +18,8 @@ package com.hyland.openarch.ecm.core.blob.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobService;
@@ -39,25 +34,9 @@ public class BlobServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(BlobService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public BlobServiceImpl blobService(ObjectProvider<BlobProviderConfiguration> configurations,
             KeyValueService keyValueService, BlobDeletionProperties properties) {
         return new BlobServiceImpl(configurations.stream().toList(), keyValueService, properties.getDelay());
     }
 
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
-    @ConditionalOnMissingBean(BlobService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    BlobServiceImpl legacyBlobService(ObjectProvider<BlobProviderConfiguration> configurations,
-            KeyValueService keyValueService, BlobDeletionProperties properties) {
-        return new BlobServiceImpl(configurations.stream().toList(), keyValueService, properties.getDelay());
-    }
-
-    @Bean
-    @Order(-175)
-    @ConditionalOnBean(name = "legacyBlobService")
-    ApplicationRunner legacyBlobStartup(ObjectProvider<BlobService> service) {
-        return arguments -> service.getObject();
-    }
 }

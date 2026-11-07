@@ -22,13 +22,8 @@ import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
@@ -48,21 +43,10 @@ public class TransientStoreAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(TransientStoreService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public TransientStorageComponent transientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, KeyValueService keyValueService, BlobService blobService) {
         return createService(configurations, properties,
                 () -> new KeyValueBlobTransientStore(keyValueService, blobService));
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
-    @ConditionalOnMissingBean(TransientStoreService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    TransientStorageComponent legacyTransientStoreService(ObjectProvider<TransientStoreConfiguration> configurations,
-            TransientStoreProperties properties, KeyValueService keyValueService, ObjectProvider<BlobService> blobs) {
-        return createService(configurations, properties,
-                () -> new KeyValueBlobTransientStore(() -> keyValueService, blobs::getObject));
     }
 
     private TransientStorageComponent createService(ObjectProvider<TransientStoreConfiguration> configurations,
@@ -79,10 +63,4 @@ public class TransientStoreAutoConfiguration {
         return new TransientStorageComponent(definitions);
     }
 
-    @Bean
-    @Order(-400)
-    @ConditionalOnBean(name = "legacyTransientStoreService")
-    ApplicationRunner legacyTransientStoreStartup(ObjectProvider<TransientStoreService> service) {
-        return arguments -> service.getObject();
-    }
 }

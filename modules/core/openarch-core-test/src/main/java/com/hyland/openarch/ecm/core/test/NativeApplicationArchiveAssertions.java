@@ -43,6 +43,8 @@ public final class NativeApplicationArchiveAssertions {
             }
             for (var library : jar.stream().filter(entry -> entry.getName().startsWith("BOOT-INF/lib/")
                     && entry.getName().endsWith(".jar")).toList()) {
+                boolean repositoryLibrary = library.getName().startsWith("BOOT-INF/lib/openarch-")
+                        || library.getName().startsWith("BOOT-INF/lib/hxpr-");
                 assertFalse(Set.of("openarch-runtime-api-", "openarch-runtime-osgi-", "org.osgi.core-", "/guice-")
                         .stream().anyMatch(library.getName()::contains),
                         () -> archive + " contains retired runtime library " + library.getName());
@@ -52,8 +54,7 @@ public final class NativeApplicationArchiveAssertions {
                         assertFalse(manifest.getMainAttributes().containsKey(
                                 new java.util.jar.Attributes.Name("Repository-Component")),
                                 () -> library.getName() + " publishes component registrations");
-                        if (library.getName().startsWith("BOOT-INF/lib/openarch-")
-                                || library.getName().startsWith("BOOT-INF/lib/hxpr-")) {
+                        if (repositoryLibrary) {
                             assertFalse(manifest.getMainAttributes().keySet().stream()
                                     .anyMatch(key -> key.toString().startsWith("Bundle-")),
                                     () -> library.getName() + " publishes retired bundle metadata");
@@ -67,7 +68,13 @@ public final class NativeApplicationArchiveAssertions {
                                 || name.startsWith(RUNTIME + "osgi/")
                                 || name.startsWith(RUNTIME + "test/runner/")
                                 || name.startsWith(RUNTIME + "mockito/")
-                                || RETIRED_CLASSES.stream().anyMatch(type -> name.equals(RUNTIME + type + ".class"));
+                                || RETIRED_CLASSES.stream().anyMatch(type -> name.equals(RUNTIME + type + ".class"))
+                                || name.equals(RUNTIME + "springboot/RuntimeMode.class")
+                                || name.equals("com/hyland/openarch/ecm/core/schema/types/resolver/"
+                                        + "ObjectResolverServiceImpl.class")
+                                || (repositoryLibrary && !library.getName().endsWith("-tests.jar")
+                                        && name.endsWith(".class") && name.substring(name.lastIndexOf('/') + 1)
+                                        .startsWith("Legacy") && !name.startsWith("com/hyland/hxpr/rest/graph/model/"));
                         assertFalse(retired, () -> library.getName() + " contains retired runtime entry " + name);
                     }
                 }

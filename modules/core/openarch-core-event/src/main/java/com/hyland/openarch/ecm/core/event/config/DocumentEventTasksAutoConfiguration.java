@@ -19,7 +19,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -27,21 +26,14 @@ import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.async.TrashBatchTaskProcessor;
-import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.async.tasks.executors.BatchTaskExecution;
-import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 
 @AutoConfiguration
 public class DocumentEventTasksAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "trashTask")
-    public TaskProcessorConfiguration<BatchTask> trashTask(ObjectProvider<TaskProcessorServices> services,
-            ObjectProvider<TrashService> trash, ObjectProvider<EventService> events, ObjectProvider<TaskService> tasks,
-            ObjectProvider<CoreSessionAccess> sessions, Environment environment) {
-        return new TaskProcessorConfiguration<>("legacy".equals(environment.getProperty("openarch.runtime.mode"))
-                ? new TrashBatchTaskProcessor(BatchTaskExecution.from(tasks::getObject, sessions::getObject),
-                        trash::getObject, events::getObject)
-                : new TrashBatchTaskProcessor(services.getObject(), trash::getObject, events.getObject()));
+    public TaskProcessorConfiguration<BatchTask> trashTask(TaskProcessorServices services,
+            ObjectProvider<TrashService> trash, EventService events) {
+        return new TaskProcessorConfiguration<>(new TrashBatchTaskProcessor(services, trash::getObject, events));
     }
 }

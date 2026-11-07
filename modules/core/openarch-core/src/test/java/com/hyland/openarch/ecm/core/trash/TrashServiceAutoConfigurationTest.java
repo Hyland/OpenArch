@@ -9,24 +9,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.ecm.core.api.CoreSession;
-import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
-import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.trash.TrashService;
 import com.hyland.openarch.ecm.core.config.TrashServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.async.tasks.TaskService;
-import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class TrashServiceAutoConfigurationTest {
 
@@ -44,57 +35,4 @@ class TrashServiceAutoConfigurationTest {
               });
     }
 
-    @Test
-    void compatibilityOwnershipIsDeferredUntilFirstConsumer() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed();
-
-            assertThat(context.getBeanFactory().containsSingleton("legacyTrashService")).isFalse();
-            var service = context.getBean(TrashService.class);
-            assertThat(service).isExactlyInstanceOf(TrashServiceImpl.class);
-            assertThat(context.getBean(TrashService.class)).isSameAs(service);
-            var session = mock(CoreSession.class);
-            var document = mock(DocumentModel.class);
-            var reference = new IdRef("document");
-            when(session.getDocument(reference)).thenReturn(document);
-            when(document.isTrashed()).thenReturn(true);
-            assertThat(service.isTrashed(session, reference)).isTrue();
-        });
-    }
-
-    @Test
-    void applicationOverridesAreBoundWithoutCreatingCompatibilityDefaults() {
-        var service = mock(TrashService.class);
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-              .withBean(TrashService.class, () -> service).run(context -> {
-                  assertThat(context).hasNotFailed().hasSingleBean(TrashService.class);
-                  assertThat(context).doesNotHaveBean("legacyTrashService");
-
-                  assertThat(context.getBean(TrashService.class)).isSameAs(service);
-              });
-    }
-
-    @Test
-    void compatibilityWritesUseTheSpringSessionOwnerAndRestoreTheCaller() {
-        var fixture = new NativeTrashServiceTest.Fixture();
-        when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
-        var logins = new LoginServiceImpl(name -> () -> name);
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-              .withBean(EventService.class, () -> fixture.events)
-              .withBean(TaskService.class, () -> fixture.tasks)
-              .withBean(LoginService.class, () -> logins)
-              .withBean(CoreSessionService.class, () -> fixture.sessions).run(context -> {
-                  var service = context.getBean(TrashService.class);
-                  verifyNoInteractions(fixture.events, fixture.tasks);
-                  try (var caller = new LoginContext(fixture.principal)) {
-                      service.trashDocuments(List.of(fixture.document));
-                      verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, true);
-                      verify(fixture.events).fireEvent(argThat(event ->
-                              event.getContext().getPrincipal() == fixture.principal));
-                      verify(fixture.tasks).submitTask(any());
-                      assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-                  }
-                  assertThat(LoginContext.getCurrentPrincipal()).isNull();
-              });
-    }
 }

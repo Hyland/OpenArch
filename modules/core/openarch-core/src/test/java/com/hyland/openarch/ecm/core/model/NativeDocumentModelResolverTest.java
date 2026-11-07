@@ -28,8 +28,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -50,7 +48,7 @@ class NativeDocumentModelResolverTest {
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
                 .contains(CoreContentModelAutoConfiguration.class.getName());
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                .run(context ->
                         assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class)
                                 .hasSingleBean(ContentModelResource.class));
     }
@@ -89,9 +87,8 @@ class NativeDocumentModelResolverTest {
         verifyNoInteractions(access);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void factoryUsesLateReceivingOwnersAndCreatesIndependentResolverInstances(String mode) {
+    @Test
+    void factoryUsesLateReceivingOwnersAndCreatesIndependentResolverInstances() {
         var access = mock(CoreSessionAccess.class);
         var session = mock(CoreSession.class);
         var document = mock(DocumentModel.class);
@@ -101,7 +98,7 @@ class NativeDocumentModelResolverTest {
         when(session.getDocument(ref)).thenReturn(document);
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .run(context -> {
                     var factory = context.getBean("documentResolver", ObjectResolverFactory.class);
                     var resolver = (DocumentModelResolver) factory.factory().get();
@@ -114,13 +111,12 @@ class NativeDocumentModelResolverTest {
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void suppliedFactorySuppressesDefaultResolverInBothModes(String mode) {
+    @Test
+    void suppliedFactorySuppressesDefaultResolverInBothModes() {
         var supplied = new ObjectResolverFactory("documentResolver", () ->
                 new DocumentModelResolver(() -> mock(CoreSessionAccess.class)));
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .withBean("documentResolver", ObjectResolverFactory.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverFactory.class);
                     assertSame(supplied, context.getBean("documentResolver", ObjectResolverFactory.class));

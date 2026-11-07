@@ -16,7 +16,6 @@
 package com.hyland.openarch.rest.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -31,8 +30,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 
 import com.hyland.openarch.autoconfiguration.NativeUploadStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
@@ -57,17 +55,20 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 class NativeUploadStoreConfigurationTest {
 
     @Test
-    void nativeUploadHandlerRequiresTransientStoreService(@TempDir Path directory) {
-        var stores = new StaticListableBeanFactory().getBeanProvider(TransientStoreService.class);
-        assertThatThrownBy(() -> new UploadHandlerConfig().handler(stores, directory,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native")))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("TransientStoreService bean is required in native mode");
+    void uploadHandlerRequiresTransientStoreService() {
+        new ApplicationContextRunner().withUserConfiguration(UploadHandlerConfig.class)
+                .withBean("uploadTransientStoreDefinition", TransientStoreConfiguration.class,
+                        () -> mock(TransientStoreConfiguration.class))
+                .withBean("uploadTransientBlobProvider", BlobProviderConfiguration.class,
+                        () -> mock(BlobProviderConfiguration.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasStackTraceContaining(TransientStoreService.class.getName()));
     }
 
     @Test
     void preservesUploadStoreNamespacesTtlsAndManagedTransientBytes(@TempDir Path directory) {
-        runner(directory).withPropertyValues("openarch.runtime.mode=native").run(context -> {
+        runner(directory).run(context -> {
             assertThat(context).hasNotFailed();
             var definition = context.getBean("uploadTransientStoreDefinition", TransientStoreConfiguration.class);
             var descriptor = definition.descriptor();
@@ -101,7 +102,7 @@ class NativeUploadStoreConfigurationTest {
 
     @Test
     void bindsOriginalMinuteBasedDeploymentProperties(@TempDir Path directory) {
-        runner(directory).withPropertyValues("openarch.runtime.mode=native", "nuxeo.upload.handler.store.ttl=87",
+        runner(directory).withPropertyValues("nuxeo.upload.handler.store.ttl=87",
                 "nuxeo.upload.handler.store.ttl2=34").run(context -> {
                     assertThat(context).hasNotFailed();
                     var config = context.getBean("uploadTransientStoreDefinition",
@@ -114,7 +115,7 @@ class NativeUploadStoreConfigurationTest {
     @Test
     void honorsExplicitStoreOverridesWithoutDuplicatingTheName(@TempDir Path directory) {
         runner(directory).withUserConfiguration(NativeUploadStoreTestConfiguration.class)
-                .withPropertyValues("openarch.runtime.mode=native").run(context -> {
+                .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBeansOfType(TransientStoreConfiguration.class)).hasSize(1);
                     assertThat(context.getBean(TransientStoreService.class).getStore("uploadTransientStore"))
@@ -124,32 +125,17 @@ class NativeUploadStoreConfigurationTest {
 
     @Test
     void rejectsUnbindableTtlInsteadOfSilentlyUsingTheDefault(@TempDir Path directory) {
-        runner(directory).withPropertyValues("openarch.runtime.mode=native", "nuxeo.upload.handler.store.ttl=invalid")
+        runner(directory).withPropertyValues("nuxeo.upload.handler.store.ttl=invalid")
                 .run(context -> assertThat(context).hasFailed());
     }
 
     @Test
-    void doesNotRegisterASecondStoreInLegacyMode(@TempDir Path directory) {
-        runner(directory).withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean("uploadTransientStoreDefinition").hasBean("uploadTransientBlobProvider");
-            assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).properties())
-                    .containsEntry("transient", "true").containsEntry("keyStrategy", "managed")
-                    .doesNotContainKey("custom-setting");
-        });
-    }
-
-    @Test
-    void legacyUploadHandlerResolvesItsDeferredSuppliedStore(@TempDir Path directory) throws Exception {
+    void uploadHandlerUsesItsSuppliedStore(@TempDir Path directory) throws Exception {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
-        var services = new StaticListableBeanFactory();
-        var serviceProvider = services.getBeanProvider(TransientStoreService.class);
-        var handler = new UploadHandlerConfig().handler(serviceProvider, directory,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "legacy"));
+        var handler = new UploadHandlerConfig().handler(stores, directory);
         assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
-        services.addBean("stores", stores);
         assertThat(handler.getTransientStore()).isSameAs(store);
     }
 

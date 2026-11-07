@@ -15,11 +15,11 @@
  */
 package com.hyland.openarch.runtime.springboot.actuator;
 
+import org.junit.jupiter.api.Test;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,32 +38,30 @@ public class HealthIndicatorTest {
     @Mock
     ApplicationAvailability availability;
 
-    private ApplicationContextRunner runner(String mode) {
+    private ApplicationContextRunner runner() {
         return new ApplicationContextRunner().withUserConfiguration(OpenArchRuntimeSpringbootAutoConfiguration.class)
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .withBean(ApplicationAvailability.class, () -> availability)
                 .withBean(PrincipalFactory.class, () -> name -> () -> name);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    public void testHealthCheckIndicatorUp(String mode) {
+    @Test
+    public void testHealthCheckIndicatorUp() {
 
         when(availability.getReadinessState()).thenReturn(ReadinessState.ACCEPTING_TRAFFIC);
 
-        runner(mode).run(context -> {
+        runner().run(context -> {
             Health health = context.getBean("openArchApplicationHealthIndicator", HealthIndicator.class).health();
             assertEquals(Status.UP, health.getStatus());
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    public void testHealthCheckIndicatorDown(String mode) {
+    @Test
+    public void testHealthCheckIndicatorDown() {
 
         when(availability.getReadinessState()).thenReturn(ReadinessState.REFUSING_TRAFFIC);
 
-        runner(mode).run(context -> {
+        runner().run(context -> {
             Health health = context.getBean("openArchApplicationHealthIndicator", HealthIndicator.class).health();
             assertEquals(Status.DOWN, health.getStatus());
         });

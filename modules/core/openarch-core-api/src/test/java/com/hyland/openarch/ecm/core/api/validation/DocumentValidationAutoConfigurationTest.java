@@ -21,8 +21,6 @@ import static org.mockito.Mockito.mock;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -34,10 +32,9 @@ class DocumentValidationAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(DocumentValidationAutoConfiguration.class));
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void enablesDocumentCreateAndSaveValidationByDefault(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+    @Test
+    void enablesDocumentCreateAndSaveValidationByDefault() {
+        runner
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     var service = context.getBean(DocumentValidationService.class);

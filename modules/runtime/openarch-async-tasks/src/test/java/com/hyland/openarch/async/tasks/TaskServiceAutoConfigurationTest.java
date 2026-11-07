@@ -19,8 +19,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -157,30 +155,6 @@ class TaskServiceAutoConfigurationTest {
                                          assertThat(context).doesNotHaveBean("taskServiceLifecycle");
                                          assertThat(context).doesNotHaveBean(TaskRunnerFactory.class);
                                      });
-    }
-
-    @Test
-    void compatibilityTaskOwnershipIsLazyWithoutStartingNativeRunners() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
-                        TaskServiceAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(TaskRunnerFactory.class)
-                            .doesNotHaveBean("taskServiceLifecycle");
-                    assertThat(context.containsBean("legacyTaskService")).isTrue();
-                    assertThat(context.getBeanFactory().containsSingleton("legacyTaskService")).isFalse();
-                });
-    }
-
-    @Test
-    void taskServiceIsBootDiscoverableAndModeGated() throws Exception {
-        var imports = Path.of("src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports");
-        var source = Files.readString(Path.of(
-                "src/main/java/com/hyland/openarch/async/tasks/config/TaskServiceAutoConfiguration.java"));
-        assertThat(Files.readString(imports)).contains("com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration");
-        assertThat(source).contains(
-                "@ConditionalOnProperty(name = \"openarch.runtime.mode\", havingValue = \"native\", matchIfMissing = true)");
     }
 
     @Test

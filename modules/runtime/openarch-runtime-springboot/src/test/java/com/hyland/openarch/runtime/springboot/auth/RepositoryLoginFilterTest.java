@@ -59,7 +59,7 @@ import jakarta.servlet.ServletException;
 
 @SpringBootTest(
         classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class },
-        properties = "openarch.runtime.mode=legacy")
+        )
 public class RepositoryLoginFilterTest {
 
     protected static final String USER = "user";

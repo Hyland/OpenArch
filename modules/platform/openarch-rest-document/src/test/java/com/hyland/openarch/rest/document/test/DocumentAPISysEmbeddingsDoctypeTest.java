@@ -71,7 +71,7 @@ import jakarta.ws.rs.core.Response.StatusType;
  */
 @Import({ DocumentAPI.class, DocumentMultipartController.class, DocumentAPITestConfiguration.class,
         NativeQueryDocumentModelConfiguration.class, NativeUploadStoreTestConfiguration.class })
-@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false", "openarch.runtime.mode=native" })
+@TestPropertySource(properties = { "nuxeo.upload.handler.s3.enabled=false" })
 public class DocumentAPISysEmbeddingsDoctypeTest extends NativeAPITest {
 
     public static final String SYSEMB_EMBEDDINGS_FILENAME = SYSEMB_EMBEDDINGS + "." + KEY_BLOB_FILENAME;

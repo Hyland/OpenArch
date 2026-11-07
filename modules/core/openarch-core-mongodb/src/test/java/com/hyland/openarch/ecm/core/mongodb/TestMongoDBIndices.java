@@ -60,7 +60,6 @@ public class TestMongoDBIndices extends AbstractNativeMongoDBTest {
         });
     }
 
-
     @FunctionalInterface
     private interface ParallelTask {
         void accept(CoreSession s, String src, String dst);

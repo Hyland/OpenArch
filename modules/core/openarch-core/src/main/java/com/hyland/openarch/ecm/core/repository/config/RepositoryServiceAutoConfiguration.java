@@ -20,13 +20,9 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.repository.RepositoryContentInitializer;
@@ -42,7 +38,6 @@ public class RepositoryServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(RepositoryService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @EnableConfigurationProperties(RepositoryStartupProperties.class)
     static class DefaultRepositoryServiceConfiguration {
         @Bean(initMethod = "start", destroyMethod = "close")
@@ -57,28 +52,6 @@ public class RepositoryServiceAutoConfiguration {
         @Bean
         SmartInitializingSingleton initializeRepositoryContents(RepositoryService service) {
             return service::initRepositories;
-        }
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnMissingBean(RepositoryService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    @EnableConfigurationProperties(RepositoryStartupProperties.class)
-    static class CompatibilityRepositoryServiceConfiguration {
-
-        @Bean(initMethod = "start", destroyMethod = "close")
-        @Lazy
-        RepositoryService legacyRepositoryService(RepositoryManager manager, ClusterService cluster,
-                RepositoryStartupProperties properties, ObjectProvider<RepositoryContentInitializer> initializers,
-                ObjectProvider<LoginService> logins, TransactionManager transactions) {
-            return new RepositoryService(manager, cluster, properties.getDuration(), initializers.orderedStream().toList(),
-                    () -> logins.getObject().loginSystem());
-        }
-
-        @Bean
-        @Order(-100)
-        ApplicationRunner initializeCompatibilityRepositoryContents(ObjectProvider<RepositoryService> service) {
-            return arguments -> service.getObject().initRepositories();
         }
     }
 

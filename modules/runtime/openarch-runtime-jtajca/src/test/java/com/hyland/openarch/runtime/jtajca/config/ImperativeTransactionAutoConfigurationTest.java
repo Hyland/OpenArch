@@ -81,20 +81,6 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityDefaultRegistryDoesNotInitializeGlobalMetrics() {
-        try (var shared = mockStatic(SharedMetricRegistries.class)) {
-            runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                assertThat(context).hasNotFailed();
-                var metrics = context.getBean(MetricRegistry.class);
-                TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
-                assertThat(metrics.timer(MetricRegistry.name("nuxeo", "transactions", "timer")).getCount()).isEqualTo(1);
-            });
-            assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            shared.verifyNoInteractions();
-        }
-    }
-
-    @Test
     void nativeFacilityStartsWithoutRuntimeApi() {
         runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
@@ -184,23 +170,6 @@ class ImperativeTransactionAutoConfigurationTest {
         runner.withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ImperativeTransactionFacility.class));
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
-    }
-
-    @Test
-    void compatibilityModeOwnsTheSameFacilityWithoutAnXmlActivator() {
-        try (var shared = mockStatic(SharedMetricRegistries.class)) {
-            runner.withPropertyValues("openarch.runtime.mode=legacy")
-                    .withBean(MetricRegistry.class, MetricRegistry::new)
-                    .run(context -> {
-                        assertThat(context).hasNotFailed().hasSingleBean(ImperativeTransactionFacility.class);
-                        assertThat(context.getBean(TransactionManager.class))
-                                .isSameAs(RepositoryContainer.getTransactionManager());
-                        TransactionHelper.runInTransaction(() ->
-                                assertThat(TransactionHelper.isTransactionActive()).isTrue());
-                    });
-            assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            shared.verifyNoInteractions();
-        }
     }
 
     @Test

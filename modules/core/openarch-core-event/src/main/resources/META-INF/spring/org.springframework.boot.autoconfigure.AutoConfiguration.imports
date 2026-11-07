@@ -1,7 +1,5 @@
 com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration
-com.hyland.openarch.ecm.core.scheduler.config.LegacySchedulerAutoConfiguration
 com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfiguration
 com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration
 com.hyland.openarch.ecm.core.event.config.DocumentEventSenderAutoConfiguration
-com.hyland.openarch.ecm.core.event.raiser.LegacyDocumentEventSenderAutoConfiguration
 com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration

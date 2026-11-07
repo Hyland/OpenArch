@@ -389,7 +389,6 @@ public class TestOpenSearchQuery extends NativeRepositoryTest {
         assertEquals(expected, bucketMap);
     }
 
-
     @Test
     public void testSearchWithAggregationsOnBooleanField() throws Exception {
         // Create documents with isCheckedInVersion field (boolean)

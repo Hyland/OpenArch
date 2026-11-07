@@ -2073,7 +2073,6 @@ public class TestSQLRepositoryAPI extends NativeRepositoryTest {
         }
     }
 
-
     protected void prepareDocsForMoveConcurrentWithGetChildren() throws Exception {
         // create folder
         DocumentModel folder = session.createDocumentModel("/", "folder", SYS_FOLDER);

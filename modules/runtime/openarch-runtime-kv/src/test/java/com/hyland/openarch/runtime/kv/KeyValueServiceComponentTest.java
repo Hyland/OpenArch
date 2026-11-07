@@ -66,20 +66,6 @@ class KeyValueServiceComponentTest {
         });
     }
 
-    @Test
-    void legacyConsumersShareTheSpringOwnerAndItsContextLifecycle() {
-        var owner = new AtomicReference<KeyValueService>();
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            var service = context.getBean(KeyValueService.class);
-            owner.set(service);
-            assertEquals(service, context.getBean(KeyValueService.class));
-            var store = service.getKeyValueStore("default");
-            store.put("legacy", "value");
-            assertEquals("value", store.getString("legacy"));
-        });
-        assertThrows(IllegalStateException.class, () -> owner.get().getKeyValueStore("default"));
-    }
-
     private ApplicationContextRunner transactionalRunner() {
         return runner.withBean(KeyValueStoreConfiguration.class,
                 () -> new KeyValueStoreConfiguration("transactional", MemKeyValueStore::new, null, Map.of(), true));

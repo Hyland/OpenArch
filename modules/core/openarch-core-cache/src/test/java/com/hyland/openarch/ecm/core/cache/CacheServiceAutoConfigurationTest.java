@@ -88,15 +88,6 @@ class CacheServiceAutoConfigurationTest {
     }
 
     @Test
-    void legacyModeDefersItsSpringCacheOwner() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(CacheService.class);
-            assertThat(context.getSourceApplicationContext().getBeanFactory().containsSingleton("legacyCacheService"))
-                    .isFalse();
-        });
-    }
-
-    @Test
     void sendsAndReceivesPeerInvalidationsUsingInjectedServices() {
         runner.withPropertyValues("repository.clustering.enabled=true", "repository.clustering.id=local")
               .withBean(CacheConfiguration.class, () -> new CacheConfiguration("local-cache", 20, Map.of(), false,

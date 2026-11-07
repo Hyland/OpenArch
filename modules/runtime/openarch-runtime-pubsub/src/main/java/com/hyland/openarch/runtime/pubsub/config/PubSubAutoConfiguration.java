@@ -17,13 +17,7 @@ package com.hyland.openarch.runtime.pubsub.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.runtime.pubsub.MemPubSubProvider;
 import com.hyland.openarch.runtime.pubsub.PubSubProviderFactory;
@@ -42,23 +36,8 @@ public class PubSubAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(PubSubService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public PubSubServiceImpl pubSubService(PubSubProviderFactory providerFactory) {
         return new PubSubServiceImpl(providerFactory::create);
     }
 
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
-    @ConditionalOnMissingBean(PubSubService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    PubSubServiceImpl legacyPubSubService(PubSubProviderFactory providerFactory) {
-        return new PubSubServiceImpl(providerFactory::create);
-    }
-
-    @Bean
-    @Order(-490)
-    @ConditionalOnBean(name = "legacyPubSubService")
-    ApplicationRunner legacyPubSubStartup(ObjectProvider<PubSubService> service) {
-        return arguments -> service.getObject();
-    }
 }

@@ -15,10 +15,10 @@
  */
 package com.hyland.openarch.runtime.springboot.config;
 
+import org.junit.jupiter.api.Test;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -35,10 +35,9 @@ class Resilience4jDropwizardMetricsConfigurationTest {
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework",
                     "io.dropwizard.metrics5.SharedMetricRegistries"));
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void ownsIndependentRegistriesAndRetainsTheExistingBeanAlias(String mode) {
-        var receiving = runner.withPropertyValues("openarch.runtime.mode=" + mode);
+    @Test
+    void ownsIndependentRegistriesAndRetainsTheExistingBeanAlias() {
+        var receiving = runner;
         receiving.run(first -> {
             assertThat(first).hasNotFailed().hasSingleBean(MetricRegistry.class);
             var metrics = first.getBean(MetricRegistry.class);
@@ -54,9 +53,8 @@ class Resilience4jDropwizardMetricsConfigurationTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void suppliedRegistryKeepsApplicationMetricsWhenTheBinderCloses(String mode) {
+    @Test
+    void suppliedRegistryKeepsApplicationMetricsWhenTheBinderCloses() {
         var metrics = new MetricRegistry();
         metrics.counter("application").inc();
         var retries = RetryRegistry.ofDefaults();
@@ -65,7 +63,7 @@ class Resilience4jDropwizardMetricsConfigurationTest {
         retries.retry("owned");
         breakers.circuitBreaker("owned");
         limiters.timeLimiter("owned");
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        runner
                 .withBean(MetricRegistry.class, () -> metrics)
                 .withBean(RetryRegistry.class, () -> retries)
                 .withBean(CircuitBreakerRegistry.class, () -> breakers)
@@ -82,16 +80,15 @@ class Resilience4jDropwizardMetricsConfigurationTest {
         assertThat(metrics.getNames()).containsOnly(MetricName.build("application"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void closingAnOlderBinderPreservesTheNewOwnersGauges(String mode) {
+    @Test
+    void closingAnOlderBinderPreservesTheNewOwnersGauges() {
         var metrics = new MetricRegistry();
         metrics.counter("application").inc();
         var retries = RetryRegistry.ofDefaults();
         retries.retry("owned");
         var name = MetricName.build(Resilience4jDropwizardMetricsBinder.RETRY_CALLS_METRIC)
                 .tagged("name", "owned", "kind", "successful_without_retry");
-        var receiving = runner.withPropertyValues("openarch.runtime.mode=" + mode)
+        var receiving = runner
                 .withBean(MetricRegistry.class, () -> metrics)
                 .withBean(RetryRegistry.class, () -> retries);
         receiving.run(first -> receiving.run(second -> {

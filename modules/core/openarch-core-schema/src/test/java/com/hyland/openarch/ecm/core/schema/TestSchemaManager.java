@@ -213,7 +213,6 @@ public class TestSchemaManager {
         checkInheritanceCache();
     }
 
-
     private void checkInheritanceCache() {
         check_getDocumentTypeNamesExtending();
         check_getDocumentTypeNamesExtendedBy();

@@ -18,17 +18,11 @@ package com.hyland.openarch.ecm.core.event.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.ecm.core.event.LegacyEventServiceImpl;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
@@ -41,7 +35,6 @@ public class EventServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(EventService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @EnableConfigurationProperties(EventExecutionProperties.class)
     static class DefaultEventServiceConfiguration {
 
@@ -78,26 +71,6 @@ public class EventServiceAutoConfiguration {
                     return 0;
                 }
             };
-        }
-    }
-
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnMissingBean(EventService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    static class CompatibilityEventServiceConfiguration {
-
-        @Bean(initMethod = "start", destroyMethod = "close")
-        @Lazy
-        LegacyEventServiceImpl legacyEventService(ObjectProvider<EventListenerDescriptor> listeners,
-                Environment environment, ObjectProvider<CoreSessionAccess> sessions) {
-            return new LegacyEventServiceImpl(new EventListenerList(listeners.orderedStream().toList()),
-                    environment, sessions::getObject);
-        }
-
-        @Bean
-        @Order(-190)
-        ApplicationRunner initializeCompatibilityEvents(ObjectProvider<EventService> events) {
-            return arguments -> events.getObject();
         }
     }
 

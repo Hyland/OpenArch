@@ -21,14 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.mockito.Mockito.mock;
 
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.core.env.MapPropertySource;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 
@@ -66,11 +64,9 @@ class ConfigurationPersistenceAutoConfigurationTest {
     }
 
     @Test
-    void suppliesOneSpringConfigurationPersistenceOwnerInLegacyMode() {
+    void suppliesOneSpringConfigurationPersistenceOwner() {
         var context = new AnnotationConfigApplicationContext();
         try (context) {
-            context.getEnvironment().getPropertySources()
-                    .addFirst(new MapPropertySource("test", Map.of("openarch.runtime.mode", "legacy")));
             context.register(ConfigurationPersistenceAutoConfiguration.class);
             context.refresh();
             assertNotNull(context.getBean(ConfigurationService.class));

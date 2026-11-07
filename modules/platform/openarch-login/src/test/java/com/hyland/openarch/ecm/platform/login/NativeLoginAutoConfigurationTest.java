@@ -22,8 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -40,7 +38,7 @@ class NativeLoginAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
-            .withPropertyValues("openarch.runtime.mode=native")
+
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
 
     @Test
@@ -51,10 +49,9 @@ class NativeLoginAutoConfigurationTest {
                 UserManagerLoginAutoConfiguration.class.getName());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void createsScopedLoginServiceWithoutRuntimeImplementation(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
+    @Test
+    void createsScopedLoginServiceWithoutRuntimeImplementation() {
+        runner.run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
             var login = context.getBean(LoginService.class);
             try (var system = login.loginSystem("origin")) {
@@ -86,35 +83,26 @@ class NativeLoginAutoConfigurationTest {
                 .run(context -> assertThat(context).hasNotFailed().hasSingleBean(LoginService.class));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void backsOffForAnApplicationLoginService(String mode) {
+    @Test
+    void backsOffForAnApplicationLoginService() {
         var supplied = org.mockito.Mockito.mock(LoginService.class);
         new ApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .withBean(LoginService.class, () -> supplied).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(LoginService.class);
             assertThat(context.getBean(LoginService.class)).isSameAs(supplied);
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void missingPrincipalOwnerFailsAtAssemblyInsteadOfInventingAFallback(String mode) {
+    @Test
+    void missingPrincipalOwnerFailsAtAssemblyInsteadOfInventingAFallback() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().hasRootCauseInstanceOf(
                                 org.springframework.beans.factory.NoSuchBeanDefinitionException.class));
     }
 
-    @Test
-    void suppliesAReceivingLoginServiceInLegacyAssemblyMode() {
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(NativeLoginAutoConfiguration.class))
-                .withBean(PrincipalFactory.class, () -> name -> () -> name)
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(LoginService.class));
-    }
 }

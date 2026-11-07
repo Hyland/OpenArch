@@ -156,12 +156,4 @@ class NativeLocalBlobProviderTest {
                 });
     }
 
-    @Test
-    void legacyModeUsesTheSameInjectedLocalProviderWithoutXml() {
-        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(BlobService.class).getBlobProvider("default")).isInstanceOf(LocalBlobProvider.class);
-            assertThat(directory.resolve("binaries")).isDirectory();
-        });
-    }
 }

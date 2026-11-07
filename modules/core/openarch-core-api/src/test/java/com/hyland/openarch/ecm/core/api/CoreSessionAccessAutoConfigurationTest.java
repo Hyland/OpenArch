@@ -25,36 +25,8 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
-import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class CoreSessionAccessAutoConfigurationTest {
-
-    @Test
-    void compatibilityDependenciesAreDeferredAndSuppliedServicesTakePrecedence() {
-        var sessions = mock(CoreSessionService.class);
-        var logins = new LoginServiceImpl(name -> () -> name);
-        runner().withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(CoreSessionService.class, () -> sessions)
-                .withBean(LoginService.class, () -> logins).run(context -> {
-                assertThat(context).hasNotFailed();
-                var access = context.getBean(CoreSessionAccess.class);
-                try (var login = access.loginUserOrSystem("owner")) {
-                    assertThat(login.getPrincipal().getName()).isEqualTo("owner");
-                }
-                access.getSystemSession("repository");
-            });
-    }
-
-    @Test
-    void compatibilityLoginWithoutASpringBeanFailsInsteadOfAcquiringAGlobalService() {
-        runner().withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed();
-            var access = context.getBean(CoreSessionAccess.class);
-            assertThatThrownBy(() -> access.loginUserOrSystem("owner"))
-                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
-        });
-    }
 
     @Test
     void nativeAccessRequiresSuppliedServicesWithoutLoadingFramework() {

@@ -36,13 +36,8 @@ import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
@@ -59,18 +54,7 @@ public class SecurityServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(SecurityService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public SecurityServiceImpl securityService(ObjectProvider<PermissionConfiguration> permissions,
-            ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,
-            RetentionAccessPolicy retention) {
-        return createService(permissions, configurations, types, tasks::getObject, retention);
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
-    @ConditionalOnMissingBean(SecurityService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    SecurityServiceImpl legacySecurityService(ObjectProvider<PermissionConfiguration> permissions,
             ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,
             RetentionAccessPolicy retention) {
         return createService(permissions, configurations, types, tasks::getObject, retention);
@@ -95,10 +79,4 @@ public class SecurityServiceAutoConfiguration {
         return new SecurityServiceImpl(definitions.values(), configurations, types, tasks, retention);
     }
 
-    @Bean
-    @Order(-200)
-    @ConditionalOnBean(name = "legacySecurityService")
-    ApplicationRunner legacySecurityStartup(ObjectProvider<SecurityService> service) {
-        return arguments -> service.getObject();
-    }
 }

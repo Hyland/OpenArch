@@ -41,7 +41,7 @@ class UserManagerLoginAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, NativeLoginAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-            .withPropertyValues("openarch.runtime.mode=native");
+            ;
 
     @Test
     void resolvesUsersUnderASystemScopeAndRestoresTheCaller() {
@@ -91,47 +91,4 @@ class UserManagerLoginAutoConfigurationTest {
         });
     }
 
-    @Test
-    void compatibilityPrincipalFactoryUsesSuppliedSpringLoginOwnership() {
-        var manager = mock(UserManager.class);
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(UserManager.class, () -> manager)
-                .run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(PrincipalFactory.class)
-                            .hasSingleBean(LoginService.class);
-                    assertThat(context.getBean(PrincipalFactory.class))
-                            .isInstanceOf(LegacyUserManagerPrincipalFactory.class);
-                    org.mockito.Mockito.verifyNoInteractions(manager);
-                    assertThatThrownBy(() -> context.getBean(PrincipalFactory.class).createPrincipal("owner"))
-                            .isInstanceOf(LoginException.class).hasMessage("principal owner does not exist");
-                    assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                });
-    }
-
-    @Test
-    void compatibilityFactoryUsesSuppliedOwnersAndRestoresTheCallerScope() {
-        var manager = mock(UserManager.class);
-        var principal = mock(com.hyland.openarch.ecm.core.api.RepositoryPrincipal.class);
-        when(manager.getPrincipal("owner")).thenAnswer(invocation -> {
-            assertThat(LoginContext.getCurrentPrincipal())
-                    .isInstanceOf(com.hyland.openarch.runtime.api.login.LoginServiceImpl.SystemID.class);
-            return principal;
-        });
-        var logins = new com.hyland.openarch.runtime.api.login.LoginServiceImpl(name -> () -> name);
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(UserManager.class, () -> manager)
-                .withBean(LoginService.class, () -> logins)
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    var factory = context.getBean(PrincipalFactory.class);
-                    try (var caller = logins.loginPrincipal(() -> "caller")) {
-                        assertThat(factory.createPrincipal("owner")).isSameAs(principal);
-                        assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-                        assertThatThrownBy(() -> factory.createPrincipal("missing"))
-                                .isInstanceOf(LoginException.class).hasMessage("principal missing does not exist");
-                        assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
-                    }
-                    assertThat(LoginContext.getCurrentPrincipal()).isNull();
-                });
-    }
 }

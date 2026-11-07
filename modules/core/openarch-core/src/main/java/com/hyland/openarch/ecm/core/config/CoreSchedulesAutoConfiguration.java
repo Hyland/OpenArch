@@ -37,7 +37,6 @@ import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
 public class CoreSchedulesAutoConfiguration {
 
     @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
     @ConditionalOnMissingBean
     public RetentionExpiredFinderScheduledJob retentionExpiredFinderScheduledJob(TaskService tasks,

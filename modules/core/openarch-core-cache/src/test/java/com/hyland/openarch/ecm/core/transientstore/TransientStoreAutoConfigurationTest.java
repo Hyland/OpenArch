@@ -98,15 +98,6 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
-    void compatibilityModeDefersItsSpringTransientStoreOwner() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(TransientStoreService.class);
-            assertThat(context.getSourceApplicationContext().getBeanFactory()
-                    .containsSingleton("legacyTransientStoreService")).isFalse();
-        });
-    }
-
-    @Test
     void snapshotsDefinitionsAndPreservesNamedInheritanceAndAuthorizationDefaults() {
         var state = new ProviderState();
         var descriptor = new TransientStoreConfig("default", null, 4, 64, 12, 2,

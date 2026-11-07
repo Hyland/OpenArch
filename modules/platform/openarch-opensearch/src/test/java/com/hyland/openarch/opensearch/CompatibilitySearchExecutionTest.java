@@ -141,7 +141,7 @@ class CompatibilitySearchExecutionTest {
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withUserConfiguration(ImperativeTransactionAutoConfiguration.class)
                 .withConfiguration(AutoConfigurations.of(NativeSearchIndexingAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy");
+                ;
     }
 
     private DocumentModel document(String repository, String id) {

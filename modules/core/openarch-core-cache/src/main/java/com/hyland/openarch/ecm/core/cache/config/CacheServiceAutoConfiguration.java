@@ -21,13 +21,8 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.cache.CacheConfiguration;
 import com.hyland.openarch.ecm.core.cache.CacheDescriptor;
@@ -47,17 +42,7 @@ public class CacheServiceAutoConfiguration {
 
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean(CacheService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     public CacheServiceImpl cacheService(ObjectProvider<CacheConfiguration> configurations, CacheProperties properties,
-            ClusterService clusterService, PubSubService pubSubService, MetricRegistry metricRegistry) {
-        return createService(configurations, properties, clusterService, pubSubService, metricRegistry);
-    }
-
-    @Bean(initMethod = "start", destroyMethod = "close")
-    @Lazy
-    @ConditionalOnMissingBean(CacheService.class)
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    CacheServiceImpl legacyCacheService(ObjectProvider<CacheConfiguration> configurations, CacheProperties properties,
             ClusterService clusterService, PubSubService pubSubService, MetricRegistry metricRegistry) {
         return createService(configurations, properties, clusterService, pubSubService, metricRegistry);
     }
@@ -73,10 +58,4 @@ public class CacheServiceAutoConfiguration {
         return new CacheServiceImpl(definitions, clusterService, pubSubService, metricRegistry);
     }
 
-    @Bean
-    @Order(-450)
-    @ConditionalOnBean(name = "legacyCacheService")
-    ApplicationRunner legacyCacheStartup(ObjectProvider<CacheService> service) {
-        return arguments -> service.getObject();
-    }
 }

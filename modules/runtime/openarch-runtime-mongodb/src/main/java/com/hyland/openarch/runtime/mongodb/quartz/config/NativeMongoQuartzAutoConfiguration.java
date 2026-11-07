@@ -21,7 +21,6 @@ import java.util.Properties;
 import org.quartz.SchedulerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
@@ -33,7 +32,6 @@ import com.hyland.openarch.runtime.mongodb.quartz.NativeMongoSchedulerFactory;
 
 @AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class,
         beforeName = "com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration")
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class NativeMongoQuartzAutoConfiguration {
 
     @Bean

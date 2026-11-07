@@ -17,11 +17,9 @@ package com.hyland.openarch.ecm.core.mongodb.kv.config;
 
 import java.util.Map;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
@@ -31,12 +29,11 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 
-/** MongoDB-backed default key/value store with deferred compatibility connections. */
+/** MongoDB-backed default key/value store using the receiving connection service. */
 @AutoConfiguration(after = RepositoryMongoDBAutoConfiguration.class, before = KeyValueAutoConfiguration.class)
 public class MongoDBKeyValueAutoConfiguration {
 
     @Bean
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
     @ConditionalOnBean(MongoDBConnectionService.class)
     @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
     public KeyValueStoreConfiguration defaultKeyValueStoreConfiguration(MongoDBConnectionService connection) {
@@ -45,13 +42,4 @@ public class MongoDBKeyValueAutoConfiguration {
                 Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
     }
 
-    @Bean(name = "defaultKeyValueStoreConfiguration")
-    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
-    @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
-    KeyValueStoreConfiguration legacyDefaultKeyValueStoreConfiguration(
-            ObjectProvider<MongoDBConnectionService> connection) {
-        return new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID,
-                () -> new MongoDBKeyValueStore(connection.getObject()), null,
-                Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
-    }
 }

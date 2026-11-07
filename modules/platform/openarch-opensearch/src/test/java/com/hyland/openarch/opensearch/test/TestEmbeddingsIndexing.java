@@ -1282,7 +1282,6 @@ class TestEmbeddingsIndexing extends NativeRepositoryTest {
         return oss.getClient().search(request);
     }
 
-
     void assertBlobRefPresence(DocumentModel parent, String embeddingsType, boolean expectedBlobRefPresent,
             String expectedBlobRefPrefix) {
         SearchResponse<DocumentDTO> response = awaitSearch(

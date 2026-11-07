@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.opensearch;
 
+import org.junit.jupiter.api.Test;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -26,8 +28,6 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -46,12 +46,11 @@ class EmbeddingsParserDirectoryOwnershipTest {
     @TempDir
     Path directory;
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void receivingDeploymentDirectoryMaterializesRealParquetAndCleansItAfterParsing(String mode) throws Exception {
+    @Test
+    void receivingDeploymentDirectoryMaterializesRealParquetAndCleansItAfterParsing() throws Exception {
         var temporary = directory.resolve("receiving");
         var blob = spy(Blobs.createBlob(new ClassPathResource("test-embeddings.parquet").getContentAsByteArray()));
-        runner(mode).withPropertyValues("nuxeo.tmp.dir=" + temporary).run(context -> {
+        runner().withPropertyValues("nuxeo.tmp.dir=" + temporary).run(context -> {
             assertThat(context).hasNotFailed();
             var parser = context.getBean(EmbeddingsParser.class);
             assertThat(parser.parse(blob, "repository", "parent", "type")).hasSize(3);
@@ -62,25 +61,23 @@ class EmbeddingsParserDirectoryOwnershipTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void suppliedParserSuppressesUnusedDirectoryCreation(String mode) throws Exception {
+    @Test
+    void suppliedParserSuppressesUnusedDirectoryCreation() throws Exception {
         var unavailable = Files.writeString(directory.resolve("not-a-directory"), "content");
         EmbeddingsParser parser = (blob, repository, parent, type) -> List.of();
-        runner(mode).withPropertyValues("nuxeo.tmp.dir=" + unavailable.resolve("child"))
+        runner().withPropertyValues("nuxeo.tmp.dir=" + unavailable.resolve("child"))
                 .withBean(EmbeddingsParser.class, () -> parser).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(EmbeddingsParser.class);
                     assertThat(context.getBean(EmbeddingsParser.class)).isSameAs(parser);
                 });
     }
 
-    private ApplicationContextRunner runner(String mode) {
+    private ApplicationContextRunner runner() {
         var client = mock(OpenSearchClient.class);
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class,
-                        LegacyOpenSearchAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(NativeOpenSearchAutoConfiguration.class))
                 .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
-                .withPropertyValues("openarch.runtime.mode=" + mode)
+
                 .withBean(MetricRegistry.class, MetricRegistry::new)
                 .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
                 .withBean(RepositoryService.class, () -> mock(RepositoryService.class))

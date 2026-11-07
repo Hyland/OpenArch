@@ -145,16 +145,6 @@ class MongoDBKeyValueStoreInjectionTest {
     }
 
     @Test
-    void compatibilityConfigurationDefersMongoDBConnections() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(MongoDBKeyValueAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy")
-                .withBean(MongoDBConnectionService.class, () -> mongoService)
-                .run(context -> assertThat(context).hasNotFailed()
-                        .hasSingleBean(KeyValueStoreConfiguration.class));
-    }
-
-    @Test
     void rejectsANullInjectedDependency() {
         assertThatThrownBy(() -> new MongoDBKeyValueStore(null)).isInstanceOf(NullPointerException.class)
                                                               .hasMessageContaining("connection service");

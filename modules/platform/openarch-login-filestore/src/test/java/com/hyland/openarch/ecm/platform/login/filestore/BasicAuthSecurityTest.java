@@ -62,7 +62,7 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @SpringBootTest(classes = {
         BasicAuthSecurityTest.TestApp.class }, properties = {
-                "openarch.runtime.mode=native", "openarch.users.file=classpath:test-users.yml" })
+                "openarch.users.file=classpath:test-users.yml" })
 class BasicAuthSecurityTest {
 
     @Autowired

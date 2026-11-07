@@ -137,15 +137,6 @@ class NativeCoreManagementTest {
     }
 
     @Test
-    void nativeManagementIsNotSelectedInLegacyMode() {
-        new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(NativeCoreManagementAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy", "spring.jmx.enabled=true")
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(MBeanServer.class)
-                        .doesNotHaveBean(MBeanExporter.class).doesNotHaveBean(CoreSessionMonitor.class));
-    }
-
-    @Test
     void explicitBootServerSelectionDoesNotPublishToAnotherAvailableServer() throws Exception {
         var first = MBeanServerFactory.newMBeanServer("first");
         var selected = MBeanServerFactory.newMBeanServer("selected");

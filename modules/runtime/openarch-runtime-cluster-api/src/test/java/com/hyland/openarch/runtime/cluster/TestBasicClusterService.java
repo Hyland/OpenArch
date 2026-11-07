@@ -80,15 +80,6 @@ public class TestBasicClusterService {
     }
 
     @Test
-    public void testLegacyFactoryReadsRepositoryClusterProperties() {
-        check(runner.withPropertyValues("openarch.runtime.mode=legacy", "repository.clustering.enabled=true",
-                "repository.clustering.id= legacy-node "), service -> {
-            assertTrue(service.isEnabled());
-            assertEquals("legacy-node", service.getNodeId());
-        });
-    }
-
-    @Test
     public void testUpdateCachesStatusPerNodeIsIgnored() {
         check(enabled(), service -> {
             service.updateCachesStatusPerNode("node1", 123L);

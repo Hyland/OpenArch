@@ -34,7 +34,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.config.SchemaAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration;
-import com.hyland.openarch.ecm.core.schema.config.LegacySchemaAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
@@ -50,15 +49,17 @@ class SchemaAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ConfigurationPersistenceAutoConfiguration.class, SchemaAutoConfiguration.class,
-                    ObjectResolverAutoConfiguration.class, LegacySchemaAutoConfiguration.class));
+                    ObjectResolverAutoConfiguration.class));
 
     @Test
-    void moduleDiscoversBothSchemaOwnersAndTheSharedResolverCatalog() throws Exception {
+    void moduleDiscoversTheSchemaOwnerAndSharedResolverCatalog() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
-                .containsExactly(SchemaAutoConfiguration.class.getName(), ObjectResolverAutoConfiguration.class.getName(),
-                        LegacySchemaAutoConfiguration.class.getName());
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context ->
+                .containsExactly(SchemaAutoConfiguration.class.getName(), ObjectResolverAutoConfiguration.class.getName());
+        var model = resource(directory.resolve("bootstrap.json"), """
+                {"primaryTypes":{"SysContent":{}}}
+                """, "bootstrap", false, 0);
+        runner.withBean(ContentModelResource.class, () -> model).run(context ->
                 assertThat(context).hasNotFailed().hasSingleBean(TypeService.class)
                         .hasSingleBean(ObjectResolverService.class));
     }

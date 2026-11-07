@@ -20,8 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -37,10 +35,9 @@ class RepositoryManagerAutoConfigurationTest {
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void preservesOrderedFallbackAndExplicitDefaultSelection(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode).withUserConfiguration(Repositories.class).run(context -> {
+    @Test
+    void preservesOrderedFallbackAndExplicitDefaultSelection() {
+        runner.withUserConfiguration(Repositories.class).run(context -> {
             var service = context.getBean(RepositoryManager.class);
             assertThat(service.getRepositoryNames()).containsExactly("earlier", "later");
             assertThat(service.getDefaultRepositoryName()).isEqualTo("earlier");
@@ -51,10 +48,9 @@ class RepositoryManagerAutoConfigurationTest {
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void preservesTheNamedDefaultRuleAndImperativeReplacement(String mode) {
-        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+    @Test
+    void preservesTheNamedDefaultRuleAndImperativeReplacement() {
+        runner
               .withBean("repository", Repository.class, () -> repository("default")).run(context -> {
             var service = context.getBean(RepositoryManager.class);
             assertThat(service.getDefaultRepositoryName()).isEqualTo("default");
@@ -105,32 +101,6 @@ class RepositoryManagerAutoConfigurationTest {
 
     private static Repository repository(String name) {
         return new Repository(name, name, false, false, null, new PoolConfiguration());
-    }
-
-    @Test
-    void compatibilityBackendsAndFrameworkConsumersShareTheSpringManager() {
-        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-            var service = context.getBean(RepositoryManager.class);
-            assertThat(service.getRepositoryNames()).isEmpty();
-            assertThat(context.getBean(RepositoryManager.class)).isSameAs(service);
-            var registered = repository("registered");
-            service.addRepository(registered);
-            assertThat(service.getDefaultRepository()).isSameAs(registered);
-            assertThat(context.getBean(RepositoryManager.class)).isSameAs(service);
-            assertThat((context.getBean(RepositoryManager.class)).getRepositoryNames()).containsExactly("registered");
-        });
-    }
-
-    @Test
-    void compatibilityBindingsRespectApplicationManagerOverrides() {
-        var supplied = mock(RepositoryManager.class);
-        runner.withPropertyValues("openarch.runtime.mode=legacy")
-              .withBean("suppliedRepositoryManager", RepositoryManager.class, () -> supplied).run(context -> {
-                  assertThat(context).hasNotFailed().hasSingleBean(RepositoryManager.class);
-                  assertThat(context).doesNotHaveBean("repositoryManager");
-
-                  assertThat(context.getBean(RepositoryManager.class)).isSameAs(supplied);
-              });
     }
 
     @Configuration(proxyBeanMethods = false)

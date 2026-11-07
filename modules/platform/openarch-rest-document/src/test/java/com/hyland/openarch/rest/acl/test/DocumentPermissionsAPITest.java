@@ -98,7 +98,6 @@ public class DocumentPermissionsAPITest extends NativeDocumentAPITest {
         checkResponse(Status.NOT_FOUND, "unknown", getDocumentPermissionsPath(doc.getId(), List.of("user1")));
     }
 
-
     @Test
     void getListPermissionsOnDocumentReturnNotFoundIfDocumentDoesNotExist() throws Exception {
         checkResponse(Status.NOT_FOUND, getDocumentPermissionsPath("unknownDoc", List.of("user1")));

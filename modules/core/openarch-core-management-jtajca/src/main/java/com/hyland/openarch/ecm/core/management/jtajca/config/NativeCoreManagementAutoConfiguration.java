@@ -36,7 +36,6 @@ import io.dropwizard.metrics5.MetricRegistry;
 
 @AutoConfiguration(after = JmxAutoConfiguration.class)
 @ConditionalOnProperty(name = "spring.jmx.enabled", havingValue = "true")
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 @ImportAutoConfiguration(JmxAutoConfiguration.class)
 public class NativeCoreManagementAutoConfiguration {
 

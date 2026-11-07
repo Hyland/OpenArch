@@ -171,7 +171,6 @@ public class OpenSearchQueryBuilderTest {
         assertEquals(List.of("sys_name"), Arrays.asList(builder.getSelectFields()));
     }
 
-
     @Test
     public void testIsEmbeddingQueryTrue() {
         String nxql = "SELECT * FROM SysContent";

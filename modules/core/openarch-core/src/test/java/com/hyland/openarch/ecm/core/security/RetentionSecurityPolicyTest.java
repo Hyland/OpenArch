@@ -41,7 +41,6 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ_W
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.RECORDS_CLEANER_GROUP;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.WRITE;
 
-
 @SpringJUnitConfig(NativeSecurityPolicyTestConfiguration.class)
 public class RetentionSecurityPolicyTest {
 

@@ -84,7 +84,6 @@ class ModelAPITest extends NativeAPITest {
     private static final String PATH_VALIDATE_ONLY_TRUE_FOR_PROJECT =
             API_PATH + PROJECT_PF_00000 + PARAM_VALIDATE_ONLY_TRUE;
 
-
     private static final String NEW_TYPE_PARENT = "NewTypeParent";
     private static final String NEW_TYPE_CHILD = "NewTypeChild";
     private static final String PUT_FOR_PROJECT_PATH = API_PATH + "/project/myproject";
@@ -1906,7 +1905,6 @@ class ModelAPITest extends NativeAPITest {
         result = checkResponseWithPayload(OK, PUT, REPO_ID, originalModel, API_PATH);
         checkResponseBody("rest/model.json", result);
     }
-
 
     @ParameterizedTest
     @ValueSource(strings = { "", PARAM_VALIDATE_ONLY_FALSE })

@@ -34,7 +34,7 @@ class NativeRepositoryExceptionControllerBoundaryTest {
     }
 
     @Test
-    void compatibilityErrorLoggingResolvesOnlyLateSuppliedUsers() {
+    void errorLoggingResolvesOnlyLateSuppliedUsers() {
         var services = new StaticListableBeanFactory();
         var users = services.getBeanProvider(UserManager.class);
         var controller = new RepositoryExceptionController(users);

@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.event.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -28,7 +27,6 @@ import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderComponent;
 import com.hyland.openarch.ecm.core.event.raiser.DocumentEventSenderService;
 
 @AutoConfiguration(after = EventServiceAutoConfiguration.class, before = DocumentEventRaiserAutoConfiguration.class)
-@ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "native", matchIfMissing = true)
 public class DocumentEventSenderAutoConfiguration {
 
     @Bean
@@ -38,4 +36,5 @@ public class DocumentEventSenderAutoConfiguration {
         return new DocumentEventSenderComponent(events,
                 name -> sessions.getObject().createCoreSession(name, new SystemPrincipal()));
     }
+
 }

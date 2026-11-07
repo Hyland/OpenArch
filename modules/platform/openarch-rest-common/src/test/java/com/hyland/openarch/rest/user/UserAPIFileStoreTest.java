@@ -17,7 +17,6 @@ package com.hyland.openarch.rest.user;
 
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStore;
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStoreTestConfiguration;
-import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.exception.RepositoryExceptionController;
 import org.springframework.boot.test.context.SpringBootTest;
 

@@ -101,22 +101,10 @@ class DefaultMongoDBRepositoriesTest {
     }
 
     @Test
-    void compatibilityDefaultsUseSpringMetadataWithoutInitializingRuntimeBackends() {
-        metadata.withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
-                .withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
-                    assertThat(context).hasNotFailed().hasBean("defaultRepository")
-                            .hasBean("vocabulariesRepository").hasBean("configurationRepository");
-                    assertThat(context.getBean(RepositoryManager.class).getRepositoryNames())
-                            .containsExactlyInAnyOrder("default", "default_vocabularies", "default_configuration");
-                });
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced(String mode) {
+    void existingDottedPropertiesBindWithoutJvmPropertyCopyingAndIndividualBeansCanBeReplaced() {
         var custom = new Repository();
         metadata.withBean("defaultRepository", Repository.class, () -> custom)
-                .withPropertyValues("openarch.runtime.mode=" + mode, "nuxeo.dbs.min-pool-size=2", "nuxeo.dbs.max-pool-size=7",
+                .withPropertyValues("nuxeo.dbs.min-pool-size=2", "nuxeo.dbs.max-pool-size=7",
                         "nuxeo.dbs.blocking-timeout-millis=650", "nuxeo.dbs.fulltext.disabled=true",
                         "nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.dbs.fulltext.fieldSizeLimit=4096",
                         "nuxeo.dbs.cache.maxSize=300", "nuxeo.dbs.cache.concurrencyLevel=4", "nuxeo.dbs.cache.ttl=55")
@@ -137,9 +125,8 @@ class DefaultMongoDBRepositoriesTest {
                 });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void factoriesCaptureDescriptorsAndLateSuppliedOwnersWithoutARegistry(String mode) {
+    @Test
+    void factoriesCaptureDescriptorsAndLateSuppliedOwnersWithoutARegistry() {
         var descriptor = new AtomicReference<MongoDBRepositoryDescriptor>();
         var connections = new AtomicReference<MongoDBConnectionService>();
         var configurations = new AtomicReference<ConfigurationService>();
@@ -158,8 +145,7 @@ class DefaultMongoDBRepositoriesTest {
                     assertThat(construction.arguments().getFirst()).isSameAs(backends.constructed().getLast());
                     assertThat(construction.arguments().get(1)).isSameAs(descriptor.get());
                 })) {
-            metadata.withPropertyValues("openarch.runtime.mode=" + mode,
-                    MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=true").run(context -> {
+            metadata.withPropertyValues(MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=true").run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(backends.constructed()).isEmpty();
                 connections.set(context.getBean(MongoDBConnectionService.class));
@@ -175,11 +161,10 @@ class DefaultMongoDBRepositoriesTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "native", "legacy" })
-    void missingExecutionOwnersFailOnlyOnFactoryUseBeforeBackendConstruction(String mode) {
+    @Test
+    void missingExecutionOwnersFailOnlyOnFactoryUseBeforeBackendConstruction() {
         try (var backends = mockConstruction(MongoDBRepository.class)) {
-            metadata.withPropertyValues("openarch.runtime.mode=" + mode).run(context -> {
+            metadata.run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThatThrownBy(() -> context.getBean("defaultRepository", Repository.class)
                         .getRepositoryFactory().call()).isInstanceOf(NoSuchBeanDefinitionException.class)

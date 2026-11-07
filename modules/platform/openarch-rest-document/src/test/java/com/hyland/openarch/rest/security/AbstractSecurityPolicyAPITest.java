@@ -34,11 +34,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 
-
 @Import({ SecurityPolicyAPI.class, SecurityPolicyManager.class, SecurityPolicyConfigMapper.class,
         NativeQueryDocumentModelConfiguration.class, AbstractSecurityPolicyAPITest.PolicyModel.class })
-@TestPropertySource(properties = { "logging.level.com.hyland.openarch.rest.security.SecurityPolicyManager=INFO",
-        "openarch.runtime.mode=native" })
+@TestPropertySource(properties = { "logging.level.com.hyland.openarch.rest.security.SecurityPolicyManager=INFO" })
 public abstract class AbstractSecurityPolicyAPITest extends NativeAPITest {
 
     @TestConfiguration(proxyBeanMethods = false)
