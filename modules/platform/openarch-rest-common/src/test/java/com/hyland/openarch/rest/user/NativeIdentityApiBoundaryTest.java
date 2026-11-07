@@ -17,10 +17,12 @@ package com.hyland.openarch.rest.user;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.Framework;
@@ -30,31 +32,29 @@ class NativeIdentityApiBoundaryTest {
     @Test
     void nativeUserAndGroupApisRequireContextOwnedUserManager() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
-        var environment = new MockEnvironment().withProperty("openarch.runtime.mode", "native");
         try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(() -> new UserAPI(users, environment).getUserById("user"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("UserManager bean is required in native mode");
-            assertThatThrownBy(() -> new GroupAPI(users, environment).getGroupById("group"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("UserManager bean is required in native mode");
+            assertThatThrownBy(() -> new UserAPI(users).getUserById("user"))
+                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
+            assertThatThrownBy(() -> new GroupAPI(users).getGroupById("group"))
+                    .isInstanceOf(org.springframework.beans.factory.NoSuchBeanDefinitionException.class);
             legacy.verifyNoInteractions();
         }
     }
 
     @Test
-    void runtimeModeParsingIsCaseInsensitiveAndRejectsUnsupportedValues() {
-        var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
+    void identityApisResolveLateSuppliedUsersWithoutAnOsgiRuntime() {
+        var services = new StaticListableBeanFactory();
+        var users = services.getBeanProvider(UserManager.class);
+        var userApi = new UserAPI(users);
+        var groupApi = new GroupAPI(users);
+        var manager = mock(UserManager.class);
+        var principal = new com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl("user");
+        when(manager.getPrincipal("user")).thenReturn(principal);
+        when(manager.searchGroupsByName("group")).thenReturn(java.util.List.of());
         try (var legacy = mockStatic(Framework.class)) {
-            var uppercaseNative = new MockEnvironment().withProperty("openarch.runtime.mode", "NATIVE");
-            assertThatThrownBy(() -> new UserAPI(users, uppercaseNative).getUserById("user"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("UserManager bean is required in native mode");
-
-            var unsupported = new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid");
-            assertThatThrownBy(() -> new GroupAPI(users, unsupported).getGroupById("group"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+            services.addBean("users", manager);
+            assertThat(userApi.getUserById("user")).isNotNull();
+            assertThat(groupApi.searchGroups("group")).isEmpty();
             legacy.verifyNoInteractions();
         }
     }

@@ -18,10 +18,10 @@ package com.hyland.openarch.web.auth;
 import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
 
 import java.io.IOException;
+import java.util.Objects;
 
 import javax.security.auth.login.LoginException;
 
-import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -30,7 +30,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -58,21 +57,13 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
 
     private final ObjectProvider<LoginService> loginServices;
 
-    private final Environment environment;
-
-    public RepositoryLoginFilter() {
-        loginServices = null;
-        environment = null;
-    }
-
     @Autowired
-    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices, Environment environment) {
-        this.loginServices = loginServices;
-        this.environment = environment;
+    public RepositoryLoginFilter(ObjectProvider<LoginService> loginServices) {
+        this.loginServices = Objects.requireNonNull(loginServices);
     }
 
     private LoginService getLoginService() {
-        return loginServices == null ? null : loginServices.getIfAvailable();
+        return loginServices.getIfAvailable();
     }
 
     @Override
@@ -84,19 +75,13 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         LoginService loginService = getLoginService();
-        boolean legacyRuntimeAvailable = loginService == null && isLegacyMode()
-                && LegacyRepositoryLoginRuntimeServices.isInitialized();
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if ((loginService != null || legacyRuntimeAvailable)
+        if (loginService != null
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
             doFilterWithLogin(request, response, filterChain);
         } else {
             filterChain.doFilter(request, response);
         }
-    }
-
-    private boolean isLegacyMode() {
-        return environment == null || RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
     }
 
     protected void doFilterWithLogin(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -109,9 +94,7 @@ public class RepositoryLoginFilter extends OncePerRequestFilter {
         // transaction commit, in particular).
         LoginContext loginContext;
         try {
-            LoginService service = getLoginService();
-            loginContext = service == null ? LegacyRepositoryLoginRuntimeServices.loginUser(userId)
-                    : service.loginUser(userId);
+            loginContext = loginServices.getObject().loginUser(userId);
         } catch (LoginException e) {
             log.info(e.getMessage(), e);
             response.sendError(SC_UNAUTHORIZED);

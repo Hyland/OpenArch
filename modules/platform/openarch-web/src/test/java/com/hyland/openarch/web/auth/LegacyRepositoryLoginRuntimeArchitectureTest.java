@@ -25,9 +25,12 @@ import org.junit.jupiter.api.Test;
 class LegacyRepositoryLoginRuntimeArchitectureTest {
 
     @Test
-    void filterDelegatesAllFrameworkCallsToLegacyAdapter() throws Exception {
+    void filterRuntimeServiceAcquisitionIsRetired() throws Exception {
         String source = Files.readString(Path.of("src/main/java/com/hyland/openarch/web/auth/RepositoryLoginFilter.java"));
         assertThat(source).doesNotContain("Framework.", "import com.hyland.openarch.runtime.api.Framework");
         assertThat(source).doesNotContain("SpringSecurityHelper");
+        assertThat(Path.of("src/main/java/com/hyland/openarch/web/auth/LegacyRepositoryLoginRuntimeServices.java"))
+                .doesNotExist();
+        assertThat(source).doesNotContain("LegacyRepositoryLoginRuntimeServices", "public RepositoryLoginFilter()");
     }
 }

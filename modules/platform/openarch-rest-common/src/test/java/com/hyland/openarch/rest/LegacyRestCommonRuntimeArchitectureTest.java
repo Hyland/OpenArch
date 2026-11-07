@@ -25,11 +25,10 @@ import org.junit.jupiter.api.Test;
 class LegacyRestCommonRuntimeArchitectureTest {
 
     @Test
-    void frameworkAccessIsConfinedToLegacyAdapter() throws Exception {
+    void frameworkAccessIsRetired() throws Exception {
         var sourceRoot = Path.of("src/main/java");
         try (var files = Files.walk(sourceRoot)) {
             var violations = files.filter(path -> path.toString().endsWith(".java"))
-                    .filter(path -> !path.endsWith("LegacyRestCommonRuntimeServices.java"))
                     .filter(path -> {
                         try {
                             return Files.readString(path).contains("Framework.");
@@ -40,6 +39,7 @@ class LegacyRestCommonRuntimeArchitectureTest {
                     .toList();
             assertThat(violations).isEmpty();
         }
+        assertThat(Path.of("src/main/java/com/hyland/openarch/rest/LegacyRestCommonRuntimeServices.java")).doesNotExist();
     }
 
     @Test

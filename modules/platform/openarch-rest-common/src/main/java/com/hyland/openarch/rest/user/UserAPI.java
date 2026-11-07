@@ -22,7 +22,6 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.common.RuntimeMode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,7 +30,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -39,7 +37,6 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse400;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
-import com.hyland.openarch.rest.LegacyRestCommonRuntimeServices;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -60,14 +57,8 @@ public class UserAPI {
     private final Supplier<UserManager> users;
 
     @Autowired
-    public UserAPI(ObjectProvider<UserManager> users, Environment environment) {
-        boolean legacyMode = RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"));
-        this.users = () -> users.getIfAvailable(() -> {
-            if (legacyMode) {
-                return LegacyRestCommonRuntimeServices.getService(UserManager.class);
-            }
-            throw new IllegalStateException("UserManager bean is required in native mode");
-        });
+    public UserAPI(ObjectProvider<UserManager> users) {
+        this.users = users::getObject;
     }
 
     protected UserManager getUserManager() {

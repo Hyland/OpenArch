@@ -16,12 +16,11 @@
 package com.hyland.openarch.rest.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.mock.env.MockEnvironment;
 
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.runtime.api.Framework;
@@ -31,8 +30,7 @@ class NativeRepositoryExceptionControllerBoundaryTest {
     @Test
     void nativeErrorLoggingTreatsUserManagerAsOptionalWithoutFrameworkFallback() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
-        var controller = new RepositoryExceptionController(users,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+        var controller = new RepositoryExceptionController(users);
 
         try (var legacy = mockStatic(Framework.class)) {
             assertThat(controller.getUserManager()).isNull();
@@ -41,15 +39,16 @@ class NativeRepositoryExceptionControllerBoundaryTest {
     }
 
     @Test
-    void unsupportedRuntimeModeFailsInsteadOfEnablingLegacyLookup() {
-        var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
-        var controller = new RepositoryExceptionController(users,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "hybrid"));
+    void compatibilityErrorLoggingResolvesOnlyLateSuppliedUsers() {
+        var services = new StaticListableBeanFactory();
+        var users = services.getBeanProvider(UserManager.class);
+        var controller = new RepositoryExceptionController(users);
 
         try (var legacy = mockStatic(Framework.class)) {
-            assertThatThrownBy(controller::getUserManager)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+            assertThat(controller.getUserManager()).isNull();
+            var supplied = mock(UserManager.class);
+            services.addBean("users", supplied);
+            assertThat(controller.getUserManager()).isSameAs(supplied);
             legacy.verifyNoInteractions();
         }
     }

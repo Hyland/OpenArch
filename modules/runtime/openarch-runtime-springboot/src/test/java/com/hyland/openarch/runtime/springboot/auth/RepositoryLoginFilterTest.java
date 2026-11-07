@@ -17,11 +17,11 @@ package com.hyland.openarch.web.auth;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.doThrow;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -32,24 +32,22 @@ import javax.security.auth.login.LoginException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
 import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
-import com.hyland.openarch.web.auth.LegacyRepositoryLoginRuntimeServices;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -57,6 +55,7 @@ import org.springframework.web.context.WebApplicationContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletException;
 
 @SpringBootTest(
         classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class },
@@ -68,6 +67,9 @@ public class RepositoryLoginFilterTest {
     @MockitoSpyBean
     RepositoryLoginFilter repositoryLoginFilter;
 
+    @MockitoBean
+    LoginService logins;
+
     MockMvc mvc;
 
     @AfterEach
@@ -76,7 +78,9 @@ public class RepositoryLoginFilterTest {
     }
 
     @BeforeEach
-    public void setup(@Autowired WebApplicationContext context, @Autowired RepositoryLoginFilter interceptor) {
+    public void setup(@Autowired WebApplicationContext context, @Autowired RepositoryLoginFilter interceptor)
+            throws LoginException {
+        when(logins.loginUser(USER)).thenAnswer(invocation -> new LoginContext(new UserPrincipal(USER, null, false)));
         mvc = MockMvcBuilders.webAppContextSetup(context)
                              .apply(SecurityMockMvcConfigurers.springSecurity())
                              .addFilters(interceptor)
@@ -86,14 +90,9 @@ public class RepositoryLoginFilterTest {
     @Test
     @WithMockUser(username = USER)
     void testAuthenticated() throws Exception {
-        try (MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class)) {
-            frameworkMock.when(LegacyRepositoryLoginRuntimeServices::isInitialized).thenReturn(true);
-            frameworkMock.when(() -> LegacyRepositoryLoginRuntimeServices.loginUser(USER))
-                         .thenAnswer(invocation -> new LoginContext(new UserPrincipal(USER, null, false)));
-            mvc.perform(get("/test/hello")).andExpect(status().isOk()).andExpect(content().string("Hello user"));
-            verify(repositoryLoginFilter).doFilterWithLogin(any(), any(), any());
-        }
+        mvc.perform(get("/test/hello")).andExpect(status().isOk()).andExpect(content().string("Hello user"));
+        verify(repositoryLoginFilter).doFilterWithLogin(any(), any(), any());
+        verify(logins).loginUser(USER);
     }
 
     @Test
@@ -112,52 +111,47 @@ public class RepositoryLoginFilterTest {
     @Test
     @WithMockUser(username = USER)
     void testUserWithRepositoryException() throws Exception {
-        MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class);
-        frameworkMock.when(LegacyRepositoryLoginRuntimeServices::isInitialized).thenReturn(true);
-        frameworkMock.when(() -> LegacyRepositoryLoginRuntimeServices.loginUser(any()))
-                     .thenThrow(new RepositoryException("Subscription Token Exchange fail!", 429));
+        when(logins.loginUser(USER)).thenThrow(new RepositoryException("Subscription Token Exchange fail!", 429));
         mvc.perform(get("/test/exception")).andExpect(status().isTooManyRequests());
-        frameworkMock.close();
     }
 
     @Test
     @WithMockUser(username = USER)
     void testUserWithLoginException() throws Exception {
-        MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class);
-        frameworkMock.when(LegacyRepositoryLoginRuntimeServices::isInitialized).thenReturn(true);
-        frameworkMock.when(() -> LegacyRepositoryLoginRuntimeServices.loginUser(any()))
-                     .thenThrow(new LoginException("principal " + USER + " does not exist"));
+        when(logins.loginUser(USER)).thenThrow(new LoginException("principal " + USER + " does not exist"));
         mvc.perform(get("/test/exception")).andExpect(status().isUnauthorized());
-        frameworkMock.close();
     }
 
     @Test
     void nativeModeDoesNotFallBackToFrameworkWhenLoginServiceIsUnavailable() throws Exception {
-        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
 
-        try (MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class)) {
-            nativeFilter.doFilterInternal(request, response, filterChain);
-
-            verify(filterChain).doFilter(request, response);
-            frameworkMock.verifyNoInteractions();
-        }
+        nativeFilter.doFilterInternal(request, response, filterChain);
+        verify(filterChain).doFilter(request, response);
     }
 
     @Test
-    void rejectsUnknownRuntimeModeInsteadOfUsingLegacyFallback() {
-        RepositoryLoginFilter filter = new RepositoryLoginFilter(mock(ObjectProvider.class),
-                new MockEnvironment().withProperty("openarch.runtime.mode", "unknown"));
-
-        assertThatThrownBy(() -> filter.doFilterInternal(mock(HttpServletRequest.class), mock(HttpServletResponse.class),
-                mock(FilterChain.class))).isInstanceOf(IllegalStateException.class)
-                        .hasMessage("openarch.runtime.mode must be 'native' or 'legacy'");
+    void downstreamFailurePropagatesAndClosesTheSuppliedLoginScope() throws Exception {
+        ObjectProvider<LoginService> services = mock(ObjectProvider.class);
+        var service = mock(LoginService.class);
+        var scope = mock(LoginContext.class);
+        when(services.getIfAvailable()).thenReturn(service);
+        when(services.getObject()).thenReturn(service);
+        when(service.loginUser(USER)).thenReturn(scope);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        doThrow(new ServletException("downstream failed")).when(chain).doFilter(request, response);
+        var filter = new RepositoryLoginFilter(services);
+        assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain))
+                .isInstanceOf(ServletException.class).hasMessage("downstream failed");
+        verify(scope).close();
+        verifyNoInteractions(response);
     }
 
     @Test
@@ -166,24 +160,20 @@ public class RepositoryLoginFilterTest {
         LoginService loginService = mock(LoginService.class);
         LoginContext loginContext = mock(LoginContext.class);
         when(loginServices.getIfAvailable()).thenReturn(loginService);
+        when(loginServices.getObject()).thenReturn(loginService);
         when(loginService.loginUser(USER)).thenReturn(loginContext);
-        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices,
-                new MockEnvironment().withProperty("openarch.runtime.mode", "native"));
+        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
 
-        try (MockedStatic<LegacyRepositoryLoginRuntimeServices> frameworkMock =
-                mockStatic(LegacyRepositoryLoginRuntimeServices.class)) {
-            nativeFilter.doFilterInternal(request, response, filterChain);
-
-            verify(loginService).loginUser(USER);
-            verify(request).setAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE, Boolean.TRUE);
-            verify(filterChain).doFilter(request, response);
-            frameworkMock.verifyNoInteractions();
-        }
+        nativeFilter.doFilterInternal(request, response, filterChain);
+        verify(loginService).loginUser(USER);
+        verify(request).setAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE, Boolean.TRUE);
+        verify(filterChain).doFilter(request, response);
+        verify(loginContext).close();
     }
 
 }

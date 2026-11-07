@@ -16,7 +16,6 @@
 package com.hyland.openarch.runtime.springboot.auth;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 
 /**
  * Compatibility alias; use {@link com.hyland.openarch.web.auth.RepositoryLoginFilter}.
@@ -24,12 +23,7 @@ import org.springframework.core.env.Environment;
 @Deprecated
 public class RepositoryLoginFilter extends com.hyland.openarch.web.auth.RepositoryLoginFilter {
 
-    public RepositoryLoginFilter() {
-        super();
-    }
-
-    public RepositoryLoginFilter(ObjectProvider<com.hyland.openarch.runtime.api.login.LoginService> loginServices,
-            Environment environment) {
-        super(loginServices, environment);
+    public RepositoryLoginFilter(ObjectProvider<com.hyland.openarch.runtime.api.login.LoginService> loginServices) {
+        super(loginServices);
     }
 }

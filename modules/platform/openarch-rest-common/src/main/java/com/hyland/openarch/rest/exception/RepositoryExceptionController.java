@@ -32,14 +32,12 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.ws.rs.WebApplicationException;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.RetryAfterHint;
-import com.hyland.openarch.common.RuntimeMode;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.RenditionException;
 import com.hyland.openarch.ecm.core.schema.validation.ValidationException;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
-import com.hyland.openarch.rest.LegacyRestCommonRuntimeServices;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,7 +45,6 @@ import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.core.env.Environment;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.InvalidMediaTypeException;
@@ -82,13 +79,8 @@ public class RepositoryExceptionController {
     private final Supplier<UserManager> users;
 
     @Autowired
-    public RepositoryExceptionController(ObjectProvider<UserManager> users, Environment environment) {
-        this.users = () -> users.getIfAvailable(() -> {
-            if (RuntimeMode.isLegacy(environment.getProperty("openarch.runtime.mode"))) {
-                return LegacyRestCommonRuntimeServices.getService(UserManager.class);
-            }
-            return null;
-        });
+    public RepositoryExceptionController(ObjectProvider<UserManager> users) {
+        this.users = users::getIfAvailable;
     }
 
     RepositoryErrorResponse createErrorResponse(int statusCode, Throwable cause) {
