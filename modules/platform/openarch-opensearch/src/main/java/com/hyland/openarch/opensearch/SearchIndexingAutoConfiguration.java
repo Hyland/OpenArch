@@ -54,15 +54,15 @@ public class SearchIndexingAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "bucketIndexing")
-    TaskProcessorConfiguration<BatchTask> bucketIndexing(ObjectProvider<TaskProcessorServices> services,
+    TaskProcessorConfiguration<BatchTask> bucketIndexing(TaskProcessorServices services,
             ObjectProvider<OpenSearchService> search) {
-        return new TaskProcessorConfiguration<>(new IndexingBatchTaskProcessor(services.getObject(), search::getObject));
+        return new TaskProcessorConfiguration<>(new IndexingBatchTaskProcessor(services, search::getObject));
     }
 
     @Bean
     @ConditionalOnMissingBean(name = "scrollerIndexing")
-    TaskProcessorConfiguration<ScrollerTask> scrollerIndexing(ObjectProvider<TaskProcessorServices> services) {
-        return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(services.getObject()));
+    TaskProcessorConfiguration<ScrollerTask> scrollerIndexing(TaskProcessorServices services) {
+        return new TaskProcessorConfiguration<>(new IndexingScrollerTaskProcessor(services));
     }
 
     @Bean

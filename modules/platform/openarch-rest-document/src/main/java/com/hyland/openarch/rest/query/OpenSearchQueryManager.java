@@ -121,15 +121,14 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
             ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
             ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
             ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
-            ObjectProvider<MetricRegistry> metrics, ObjectProvider<SecurityService> security) {
+            MetricRegistry metrics, ObjectProvider<SecurityService> security) {
         super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
         this.chunkTextFetcher = chunkTextFetcher;
         this.search = search::getObject;
         this.tasks = tasks::getObject;
         this.security = security;
         sessionAccess = sessions;
-        omittedOnPremChunksCounter = metrics.getObject()
-                .counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+        omittedOnPremChunksCounter = metrics.counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {

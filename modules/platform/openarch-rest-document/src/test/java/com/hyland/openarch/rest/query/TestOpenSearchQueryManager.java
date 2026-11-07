@@ -262,6 +262,6 @@ class TestOpenSearchQueryManager {
                 services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(RepositoryManager.class),
                 services.getBeanProvider(TypeService.class), services.getBeanProvider(EventService.class),
                 services.getBeanProvider(OpenSearchService.class), services.getBeanProvider(TaskService.class),
-                services.getBeanProvider(MetricRegistry.class), services.getBeanProvider(SecurityService.class));
+                services.getBean(MetricRegistry.class), services.getBeanProvider(SecurityService.class));
     }
 }

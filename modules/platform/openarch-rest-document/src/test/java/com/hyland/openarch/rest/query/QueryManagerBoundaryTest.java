@@ -28,15 +28,11 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import com.hyland.openarch.ecm.core.security.SecurityService;
-import com.hyland.openarch.ecm.core.api.EmbeddingChunkTextFetcher;
-import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.rest.document.DocumentMapper;
 import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
@@ -112,17 +108,15 @@ class QueryManagerBoundaryTest {
 
     @Test
     void openSearchManagerRequiresContextOwnedMetrics() {
-        var services = new StaticListableBeanFactory();
         try (var sharedMetrics = mockStatic(SharedMetricRegistries.class)) {
-            assertThatThrownBy(() -> new OpenSearchQueryManager(new QueryConfig(null, null, null, null, null),
-                    mock(NamedQueryRegistry.class), mock(DocumentMapper.class),
-                    services.getBeanProvider(EmbeddingChunkTextFetcher.class),
-                    services.getBeanProvider(CoreSessionAccess.class),
-                    services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(TypeService.class),
-                    services.getBeanProvider(EventService.class), services.getBeanProvider(OpenSearchService.class),
-                    services.getBeanProvider(TaskService.class), services.getBeanProvider(MetricRegistry.class),
-                    services.getBeanProvider(SecurityService.class)))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
+            new ApplicationContextRunner()
+                    .withBean(QueryConfig.class, () -> new QueryConfig(null, null, null, null, null))
+                    .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
+                    .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
+                    .withBean(OpenSearchQueryManager.class)
+                    .run(context -> assertThat(context).hasFailed()
+                            .getFailure().hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                            .hasMessageContaining("MetricRegistry"));
             sharedMetrics.verifyNoInteractions();
         }
     }
