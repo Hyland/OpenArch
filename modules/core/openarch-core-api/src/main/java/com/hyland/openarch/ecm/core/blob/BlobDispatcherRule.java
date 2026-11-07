@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-/** A native dispatcher contribution; bean ordering determines first-match precedence. */
+/** A dispatcher contribution; bean ordering determines first-match precedence. */
 public record BlobDispatcherRule(String condition, String providerId) {
 
     public BlobDispatcherRule {

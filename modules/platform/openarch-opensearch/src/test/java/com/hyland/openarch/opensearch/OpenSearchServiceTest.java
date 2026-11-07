@@ -63,7 +63,7 @@ class OpenSearchServiceTest {
     @EnabledIfSystemProperty(named = "test.opensearch.endpoint", matches = ".+")
     void serviceBootsRealIndexesAndRetainsDocumentIndexUpdateQueryAndDelete() throws Exception {
         String endpoint = System.getProperty("test.opensearch.endpoint");
-        String prefix = "native-search-" + UUID.randomUUID();
+        String prefix = "integration-search-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         var tasks = mock(TaskService.class);
         when(tasks.awaitCompletion(any(), any(String[].class))).thenReturn(true);
@@ -105,7 +105,7 @@ class OpenSearchServiceTest {
                             }
                             TransactionHelper.runInTransaction(() -> {
                                 var document = session.getDocument(new IdRef(documents.getFirst().getId()));
-                                document.setPropertyValue("sys_title", "native update");
+                                document.setPropertyValue("sys_title", "integration update");
                                 session.save();
                                 service.indexNonRecursive(List.of(new IndexingCommand(document, IndexingCommand.Type.UPDATE,
                                         false, false)), false);
@@ -113,7 +113,7 @@ class OpenSearchServiceTest {
                             service.refreshRepositoryIndex("default");
                             TransactionHelper.runInTransaction(() -> {
                                 var query = new OpenSearchQueryBuilder(session, security)
-                                        .hxql("SELECT * FROM SysFolder WHERE sys_title = 'native update'");
+                                        .hxql("SELECT * FROM SysFolder WHERE sys_title = 'integration update'");
                                 assertThat(service.queryAndAggregate(query).getDocuments()).hasSize(1);
                             });
                             TransactionHelper.runInTransaction(() -> service.indexNonRecursive(List.of(
@@ -157,7 +157,7 @@ class OpenSearchServiceTest {
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("default", "Native indexed repository", true, false, factory, new PoolConfiguration());
+            return new Repository("default", "Integration indexed repository", true, false, factory, new PoolConfiguration());
         }
     }
 }

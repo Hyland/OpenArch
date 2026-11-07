@@ -92,7 +92,7 @@ public class SchedulerAutoConfiguration {
             ObjectProvider<ScheduleDefinition> definitions, Environment environment,
             @Qualifier("scheduledJobFactory") SpringBeanJobFactory jobs) throws SchedulerException {
         if (factory.isAutoStartup()) {
-            throw new IllegalArgumentException("Native schedule reconciliation requires Quartz factory autoStartup=false");
+            throw new IllegalArgumentException("Schedule reconciliation requires Quartz factory autoStartup=false");
         }
         var duration = DurationUtils.parsePositive(
                 environment.getProperty(SchedulerService.CLUSTER_START_DURATION_PROP),

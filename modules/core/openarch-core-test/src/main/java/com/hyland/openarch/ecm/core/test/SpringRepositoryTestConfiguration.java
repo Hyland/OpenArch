@@ -64,8 +64,8 @@ public class SpringRepositoryTestConfiguration {
 
     @Bean(destroyMethod = "close")
     OwnedStorage testStorage() throws IOException {
-        return new OwnedStorage(Files.createTempDirectory("native-repository-tests-"),
-                "native_repository_" + UUID.randomUUID().toString().replace("-", ""));
+        return new OwnedStorage(Files.createTempDirectory("integration-repository-tests-"),
+                "integration_repository_" + UUID.randomUUID().toString().replace("-", ""));
     }
 
     @Bean
@@ -75,7 +75,7 @@ public class SpringRepositoryTestConfiguration {
             backend = "mongodb";
         }
         if (!List.of("mem", "mongodb").contains(backend)) {
-            throw new IllegalArgumentException("Unsupported native repository test backend: " + backend);
+            throw new IllegalArgumentException("Unsupported integration repository test backend: " + backend);
         }
         String selected = backend;
         return properties -> {
@@ -142,7 +142,7 @@ public class SpringRepositoryTestConfiguration {
         MongoDatabase testDatabase(MongoDBConnectionService mongo, OwnedStorage storage) {
             var database = mongo.getDatabase();
             if (!storage.database().equals(database.getName())) {
-                throw new IllegalStateException("Native repository tests require their owned UUID database");
+                throw new IllegalStateException("Integration repository tests require their owned UUID database");
             }
             return database;
         }
@@ -166,7 +166,7 @@ public class SpringRepositoryTestConfiguration {
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
                     environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false));
         };
-        return new Repository(name, "Native MongoDB test repository", isDefault, false, factory, new PoolConfiguration());
+        return new Repository(name, "Integration MongoDB test repository", isDefault, false, factory, new PoolConfiguration());
     }
 
     public static Repository memoryRepository(String name, boolean isDefault,
@@ -180,6 +180,6 @@ public class SpringRepositoryTestConfiguration {
                     Boolean.class, false);
             return new MemRepository(descriptor, services.getObject());
         };
-        return new Repository(name, "Native memory test repository", isDefault, false, factory, new PoolConfiguration());
+        return new Repository(name, "Integration memory test repository", isDefault, false, factory, new PoolConfiguration());
     }
 }

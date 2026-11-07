@@ -48,7 +48,7 @@ class MongoDBKeyValueIntegrationTest {
                                       .withUserConfiguration(Stores.class)
                                       .withPropertyValues("nuxeo.mongodb.server=" + System.getProperty(
                                               "nuxeo.mongodb.server", "mongodb://localhost:27017/?directConnection=true"),
-                                              "nuxeo.mongodb.dbname=native_mongodb_kv_" + UUID.randomUUID()
+                                              "nuxeo.mongodb.dbname=integration_mongodb_kv_" + UUID.randomUUID()
                                                                                            .toString()
                                                                                            .replace("-", ""))
                                       .run(context -> {

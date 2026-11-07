@@ -30,7 +30,7 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 
-/** Test authentication and optional borrowed-manager wiring around the production native core assembly. */
+/** Test authentication and optional borrowed-manager wiring around the production Spring core assembly. */
 @Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
 public class SpringRepositoryTestConfiguration {

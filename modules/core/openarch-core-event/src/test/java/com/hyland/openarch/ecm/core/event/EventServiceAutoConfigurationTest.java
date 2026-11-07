@@ -237,7 +237,7 @@ class EventServiceAutoConfigurationTest {
         when(manager.getTransaction()).thenReturn(transaction);
         var executor = mock(PostCommitEventExecutor.class);
         try (var transactions = mockStatic(TransactionHelper.class);
-                var service = nativeService(executor)) {
+                var service = service(executor)) {
             transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
             transactions.when(TransactionHelper::lookupTransactionManager).thenReturn(manager);
             service.start();
@@ -258,8 +258,8 @@ class EventServiceAutoConfigurationTest {
         var firstExecutor = mock(PostCommitEventExecutor.class);
         var secondExecutor = mock(PostCommitEventExecutor.class);
         try (var transactions = mockStatic(TransactionHelper.class);
-                var first = nativeService(firstExecutor);
-                var second = nativeService(secondExecutor)) {
+                var first = service(firstExecutor);
+                var second = service(secondExecutor)) {
             first.start();
             second.start();
             first.fireEvent(new EventImpl("first", new EventContextImpl()));
@@ -279,7 +279,7 @@ class EventServiceAutoConfigurationTest {
         return event;
     }
 
-    private static EventServiceImpl nativeService(PostCommitEventExecutor executor) {
+    private static EventServiceImpl service(PostCommitEventExecutor executor) {
         var descriptor = new EventListenerDescriptor("post", 0, null, (PostCommitEventListener) bundle -> { },
                 null, null, false);
         return new EventServiceImpl(new EventListenerList(List.of(descriptor)), executor, 5000);

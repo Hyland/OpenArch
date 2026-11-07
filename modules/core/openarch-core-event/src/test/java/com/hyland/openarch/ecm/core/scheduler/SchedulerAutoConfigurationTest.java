@@ -85,7 +85,7 @@ class SchedulerAutoConfigurationTest {
         var transactional = new AtomicBoolean();
         var factories = new AtomicInteger();
         var owned = new AtomicReference<Scheduler>();
-        var definition = new ScheduleDefinition("native-job", "0 0 0 1 1 ? 2099", ZoneId.of("Europe/Paris"),
+        var definition = new ScheduleDefinition("import-job", "0 0 0 1 1 ? 2099", ZoneId.of("Europe/Paris"),
                 "scheduled-user", () -> {
                     factories.incrementAndGet();
                     return () -> {
@@ -102,11 +102,11 @@ class SchedulerAutoConfigurationTest {
             assertThat(service.hasApplicationStarted()).isTrue();
             assertThat(context.getBean(SchedulerFactoryBean.class).isAutoStartup()).isFalse();
             assertThat(scheduler.getMetaData().getThreadPoolSize()).isEqualTo(1);
-            var key = new JobKey("native-job", "nuxeo");
+            var key = new JobKey("import-job", "nuxeo");
             var detail = scheduler.getJobDetail(key);
             assertThat(detail.getJobDataMap().getString("parameter")).isEqualTo("value");
             assertThat(detail.getJobClass()).isEqualTo(ScheduledJobRunner.class);
-            var trigger = (CronTrigger) scheduler.getTrigger(new TriggerKey("native-job", "nuxeo"));
+            var trigger = (CronTrigger) scheduler.getTrigger(new TriggerKey("import-job", "nuxeo"));
             assertThat(trigger.getTimeZone().getID()).isEqualTo("Europe/Paris");
             scheduler.triggerJob(key);
             assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
@@ -232,7 +232,7 @@ class SchedulerAutoConfigurationTest {
     }
 
     @Test
-    void explicitSchedulerServiceReplacesTheEntireNativeAssembly() {
+    void explicitSchedulerServiceReplacesTheEntireAssembly() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(SchedulerService.class, () -> mock(SchedulerService.class)).run(context -> {
@@ -260,7 +260,7 @@ class SchedulerAutoConfigurationTest {
     void acceptsAnExplicitFactoryWithoutCreatingAnotherScheduler() {
         var factory = new SchedulerFactoryBean();
         factory.setAutoStartup(false);
-        factory.setSchedulerName("CustomNativeQuartz");
+        factory.setSchedulerName("CustomScheduleTestQuartz");
         var properties = new Properties();
         properties.setProperty("org.quartz.threadPool.threadCount", "1");
         properties.setProperty("org.quartz.scheduler.skipUpdateCheck", "true");
@@ -269,7 +269,7 @@ class SchedulerAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(SchedulerFactoryBean.class);
             assertThat(context.getBean(SchedulerFactoryBean.class)).isSameAs(factory);
-            assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("CustomNativeQuartz");
+            assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("CustomScheduleTestQuartz");
             assertThat(context.getBean(QuartzSchedulerService.class).hasApplicationStarted()).isTrue();
         });
     }
@@ -322,7 +322,7 @@ class SchedulerAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(ClusterService.class, () -> cluster)
                 .withBean(CoreSessionAccess.class, () -> sessions)
-                .withPropertyValues("spring.quartz.scheduler-name=NativeQuartz",
+                .withPropertyValues("spring.quartz.scheduler-name=ScheduleTestQuartz",
                         "spring.quartz.properties.org.quartz.threadPool.threadCount=1",
                         "spring.quartz.properties.org.quartz.scheduler.skipUpdateCheck=true",
                         "spring.quartz.wait-for-jobs-to-complete-on-shutdown=true");

@@ -32,7 +32,7 @@ public class QueryEmbeddingsTestConfiguration {
 
     @Bean
     OpenSearchIndexConfig queryTestEmbeddingsIndex(Environment environment) throws IOException {
-        return new OpenSearchIndexConfig("native-query-embeddings-" + UUID.randomUUID(), "test", "embeddings",
+        return new OpenSearchIndexConfig("integration-query-embeddings-" + UUID.randomUUID(), "test", "embeddings",
                 false, 1, resource("opensearch-embeddings-settings.json", environment),
                 resource("opensearch-embeddings-dynamic-settings.json", environment),
                 resource("opensearch-embeddings-mapping.json", environment),

@@ -102,7 +102,7 @@ public class TransientStoreServiceImpl implements TransientStoreService, AutoClo
                 if (descriptor.implClass == null
                         && (descriptor.getDataDir() == null || descriptor.getDataDir().isBlank())) {
                     throw new RepositoryException(
-                            "Native transient store requires a provider factory or explicit implementation/path: " + name);
+                            "Transient store requires a provider factory or explicit implementation/path: " + name);
                 }
                 try {
                     Class<? extends TransientStoreProvider> klass = descriptor.implClass;

@@ -50,7 +50,7 @@ class DocumentEventRaiserAutoConfigurationTest {
             ;
 
     @Test
-    void assemblesDefaultContributionsAndSendsThroughTheNativeEventService() {
+    void assemblesDefaultContributionsAndSendsThroughTheEventService() {
         runner.withUserConfiguration(Fixture.class).run(context -> {
             var state = context.getBean(State.class);
             context.getBean(DocumentEventRaiserService.class).raiseEvent(input(state));

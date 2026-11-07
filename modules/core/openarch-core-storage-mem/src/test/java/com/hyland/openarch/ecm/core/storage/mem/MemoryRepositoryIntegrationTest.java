@@ -114,7 +114,7 @@ class MemoryRepositoryIntegrationTest {
                 runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
                         .withUserConfiguration(BlobAssembly.class)
                         .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.blob.backend=" + backend,
-                                "native.blob.data=" + dataDirectory,
+                                "test.blob.data=" + dataDirectory,
                                 "test.blob.transactional=" + transactional, "test.blob.cache=" + caching)
                         .run(context -> {
                             assertThat(context).hasNotFailed();
@@ -272,7 +272,7 @@ class MemoryRepositoryIntegrationTest {
     }
 
     @Test
-    void runsNativeScrollerAndBatchProcessorsAgainstTheRealRepository() {
+    void runsScrollerAndBatchProcessorsAgainstTheRealRepository() {
         runner.withConfiguration(AutoConfigurations.of(TaskServiceAutoConfiguration.class,
                 DefaultTaskProcessorsAutoConfiguration.class)).run(context -> {
                     assertThat(context).hasNotFailed();
@@ -288,7 +288,7 @@ class MemoryRepositoryIntegrationTest {
                     });
                     TaskService tasks = context.getBean(TaskService.class);
                     var command = new ScrollerTask.Builder("setProperties",
-                            "SELECT sys_id FROM SysContent WHERE sys_id = '" + id.get() + "'", "native", SYSTEM_USERNAME)
+                            "SELECT sys_id FROM SysContent WHERE sys_id = '" + id.get() + "'", "integration", SYSTEM_USERNAME)
                             .param(SYS_TITLE, "After").build();
                     tasks.submitTask(command);
                     assertThat(tasks.awaitCompletion(Duration.ofSeconds(10))).isTrue();
@@ -301,7 +301,7 @@ class MemoryRepositoryIntegrationTest {
     }
 
     @Test
-    void reconnectsRealDocumentsForNativePostCommitListenersInBothExecutionModes() {
+    void reconnectsRealDocumentsForPostCommitListenersInBothExecutionModes() {
         for (boolean bulk : new boolean[] { false, true }) {
             var observed = new ConcurrentLinkedQueue<String>();
             PostCommitEventListener listener = bundle -> {
@@ -312,7 +312,7 @@ class MemoryRepositoryIntegrationTest {
                 observed.add(title);
             };
             runner.withPropertyValues("com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=5000")
-                  .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("native-post", 0,
+                  .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("integration-post", 0,
                           Set.of(DOCUMENT_CREATED), listener, null, null, false))
                   .run(context -> {
                       context.getBean(EventServiceImpl.class).setBulkModeEnabled(bulk);
@@ -394,7 +394,7 @@ class MemoryRepositoryIntegrationTest {
             boolean caching = environment.getProperty("test.memory.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 var repository = new MemRepository(descriptor, services.getObject());
                 if (!caching) {
@@ -405,7 +405,7 @@ class MemoryRepositoryIntegrationTest {
                 descriptor.cacheConcurrencyLevel = 16;
                 return new DBSCachingRepository(repository, descriptor);
             };
-            return new Repository("native", "Native memory repository", true, false, factory, new PoolConfiguration());
+            return new Repository("integration", "Integration memory repository", true, false, factory, new PoolConfiguration());
         }
 
     }
@@ -418,10 +418,10 @@ class MemoryRepositoryIntegrationTest {
             Supplier<? extends BlobProvider> factory = switch (environment.getProperty("test.blob.backend", "memory")) {
                 case "memory" -> () -> new InMemoryBlobProvider(services);
                 case "local" -> () -> new LocalBlobProvider(services,
-                        Path.of(environment.getRequiredProperty("native.blob.data")));
-                default -> throw new IllegalArgumentException("Unknown native blob backend");
+                        Path.of(environment.getRequiredProperty("test.blob.data")));
+                default -> throw new IllegalArgumentException("Unknown integration blob backend");
             };
-            return new BlobProviderConfiguration("native", factory,
+            return new BlobProviderConfiguration("integration", factory,
                     Map.of("transactional", environment.getProperty("test.blob.transactional", "false"),
                             "test-caching", environment.getProperty("test.blob.cache", "false")));
         }

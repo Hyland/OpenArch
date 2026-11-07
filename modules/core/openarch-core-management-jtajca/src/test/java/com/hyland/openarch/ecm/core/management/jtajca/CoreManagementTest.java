@@ -61,10 +61,10 @@ class CoreManagementTest {
 
     @Test
     void springJmxExportsRealSessionPoolAndTransactionMonitorsAndReleasesThem() throws Exception {
-        var server = MBeanServerFactory.newMBeanServer("native");
+        var server = MBeanServerFactory.newMBeanServer("integration");
         var sessionName = new ObjectName(CoreSessionMonitor.NAME);
         var transactionName = new ObjectName(TransactionMonitor.NAME);
-        var poolName = Defaults.instance.objectName(ConnectionPoolMonitor.class, "repository/native");
+        var poolName = Defaults.instance.objectName(ConnectionPoolMonitor.class, "repository/integration");
         var registry = new MetricRegistry();
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             runner(server).withBean(MetricRegistry.class, () -> registry).run(context -> {
@@ -77,7 +77,7 @@ class CoreManagementTest {
                         .containsExactlyInAnyOrder(sessionName, transactionName, poolName);
                 var sessions = context.getBean(CoreSessionService.class);
                 int baseline = sessions.getNumberOfOpenCoreSessions();
-                var session = sessions.createCoreSession("native", new SystemPrincipal());
+                var session = sessions.createCoreSession("integration", new SystemPrincipal());
                 var sessionsProxy = JMX.newMXBeanProxy(server, sessionName, CoreSessionMonitor.class);
                 assertThat(sessionsProxy.getCount()).isEqualTo(baseline);
                 var transactions = context.getBean(TransactionMonitor.class);
@@ -113,8 +113,8 @@ class CoreManagementTest {
     }
 
     @Test
-    void startupMetricConflictUnregistersOnlyTheAttemptedNativeMBean() throws Exception {
-        var server = MBeanServerFactory.newMBeanServer("native");
+    void startupMetricConflictUnregistersOnlyTheAttemptedMBean() throws Exception {
+        var server = MBeanServerFactory.newMBeanServer("integration");
         var registry = new MetricRegistry();
         Gauge<Integer> supplied = () -> 42;
         var name = MetricName.build("nuxeo.repositories.sessions");
@@ -164,11 +164,11 @@ class CoreManagementTest {
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native managed repository", true, false, factory, new PoolConfiguration());
+            return new Repository("integration", "Integration managed repository", true, false, factory, new PoolConfiguration());
         }
     }
 }

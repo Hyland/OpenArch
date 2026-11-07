@@ -48,7 +48,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  * Abstract base test for {@link UserManagerResolver} that exercises the resolver with a concrete {@link UserManager}
  * implementation.
  * <p>
- * Subclasses provide native repository and UserManager backend configurations.
+ * Subclasses provide Spring repository and UserManager backend configurations.
  * </p>
  */
 @SuppressWarnings("java:S5960") // using Assert for production code...this is testcode

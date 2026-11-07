@@ -44,7 +44,7 @@ class MongoDBConstructionTest {
     void missingOwnersFailBeforeAcquiringMongoResources(String missing) {
         var fixture = new Fixture();
         var descriptor = new MongoDBRepositoryDescriptor();
-        descriptor.name = "native";
+        descriptor.name = "integration";
         assertThatThrownBy(() -> new MongoDBRepository(descriptor,
                 missing.equals("repository") ? null : fixture.services,
                 missing.equals("connection") ? null : fixture.connections,
@@ -58,11 +58,11 @@ class MongoDBConstructionTest {
         var fixture = new Fixture();
         when(fixture.client.startSession()).thenThrow(new IllegalStateException("client session failed"));
         doThrow(new IllegalStateException("cleanup failed")).when(fixture.configurations)
-                                                          .unregisterConfigurationServiceIO("native");
+                                                          .unregisterConfigurationServiceIO("integration");
         assertThatThrownBy(fixture::create).hasMessage("client session failed")
                 .satisfies(error -> org.assertj.core.api.Assertions.assertThat(error.getSuppressed())
                         .extracting(Throwable::getMessage).containsExactly("cleanup failed"));
-        verify(fixture.configurations).unregisterConfigurationServiceIO("native");
+        verify(fixture.configurations).unregisterConfigurationServiceIO("integration");
         verify(fixture.client, never()).close();
     }
 
@@ -70,9 +70,9 @@ class MongoDBConstructionTest {
     void rejectedConfigurationRegistrationDoesNotRemoveAnotherOwner() {
         var fixture = new Fixture();
         doThrow(new IllegalStateException("already registered")).when(fixture.configurations)
-                .registerConfigurationServiceIO(eq("native"), any());
+                .registerConfigurationServiceIO(eq("integration"), any());
         assertThatThrownBy(fixture::create).hasMessage("already registered");
-        verify(fixture.configurations, never()).unregisterConfigurationServiceIO("native");
+        verify(fixture.configurations, never()).unregisterConfigurationServiceIO("integration");
         verify(fixture.client, never()).close();
     }
 
@@ -91,7 +91,7 @@ class MongoDBConstructionTest {
 
         MongoDBRepository create() {
             var descriptor = new MongoDBRepositoryDescriptor();
-            descriptor.name = "native";
+            descriptor.name = "integration";
             return new MongoDBRepository(descriptor, services, connections, configurations, false);
         }
     }

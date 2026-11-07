@@ -70,7 +70,7 @@ class UploadPipelineTest {
 
     @BeforeEach
     void authenticate() throws LoginException {
-        authenticate("native-owner");
+        authenticate("test-owner");
     }
 
     @AfterEach
@@ -83,7 +83,7 @@ class UploadPipelineTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "key-value-blob", "file" })
-    void streamsBase64AndChunksUseNativeStorageAndDeterministicTemporaryFileOwnership(String backend,
+    void streamsBase64AndChunksUseStorageAndDeterministicTemporaryFileOwnership(String backend,
             @TempDir Path temporary, @TempDir Path data) throws Exception {
         runner(backend, temporary, data.resolve("first")).run(first -> {
             assertThat(first).hasNotFailed();
@@ -91,15 +91,15 @@ class UploadPipelineTest {
             var handler = first.getBean(UploadHandler.class);
             var plain = service.handleUpload(handler, "text/plain",
                     new UploadDTO(null, "plain.txt", "text/plain", "UTF-8", null, false, null, null),
-                    bytes("native stream"));
+                    bytes("integration stream"));
             assertThat(plain.getStatusCode().value()).isEqualTo(201);
-            assertThat(plain.getBody().getBlob().getString()).isEqualTo("native stream");
+            assertThat(plain.getBody().getBlob().getString()).isEqualTo("integration stream");
             assertThat(plain.getBody().getStatus()).isEqualTo(UploadStatus.READY);
-            var base64 = Base64.getEncoder().encode("native base64".getBytes(StandardCharsets.UTF_8));
+            var base64 = Base64.getEncoder().encode("integration base64".getBytes(StandardCharsets.UTF_8));
             var encoded = service.processUpload(handler, "text/plain",
                     new UploadDTO(null, "encoded.txt", "text/plain", "UTF-8", "base64", false, null, null),
                     new ByteArrayInputStream(base64));
-            assertThat(encoded.getBlob().getString()).isEqualTo("native base64");
+            assertThat(encoded.getBlob().getString()).isEqualTo("integration base64");
             var beginning = service.handleUpload(handler, "text/plain",
                     new UploadDTO(null, "chunks.txt", "text/plain", "UTF-8", null, true, 2, 0), bytes("first-"));
             assertThat(beginning.getStatusCode().value()).isEqualTo(202);
@@ -117,7 +117,7 @@ class UploadPipelineTest {
             String id = plain.getBody().getId();
             authenticate("another-owner");
             assertThatThrownBy(() -> handler.getUpload(id)).isInstanceOf(DocumentSecurityException.class);
-            authenticate("native-owner");
+            authenticate("test-owner");
             runner(backend, temporary, data.resolve("second")).run(second -> {
                 assertThat(second).hasNotFailed();
                 assertThat(second.getBean(UploadHandler.class).getUpload(id)).isNull();
@@ -164,7 +164,7 @@ class UploadPipelineTest {
             @TempDir Path data) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/content", exchange -> {
-            byte[] body = "native external content".getBytes(StandardCharsets.UTF_8);
+            byte[] body = "integration external content".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=UTF-8");
             exchange.sendResponseHeaders(200, body.length);
             try (var output = exchange.getResponseBody()) {
@@ -181,7 +181,7 @@ class UploadPipelineTest {
                         var uploaded = context.getBean(UploadService.class).processUpload(
                                 context.getBean(UploadHandler.class), "text/uri-list",
                                 new UploadDTO(null, "external.txt", null, null, null, false, null, null), bytes(uri));
-                        assertThat(uploaded.getBlob().getString()).isEqualTo("native external content");
+                        assertThat(uploaded.getBlob().getString()).isEqualTo("integration external content");
                         assertThat(uploaded.getMimeType()).isEqualTo("text/plain");
                         assertThat(uploaded.getEncoding()).isEqualTo("UTF-8");
                     });
@@ -211,7 +211,7 @@ class UploadPipelineTest {
                 TransientStoreAutoConfiguration.class))
                 .withUserConfiguration(UploadHandlerConfig.class, UploadServiceImpl.class, Storage.class)
                 .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.upload.backend=" + backend,
-                        "native.upload.data=" + data);
+                        "test.upload.data=" + data);
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -226,7 +226,7 @@ class UploadPipelineTest {
         TransientStoreConfiguration uploadStore(Environment environment) {
             if ("file".equals(environment.getProperty("test.upload.backend"))) {
                 return new TransientStoreConfiguration(new TransientStoreConfig("default"),
-                        () -> new SimpleTransientStore(Path.of(environment.getRequiredProperty("native.upload.data"))));
+                        () -> new SimpleTransientStore(Path.of(environment.getRequiredProperty("test.upload.data"))));
             }
             return new TransientStoreConfiguration(new TransientStoreConfig("uploadTransientStore"));
         }

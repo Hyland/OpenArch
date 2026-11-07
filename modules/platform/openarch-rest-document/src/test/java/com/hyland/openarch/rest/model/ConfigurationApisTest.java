@@ -53,7 +53,7 @@ import tools.jackson.databind.ObjectMapper;
 class ConfigurationApisTest {
 
     @Test
-    void modelPatchAndSecurityReadsWritesUseNativeServicesAndKeepRepositoryChecksAndHiddenPolicies() {
+    void modelPatchAndSecurityReadsWritesUseServicesAndKeepRepositoryChecksAndHiddenPolicies() {
         new ApplicationContextRunner().withUserConfiguration(Storage.class, ModelManager.class, ModelAPI.class,
                 ModelValidator.class, SecurityPolicyManager.class, SecurityPolicyAPI.class,
                 SecurityPolicyConfigMapper.class, ExternalUserRelationsSecurityPolicyAPI.class)
@@ -61,34 +61,34 @@ class ConfigurationApisTest {
                 .withBean(ObjectMapper.class, ObjectMapper::new).run(context -> {
                     assertThat(context).hasNotFailed();
                     var model = context.getBean(ModelAPI.class);
-                    assertThat(model.doGet("native").getStatusCode().value()).isEqualTo(200);
-                    assertThat(model.doGetV2("native").getBody()).isNotNull();
+                    assertThat(model.doGet("integration").getStatusCode().value()).isEqualTo(200);
+                    assertThat(model.doGetV2("integration").getBody()).isNotNull();
                     var manager = context.getBean(ModelManager.class);
-                    String patch = "[{\"op\":\"add\",\"path\":\"/primaryTypes/NativeNote\","
+                    String patch = "[{\"op\":\"add\",\"path\":\"/primaryTypes/ConfiguredNote\","
                             + "\"value\":{\"extends\":\"SysFolder\"}}]";
-                    manager.applyPatch("native", patch, true);
-                    assertThat(manager.getContentModel("native").primaryTypes()).doesNotContainKey("NativeNote");
-                    manager.applyPatch("native", patch, false);
-                    assertThat(manager.getContentModel("native").primaryTypes()).containsKey("NativeNote");
+                    manager.applyPatch("integration", patch, true);
+                    assertThat(manager.getContentModel("integration").primaryTypes()).doesNotContainKey("ConfiguredNote");
+                    manager.applyPatch("integration", patch, false);
+                    assertThat(manager.getContentModel("integration").primaryTypes()).containsKey("ConfiguredNote");
                     try (var login = context.getBean(LoginService.class).loginSystem()) {
                         TransactionHelper.runInTransaction(() -> {
-                            var session = context.getBean(CoreSessionAccess.class).getSession("native");
-                            var document = session.createDocumentModel("/", "native-note", "NativeNote");
+                            var session = context.getBean(CoreSessionAccess.class).getSession("integration");
+                            var document = session.createDocumentModel("/", "integration-note", "ConfiguredNote");
                             document.create();
                             session.save();
-                            assertThat(document.getType()).isEqualTo("NativeNote");
+                            assertThat(document.getType()).isEqualTo("ConfiguredNote");
                         });
                     }
                     var security = context.getBean(SecurityPolicyAPI.class);
-                    assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
-                    assertThat(security.doGetV2("native")).isNotNull();
-                    context.getBean(SecurityPolicyManager.class).put("native", false, Map.of());
-                    assertThat(security.doGet("native")).doesNotContainKeys("acl", "lock", "retention");
+                    assertThat(security.doGet("integration")).doesNotContainKeys("acl", "lock", "retention");
+                    assertThat(security.doGetV2("integration")).isNotNull();
+                    context.getBean(SecurityPolicyManager.class).put("integration", false, Map.of());
+                    assertThat(security.doGet("integration")).doesNotContainKeys("acl", "lock", "retention");
                     assertThat(assertThrows(RepositoryException.class, () -> model.doGet("missing")).getStatusCode())
                             .isEqualTo(404);
                     var relations = context.getBean(ExternalUserRelationsSecurityPolicyAPI.class);
                     assertThat(assertThrows(RepositoryException.class,
-                            () -> relations.doGet("native", "missing")).getStatusCode()).isEqualTo(404);
+                            () -> relations.doGet("integration", "missing")).getStatusCode()).isEqualTo(404);
                 });
     }
 
@@ -110,11 +110,11 @@ class ConfigurationApisTest {
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native configuration API repository", true, false, factory,
+            return new Repository("integration", "Integration configuration API repository", true, false, factory,
                     new PoolConfiguration());
         }
     }

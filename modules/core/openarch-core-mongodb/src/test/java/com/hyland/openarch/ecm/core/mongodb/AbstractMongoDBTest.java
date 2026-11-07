@@ -48,7 +48,7 @@ public abstract class AbstractMongoDBTest {
     private boolean transactionStarted;
 
     @BeforeEach
-    void startNativeTransaction() {
+    void startTransaction() {
         assertFalse(TransactionHelper.isTransactionActiveOrMarkedRollback());
         loginScope = login.loginSystem();
         transactionStarted = TransactionHelper.startTransaction();
@@ -56,7 +56,7 @@ public abstract class AbstractMongoDBTest {
     }
 
     @AfterEach
-    void completeNativeTransaction() {
+    void completeTransaction() {
         try {
             if (transactionStarted && TransactionHelper.isTransactionActiveOrMarkedRollback()) {
                 TransactionHelper.commitOrRollbackTransaction();

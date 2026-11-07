@@ -79,7 +79,7 @@ public abstract class BlobStoreTest extends TestAbstractBlobStore {
         try {
             beforeContextRefresh();
         } catch (Exception e) {
-            throw new IOException("Cannot prepare native blob store test", e);
+            throw new IOException("Cannot prepare integration blob store test", e);
         }
         for (String name : providerNames()) {
             context.registerBean(name + "Definition", BlobProviderConfiguration.class,
@@ -112,7 +112,7 @@ public abstract class BlobStoreTest extends TestAbstractBlobStore {
                 try {
                     afterContextClose();
                 } catch (Exception e) {
-                    throw new IOException("Cannot clean up native blob store test", e);
+                    throw new IOException("Cannot clean up integration blob store test", e);
                 } finally {
                     if (transactions != null) {
                         transactions.close();

@@ -70,13 +70,13 @@ class TransientStoreAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             var service = context.getBean(TransientStoreService.class);
             var store = service.getStore("uploads");
-            store.putParameters("entry", Map.of("name", "native", "number", 123, "flag", true, "large", 1L << 40));
-            store.putBlob("entry", new StringBlob("native content"));
-            assertThat(store.getParameter("entry", "name")).isEqualTo("native");
+            store.putParameters("entry", Map.of("name", "integration", "number", 123, "flag", true, "large", 1L << 40));
+            store.putBlob("entry", new StringBlob("integration content"));
+            assertThat(store.getParameter("entry", "name")).isEqualTo("integration");
             assertThat(store.getParameter("entry", "number")).isEqualTo(123L);
             assertThat(store.getParameter("entry", "flag")).isEqualTo(true);
             assertThat(store.getParameter("entry", "large")).isEqualTo(1L << 40);
-            assertThat(store.getBlob("entry").getString()).isEqualTo("native content");
+            assertThat(store.getBlob("entry").getString()).isEqualTo("integration content");
             store.setCompleted("entry", true);
             assertThat(store.isCompleted("entry")).isTrue();
             assertThat(service.getStore("other").exists("entry")).isFalse();
@@ -91,8 +91,8 @@ class TransientStoreAutoConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(TransientStoreService.class);
-            service.getStore("runtime-api-free").putParameters("entry", Map.of("name", "native"));
-            assertThat(service.getStore("runtime-api-free").getParameter("entry", "name")).isEqualTo("native");
+            service.getStore("runtime-api-free").putParameters("entry", Map.of("name", "integration"));
+            assertThat(service.getStore("runtime-api-free").getParameter("entry", "name")).isEqualTo("integration");
         });
     }
 
@@ -172,7 +172,7 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
-    void rejectsDuplicateDefinitionsAndMissingNativeDefaults() {
+    void rejectsDuplicateDefinitionsAndMissingDefaults() {
         var state = new ProviderState();
         var definition = new TransientStoreConfiguration(new TransientStoreConfig("default"), state::provider);
         runner.withBean("one", TransientStoreConfiguration.class, () -> definition)

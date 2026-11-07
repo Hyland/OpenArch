@@ -106,7 +106,7 @@ class DocumentUploadIntegrationTest {
         var usage = new ConcurrentLinkedQueue<String>();
         EventListener listener = event -> usage.add((String) event.getContext().getProperty(GenericEvent.DATA));
         runner(temp).withBean(EventListenerDescriptor.class,
-                () -> new EventListenerDescriptor("native-upload-usage", 0, Set.of("generic-upload"), listener))
+                () -> new EventListenerDescriptor("integration-upload-usage", 0, Set.of("generic-upload"), listener))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var handler = context.getBean(UploadHandler.class);
@@ -114,22 +114,22 @@ class DocumentUploadIntegrationTest {
                     var sessions = context.getBean(CoreSessionAccess.class);
                     try (var login = context.getBean(LoginService.class).loginSystem()) {
                         TransactionHelper.runInTransaction(() -> {
-                            var session = sessions.getSession("native");
+                            var session = sessions.getSession("integration");
                             var acl = new ACLImpl();
-                            acl.add(ACE.builder().user("native-reader").permission("Read").build());
+                            acl.add(ACE.builder().user("test-reader").permission("Read").build());
                             session.getRootDocument().setACL(acl, true);
                             session.save();
                         });
                         var uploaded = upload(context.getBean(UploadService.class), handler, "attached content");
                         var document = new AtomicReference<DocumentDTO>();
-                        TransactionHelper.runInTransaction(() -> document.set(documents.createDocument("native",
+                        TransactionHelper.runInTransaction(() -> document.set(documents.createDocument("integration",
                                 new PathRef("/"), input("attached", uploaded.getId()), true)));
                         assertThat(document.get().getEffectiveAcl().stream()
-                                .anyMatch(ace -> ace.user() != null && "native-reader".equals(ace.user().id())))
+                                .anyMatch(ace -> ace.user() != null && "test-reader".equals(ace.user().id())))
                                 .isTrue();
                         assertThat(handler.getUpload(uploaded.getId()).isReleased()).isTrue();
                         TransactionHelper.runInTransaction(() -> {
-                            Blob blob = (Blob) sessions.getSession("native")
+                            Blob blob = (Blob) sessions.getSession("integration")
                                     .getDocument(new IdRef(document.get().getId())).getPropertyValue(SYSFILE_BLOB);
                             try {
                                 assertThat(blob.getString()).isEqualTo("attached content");
@@ -144,7 +144,7 @@ class DocumentUploadIntegrationTest {
                         var retryable = upload(context.getBean(UploadService.class), handler, "retryable content");
                         TransactionHelper.startTransaction();
                         try {
-                            documents.createDocument("native", new PathRef("/"),
+                            documents.createDocument("integration", new PathRef("/"),
                                     input("rolled-back", retryable.getId()), true);
                         } finally {
                             TransactionHelper.setTransactionRollbackOnly();
@@ -153,7 +153,7 @@ class DocumentUploadIntegrationTest {
                         assertThat(handler.getUpload(retryable.getId()).isReleased()).isFalse();
                         assertThat(handler.getUpload(retryable.getId()).getBlob().getString())
                                 .isEqualTo("retryable content");
-                        TransactionHelper.runInTransaction(() -> documents.createDocument("native", new PathRef("/"),
+                        TransactionHelper.runInTransaction(() -> documents.createDocument("integration", new PathRef("/"),
                                 input("retried", retryable.getId()), true));
                         assertThat(handler.getUpload(retryable.getId()).isReleased()).isTrue();
                     }
@@ -171,9 +171,9 @@ class DocumentUploadIntegrationTest {
                 var firstUpload = upload(first.getBean(UploadService.class), firstHandler, "first content");
                 var secondUpload = upload(second.getBean(UploadService.class), secondHandler, "second content");
                 TransactionHelper.runInTransaction(() -> {
-                    first.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
+                    first.getBean(DocumentManager.class).createDocument("integration", new PathRef("/"),
                             input("first", firstUpload.getId()), true);
-                    second.getBean(DocumentManager.class).createDocument("native", new PathRef("/"),
+                    second.getBean(DocumentManager.class).createDocument("integration", new PathRef("/"),
                             input("second", secondUpload.getId()), true);
                 });
                 assertThat(firstHandler.getUpload(firstUpload.getId()).isReleased()).isTrue();
@@ -184,7 +184,7 @@ class DocumentUploadIntegrationTest {
 
     private static Upload upload(UploadService service, UploadHandler handler, String content) throws Exception {
         return service.processUpload(handler, "text/plain",
-                new UploadDTO(null, "native.txt", "text/plain", "UTF-8", null, false, null, null),
+                new UploadDTO(null, "upload.txt", "text/plain", "UTF-8", null, false, null, null),
                 new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -224,18 +224,18 @@ class DocumentUploadIntegrationTest {
 
         @Bean
         BlobProviderConfiguration documentBlobs(BlobStoreServices services) {
-            return new BlobProviderConfiguration("native", () -> new InMemoryBlobProvider(services), Map.of());
+            return new BlobProviderConfiguration("integration", () -> new InMemoryBlobProvider(services), Map.of());
         }
 
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native document upload repository", true, false, factory,
+            return new Repository("integration", "Integration document upload repository", true, false, factory,
                     new PoolConfiguration());
         }
     }

@@ -68,10 +68,10 @@ class BlobServiceAutoConfigurationTest {
             assertThat(namespaced.getProperties()).containsEntry("namespace", "other").containsEntry("kind", "main");
             assertThat(base.getProperties()).doesNotContainKey("namespace").doesNotContainKey("transient");
             assertThat(transientProvider.isTransient()).isTrue();
-            String key = base.writeBlob(new StringBlob("native content"));
+            String key = base.writeBlob(new StringBlob("integration content"));
             var info = new BlobInfo();
             info.setKey(key);
-            assertThat(base.readBlob(info).getString()).isEqualTo("native content");
+            assertThat(base.readBlob(info).getString()).isEqualTo("integration content");
             assertThatThrownBy(() -> namespaced.readBlob(info)).isInstanceOf(java.io.IOException.class);
             assertThat(creations).hasValue(3);
         });

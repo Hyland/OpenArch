@@ -60,24 +60,24 @@ class OpenSearchIndexesTest {
     @Test
     void defaultsPreserveFourXmlDefinitionsAndResourcesAndApplyScopedOverrides(@TempDir Path directory) throws Exception {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
-                "{\"index.mapping.total_fields.limit\":\"${native.fieldLimit:=1200}\"}");
+                "{\"index.mapping.total_fields.limit\":\"${test.fieldLimit:=1200}\"}");
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
-                .withPropertyValues("nuxeo.config.dir=" + directory, "opensearch.indexName=native",
+                .withPropertyValues("nuxeo.config.dir=" + directory, "opensearch.indexName=integration",
                         "opensearch.indexNumberOfShards=2", "opensearch.vocabularies.indexNumberOfShards=3",
                         "opensearch.configuration.indexNumberOfShards=4", "opensearch.embeddings.indexNumberOfShards=5",
-                        "opensearch.indexNumberOfReplicas=1", "native.fieldLimit=1700",
+                        "opensearch.indexNumberOfReplicas=1", "test.fieldLimit=1700",
                         "opensearch.vocabularies.writeAlias=vocabularies-write",
                         "opensearch.manageAlias.enabled=true").run(context -> {
                             assertThat(context).hasNotFailed();
                             assertThat(context.getBeansOfType(OpenSearchIndexConfig.class)).hasSize(4);
                             var documents = context.getBean("documentsSearchIndex", OpenSearchIndexConfig.class);
-                            assertThat(documents.getName()).isEqualTo("native");
+                            assertThat(documents.getName()).isEqualTo("integration");
                             assertThat(documents.getRepositoryName()).isEqualTo("default");
                             assertThat(documents.getIncludes()).containsExactly("sys_*");
                             assertThat(documents.getExcludes()).containsExactly("sys_fulltextBinary");
                             assertThat(documents.manageAlias()).isTrue();
-                            assertThat(documents.writeIndexOrAlias()).isEqualTo("native-write");
+                            assertThat(documents.writeIndexOrAlias()).isEqualTo("integration-write");
                             var mapper = new ObjectMapper();
                             assertThat(mapper.readTree(documents.getSettings()).get("number_of_shards").asInt())
                                     .isEqualTo(2);

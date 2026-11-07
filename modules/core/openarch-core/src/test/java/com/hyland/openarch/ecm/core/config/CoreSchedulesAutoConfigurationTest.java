@@ -108,7 +108,7 @@ class CoreSchedulesAutoConfigurationTest {
     }
 
     @Test
-    void preservesExistingCronKeysAndSupportsExplicitNativeDisablement() {
+    void preservesExistingCronKeysAndSupportsExplicitDisablement() {
         runner().withPropertyValues("hxpr.ace.scheduler.cron=0 0 1 * * ?",
                 "hxpr.blob.gc.scheduler.cron=0 0 3 * * ?").run(context -> {
                     assertThat(context).hasNotFailed();

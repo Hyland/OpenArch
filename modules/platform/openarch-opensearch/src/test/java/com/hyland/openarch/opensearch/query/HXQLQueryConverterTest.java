@@ -85,10 +85,10 @@ public class HXQLQueryConverterTest {
     @Test
     void nowUsesTheSuppliedClock() {
         Clock clock = Clock.fixed(Instant.parse("2024-01-31T12:00:00Z"), ZoneOffset.UTC);
-        var nativeConverter = new HXQLQueryConverter(schemaManager, repository -> {
+        var converter = new HXQLQueryConverter(schemaManager, repository -> {
             throw new AssertionError("Unexpected policy lookup");
         }, clock);
-        var query = nativeConverter.toESQueryBuilder(
+        var query = converter.toESQueryBuilder(
                 HXQLParser.parse("SELECT * FROM SysContent WHERE sys_created < NOW('P1D')"), null)
                                    .build().toQuery();
         var range = query.bool().must().getFirst().constantScore().filter().range();

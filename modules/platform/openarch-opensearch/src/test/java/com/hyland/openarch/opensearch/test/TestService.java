@@ -52,17 +52,17 @@ public class TestService extends SpringRepositoryTest {
     static class SearchConfiguration {
         @Bean
         OpenSearchIndexConfig testIndex() throws IOException {
-            return index("native-service-docs", "test");
+            return index("integration-service-docs", "test");
         }
 
         @Bean
         OpenSearchIndexConfig vocabularyIndex() throws IOException {
-            return index("native-service-vocabularies", "test_vocabularies");
+            return index("integration-service-vocabularies", "test_vocabularies");
         }
 
         @Bean
         OpenSearchIndexConfig configurationIndex() throws IOException {
-            return index("native-service-configuration", "test_configuration");
+            return index("integration-service-configuration", "test_configuration");
         }
 
         private static OpenSearchIndexConfig index(String name, String repository) throws IOException {

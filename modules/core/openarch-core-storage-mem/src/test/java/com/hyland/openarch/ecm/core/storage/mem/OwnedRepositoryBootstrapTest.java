@@ -68,7 +68,7 @@ class OwnedRepositoryBootstrapTest {
                     assertThat(context.getBean(TransactionManager.class))
                             .isSameAs(RepositoryContainer.getTransactionManager());
                     try (var login = context.getBean(LoginService.class).loginSystem()) {
-                        var session = context.getBean(CoreSessionAccess.class).getSession("native");
+                        var session = context.getBean(CoreSessionAccess.class).getSession("integration");
                         var id = new AtomicReference<String>();
                         TransactionHelper.runInTransaction(() -> {
                             var document = session.createDocumentModel("/", "owned-bootstrap", "SysFolder");
@@ -109,14 +109,14 @@ class OwnedRepositoryBootstrapTest {
                 TransactionHelper.runInTransaction(() -> {
                     var document = session.createDocumentModel("/", "boot-file", "SysFile");
                     document.create();
-                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("native Spring Boot content"));
+                    document.setPropertyValue(SYSFILE_BLOB, new StringBlob("integration Spring Boot content"));
                     session.save();
                     id.set(document.getId());
                 });
                 TransactionHelper.runInTransaction(() -> {
                     Blob blob = (Blob) session.getDocument(new IdRef(id.get())).getPropertyValue(SYSFILE_BLOB);
                     try {
-                        assertThat(blob.getString()).isEqualTo("native Spring Boot content");
+                        assertThat(blob.getString()).isEqualTo("integration Spring Boot content");
                     } catch (IOException e) {
                         throw new AssertionError(e);
                     }
@@ -155,7 +155,7 @@ class OwnedRepositoryBootstrapTest {
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("default", "Native Boot application repository", true, false, factory,
+            return new Repository("default", "Integration Boot application repository", true, false, factory,
                     new PoolConfiguration());
         }
     }
@@ -166,11 +166,11 @@ class OwnedRepositoryBootstrapTest {
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native owned bootstrap repository", true, false, factory,
+            return new Repository("integration", "Integration owned bootstrap repository", true, false, factory,
                     new PoolConfiguration());
         }
     }

@@ -55,19 +55,19 @@ class InMemoryBlobProviderTest {
                 assertThat(context).hasNotFailed();
                 var service = context.getBean(BlobService.class);
                 var provider = service.getBlobProvider("default");
-                var key = provider.writeBlob(new StringBlob("native blob"));
-                assertThat(key).isEqualTo(DigestUtils.sha256Hex("native blob"));
+                var key = provider.writeBlob(new StringBlob("integration blob"));
+                assertThat(key).isEqualTo(DigestUtils.sha256Hex("integration blob"));
                 var blob = read(provider, key);
-                assertThat(blob.getString()).isEqualTo("native blob");
+                assertThat(blob.getString()).isEqualTo("integration blob");
                 assertThat(provider.writeBlob(blob)).isEqualTo(key);
-                assertThat(blob.withKeyAndDigest(blob.getKey(), key).getString()).isEqualTo("native blob");
+                assertThat(blob.withKeyAndDigest(blob.getKey(), key).getString()).isEqualTo("integration blob");
                 var protections = context.getBean(KeyValueService.class)
                         .getKeyValueStore(AbstractBlobGarbageCollector.GC_KV_STORE_NAME_PREFIX + "default");
                 assertThat(protections.getString("write:" + key)).isNotNull();
                 var gc = provider.getBinaryGarbageCollector();
                 gc.start(false);
                 gc.stop(false);
-                assertThat(blob.getString()).isEqualTo("native blob");
+                assertThat(blob.getString()).isEqualTo("integration blob");
             });
             try (var files = Files.list(directory)) {
                 assertThat(files).isEmpty();
@@ -95,7 +95,7 @@ class InMemoryBlobProviderTest {
     }
 
     @Test
-    void serializedDetachedBlobsRequireAnExplicitProviderBeforeAccessingContent() throws Exception {
+    void serializedBlobsRequireAnExplicitReceivingContextInsteadOfGlobalLookup() throws Exception {
         runner().run(context -> {
             var provider = context.getBean(BlobService.class).getBlobProvider("default");
             var stored = read(provider, provider.writeBlob(new StringBlob("serialized")));
@@ -137,7 +137,7 @@ class InMemoryBlobProviderTest {
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         BlobServiceAutoConfiguration.class))
                 .withUserConfiguration(Assembly.class)
-                .withPropertyValues("native.blob.tmp=" + directory);
+                .withPropertyValues("test.blob.tmp=" + directory);
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -148,7 +148,7 @@ class InMemoryBlobProviderTest {
                 Environment environment) {
             return new BlobStoreServices(blobs::getObject, (provider, key) -> {
                 throw new AssertionError("Unexpected asynchronous digest");
-            }, keyValues, Path.of(environment.getRequiredProperty("native.blob.tmp")));
+            }, keyValues, Path.of(environment.getRequiredProperty("test.blob.tmp")));
         }
 
         @Bean

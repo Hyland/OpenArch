@@ -77,7 +77,7 @@ class QueryManagersTest {
         var search = mock(OpenSearchService.class);
         var tasks = mock(TaskService.class);
         var received = new ConcurrentLinkedQueue<String>();
-        var capture = new EventListenerDescriptor("native-query-audit", 0,
+        var capture = new EventListenerDescriptor("integration-query-audit", 0,
                 Set.of("documentQueried", "generic-query"), event -> received.add(event.getName()));
         new ApplicationContextRunner()
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
@@ -95,7 +95,7 @@ class QueryManagersTest {
                         try (var globals = mockStatic(SharedMetricRegistries.class);
                                 var login = context.getBean(LoginService.class).loginSystem()) {
                             TransactionHelper.runInTransaction(() -> {
-                                var session = sessions.getSession("native");
+                                var session = sessions.getSession("integration");
                                 for (int i = 0; i < 3; i++) {
                                     session.createDocumentModel("/", "query-" + i, "SysFolder").create();
                                 }
@@ -105,34 +105,34 @@ class QueryManagersTest {
                             var indexed = context.getBean(OpenSearchQueryManager.class);
                             var api = context.getBean(QueryAPI.class);
                             when(search.queryAndAggregate(any())).thenAnswer(invocation ->
-                                    new OpenSearchResult(sessions.getSession("native")
+                                    new OpenSearchResult(sessions.getSession("integration")
                                             .query("SELECT * FROM SysFolder", 2, 0, 100), null));
                             TransactionHelper.runInTransaction(() -> {
                                 var basic = new DocumentQueryDTO(null, "SELECT * FROM SysFolder", 20L, 0, List.of());
                                 var result = api.getDocumentsByPost(basic, true);
                                 assertThat(result.documents()).hasSize(2);
                                 assertThat(result.totalCount()).isEqualTo(3);
-                                var expr = new DocumentAdvancedQueryDTO("native", "content.sys_name == \"query-1\"",
+                                var expr = new DocumentAdvancedQueryDTO("integration", "content.sys_name == \"query-1\"",
                                         QuerySyntax.EXPR, 2L, 0, null, true, null, List.of(), null, null, null);
                                 assertThat(repository.getResults(expr).documents()).extracting(DocumentDTO::getName)
                                         .containsExactly("query-1");
                                 assertThat(api.getDocumentsByPost(basic, false).documents()).hasSize(2);
-                                var outside = new DocumentQueryDTO("native", "SELECT * FROM SysFolder", 2L, 2, List.of());
+                                var outside = new DocumentQueryDTO("integration", "SELECT * FROM SysFolder", 2L, 2, List.of());
                                 assertThrows(RepositoryException.class, () -> repository.getResults(outside));
-                                assertThat(api.getCoreSession("native").getRepositoryName()).isEqualTo("native");
+                                assertThat(api.getCoreSession("integration").getRepositoryName()).isEqualTo("integration");
                             });
                             assertThat(received).contains("documentQueried", "generic-query");
                             when(tasks.awaitCompletion(Duration.ofSeconds(5), "fulltextExtractor")).thenReturn(true);
                             when(search.prepareWaitForIndexing()).thenReturn(CompletableFuture.completedFuture(null));
-                            when(search.hasEmbeddingsIndex("native")).thenReturn(true);
-                            assertThat(indexed.waitForIndexing("native", 5, true)).isTrue();
-                            verify(search).refreshRepositoryIndex("native");
-                            verify(search).refreshRepositoryEmbeddingsIndex("native");
+                            when(search.hasEmbeddingsIndex("integration")).thenReturn(true);
+                            assertThat(indexed.waitForIndexing("integration", 5, true)).isTrue();
+                            verify(search).refreshRepositoryIndex("integration");
+                            verify(search).refreshRepositoryEmbeddingsIndex("integration");
                             clearInvocations(search);
-                            when(search.hasEmbeddingsIndex("native")).thenReturn(false);
-                            assertThat(indexed.waitForIndexing("native", 5, true)).isTrue();
-                            verify(search).refreshRepositoryIndex("native");
-                            verify(search, never()).refreshRepositoryEmbeddingsIndex("native");
+                            when(search.hasEmbeddingsIndex("integration")).thenReturn(false);
+                            assertThat(indexed.waitForIndexing("integration", 5, true)).isTrue();
+                            verify(search).refreshRepositoryIndex("integration");
+                            verify(search, never()).refreshRepositoryEmbeddingsIndex("integration");
                             globals.verifyNoInteractions();
                         }
                     });
@@ -144,11 +144,11 @@ class QueryManagersTest {
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native query repository", true, false, factory, new PoolConfiguration());
+            return new Repository("integration", "Integration query repository", true, false, factory, new PoolConfiguration());
         }
     }
 }

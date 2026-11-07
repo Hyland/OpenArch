@@ -72,7 +72,7 @@ import org.junit.jupiter.api.AfterEach;
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
 public class TestTreeIndexing extends SpringRepositoryTest {
 
-    private static final String IDX_NAME = "native-tree-index";
+    private static final String IDX_NAME = "integration-tree-index";
 
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {

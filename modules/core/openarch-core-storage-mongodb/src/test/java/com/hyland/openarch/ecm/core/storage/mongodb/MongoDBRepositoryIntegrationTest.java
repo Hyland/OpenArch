@@ -64,7 +64,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 class MongoDBRepositoryIntegrationTest {
 
     private final List<String> databases = new ArrayList<>();
-    private final String databasePrefix = "native_repo_" + UUID.randomUUID().toString().replace("-", "");
+    private final String databasePrefix = "integration_repo_" + UUID.randomUUID().toString().replace("-", "");
     private final String server = server();
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -92,13 +92,13 @@ class MongoDBRepositoryIntegrationTest {
     @Test
     void commitsAndRollsBackRealDocumentsInBothTransactionAndCacheModes() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
-            for (boolean nativeTransactions : new boolean[] { false, true }) {
+            for (boolean transactions : new boolean[] { false, true }) {
                 for (boolean caching : new boolean[] { false, true }) {
-                    String database = ownedDatabase("_" + nativeTransactions + "_" + caching);
-                    configured(database, nativeTransactions, caching).run(context -> {
+                    String database = ownedDatabase("_" + transactions + "_" + caching);
+                    configured(database, transactions, caching).run(context -> {
                         assertThat(context).hasNotFailed();
-                        var repository = (DBSRepository) context.getBean(RepositoryService.class).getRepository("native");
-                        assertThat(repository.supportsTransactions()).isEqualTo(nativeTransactions);
+                        var repository = (DBSRepository) context.getBean(RepositoryService.class).getRepository("integration");
+                        assertThat(repository.supportsTransactions()).isEqualTo(transactions);
                         CoreSession session = context.getBean(CoreSessionService.class)
                                                      .createCoreSession(null, new SystemPrincipal());
                         var id = new AtomicReference<String>();
@@ -128,23 +128,23 @@ class MongoDBRepositoryIntegrationTest {
     }
 
     @Test
-    void reloadsPersistedPolicyConfigurationInAFreshNativeContext() {
+    void reloadsPersistedPolicyConfigurationInAFreshContext() {
         String database = ownedDatabase("_configuration");
         configured(database, false, false).run(context -> {
             assertThat(context).hasNotFailed();
-            context.getBean(SecurityService.class).setSecurityPolicies("native", Map.of("custom",
+            context.getBean(SecurityService.class).setSecurityPolicies("integration", Map.of("custom",
                     new ExpressionSecurityPolicyConfig(null, Set.of("SysFolder"), Set.of(READ), null, "true")));
         });
         configured(database, false, false).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(SecurityService.class).getSecurityPoliciesWithVersion("native")
+            assertThat(context.getBean(SecurityService.class).getSecurityPoliciesWithVersion("integration")
                               .policies().getSecurityPolicyConfigMap()).containsKey("custom");
         });
     }
 
-    private ApplicationContextRunner configured(String database, boolean nativeTransactions, boolean caching) {
+    private ApplicationContextRunner configured(String database, boolean transactions, boolean caching) {
         return runner.withPropertyValues("nuxeo.mongodb.dbname=" + database,
-                MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + nativeTransactions,
+                MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + transactions,
                 "test.mongodb.cache=" + caching);
     }
 
@@ -167,15 +167,15 @@ class MongoDBRepositoryIntegrationTest {
         Repository mongoRepository(ObjectProvider<DBSRepositoryServices> services,
                 ObjectProvider<MongoDBConnectionService> connections, ConfigurationService configurations,
                 Environment environment) {
-            boolean nativeTransactions = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP,
+            boolean transactions = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP,
                     Boolean.class, false);
             boolean caching = environment.getProperty("test.mongodb.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
                 var descriptor = new MongoDBRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 var repository = new MongoDBRepository(descriptor, services.getObject(), connections.getObject(),
-                        configurations, nativeTransactions);
+                        configurations, transactions);
                 if (!caching) {
                     return repository;
                 }
@@ -184,7 +184,7 @@ class MongoDBRepositoryIntegrationTest {
                 descriptor.cacheConcurrencyLevel = 16;
                 return new DBSCachingRepository(repository, descriptor);
             };
-            return new Repository("native", "Native MongoDB repository", true, false, factory, new PoolConfiguration());
+            return new Repository("integration", "Integration MongoDB repository", true, false, factory, new PoolConfiguration());
         }
     }
 }

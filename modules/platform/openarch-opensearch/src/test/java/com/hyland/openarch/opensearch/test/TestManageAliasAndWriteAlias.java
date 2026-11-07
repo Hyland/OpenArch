@@ -49,13 +49,13 @@ import com.hyland.openarch.opensearch.core.IncrementalIndexNameGenerator;
 
 class TestManageAliasAndWriteAlias {
 
-    private static final String MANAGED_ALIAS = "native-managed-alias-" + UUID.randomUUID();
+    private static final String MANAGED_ALIAS = "integration-managed-alias-" + UUID.randomUUID();
 
-    private static final String MANAGED_REINDEX_ALIAS = "native-reindex-alias-" + UUID.randomUUID();
+    private static final String MANAGED_REINDEX_ALIAS = "integration-reindex-alias-" + UUID.randomUUID();
 
-    private static final String EXPLICIT_ALIAS_INDEX = "native-write-alias-index-" + UUID.randomUUID();
+    private static final String EXPLICIT_ALIAS_INDEX = "integration-write-alias-index-" + UUID.randomUUID();
 
-    private static final String EXPLICIT_WRITE_ALIAS = "native-explicit-write-alias-" + UUID.randomUUID();
+    private static final String EXPLICIT_WRITE_ALIAS = "integration-explicit-write-alias-" + UUID.randomUUID();
 
     private static OpenSearchIndexConfig index(String name, boolean manageAlias, String writeAlias) throws IOException {
         return new OpenSearchIndexConfig(name, "test", "doc", manageAlias, writeAlias, 1,

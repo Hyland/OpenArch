@@ -121,7 +121,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void contextClosureKeepsTheFacilityUntilItsLastNativeOwnerCloses() {
+    void contextClosureKeepsTheFacilityUntilItsLastOwnerCloses() {
         runner.run(first -> runner.run(second -> {
             var manager = first.getBean(TransactionManager.class);
             assertThat(second.getBean(TransactionManager.class)).isSameAs(manager);
@@ -133,7 +133,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void borrowedLegacyInstallationIsNotUninstalledByANativeContext() {
+    void borrowedInstallationIsNotUninstalledByAContext() {
         var legacyOwner = new ExternalTransactionInstallation();
         legacyOwner.activate(300, new MetricRegistry());
         try {
@@ -146,7 +146,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void closingANativeLeaseDoesNotClearAnExternalReplacement() {
+    void closingALeaseDoesNotClearAnExternalReplacement() {
         var lease = ImperativeTransactionFacility.open(300, new MetricRegistry());
         var external = new ExternalTransactionInstallation();
         external.deactivate();
@@ -163,7 +163,7 @@ class ImperativeTransactionAutoConfigurationTest {
     }
 
     @Test
-    void invalidConfigurationAndExplicitApplicationManagersCreateNoNativeFacility() {
+    void invalidConfigurationAndExplicitApplicationManagersCreateNoFacility() {
         runner.withPropertyValues("nuxeo.db.transactiontimeout=0").run(context -> assertThat(context).hasFailed());
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
         runner.withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))

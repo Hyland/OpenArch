@@ -49,7 +49,7 @@ class TaskServiceAutoConfigurationTest {
     void ownsRunnersAndUsesInjectedServices() {
         var factory = new RecordingFactory(false);
         var processor = new PassiveProcessor();
-        runner.withPropertyValues("repository.clustering.id=native-node")
+        runner.withPropertyValues("repository.clustering.id=test-node")
               .withConfiguration(AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
               .withBean(Repository.class, () -> new Repository("default", "Default", true, false, null,
                       new PoolConfiguration()))
@@ -63,7 +63,7 @@ class TaskServiceAutoConfigurationTest {
                   assertThat(factory.runners.getFirst().processor).isSameAs(processor);
                   var task = new DummyTask(null, 0L);
                   service.submitTask(task);
-                  assertThat(task.getNodeId()).isEqualTo("native-node");
+                  assertThat(task.getNodeId()).isEqualTo("test-node");
                   assertThat(service.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.SCHEDULED);
                   assertThat(service.getStatus(task.getTaskId()).isPublishedToTopic()).isTrue();
               });
@@ -124,7 +124,7 @@ class TaskServiceAutoConfigurationTest {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException(e);
                 }
-                throw new IllegalStateException("native processor failed");
+                throw new IllegalStateException("integration processor failed");
             }
         };
         runner.withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(processor))
@@ -137,7 +137,7 @@ class TaskServiceAutoConfigurationTest {
                       assertThat(service.awaitCompletion(Duration.ofSeconds(5))).isTrue();
                       TaskStatus status = service.getStatus(task.getTaskId());
                       assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
-                      assertThat(status.getErrorMessage()).isEqualTo("native processor failed");
+                      assertThat(status.getErrorMessage()).isEqualTo("integration processor failed");
                       assertThat(status.getErrorCode()).isEqualTo(500);
                   } finally {
                       allowProcessing.countDown();
@@ -158,7 +158,7 @@ class TaskServiceAutoConfigurationTest {
     }
 
     @Test
-    void validatesNativeSizesAndRetainsModuleDefaults() {
+    void validatesSizesAndRetainsModuleDefaults() {
         var defaults = new TaskProcessorConfiguration<>(new PassiveProcessor());
         assertThat(defaults.bucketSize()).isEqualTo(100);
         assertThat(defaults.batchSize()).isEqualTo(25);

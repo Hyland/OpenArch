@@ -80,37 +80,37 @@ class DownloadPipelineTest {
     }
 
     @Test
-    void realNativeDocumentDownloadsRetainRangeHeadConditionalDispositionAndUsageBehavior(@TempDir Path directory) {
+    void realDocumentDownloadsRetainRangeHeadConditionalDispositionAndUsageBehavior(@TempDir Path directory) {
         var events = new ConcurrentLinkedQueue<String>();
-        var capture = new EventListenerDescriptor("native-download-events", 0, Set.of("download", "generic-download"),
+        var capture = new EventListenerDescriptor("integration-download-events", 0, Set.of("download", "generic-download"),
                 event -> events.add(event.getName()));
         runner(directory).withBean(EventListenerDescriptor.class, () -> capture).run(context -> {
             assertThat(context).hasNotFailed();
             try (var login = context.getBean(LoginService.class).loginSystem()) {
-                String id = createDocument(context.getBean(CoreSessionAccess.class), "native download");
+                String id = createDocument(context.getBean(CoreSessionAccess.class), "integration download");
                 var get = new MockHttpServletRequest("GET", "/api/download");
                 var manager = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
                         context.getBean(EventService.class), context.getBean(TypeService.class), get, directory);
-                var parsed = manager.resolveXPathAndFilename("/sysfile_blob/native.txt", "default");
+                var parsed = manager.resolveXPathAndFilename("/sysfile_blob/upload.txt", "default");
                 assertThat(parsed.xpath()).isEqualTo(SYSFILE_BLOB);
-                assertThat(parsed.filename()).isEqualTo("native.txt");
+                assertThat(parsed.filename()).isEqualTo("upload.txt");
                 TransactionHelper.runInTransaction(() -> assertDoesNotThrow(() -> {
                     var response = manager.download("default", id, SYSFILE_BLOB, null, true);
                     assertThat(response.getStatusCode().value()).isEqualTo(200);
                     assertThat(response.getHeaders().getFirst("Content-Disposition")).contains("inline");
                     var output = new ByteArrayOutputStream();
                     response.getBody().writeTo(output);
-                    assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("native download");
+                    assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("integration download");
                     var ranged = new MockHttpServletRequest("GET", "/api/download");
                     ranged.addHeader("Range", "bytes=1-4");
                     var range = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
                             context.getBean(EventService.class), context.getBean(TypeService.class), ranged, directory)
                                     .download("default", id, SYSFILE_BLOB, null, false);
                     assertThat(range.getStatusCode().value()).isEqualTo(206);
-                    assertThat(range.getHeaders().getFirst("Content-Range")).isEqualTo("bytes 1-4/15");
+                    assertThat(range.getHeaders().getFirst("Content-Range")).isEqualTo("bytes 1-4/20");
                     var bytes = new ByteArrayOutputStream();
                     range.getBody().writeTo(bytes);
-                    assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo("ativ");
+                    assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo("nteg");
                     var conditional = new MockHttpServletRequest("GET", "/api/download");
                     conditional.addHeader("If-None-Match", response.getHeaders().getETag());
                     var cached = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
@@ -133,7 +133,7 @@ class DownloadPipelineTest {
     @Test
     void proxiedDownloadsTransferFileOwnershipToAsyncStreamingAndCleanAbandonedRequests(@TempDir Path directory)
             throws Exception {
-        byte[] bytes = "native download".getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = "integration download".getBytes(StandardCharsets.UTF_8);
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/blob", exchange -> {
             try (exchange) {
@@ -150,7 +150,7 @@ class DownloadPipelineTest {
                 doReturn(uri).when(blobs).getURI(any(), eq(BlobService.UsageHint.DOWNLOAD), eq(-1L), isNull());
                 Path downloads = directory.resolve("downloads");
                 try (var login = context.getBean(LoginService.class).loginSystem()) {
-                    String id = createDocument(context.getBean(CoreSessionAccess.class), "native download");
+                    String id = createDocument(context.getBean(CoreSessionAccess.class), "integration download");
                     TransactionHelper.runInTransaction(() -> assertDoesNotThrow(() -> {
                         var request = new MockHttpServletRequest("GET", "/api/download");
                         request.setAsyncSupported(true);
@@ -198,16 +198,16 @@ class DownloadPipelineTest {
 
     @Test
     void presignedUrlsRetainExpirySafeDispositionAndScopedAuditUsageEvents(@TempDir Path directory) {
-        URI uri = URI.create("https://storage.example.test/native");
+        URI uri = URI.create("https://storage.example.test/integration");
         var received = new ConcurrentLinkedQueue<com.hyland.openarch.ecm.core.event.Event>();
-        var capture = new EventListenerDescriptor("native-presign-events", 0, Set.of("download", "generic-download"),
+        var capture = new EventListenerDescriptor("integration-presign-events", 0, Set.of("download", "generic-download"),
                 received::add);
         runner(directory).withBean(EventListenerDescriptor.class, () -> capture).run(context -> {
             assertThat(context).hasNotFailed();
             var blobs = spy(context.getBean(BlobService.class));
             doReturn(uri).when(blobs).getURI(any(), eq(BlobService.UsageHint.DOWNLOAD), eq(60L), eq(false), isNull());
             try (var login = context.getBean(LoginService.class).loginSystem()) {
-                String id = createDocument(context.getBean(CoreSessionAccess.class), "native HTML", "text/html");
+                String id = createDocument(context.getBean(CoreSessionAccess.class), "integration HTML", "text/html");
                 TransactionHelper.runInTransaction(() -> assertDoesNotThrow(() -> {
                     var response = manager(context.getBean(CoreSessionAccess.class), blobs,
                             context.getBean(EventService.class), context.getBean(TypeService.class),
@@ -233,7 +233,7 @@ class DownloadPipelineTest {
             var session = sessions.getSession("default");
             var document = session.createDocumentModel("/", "document-" + java.util.UUID.randomUUID(), "SysFile");
             document.create();
-            document.setPropertyValue(SYSFILE_BLOB, new StringBlob(content, mimeType, "UTF-8", "native.txt"));
+            document.setPropertyValue(SYSFILE_BLOB, new StringBlob(content, mimeType, "UTF-8", "upload.txt"));
             session.save();
             id.set(document.getId());
         });
@@ -262,7 +262,7 @@ class DownloadPipelineTest {
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("default", "Native download repository", true, false, factory, new PoolConfiguration());
+            return new Repository("default", "Integration download repository", true, false, factory, new PoolConfiguration());
         }
     }
 }

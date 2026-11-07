@@ -41,17 +41,17 @@ public class JtajcaManagementFeature {
 
     @Bean
     MBeanServer mbeanServer() {
-        return MBeanServerFactory.newMBeanServer("native-management-fixture");
+        return MBeanServerFactory.newMBeanServer("integration-management-fixture");
     }
 
     @Bean
     Repository repository(ObjectProvider<DBSRepositoryServices> services) {
         RepositoryFactory factory = () -> {
             var descriptor = new MemRepositoryDescriptor();
-            descriptor.name = "native";
+            descriptor.name = "integration";
             descriptor.isFulltextDisabled = true;
             return new MemRepository(descriptor, services.getObject());
         };
-        return new Repository("native", "Native management fixture", true, false, factory, new PoolConfiguration());
+        return new Repository("integration", "Integration management fixture", true, false, factory, new PoolConfiguration());
     }
 }

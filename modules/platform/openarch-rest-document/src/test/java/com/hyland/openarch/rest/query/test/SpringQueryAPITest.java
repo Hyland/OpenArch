@@ -68,7 +68,7 @@ public abstract class SpringQueryAPITest extends APITest implements QueryRespons
 
     protected void commitAndWaitForIndexing() throws Exception {
         TransactionHelper.commitOrRollbackTransaction();
-        assertTrue(tasks.awaitCompletion(Duration.ofSeconds(20)), "Native query tasks did not complete");
+        assertTrue(tasks.awaitCompletion(Duration.ofSeconds(20)), "Integration query tasks did not complete");
         assertTrue(search.prepareWaitForIndexing().get(20, TimeUnit.SECONDS));
         search.refresh();
         assertTrue(TransactionHelper.startTransaction());

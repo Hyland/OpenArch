@@ -40,7 +40,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
  * </ol>
  * </p>
  * <p>
- * Spring supplies the loader in both native and compatibility contexts.
+ * Spring supplies the configuration loader.
  * </p>
  */
 public class UserManagerFileStore implements UserManager {

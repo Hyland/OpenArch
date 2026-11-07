@@ -20,7 +20,7 @@ import java.util.Objects;
 
 /**
  * An explicitly resolved model fragment or patch. The URL retains its contributing module's resource origin; the id
- * identifies the contribution, not its resource path. Native patch order is ascending order, then id.
+ * identifies the contribution, not its resource path. Patch order is ascending order, then id.
  */
 public record ContentModelResource(String id, URL resource, boolean patch, int order) {
 

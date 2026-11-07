@@ -51,7 +51,7 @@ class FileStoreLoginTest {
             ;
 
     @Test
-    void registersTheNativeUserManagerAutoConfigurationInItsModule() throws Exception {
+    void registersTheUserManagerAutoConfigurationInItsModule() throws Exception {
         var imports = Files.readString(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports"));
         assertThat(imports).contains(FileStoreUserManagerAutoConfiguration.class.getName());

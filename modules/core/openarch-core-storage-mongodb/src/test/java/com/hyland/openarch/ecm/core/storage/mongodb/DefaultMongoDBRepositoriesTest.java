@@ -192,7 +192,7 @@ class DefaultMongoDBRepositoriesTest {
     @EnabledIfSystemProperty(named = "test.mongodb.server", matches = ".+")
     void productionDefaultsBootAllThreeCachedRepositoriesAndRetainCommitRollbackAndClustering(boolean transactions) {
         String server = System.getProperty("test.mongodb.server");
-        String database = "native_defaults_" + UUID.randomUUID().toString().replace("-", "");
+        String database = "integration_defaults_" + UUID.randomUUID().toString().replace("-", "");
         try {
             new ApplicationContextRunner().withUserConfiguration(Authentication.class)
                     .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class,
@@ -201,7 +201,7 @@ class DefaultMongoDBRepositoriesTest {
                     .withPropertyValues("nuxeo.mongodb.server=" + server, "nuxeo.mongodb.dbname=" + database,
                             MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=" + transactions,
                             "nuxeo.dbs.fulltext.disabled=true", "repository.clustering.enabled=true",
-                            "repository.clustering.id=native-defaults", "nuxeo.binarystores.root=" + blobs,
+                            "repository.clustering.id=integration-defaults", "nuxeo.binarystores.root=" + blobs,
                             "nuxeo.data.dir=" + blobs).run(context -> {
                                 assertThat(context).hasNotFailed();
                                 var manager = context.getBean(RepositoryManager.class);
@@ -220,7 +220,7 @@ class DefaultMongoDBRepositoriesTest {
                                                 name.equals("default") ? "SysFile" : "SysFolder");
                                         document.create();
                                         if (name.equals("default")) {
-                                            document.setPropertyValue(SYSFILE_BLOB, new StringBlob("native production " + name));
+                                            document.setPropertyValue(SYSFILE_BLOB, new StringBlob("integration production " + name));
                                         }
                                         session.save();
                                     });
@@ -239,7 +239,7 @@ class DefaultMongoDBRepositoriesTest {
                                         if (name.equals("default")) {
                                             Blob blob = (Blob) document.getPropertyValue(SYSFILE_BLOB);
                                             assertThat(assertDoesNotThrow(blob::getString))
-                                                    .isEqualTo("native production " + name);
+                                                    .isEqualTo("integration production " + name);
                                         }
                                     });
                                 }

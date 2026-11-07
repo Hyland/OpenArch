@@ -41,7 +41,7 @@ public class SpringQueryAPITestConfiguration {
 
     @Bean
     OpenSearchIndexConfig queryTestIndex() throws IOException {
-        return new OpenSearchIndexConfig("native-query-api-" + UUID.randomUUID(), "test", "doc", false, 1,
+        return new OpenSearchIndexConfig("integration-query-api-" + UUID.randomUUID(), "test", "doc", false, 1,
                 resource("default-doc-settings.json"), resource("default-doc-dynamic-settings.json"),
                 resource("default-doc-mapping.json"), new String[] { "*" }, new String[] { "sys_fulltextBinary" });
     }

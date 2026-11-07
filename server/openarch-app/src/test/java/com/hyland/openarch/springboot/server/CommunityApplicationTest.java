@@ -94,20 +94,20 @@ class CommunityApplicationTest {
         Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
                 "Set test.community.mongodb.server to run the packaged application test");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
-        String database = "native_community_packaged_" + UUID.randomUUID().toString().replace("-", "");
-        String prefix = "native-community-packaged-" + UUID.randomUUID();
+        String database = "integration_community_packaged_" + UUID.randomUUID().toString().replace("-", "");
+        String prefix = "integration-community-packaged-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         Path users = directory.resolve("users.yml");
         Path log = directory.resolve("packaged-community-app.log");
         Files.writeString(users, """
                 administratorsGroups: [administrators]
                 groups:
-                  - id: native-administrators
+                  - id: test-administrators
                     name: administrators
                 users:
-                  - id: native-admin
-                    username: native-admin
-                    password: "{noop}native-test-password"
+                  - id: test-admin
+                    username: test-admin
+                    password: "{noop}test-password"
                     groups: [administrators]
                 """);
         Process process = null;
@@ -156,13 +156,13 @@ class CommunityApplicationTest {
                         + Files.readString(log)).isTrue();
                 String root = "http://127.0.0.1:" + appPort;
                 String auth = "Basic " + Base64.getEncoder().encodeToString(
-                        "native-admin:native-test-password".getBytes(StandardCharsets.UTF_8));
+                        "test-admin:test-password".getBytes(StandardCharsets.UTF_8));
                 var create = client.send(HttpRequest.newBuilder(
                         URI.create(root + "/api/documents/00000000-0000-0000-0000-000000000000"))
                         .header("Authorization", auth).header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(
-                                "{\"sys_name\":\"packaged-native-http\",\"sys_primaryType\":\"SysFolder\","
-                                        + "\"sys_title\":\"Packaged Native HTTP\"}"))
+                                "{\"sys_name\":\"packaged-http-document\",\"sys_primaryType\":\"SysFolder\","
+                                        + "\"sys_title\":\"Packaged HTTP document\"}"))
                         .build(), HttpResponse.BodyHandlers.ofString());
                 assertThat(create.statusCode()).withFailMessage("Document creation failed:\n" + create.body() + "\n"
                         + Files.readString(log)).isEqualTo(200);
@@ -170,7 +170,7 @@ class CommunityApplicationTest {
                 var read = client.send(HttpRequest.newBuilder(URI.create(root + "/api/documents/" + id))
                         .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertThat(read.statusCode()).withFailMessage(read.body()).isEqualTo(200);
-                assertThat(read.body()).contains("Packaged Native HTTP");
+                assertThat(read.body()).contains("Packaged HTTP document");
             }
             process.destroy();
             assertThat(process.waitFor(30, TimeUnit.SECONDS))
@@ -213,19 +213,19 @@ class CommunityApplicationTest {
             throws Exception {
         String mongo = System.getProperty("test.community.mongodb.server");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
-        String database = "native_community_" + UUID.randomUUID().toString().replace("-", "");
-        String prefix = "native-community-" + UUID.randomUUID();
+        String database = "integration_community_" + UUID.randomUUID().toString().replace("-", "");
+        String prefix = "integration-community-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         Path users = directory.resolve("users.yml");
         Files.writeString(users, """
                 administratorsGroups: [administrators]
                 groups:
-                  - id: native-administrators
+                  - id: test-administrators
                     name: administrators
                 users:
-                  - id: native-admin
-                    username: native-admin
-                    password: "{noop}native-test-password"
+                  - id: test-admin
+                    username: test-admin
+                    password: "{noop}test-password"
                     groups: [administrators]
                 """);
         var properties = new ArrayList<>(List.of("--server.port=0",
@@ -249,7 +249,7 @@ class CommunityApplicationTest {
                 assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
                 var defaultKeyValueStore = context.getBean(KeyValueService.class).getKeyValueStore("default");
                 assertThat(defaultKeyValueStore).isInstanceOf(MongoDBKeyValueStore.class);
-                String key = "native-key-value-" + UUID.randomUUID();
+                String key = "integration-key-value-" + UUID.randomUUID();
                 defaultKeyValueStore.put(key, "mongo-backed");
                 assertThat(defaultKeyValueStore.getString(key)).isEqualTo("mongo-backed");
                 assertThat(context.getBeansOfType(SchedulerFactory.class)).containsKey("mongoSchedulerFactory");
@@ -260,10 +260,10 @@ class CommunityApplicationTest {
                 try (var login = context.getBean(LoginService.class).loginSystem()) {
                     TransactionHelper.runInTransaction(() -> {
                         var vocabularies = context.getBean(VocabularyService.class);
-                        vocabularies.createVocabulary("default", new CreateVocabulary("native-colors"));
-                        vocabularies.createVocabularyEntry("default", new CreateVocabularyEntry("native-colors", "blue", "Blue"));
+                        vocabularies.createVocabulary("default", new CreateVocabulary("colors"));
+                        vocabularies.createVocabularyEntry("default", new CreateVocabularyEntry("colors", "blue", "Blue"));
                         var resolver = context.getBean(ObjectResolverService.class)
-                                .getResolver("vocabularyResolver", Map.of("vocabulary", "native-colors", "repository", "default"));
+                                .getResolver("vocabularyResolver", Map.of("vocabulary", "colors", "repository", "default"));
                         var entry = (VocabularyEntryWrapper) resolver.fetch("blue");
                         assertThat(entry.getLabel()).isEqualTo("Blue");
                         assertThat(resolver.fetch("missing")).isNull();
@@ -277,18 +277,18 @@ class CommunityApplicationTest {
                     assertThat(hello.statusCode()).isEqualTo(200);
                     assertThat(hello.body()).contains("Application status is: started");
                     String auth = "Basic " + Base64.getEncoder().encodeToString(
-                            "native-admin:native-test-password".getBytes(StandardCharsets.UTF_8));
+                            "test-admin:test-password".getBytes(StandardCharsets.UTF_8));
                     var create = client.send(HttpRequest.newBuilder(URI.create(root + "/api/documents/00000000-0000-0000-0000-000000000000"))
                             .header("Authorization", auth).header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString(
-                                    "{\"sys_name\":\"native-http\",\"sys_primaryType\":\"SysFolder\",\"sys_title\":\"Native HTTP\"}"))
+                                    "{\"sys_name\":\"http-document\",\"sys_primaryType\":\"SysFolder\",\"sys_title\":\"HTTP document\"}"))
                             .build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(create.statusCode()).withFailMessage(create.body()).isEqualTo(200);
                     String id = new ObjectMapper().readTree(create.body()).get("sys_id").asString();
                     var read = client.send(HttpRequest.newBuilder(URI.create(root + "/api/documents/" + id))
                             .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(read.statusCode()).withFailMessage(read.body()).isEqualTo(200);
-                    assertThat(read.body()).contains("Native HTTP");
+                    assertThat(read.body()).contains("HTTP document");
                     var query = client.send(HttpRequest.newBuilder(URI.create(root + "/api/query?sync=true"))
                             .header("Authorization", auth).header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString(
@@ -300,30 +300,30 @@ class CommunityApplicationTest {
                             .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(missing.statusCode()).isEqualTo(404);
                     assertThat(missing.body()).contains("\"entity-type\":\"exception\"");
-                    for (String path : List.of("/api/user/native-admin", "/api/group/native-administrators")) {
+                    for (String path : List.of("/api/user/test-admin", "/api/group/test-administrators")) {
                         var identity = client.send(HttpRequest.newBuilder(URI.create(root + path))
                                 .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                         assertThat(identity.statusCode()).withFailMessage(identity.body()).isEqualTo(200);
                     }
-                    var upload = client.send(HttpRequest.newBuilder(URI.create(root + "/api/upload?fileName=native.txt"))
+                    var upload = client.send(HttpRequest.newBuilder(URI.create(root + "/api/upload?fileName=upload.txt"))
                             .header("Authorization", auth).header("Content-Type", "text/plain")
-                            .POST(HttpRequest.BodyPublishers.ofString("native HTTP blob bytes")).build(),
+                            .POST(HttpRequest.BodyPublishers.ofString("HTTP upload bytes")).build(),
                             HttpResponse.BodyHandlers.ofString());
                     assertThat(upload.statusCode()).withFailMessage(upload.body()).isEqualTo(201);
                     String uploadId = new ObjectMapper().readTree(upload.body()).get("id").asString();
                     var attached = client.send(HttpRequest.newBuilder(URI.create(root + "/api/documents/" + id))
                             .header("Authorization", auth).header("Content-Type", "application/json")
                             .POST(HttpRequest.BodyPublishers.ofString(
-                                    "{\"sys_name\":\"native-file\",\"sys_primaryType\":\"SysFile\","
+                                    "{\"sys_name\":\"uploaded-file\",\"sys_primaryType\":\"SysFile\","
                                             + "\"sysfile_blob\":{\"uploadId\":\"" + uploadId + "\"}}"))
                             .build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(attached.statusCode()).withFailMessage(attached.body()).isEqualTo(200);
                     String fileId = new ObjectMapper().readTree(attached.body()).get("sys_id").asString();
                     var download = client.send(HttpRequest.newBuilder(URI.create(
-                            root + "/api/download/" + fileId + "/sysfile_blob/native.txt"))
+                            root + "/api/download/" + fileId + "/sysfile_blob/upload.txt"))
                             .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(download.statusCode()).withFailMessage(download.body()).isEqualTo(200);
-                    assertThat(download.body()).isEqualTo("native HTTP blob bytes");
+                    assertThat(download.body()).isEqualTo("HTTP upload bytes");
                     var health = client.send(HttpRequest.newBuilder(URI.create(root + "/actuator/health"))
                             .header("Authorization", auth).GET().build(), HttpResponse.BodyHandlers.ofString());
                     assertThat(health.statusCode()).withFailMessage(health.body()).isEqualTo(200);
@@ -353,10 +353,10 @@ class CommunityApplicationTest {
         assertThat(getClass().getClassLoader().getResource("com/hyland/openarch/osgi/OSGiAdapter.class")).isNull();
         String mongo = System.getProperty("test.community.mongodb.server");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
-        String database = "native_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
-        String prefix = "native-community-filtered-" + UUID.randomUUID();
+        String database = "integration_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
+        String prefix = "integration-community-filtered-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
-        var properties = List.of("--server.port=0", "--spring.profiles.active=native",
+        var properties = List.of("--server.port=0",
                 "--spring.quartz.auto-startup=false", "--nuxeo.mongodb.server=" + mongo,
                 "--nuxeo.mongodb.dbname=" + database, "--nuxeo.data.dir=" + directory.resolve("data"),
                 "--nuxeo.tmp.dir=" + directory.resolve("tmp"), "--nuxeo.binarystores.root=" + directory.resolve("blobs"),

@@ -205,7 +205,7 @@ class RepositoryServiceAutoConfigurationTest {
     }
 
     @Test
-    void bindsExistingCompoundDurationAndRejectsNonpositiveNativeConfiguration() {
+    void bindsExistingCompoundDurationAndRejectsNonpositiveConfiguration() {
         var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
         try (var transactions = imperativeTransactions()) {
             runner.withBean(Repository.class, () -> descriptor("default", () -> repository))

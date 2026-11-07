@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
-/** Immutable native cache definition; the factory may capture constructor-injected backend dependencies. */
+/** Immutable cache definition; the factory may capture constructor-injected backend dependencies. */
 public record CacheConfiguration(String name, long ttl, Map<String, String> options, boolean clusterInvalidation,
         Function<CacheDescriptor, ? extends CacheManagement> factory) {
 

@@ -53,7 +53,7 @@ import com.mongodb.client.MongoDatabase;
 @ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, MongoDBTransactionsFeature.Defaults.class })
 public class MongoDBTransactionsFeature {
 
-    private final String databaseName = "native_repository_fixture_" + UUID.randomUUID().toString().replace("-", "");
+    private final String databaseName = "integration_repository_fixture_" + UUID.randomUUID().toString().replace("-", "");
 
     @Bean
     DynamicPropertyRegistrar mongoProperties() {
@@ -108,7 +108,7 @@ public class MongoDBTransactionsFeature {
             descriptor.isFulltextDisabled = true;
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations, transactional);
         };
-        return new Repository("test", "Native MongoDB fixture", true, false, factory, new PoolConfiguration());
+        return new Repository("test", "Integration MongoDB fixture", true, false, factory, new PoolConfiguration());
     }
 
     @AutoConfiguration

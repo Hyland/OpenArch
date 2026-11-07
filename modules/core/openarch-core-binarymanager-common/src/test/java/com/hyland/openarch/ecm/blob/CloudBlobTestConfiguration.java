@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 
-/** Explicit native model and dispatcher contributions shared by cloud-provider document tests. */
+/** Explicit Spring model and dispatcher contributions shared by cloud-provider document tests. */
 @Configuration(proxyBeanMethods = false)
 public class CloudBlobTestConfiguration {
 
@@ -54,11 +54,11 @@ public class CloudBlobTestConfiguration {
 
     @Bean
     BlobDispatcherRule cloudRecordDefaultProvider() {
-        return new BlobDispatcherRule("default", "native");
+        return new BlobDispatcherRule("default", "integration");
     }
 
     private ContentModelResource model(String name) {
-        return new ContentModelResource("native-cloud-blob:" + name,
+        return new ContentModelResource("integration-cloud-blob:" + name,
                 Objects.requireNonNull(getClass().getResource("/model/" + name)), false);
     }
 }

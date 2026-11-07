@@ -27,7 +27,7 @@ public class FulltextModelTestConfiguration {
 
     @Bean
     ContentModelResource fulltextTestModel() {
-        return new ContentModelResource("native-fulltext-test",
-                Objects.requireNonNull(getClass().getResource("/model/native-fulltext-test.patch.json")), true, 500);
+        return new ContentModelResource("integration-fulltext-test",
+                Objects.requireNonNull(getClass().getResource("/model/integration-fulltext-test.patch.json")), true, 500);
     }
 }

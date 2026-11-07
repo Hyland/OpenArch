@@ -213,7 +213,7 @@ public class RepositoryService implements AutoCloseable {
     }
 
     /**
-     * Start a transaction and initialize repository content. Native repository fixtures call this after setup or
+     * Start a transaction and initialize repository content. Repository fixtures call this after setup or
      * cleanup.
      *
      * @since 8.4

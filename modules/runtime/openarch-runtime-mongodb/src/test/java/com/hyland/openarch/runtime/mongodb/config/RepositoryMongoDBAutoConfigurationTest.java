@@ -48,10 +48,10 @@ class RepositoryMongoDBAutoConfigurationTest {
     void ownsOneClientAndClosesItWithTheContext() {
         MongoClient client = mock(MongoClient.class);
         MongoDatabase database = mock(MongoDatabase.class);
-        when(client.getDatabase("native_test")).thenReturn(database);
+        when(client.getDatabase("integration_test")).thenReturn(database);
         try (var helper = mockStatic(MongoDBConnectionHelper.class)) {
             helper.when(() -> MongoDBConnectionHelper.newMongoClient(any())).thenReturn(client);
-            runner.withPropertyValues("nuxeo.mongodb.dbname=native_test").run(context -> {
+            runner.withPropertyValues("nuxeo.mongodb.dbname=integration_test").run(context -> {
                 assertThat(context).hasSingleBean(MongoDBConnectionService.class);
                 var service = context.getBean(MongoDBConnectionService.class);
                 assertThat(service.getClient()).isSameAs(client);
@@ -72,7 +72,7 @@ class RepositoryMongoDBAutoConfigurationTest {
                 return client;
             });
             runner.withPropertyValues("nuxeo.mongodb.server=mongodb://example.invalid:27017",
-                    "nuxeo.mongodb.dbname=native_test", "nuxeo.mongodb.ssl=true",
+                    "nuxeo.mongodb.dbname=integration_test", "nuxeo.mongodb.ssl=true",
                     "nuxeo.mongodb.truststore.path=test-truststore", "nuxeo.mongodb.truststore.password=test-password",
                     "nuxeo.mongodb.maxConnectionIdleTimeSec=123", "nuxeo.mongodb.maxConnectionLifeTimeSec=456")
                   .run(context -> {
@@ -105,11 +105,11 @@ class RepositoryMongoDBAutoConfigurationTest {
         MongoClient client = mock(MongoClient.class);
         var failure = new IllegalArgumentException("database selection failed");
         var closeFailure = new IllegalStateException("client close failed");
-        when(client.getDatabase("native_test")).thenThrow(failure);
+        when(client.getDatabase("integration_test")).thenThrow(failure);
         doThrow(closeFailure).when(client).close();
         try (var helper = mockStatic(MongoDBConnectionHelper.class)) {
             helper.when(() -> MongoDBConnectionHelper.newMongoClient(any())).thenReturn(client);
-            runner.withPropertyValues("nuxeo.mongodb.dbname=native_test").run(context -> {
+            runner.withPropertyValues("nuxeo.mongodb.dbname=integration_test").run(context -> {
                 assertThat(context).hasFailed();
                 assertThat(context.getStartupFailure()).hasRootCause(failure);
                 assertThat(failure.getSuppressed()).containsExactly(closeFailure);

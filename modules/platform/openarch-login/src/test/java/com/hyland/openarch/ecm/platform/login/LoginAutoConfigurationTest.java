@@ -55,8 +55,8 @@ class LoginAutoConfigurationTest {
             try (var system = login.loginSystem("origin")) {
                 assertThat(system.getPrincipal()).isInstanceOf(LoginServiceImpl.SystemID.class);
                 assertThat(system.getPrincipal().getName()).isEqualTo("origin");
-                try (var user = login.loginUser("native-user")) {
-                    assertThat(user.getPrincipal().getName()).isEqualTo("native-user");
+                try (var user = login.loginUser("test-user")) {
+                    assertThat(user.getPrincipal().getName()).isEqualTo("test-user");
                     assertThat(LoginContext.getCurrentPrincipal()).isSameAs(user.getPrincipal());
                 }
                 assertThat(LoginContext.getCurrentPrincipal()).isSameAs(system.getPrincipal());
@@ -75,7 +75,7 @@ class LoginAutoConfigurationTest {
     }
 
     @Test
-    void defaultsToNativeLoginService() {
+    void defaultsToLoginService() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(LoginAutoConfiguration.class))
                 .withBean(PrincipalFactory.class, () -> name -> () -> name)
                 .run(context -> assertThat(context).hasNotFailed().hasSingleBean(LoginService.class));

@@ -135,8 +135,8 @@ class ScheduledJobRunnerTest {
             when(scheduler.hasApplicationStarted()).thenReturn(true);
             when(sessions.loginUserOrSystem("scheduled-user")).thenReturn(login);
             when(context.getJobDetail()).thenReturn(JobBuilder.newJob(ScheduledJobRunner.class)
-                    .withIdentity("native-job")
-                    .usingJobData(ScheduledJobRunner.SCHEDULE_ID, "native-job")
+                    .withIdentity("import-job")
+                    .usingJobData(ScheduledJobRunner.SCHEDULE_ID, "import-job")
                     .usingJobData(ScheduledJobRunner.USER_ID, "scheduled-user")
                     .usingJobData("class", "not.a.reflectively.constructed.Class")
                     .build());

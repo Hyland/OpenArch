@@ -66,7 +66,7 @@ class DocumentPermissionsTest {
                     var sessions = context.getBean(CoreSessionAccess.class);
                     try (var system = logins.loginSystem()) {
                         TransactionHelper.runInTransaction(() -> {
-                            var session = sessions.getSession("native");
+                            var session = sessions.getSession("integration");
                             var acl = new ACLImpl();
                             acl.add(ACE.builder().user("reader").permission("Read").build());
                             session.getRootDocument().setACL(acl, true);
@@ -74,13 +74,13 @@ class DocumentPermissionsTest {
                             document.create();
                             session.save();
                             var permissions = api.getDocumentFullEffectivePermissions(document.getId(),
-                                    List.of("reader"), "native");
+                                    List.of("reader"), "integration");
                             assertThat(permissions.fullEffectivePermissions()).hasSize(1);
                             assertThat(permissions.fullEffectivePermissions().getFirst().permissions()).contains("Read");
-                            var effective = api.getDocumentFullEffectiveACL(document.getId(), List.of("reader"), "native");
+                            var effective = api.getDocumentFullEffectiveACL(document.getId(), List.of("reader"), "integration");
                             assertThat(effective.effectiveAcl()).hasSize(1);
                             assertThat(effective.effectiveAcl().getFirst().acl()).isNotEmpty();
-                            api.getDocumentFullEffectivePermissions(document.getId(), List.of("line\nbreak", " "), "native");
+                            api.getDocumentFullEffectivePermissions(document.getId(), List.of("line\nbreak", " "), "integration");
                             verify(users).getPrincipals(List.of("line_break"));
                             assertThat(assertThrows(RepositoryException.class,
                                     () -> api.getDocumentFullEffectiveACL(document.getId(), List.of(), "missing"))
@@ -88,7 +88,7 @@ class DocumentPermissionsTest {
                             try (var reader = logins.loginPrincipal(new RepositoryPrincipalImpl("reader"))) {
                                 assertThat(assertThrows(RepositoryException.class,
                                         () -> api.getDocumentFullEffectivePermissions(document.getId(),
-                                                List.of("reader"), "native")).getStatusCode()).isEqualTo(401);
+                                                List.of("reader"), "integration")).getStatusCode()).isEqualTo(401);
                             }
                         });
                     }

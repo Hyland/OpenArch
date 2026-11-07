@@ -65,7 +65,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 @ExtendWith(OutputCaptureExtension.class)
 public class TestReindex extends SpringRepositoryTest {
 
-    private static final String INDEX_NAME = "native-reindex-" + UUID.randomUUID();
+    private static final String INDEX_NAME = "integration-reindex-" + UUID.randomUUID();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {

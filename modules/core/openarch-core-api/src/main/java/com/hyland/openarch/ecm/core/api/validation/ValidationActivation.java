@@ -17,7 +17,7 @@ package com.hyland.openarch.ecm.core.api.validation;
 
 import java.util.Objects;
 
-/** Native activation policy for a validation context. */
+/** Activation policy for a validation context. */
 public record ValidationActivation(String context, boolean activated) {
 
     public ValidationActivation {

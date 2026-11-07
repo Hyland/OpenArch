@@ -41,7 +41,7 @@ import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 @TestPropertySource(properties = "opensearch.addressList=${nuxeo.test.opensearch.addressList:http://localhost:9200}")
 class OpenSearchIndexShardsTest extends SpringRepositoryTest {
 
-    private static final String INDEX_PREFIX = "native-shards-" + UUID.randomUUID();
+    private static final String INDEX_PREFIX = "integration-shards-" + UUID.randomUUID();
 
     private static final String DOCUMENT_INDEX = INDEX_PREFIX + "-doc";
 

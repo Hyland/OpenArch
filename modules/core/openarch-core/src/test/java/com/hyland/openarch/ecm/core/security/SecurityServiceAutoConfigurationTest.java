@@ -96,7 +96,7 @@ class SecurityServiceAutoConfigurationTest {
     }
 
     @Test
-    void rejectsDuplicateNativePermissions() {
+    void rejectsDuplicatePermissions() {
         runner.withBean("first", PermissionConfiguration.class, () -> new PermissionConfiguration("Duplicate"))
               .withBean("second", PermissionConfiguration.class, () -> new PermissionConfiguration("Duplicate"))
               .run(context -> {

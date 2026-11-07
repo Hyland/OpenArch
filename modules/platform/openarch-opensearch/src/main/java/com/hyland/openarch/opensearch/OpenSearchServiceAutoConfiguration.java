@@ -41,7 +41,7 @@ import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
-/** Explicit native backend ownership. Index definitions and worker/listener contributions compose independently. */
+/** Explicit Spring backend ownership. Index definitions and worker/listener contributions compose independently. */
 @AutoConfiguration
 public class OpenSearchServiceAutoConfiguration {
 

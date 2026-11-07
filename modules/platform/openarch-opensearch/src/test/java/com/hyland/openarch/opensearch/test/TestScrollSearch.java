@@ -58,7 +58,7 @@ public class TestScrollSearch extends SpringRepositoryTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class SearchConfiguration {
-        private static final String INDEX_NAME = "native-scroll-" + UUID.randomUUID();
+        private static final String INDEX_NAME = "integration-scroll-" + UUID.randomUUID();
 
         @Bean
         OpenSearchIndexConfig testIndex() throws IOException {

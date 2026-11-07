@@ -122,12 +122,12 @@ public class RepositoryLoginFilterTest {
 
     @Test
     void requiresSuppliedLoginService() throws Exception {
-        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class));
+        RepositoryLoginFilter filter = new RepositoryLoginFilter(mock(ObjectProvider.class));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
 
-        nativeFilter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
         verify(filterChain).doFilter(request, response);
     }
 
@@ -160,14 +160,14 @@ public class RepositoryLoginFilterTest {
         when(loginServices.getIfAvailable()).thenReturn(loginService);
         when(loginServices.getObject()).thenReturn(loginService);
         when(loginService.loginUser(USER)).thenReturn(loginContext);
-        RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(loginServices);
+        RepositoryLoginFilter filter = new RepositoryLoginFilter(loginServices);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(USER, "", java.util.List.of()));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
         FilterChain filterChain = mock(FilterChain.class);
 
-        nativeFilter.doFilterInternal(request, response, filterChain);
+        filter.doFilterInternal(request, response, filterChain);
         verify(loginService).loginUser(USER);
         verify(request).setAttribute(RepositoryLoginFilter.AUTHENTICATED_ATTRIBUTE, Boolean.TRUE);
         verify(filterChain).doFilter(request, response);

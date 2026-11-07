@@ -146,7 +146,7 @@ public class MongoSchedulerFactory implements SchedulerFactory {
             if (e instanceof SchedulerException schedulerException) {
                 throw schedulerException;
             }
-            throw new SchedulerException("Could not initialize the native MongoDB Quartz scheduler", e);
+            throw new SchedulerException("Could not initialize the MongoDB Quartz scheduler", e);
         }
     }
 

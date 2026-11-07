@@ -72,12 +72,12 @@ class ResolverInjectionTest {
     @Test
     void constructsAndReconstructsTheSchemaWithoutGlobalLookup() {
         var manager = new SchemaManagerDTO(model(), new ArrayList<>(), false, RESOLVERS);
-        var resolver = manager.getType("nativeColor").getObjectResolver();
+        var resolver = manager.getType("fixtureColor").getObjectResolver();
         assertNotNull(resolver);
         assertTrue(resolver.validate("BLUE"));
         var restored = new SchemaManagerDTO(manager.toContentModel(), new ArrayList<>(), false, RESOLVERS);
         assertEquals(manager.toContentModel(), restored.toContentModel());
-        assertFalse(restored.getType("nativeColor").getObjectResolver().validate("ORANGE"));
+        assertFalse(restored.getType("fixtureColor").getObjectResolver().validate("ORANGE"));
     }
 
     @Test
@@ -89,14 +89,14 @@ class ResolverInjectionTest {
     @Test
     void retainsOptionalBootstrapResolverBehavior() {
         var manager = new SchemaManagerDTO(model(), new ArrayList<>(), false, true, (name, parameters) -> null);
-        assertNotNull(manager.getType("nativeColor"));
-        assertTrue(manager.getType("nativeColor").getConstraints().stream()
+        assertNotNull(manager.getType("fixtureColor"));
+        assertTrue(manager.getType("fixtureColor").getConstraints().stream()
                           .noneMatch(ObjectResolverConstraint.class::isInstance));
     }
 
     private static ContentModelDTO model() {
         return ModelMapCodec.read(Map.of(
-                "types", Map.of("nativeColor", Map.of("extends", "string", "constraints",
+                "types", Map.of("fixtureColor", Map.of("extends", "string", "constraints",
                         Map.of("resolver", Map.of("name", "colors", "mode", "PRIMARY")))),
                 "primaryTypes", Map.of("SysContent", Map.of())), new ArrayList<>());
     }

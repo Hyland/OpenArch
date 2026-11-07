@@ -29,7 +29,7 @@ import com.hyland.openarch.ecm.core.blob.InMemoryBlobStore;
 import com.hyland.openarch.ecm.core.blob.KeyStrategyDigest;
 import com.hyland.openarch.ecm.core.blob.BlobStoreTest;
 
-/** Native Spring counterpart to the shared contract for two stores of the same cloud-provider type. */
+/** Spring counterpart to the shared contract for two stores of the same cloud-provider type. */
 public abstract class CloudBlobStoreTest extends BlobStoreTest {
 
     private final List<String> asyncDigestRequests = new ArrayList<>();

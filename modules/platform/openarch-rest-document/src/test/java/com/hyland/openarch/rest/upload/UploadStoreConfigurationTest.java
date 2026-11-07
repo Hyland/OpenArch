@@ -89,10 +89,10 @@ class UploadStoreConfigurationTest {
             var store = context.getBean(TransientStoreService.class).getStore("uploadTransientStore");
             assertThat(store).isInstanceOf(KeyValueBlobTransientStore.class);
             store.putParameter("item", "state", "ready");
-            store.putBlob("item", new StringBlob("native upload bytes"));
+            store.putBlob("item", new StringBlob("integration upload bytes"));
             assertThat(context.getBean(KeyValueService.class).getKeyValueStore("uploadTransientKV").get("item.params"))
                     .isNotNull();
-            assertThat(store.getBlob("item").getString()).isEqualTo("native upload bytes");
+            assertThat(store.getBlob("item").getString()).isEqualTo("integration upload bytes");
             try (var files = Files.walk(directory.resolve("binaries/uploadTransient"))) {
                 assertThat(files.anyMatch(Files::isRegularFile)).isTrue();
             }

@@ -24,7 +24,7 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverS
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
-/** Owns resolver catalogs independently of native or XML schema assembly. */
+/** Owns resolver catalogs independently of content-model assembly. */
 @AutoConfiguration
 public class ObjectResolverAutoConfiguration {
 

@@ -106,9 +106,9 @@ class SearchIndexingTest {
 
     @Test
     @EnabledIfSystemProperty(named = "test.opensearch.endpoint", matches = ".+")
-    void actualCommittedEventsDriveNativeWorkersAndRecursiveReindex() throws Exception {
+    void actualCommittedEventsDriveWorkersAndRecursiveReindex() throws Exception {
         String endpoint = System.getProperty("test.opensearch.endpoint");
-        String prefix = "native-autoindex-" + UUID.randomUUID();
+        String prefix = "integration-autoindex-" + UUID.randomUUID();
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {

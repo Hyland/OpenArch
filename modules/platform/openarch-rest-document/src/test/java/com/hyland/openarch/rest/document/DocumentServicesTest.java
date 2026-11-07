@@ -82,7 +82,7 @@ class DocumentServicesTest {
     @Test
     void realDocumentApiManagersUseContextSessionsPrincipalsAndAuditEvents() {
         var users = mock(UserManager.class);
-        when(users.getPrincipal("native-actor")).thenReturn(new RepositoryPrincipalImpl("native-actor"));
+        when(users.getPrincipal("test-actor")).thenReturn(new RepositoryPrincipalImpl("test-actor"));
         var viewed = new ConcurrentLinkedQueue<String>();
         EventListener audit = event -> {
             var context = (DocumentEventContext) event.getContext();
@@ -99,22 +99,22 @@ class DocumentServicesTest {
                 .withBean(ACLChangesHandler.class, () -> mock(ACLChangesHandler.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new)
                 .withBean(EventListenerDescriptor.class,
-                        () -> new EventListenerDescriptor("native-document-view", 0, Set.of(DOCUMENT_VIEWED), audit));
+                        () -> new EventListenerDescriptor("test-document-view", 0, Set.of(DOCUMENT_VIEWED), audit));
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             var manager = context.getBean(DocumentManager.class);
             var id = new AtomicReference<String>();
-            try (var login = context.getBean(LoginService.class).loginSystem("native-actor")) {
+            try (var login = context.getBean(LoginService.class).loginSystem("test-actor")) {
                 TransactionHelper.runInTransaction(() -> {
                     var input = new DocumentDTO();
-                    input.setName("native-api");
+                    input.setName("integration-api");
                     input.setPrimaryType("SysFolder");
-                    input.setTitle("Native");
+                    input.setTitle("Integration");
                     input.setProperties(new HashMap<>());
-                    var created = manager.createDocument("native", new PathRef("/"), input, true);
-                    assertThat(created.getCreator().id()).isEqualTo("native-actor");
+                    var created = manager.createDocument("integration", new PathRef("/"), input, true);
+                    assertThat(created.getCreator().id()).isEqualTo("test-actor");
                     assertThat(created.getCreated()).isNotNull();
-                    assertThat(created.getRepository()).isEqualTo("native");
+                    assertThat(created.getRepository()).isEqualTo("integration");
                     id.set(created.getId());
                 });
                 var reference = new IdRef(id.get());
@@ -122,29 +122,29 @@ class DocumentServicesTest {
                     var input = new DocumentDTO();
                     input.setTitle("Committed");
                     input.setProperties(new HashMap<>());
-                    var changed = manager.updateDocument("native", reference, input,
-                            UpdateCondition.hxql("sys_title = 'Native'"), true);
+                    var changed = manager.updateDocument("integration", reference, input,
+                            UpdateCondition.hxql("sys_title = 'Integration'"), true);
                     assertThat(changed.getTitle()).isEqualTo("Committed");
-                    assertThat(changed.getLastContributor().id()).isEqualTo("native-actor");
+                    assertThat(changed.getLastContributor().id()).isEqualTo("test-actor");
                 });
                 TransactionHelper.startTransaction();
                 try {
                     var input = new DocumentDTO();
                     input.setTitle("Rolled back");
                     input.setProperties(new HashMap<>());
-                    manager.updateDocument("native", reference, input, null, true);
+                    manager.updateDocument("integration", reference, input, null, true);
                 } finally {
                     TransactionHelper.setTransactionRollbackOnly();
                     TransactionHelper.commitOrRollbackTransaction();
                 }
                 TransactionHelper.runInTransaction(() -> {
-                    var read = manager.getDocument("native", reference, true, false);
+                    var read = manager.getDocument("integration", reference, true, false);
                     assertThat(read.getTitle()).isEqualTo("Committed");
-                    assertThat(read.getCreator().id()).isEqualTo("native-actor");
+                    assertThat(read.getCreator().id()).isEqualTo("test-actor");
                 });
             }
-            assertThat(viewed).containsExactly("native:" + id.get() + ":native-actor");
-            verify(users, atLeastOnce()).getPrincipal("native-actor");
+            assertThat(viewed).containsExactly("integration:" + id.get() + ":test-actor");
+            verify(users, atLeastOnce()).getPrincipal("test-actor");
         });
     }
 
@@ -154,11 +154,11 @@ class DocumentServicesTest {
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
                 var descriptor = new MemRepositoryDescriptor();
-                descriptor.name = "native";
+                descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
             };
-            return new Repository("native", "Native document API repository", true, false, factory,
+            return new Repository("integration", "Integration document API repository", true, false, factory,
                     new PoolConfiguration());
         }
     }

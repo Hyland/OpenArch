@@ -57,7 +57,7 @@ public class CanMonitorCoreSessionTest {
         assertThat(monitor, notNullValue());
         try (var scope = login.loginSystem()) {
             TransactionHelper.runInTransaction(() -> {
-                var session = sessions.createCoreSession("native", new SystemPrincipal());
+                var session = sessions.createCoreSession("integration", new SystemPrincipal());
                 session.getRootDocument();
                 assertThat(monitor.getCount(), is(1));
             });

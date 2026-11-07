@@ -53,7 +53,7 @@ public abstract class IdentityAPITest {
     protected MockMvc mvc;
 
     @BeforeEach
-    void setUpNativeMVC() {
+    void setUpMVC() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
     }
 

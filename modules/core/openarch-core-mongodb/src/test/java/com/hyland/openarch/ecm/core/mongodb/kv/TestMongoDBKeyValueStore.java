@@ -64,7 +64,7 @@ import com.mongodb.client.ClientSession;
 @ContextConfiguration(classes = TestMongoDBKeyValueStore.Stores.class)
 public class TestMongoDBKeyValueStore extends AbstractKeyValueStoreTest {
 
-    private static final String DATABASE = "native_kv_" + UUID.randomUUID().toString().replace("-", "");
+    private static final String DATABASE = "integration_kv_" + UUID.randomUUID().toString().replace("-", "");
 
     @Autowired
     protected MongoDBConnectionService mongoService;

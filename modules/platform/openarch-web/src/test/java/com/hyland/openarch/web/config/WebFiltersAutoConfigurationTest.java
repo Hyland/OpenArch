@@ -29,7 +29,7 @@ import com.hyland.openarch.web.transaction.TransactionFilter;
 class WebFiltersAutoConfigurationTest {
 
     @Test
-    void contributesTheRequestFiltersInNativeMode() {
+    void contributesTheRequestFilters() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(WebFiltersAutoConfiguration.class))
                 .run(context -> assertThat(context).hasNotFailed()

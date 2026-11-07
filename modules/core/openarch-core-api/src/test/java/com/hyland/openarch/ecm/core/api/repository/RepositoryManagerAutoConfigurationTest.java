@@ -61,7 +61,7 @@ class RepositoryManagerAutoConfigurationTest {
     }
 
     @Test
-    void rejectsDuplicateNativeDefinitions() {
+    void rejectsDuplicateDefinitions() {
         runner.withBean("first", Repository.class, () -> repository("duplicate"))
               .withBean("second", Repository.class, () -> repository("duplicate")).run(context -> {
                   assertThat(context).hasFailed();

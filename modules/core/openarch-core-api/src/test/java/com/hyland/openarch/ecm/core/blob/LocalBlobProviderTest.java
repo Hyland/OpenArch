@@ -109,7 +109,7 @@ class LocalBlobProviderTest {
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         DefaultLocalBlobProviderAutoConfiguration.class, BlobServiceAutoConfiguration.class))
                 .withUserConfiguration(Assembly.class)
-                .withPropertyValues("native.local.root=" + directory, "nuxeo.binarystores.root=" + directory,
+                .withPropertyValues("test.local.root=" + directory, "nuxeo.binarystores.root=" + directory,
                         "nuxeo.data.dir=" + directory);
     }
 
@@ -121,7 +121,7 @@ class LocalBlobProviderTest {
                 Environment environment) {
             return new BlobStoreServices(blobs::getObject, (provider, key) -> {
                 throw new AssertionError("Unexpected asynchronous digest");
-            }, keys, Path.of(environment.getRequiredProperty("native.local.root")));
+            }, keys, Path.of(environment.getRequiredProperty("test.local.root")));
         }
 
     }

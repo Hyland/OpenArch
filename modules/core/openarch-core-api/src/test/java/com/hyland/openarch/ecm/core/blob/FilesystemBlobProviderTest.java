@@ -57,7 +57,7 @@ class FilesystemBlobProviderTest {
     }
 
     @Test
-    void rejectsConflictingNativeRootConfiguration(@TempDir Path directory) {
+    void rejectsConflictingRootConfiguration(@TempDir Path directory) {
         var provider = new FilesystemBlobProvider(directory);
         assertThatThrownBy(() -> provider.initialize("files", Map.of("root", directory.resolve("other").toString())))
                 .isInstanceOf(RepositoryException.class)

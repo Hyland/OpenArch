@@ -19,7 +19,7 @@ import java.util.Objects;
 
 import com.hyland.openarch.async.tasks.message.Task;
 
-/** Native processor registration; the container owns the processor, and the task service owns its runner. */
+/** Processor registration; the container owns the processor, and the task service owns its runner. */
 public record TaskProcessorConfiguration<T extends Task>(String name, int bucketSize, int batchSize,
         TaskProcessor<T> processor) {
 

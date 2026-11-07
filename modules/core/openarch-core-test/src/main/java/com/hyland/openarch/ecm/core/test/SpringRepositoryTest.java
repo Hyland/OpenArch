@@ -175,10 +175,10 @@ public abstract class SpringRepositoryTest {
 
     protected void awaitTasks() {
         try {
-            assertTrue(tasks.awaitCompletion(Duration.ofSeconds(30)), "Native repository tasks did not complete");
+            assertTrue(tasks.awaitCompletion(Duration.ofSeconds(30)), "Integration repository tasks did not complete");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new RepositoryException("Interrupted waiting for native repository tasks", e);
+            throw new RepositoryException("Interrupted waiting for integration repository tasks", e);
         }
     }
 

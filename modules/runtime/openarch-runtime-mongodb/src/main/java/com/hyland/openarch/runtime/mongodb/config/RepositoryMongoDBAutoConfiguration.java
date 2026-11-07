@@ -28,7 +28,7 @@ import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 /**
- * Native MongoDB infrastructure. The connection service is the single client owner and uses the
+ * MongoDB infrastructure. The connection service is the single client owner and uses the
  * application's JTA manager, not an independent MongoDB transaction manager.
  */
 @AutoConfiguration(after = { RepositoryTransactionAutoConfiguration.class, ImperativeTransactionAutoConfiguration.class })

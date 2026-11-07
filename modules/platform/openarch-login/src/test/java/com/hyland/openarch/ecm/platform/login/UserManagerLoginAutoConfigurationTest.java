@@ -76,7 +76,7 @@ class UserManagerLoginAutoConfigurationTest {
     }
 
     @Test
-    void doesNotInventAPrincipalWhenNativeUserManagerConfigurationIsMissing() {
+    void doesNotInventAPrincipalWhenUserManagerConfigurationIsMissing() {
         runner.run(context -> assertThat(context).hasFailed());
     }
 

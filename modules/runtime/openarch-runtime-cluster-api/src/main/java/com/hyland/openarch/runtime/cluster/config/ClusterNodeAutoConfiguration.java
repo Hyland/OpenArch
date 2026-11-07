@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Bean;
 import com.hyland.openarch.runtime.cluster.BasicClusterService;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
-/** Explicit native community node assembly; distributed coordination remains an enterprise implementation. */
+/** Explicit Spring community node assembly; distributed coordination remains an enterprise implementation. */
 @AutoConfiguration
 @EnableConfigurationProperties(ClusterNodeProperties.class)
 public class ClusterNodeAutoConfiguration {
