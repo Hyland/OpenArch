@@ -69,7 +69,7 @@ public class BlobUtils {
      *
      * @param blob the blob
      * @param filename if no filename is given, the blob's filename will be used
-     * @param directory the caller-owned temporary directory; its owner is responsible for successful output cleanup
+     * @param directory the directory for temporary file creation; abandoned output is cleaned up on GC
      * @param zipEntryEncoding the entry encoding policy, {@code ascii} for transliteration or {@code null} for Unicode
      * @return a zip containing the blob
      */

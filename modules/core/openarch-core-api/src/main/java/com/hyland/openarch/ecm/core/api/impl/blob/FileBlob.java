@@ -23,6 +23,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serializable;
+import java.lang.ref.Reference;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -31,13 +32,15 @@ import java.util.Objects;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.common.utils.TemporaryFileCleanup;
 
 /**
  * A {@link Blob} backed by a {@link File}.
  * <p>
  * The backing file may be in a temporary location, which is the case if this {@link FileBlob} was constructed from an
  * {@link InputStream} or from a file which was explicitly marked as temporary. In this case, the file may be renamed,
- * or the file location may be changed to a non-temporary one.
+ * or the file location may be changed to a non-temporary one. Temporary files are deleted when their backing
+ * {@link File} becomes unreachable; a successful {@link #moveTo(File)} transfers ownership and cancels this cleanup.
  */
 public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR (equals() method from AbstractBlob should be used)
 
@@ -49,11 +52,17 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
 
     protected boolean isTemporary;
 
+    private transient TemporaryFileCleanup cleanup;
+
     /**
-     * Copies and closes a stream into a temporary file in a caller-owned directory. The directory's owner is
-     * responsible for deleting its files; no runtime file tracker is used.
+     * Copies and closes a stream into a temporary file in the supplied directory.
+     * Abandoned output is deleted when its backing File becomes unreachable.
      */
     public static FileBlob fromStream(InputStream in, Path directory) throws IOException {
+        return new FileBlob(copyStream(in, directory), true);
+    }
+
+    private static File copyStream(InputStream in, Path directory) throws IOException {
         Objects.requireNonNull(in, "Input stream must not be null");
         Objects.requireNonNull(directory, "Temporary directory must not be null");
         Path file = null;
@@ -70,7 +79,7 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
             }
             throw failure;
         }
-        return new FileBlob(file.toFile(), true);
+        return file.toFile();
     }
 
     public FileBlob(File file) {
@@ -104,10 +113,10 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * @param in the input stream, which is closed after use
      * @param mimeType the MIME type
      * @param encoding the encoding
-     * @param tmpDir the caller-owned temporary directory for file creation and cleanup
+     * @param tmpDir the directory for temporary file creation
      */
     public FileBlob(InputStream in, String mimeType, String encoding, File tmpDir) throws IOException {
-        this(fromStream(in, Objects.requireNonNull(tmpDir, "Temporary directory must not be null").toPath()).getFile(),
+        this(copyStream(in, Objects.requireNonNull(tmpDir, "Temporary directory must not be null").toPath()),
                 true);
         this.mimeType = mimeType;
         this.encoding = encoding;
@@ -117,7 +126,7 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * Creates a {@link FileBlob} with an empty temporary file with the given extension.
      *
      * @param ext the temporary file extension
-     * @param directory the caller-owned directory for file creation and cleanup
+     * @param directory the directory for temporary file creation
      * @since 7.2
      */
     public FileBlob(String ext, Path directory) throws IOException {
@@ -131,8 +140,11 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * @since 10.3
      */
     public FileBlob(File file, boolean isTemporary) {
-       this(file);
-       this.isTemporary = isTemporary;
+        this(file);
+        this.isTemporary = isTemporary;
+        if (isTemporary) {
+            cleanup = TemporaryFileCleanup.track(file, file.toPath());
+        }
     }
 
     @Override
@@ -170,7 +182,8 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
         if (!isTemporary) {
             throw new IOException("Cannot move non-temporary file: " + file);
         }
-        Path path = file.toPath();
+        File source = file;
+        Path path = source.toPath();
         Path destPath = dest.toPath();
         try {
             Files.move(path, destPath, ATOMIC_MOVE);
@@ -196,7 +209,12 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
                 throw ioe;
             }
         }
+        if (cleanup != null) {
+            cleanup.cancel();
+            cleanup = null;
+        }
         isTemporary = false;
+        Reference.reachabilityFence(source);
     }
 
 }

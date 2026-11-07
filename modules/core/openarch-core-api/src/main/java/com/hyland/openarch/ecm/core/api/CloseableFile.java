@@ -18,10 +18,12 @@ package com.hyland.openarch.ecm.core.api;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
+
+import com.hyland.openarch.common.utils.TemporaryFileCleanup;
 
 /**
  * A wrapper for a {@link File}, which must be closed when done with it in order to release resources.
+ * Owned files also have GC cleanup as a fallback when their backing File becomes unreachable.
  *
  * @since 7.2
  */
@@ -31,9 +33,12 @@ public class CloseableFile implements Closeable {
 
     public final boolean deleteOnClose;
 
+    private final TemporaryFileCleanup cleanup;
+
     public CloseableFile(File file, boolean deleteOnClose) {
         this.file = file;
         this.deleteOnClose = deleteOnClose;
+        cleanup = deleteOnClose ? TemporaryFileCleanup.track(file, file.toPath()) : null;
     }
 
     public File getFile() {
@@ -42,8 +47,8 @@ public class CloseableFile implements Closeable {
 
     @Override
     public void close() throws IOException {
-        if (deleteOnClose) {
-            Files.deleteIfExists(file.toPath());
+        if (cleanup != null) {
+            cleanup.delete();
         }
     }
 }

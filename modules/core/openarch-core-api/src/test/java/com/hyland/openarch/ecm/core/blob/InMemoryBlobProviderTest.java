@@ -17,14 +17,19 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.Test;
@@ -92,6 +97,63 @@ class InMemoryBlobProviderTest {
                 store.clear();
             }
         });
+    }
+
+    @Test
+    void emulatedFilesSurvivePathToFileConversionAndAreDeletedAfterBothAreAbandoned() throws Exception {
+        var marker = new AtomicReference<WeakReference<Path>>();
+        String file = borrowEmulatedFile(marker);
+        // File I/O can retain its last Path in the JDK's thread-local native-buffer cache.
+        Files.readString(Files.writeString(directory.resolve("other.txt"), "other"));
+        long deadline = System.nanoTime() + 10_000_000_000L;
+        while ((!marker.get().refersTo(null) || Files.exists(Path.of(file))) && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(50);
+        }
+        assertThat(marker.get().get()).isNull();
+        assertThat(Path.of(file)).doesNotExist();
+    }
+
+    private String borrowEmulatedFile(AtomicReference<WeakReference<Path>> marker) throws Exception {
+        var services = new BlobStoreServices(() -> mock(BlobService.class), (providerId, key) -> {},
+                mock(KeyValueService.class), directory);
+        var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
+                false, true, services) {
+            @Override
+            public OptionalOrUnknown<Path> getFile(String key) {
+                var result = super.getFile(key);
+                marker.set(new WeakReference<>(result.get()));
+                return result;
+            }
+        };
+        store.map.put("entry", "content".getBytes(StandardCharsets.UTF_8));
+        var provider = new InMemoryBlobProvider(services) {
+            @Override
+            protected BlobStore getBlobStore(String id, Map<String, String> properties) {
+                digestConfiguration = new DigestConfiguration(properties);
+                return store;
+            }
+        };
+        provider.initialize("emulated", Map.of());
+        var info = new BlobInfo();
+        info.setKey("entry");
+        var blob = new SimpleManagedBlob(provider, info);
+        return retainConvertedFile(blob, marker);
+    }
+
+    private static String retainConvertedFile(SimpleManagedBlob blob,
+            AtomicReference<WeakReference<Path>> marker) throws Exception {
+        var file = blob.getFile();
+        for (int i = 0; i < 5; i++) {
+            System.gc();
+            Thread.sleep(50);
+        }
+        assertThat(marker.get().get()).isNotNull().isSameAs(file.toPath());
+        assertThat(file).exists();
+        assertThat(Files.readString(file.toPath())).isEqualTo("content");
+        String result = file.toString();
+        Reference.reachabilityFence(file);
+        return result;
     }
 
     @Test

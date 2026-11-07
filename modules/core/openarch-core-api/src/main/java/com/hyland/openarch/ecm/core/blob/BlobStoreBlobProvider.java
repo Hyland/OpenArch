@@ -168,7 +168,25 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
     public File getFile(ManagedBlob blob) {
         String key = stripBlobKeyPrefix(blob.getKey());
         OptionalOrUnknown<Path> fileOpt = store.getFile(key);
-        return fileOpt.isPresent() ? fileOpt.get().toFile() : null;
+        return fileOpt.isPresent() ? new PathRetainingFile(fileOpt.get()) : null;
+    }
+
+    /** Retains the store's Path cleanup marker for as long as the borrowed File is in use. */
+    private static final class PathRetainingFile extends File {
+
+        private static final long serialVersionUID = 1L;
+
+        private final transient Path path;
+
+        private PathRetainingFile(Path path) {
+            super(path.toString());
+            this.path = path;
+        }
+
+        @Override
+        public Path toPath() {
+            return path == null ? super.toPath() : path;
+        }
     }
 
     /**
