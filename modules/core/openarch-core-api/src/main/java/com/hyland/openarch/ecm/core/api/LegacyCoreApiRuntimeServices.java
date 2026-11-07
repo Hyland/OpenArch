@@ -20,14 +20,10 @@ import java.io.IOException;
 
 import com.hyland.openarch.runtime.api.Framework;
 
-/** Provides Framework services for core API compatibility paths. */
+/** Provides temporary-file tracking for remaining blob compatibility paths. */
 public final class LegacyCoreApiRuntimeServices {
 
     private LegacyCoreApiRuntimeServices() {
-    }
-
-    public static String property(String name) {
-        return Framework.getProperty(name);
     }
 
     public static File createTempFile(String prefix, String suffix) throws IOException {

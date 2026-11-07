@@ -63,6 +63,12 @@ class LegacyCoreApiRuntimeArchitectureTest {
                 .doesNotContain("getService", "loginSystem", "doPrivileged", "isTestMode", "isBooleanPropertyTrue");
     }
 
+    @Test
+    void zipHelpersRequireCallerOwnedFilesAndEncoding() throws Exception {
+        assertThat(Files.readString(Path.of("src/main/java/com/hyland/openarch/ecm/core/utils/BlobUtils.java")))
+                .doesNotContain("LegacyCoreApiRuntimeServices", "public static Blob zip(Blob blob, String filename)");
+    }
+
     private static final Set<String> LEGACY_ADAPTERS = Set.of(
             "LegacyCoreApiRuntimeServices.java");
 
