@@ -31,8 +31,7 @@ class LegacyCoreApiRuntimeArchitectureTest {
             "LegacyBlobRuntimeServices.java");
 
     private static final Set<String> LEGACY_COMPONENTS = Set.of(
-            "LegacyBlobServiceComponent.java",
-            "LegacyRepositoryManagerComponent.java");
+            "LegacyBlobServiceComponent.java");
 
     private static final Pattern LEGACY_RUNTIME_ACCESS = Pattern.compile(
             "(?m)^\\s*(?:import\\s+(?:static\\s+)?com\\.hyland\\.openarch\\.runtime\\.api\\.Framework;|"
@@ -73,10 +72,13 @@ class LegacyCoreApiRuntimeArchitectureTest {
     }
 
     @Test
-    void repositoryManagerXmlTargetsTheNamedCompatibilityComponent() throws Exception {
-        var descriptor = Files.readString(Path.of("src/main/resources/OSGI-INF/RepositoryManager.xml"));
-        assertThat(descriptor)
-                .contains("com.hyland.openarch.ecm.core.api.repository.LegacyRepositoryManagerComponent");
+    void repositoryManagerXmlOwnershipIsRetired() throws Exception {
+        assertThat(Path.of("src/main/resources/OSGI-INF/RepositoryManager.xml")).doesNotExist();
+        assertThat(Files.readString(Path.of("src/main/resources/META-INF/MANIFEST.MF")))
+                .doesNotContain("RepositoryManager.xml");
+        assertThat(Files.readString(Path.of(
+                "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))
+                .contains("com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration");
     }
 
     @Test

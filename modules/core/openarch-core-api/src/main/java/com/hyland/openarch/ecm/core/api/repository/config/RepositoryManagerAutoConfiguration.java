@@ -18,11 +18,13 @@ package com.hyland.openarch.ecm.core.api.repository.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManagerImpl;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 
 @AutoConfiguration
 public class RepositoryManagerAutoConfiguration {
@@ -31,5 +33,11 @@ public class RepositoryManagerAutoConfiguration {
     @ConditionalOnMissingBean(RepositoryManager.class)
     public RepositoryManagerImpl repositoryManager(ObjectProvider<Repository> repositories) {
         return new RepositoryManagerImpl(repositories.orderedStream().toList());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "openarch.runtime.mode", havingValue = "legacy")
+    LegacyServiceBinding<RepositoryManager> legacyRepositoryManagerBinding(ObjectProvider<RepositoryManager> service) {
+        return new LegacyServiceBinding<>(RepositoryManager.class, service::getObject);
     }
 }

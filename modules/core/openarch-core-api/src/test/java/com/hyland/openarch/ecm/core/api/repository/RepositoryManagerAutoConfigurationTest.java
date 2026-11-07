@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -28,6 +30,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
+import com.hyland.openarch.common.spring.LegacyServiceBinding;
 import com.hyland.openarch.runtime.api.Framework;
 
 class RepositoryManagerAutoConfigurationTest {
@@ -36,9 +39,10 @@ class RepositoryManagerAutoConfigurationTest {
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader(Framework.class));
 
-    @Test
-    void preservesOrderedFallbackAndExplicitDefaultSelection() {
-        runner.withUserConfiguration(Repositories.class).run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void preservesOrderedFallbackAndExplicitDefaultSelection(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode).withUserConfiguration(Repositories.class).run(context -> {
             var service = context.getBean(RepositoryManager.class);
             assertThat(service.getRepositoryNames()).containsExactly("earlier", "later");
             assertThat(service.getDefaultRepositoryName()).isEqualTo("earlier");
@@ -49,9 +53,11 @@ class RepositoryManagerAutoConfigurationTest {
         });
     }
 
-    @Test
-    void preservesTheNamedDefaultRuleAndImperativeReplacement() {
-        runner.withBean("repository", Repository.class, () -> repository("default")).run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = { "native", "legacy" })
+    void preservesTheNamedDefaultRuleAndImperativeReplacement(String mode) {
+        runner.withPropertyValues("openarch.runtime.mode=" + mode)
+              .withBean("repository", Repository.class, () -> repository("default")).run(context -> {
             var service = context.getBean(RepositoryManager.class);
             assertThat(service.getDefaultRepositoryName()).isEqualTo("default");
             var replacement = repository("default");
@@ -101,6 +107,34 @@ class RepositoryManagerAutoConfigurationTest {
 
     private static Repository repository(String name) {
         return new Repository(name, name, false, false, null, new PoolConfiguration());
+    }
+
+    @Test
+    void compatibilityBackendsAndFrameworkConsumersShareTheSpringManager() {
+        runner.withPropertyValues("openarch.runtime.mode=legacy").run(context -> {
+            var service = context.getBean(RepositoryManager.class);
+            assertThat(service.getRepositoryNames()).isEmpty();
+            var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryManagerBinding");
+            assertThat(binding.serviceType()).isEqualTo(RepositoryManager.class);
+            assertThat(binding.resolve()).isSameAs(service);
+            var registered = repository("registered");
+            service.addRepository(registered);
+            assertThat(service.getDefaultRepository()).isSameAs(registered);
+            assertThat(binding.resolve()).isSameAs(service);
+            assertThat(((RepositoryManager) binding.resolve()).getRepositoryNames()).containsExactly("registered");
+        });
+    }
+
+    @Test
+    void compatibilityBindingsRespectApplicationManagerOverrides() {
+        var supplied = mock(RepositoryManager.class);
+        runner.withPropertyValues("openarch.runtime.mode=legacy")
+              .withBean("suppliedRepositoryManager", RepositoryManager.class, () -> supplied).run(context -> {
+                  assertThat(context).hasNotFailed().hasSingleBean(RepositoryManager.class);
+                  assertThat(context).doesNotHaveBean("repositoryManager");
+                  var binding = (LegacyServiceBinding<?>) context.getBean("legacyRepositoryManagerBinding");
+                  assertThat(binding.resolve()).isSameAs(supplied);
+              });
     }
 
     @Configuration(proxyBeanMethods = false)

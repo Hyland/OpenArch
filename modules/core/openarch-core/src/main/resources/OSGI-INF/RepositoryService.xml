@@ -4,7 +4,6 @@
     Service to manage core repositories.
   </documentation>
 
-  <require>com.hyland.openarch.ecm.core.api.repository.RepositoryManager</require>
 
   <implementation class="com.hyland.openarch.ecm.core.repository.LegacyRepositoryServiceComponent" />
 
