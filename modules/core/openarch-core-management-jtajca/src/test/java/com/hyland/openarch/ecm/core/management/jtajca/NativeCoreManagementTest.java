@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -153,7 +152,6 @@ class NativeCoreManagementTest {
 
     private ApplicationContextRunner runner(MBeanServer server) {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                         Storage.class)
                 .withConfiguration(AutoConfigurations.of(CoreManagementAutoConfiguration.class))

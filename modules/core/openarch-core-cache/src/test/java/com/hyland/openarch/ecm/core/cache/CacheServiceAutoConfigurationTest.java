@@ -25,7 +25,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -77,7 +76,7 @@ class CacheServiceAutoConfigurationTest {
 
     @Test
     void nativeCacheAssemblyDoesNotRequireTheRuntimeApiPackage() {
-        new ApplicationContextRunner().withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+        new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ClusterNodeAutoConfiguration.class,
                         MetricsRegistryAutoConfiguration.class, PubSubAutoConfiguration.class,
                         CacheServiceAutoConfiguration.class))

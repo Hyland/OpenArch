@@ -26,7 +26,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -43,7 +42,6 @@ class BlobStoreServicesAutoConfigurationTest {
         var blobs = mock(BlobService.class);
         var temporary = directory.resolve("temporary");
         new ApplicationContextRunner()
-                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                     .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                             BlobStoreServicesAutoConfiguration.class))
                     .withBean(TaskService.class, () -> tasks)
@@ -64,7 +62,6 @@ class BlobStoreServicesAutoConfigurationTest {
     @Test
     void taskAcquisitionIsDeferredAndMissingOwnersFailOnSubmission(@TempDir Path directory) {
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         BlobStoreServicesAutoConfiguration.class))
                 .withPropertyValues("nuxeo.tmp.dir=" + directory)

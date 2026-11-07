@@ -29,7 +29,6 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -97,7 +96,6 @@ class NativeDocumentModelResolverTest {
         when(session.exists(ref)).thenReturn(true);
         when(session.getDocument(ref)).thenReturn(document);
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(CoreContentModelAutoConfiguration.class))
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
 
                 .run(context -> {
                     var factory = context.getBean("documentResolver", ObjectResolverFactory.class);

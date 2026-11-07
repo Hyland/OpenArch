@@ -25,7 +25,6 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
@@ -88,7 +87,6 @@ class TransientStoreTasksAutoConfigurationTest {
 
     private ApplicationContextRunner runner(TaskService tasks, TransientStoreService stores) {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(TransientStoreTasksAutoConfiguration.class))
                 .withBean(TaskService.class, () -> tasks)
                 .withBean(TransientStoreService.class, () -> stores);

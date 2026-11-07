@@ -24,7 +24,6 @@ import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -40,7 +39,6 @@ class UserManagerLoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(UserManagerLoginAutoConfiguration.class, LoginAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             ;
 
     @Test

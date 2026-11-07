@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration;
@@ -38,7 +37,7 @@ class ObjectResolverAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ObjectResolverAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
+            ;
 
     @Test
     void buildsFreshResolversLazilyWithoutMutatingCallerParameters() {

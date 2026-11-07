@@ -23,7 +23,6 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
@@ -36,7 +35,6 @@ import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 class LoginAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(LoginAutoConfiguration.class))
 
             .withBean(PrincipalFactory.class, () -> name -> () -> name);
@@ -87,7 +85,6 @@ class LoginAutoConfigurationTest {
     void backsOffForAnApplicationLoginService() {
         var supplied = org.mockito.Mockito.mock(LoginService.class);
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(LoginAutoConfiguration.class))
 
                 .withBean(LoginService.class, () -> supplied).run(context -> {

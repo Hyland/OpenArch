@@ -121,7 +121,7 @@ public class RepositoryLoginFilterTest {
     }
 
     @Test
-    void nativeModeDoesNotFallBackToFrameworkWhenLoginServiceIsUnavailable() throws Exception {
+    void requiresSuppliedLoginService() throws Exception {
         RepositoryLoginFilter nativeFilter = new RepositoryLoginFilter(mock(ObjectProvider.class));
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);

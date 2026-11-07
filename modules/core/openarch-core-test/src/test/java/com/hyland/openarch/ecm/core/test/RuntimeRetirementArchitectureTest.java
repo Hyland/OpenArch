@@ -65,14 +65,13 @@ class RuntimeRetirementArchitectureTest {
     }
 
     @Test
-    void sharedSpringFixturesDoNotLinkToFramework() throws Exception {
+    void sharedSpringFixturesUseStandardContextClassLoaders() throws Exception {
         var repository = findRepositoryRoot();
         for (String source : List.of(
                 "community/modules/core/openarch-core-test/src/main/java/com/hyland/openarch/ecm/core/test/SpringRepositoryTest.java",
                 "community/modules/platform/openarch-usermanager-test/src/main/java/com/hyland/openarch/ecm/platform/usermanager/AbstractUserManagerResolverTestCase.java")) {
             assertThat(Files.readString(repository.resolve(source)))
-                    .doesNotContain("import com.hyland.openarch.runtime.api.Framework;", "Framework.isInitialized()")
-                    .contains("RuntimeFreeContextInitializer", "ClassNotFoundException.class", "new FilteredClassLoader(");
+                    .doesNotContain("FilteredClassLoader", "RuntimeFreeContextInitializer", "ClassNotFoundException");
         }
     }
 

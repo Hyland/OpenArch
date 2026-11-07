@@ -43,9 +43,7 @@ import org.bson.Document;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerFactory;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
-import org.springframework.core.io.DefaultResourceLoader;
 
 import com.mongodb.client.MongoClients;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
@@ -372,16 +370,8 @@ class NativeCommunityApplicationTest {
                 "--metrics.enabled=false", "--hxpr.ace.scheduler.enabled=false",
                 "--hxpr.blob.gc.scheduler.enabled=false", "--hxpr.blob.delete.scheduler.enabled=false",
                 "--nuxeo.transientstore.gc.enabled=false");
-        try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
-                "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
-                "com.hyland.openarch.runtime.api.ServiceProvider",
-                "com.hyland.openarch.runtime.api.DefaultServiceProvider",
-                "com.hyland.openarch.runtime.api.login.LegacyLoginServiceComponent",
-                "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
-                "com.hyland.openarch.runtime.springboot",
-                "com.hyland.openarch.rest.config.ApplicationContextProvider",
-                "com.hyland.openarch.runtime.model"); var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create(); var context = new SpringApplicationBuilder(OpenArchApplication.class)
-                        .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
+        try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create();
+                var context = new SpringApplicationBuilder(OpenArchApplication.class)
                         .run(properties.toArray(String[]::new))) {
             assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();
             assertThat(context.containsBean("springRuntimeServiceProvider")).isFalse();

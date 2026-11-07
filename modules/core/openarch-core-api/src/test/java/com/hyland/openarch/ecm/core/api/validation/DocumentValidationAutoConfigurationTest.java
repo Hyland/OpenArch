@@ -22,7 +22,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
@@ -35,7 +34,6 @@ class DocumentValidationAutoConfigurationTest {
     @Test
     void enablesDocumentCreateAndSaveValidationByDefault() {
         runner
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     var service = context.getBean(DocumentValidationService.class);
                     assertThat(context).hasSingleBean(DocumentValidationService.class);

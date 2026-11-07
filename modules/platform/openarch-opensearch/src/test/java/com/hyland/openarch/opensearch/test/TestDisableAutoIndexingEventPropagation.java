@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -54,7 +53,6 @@ class TestDisableAutoIndexingEventPropagation {
                     }
                 });
         new ApplicationContextRunner()
-                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                     SpringRepositoryTestConfiguration.class)
                     .withPropertyValues("nuxeo.test.core=mem")

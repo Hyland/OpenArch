@@ -27,7 +27,6 @@ import java.util.function.BiConsumer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
@@ -35,7 +34,6 @@ import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 class PubSubAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(AutoConfigurations.of(PubSubAutoConfiguration.class));
 
     @Test

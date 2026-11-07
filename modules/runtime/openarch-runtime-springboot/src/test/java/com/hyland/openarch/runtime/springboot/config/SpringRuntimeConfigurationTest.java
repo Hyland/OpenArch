@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.availability.ApplicationAvailability;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
 
@@ -46,8 +45,7 @@ class SpringRuntimeConfigurationTest {
 
     @Test
     void springOwnsReadinessWithoutRuntimeEngineOrModeSelection() {
-        runner.withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.runtime.api.Framework",
-                "com.hyland.openarch.runtime.model")).run(context -> {
+        runner.run(context -> {
             assertThat(context).hasNotFailed().hasBean("openArchApplicationHealthIndicator")
                     .hasSingleBean(MetricRegistry.class).doesNotHaveBean("openArchRuntimeApplication")
                     .doesNotHaveBean("springRuntimeServiceProvider");

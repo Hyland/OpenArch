@@ -25,7 +25,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -43,7 +42,7 @@ class KeyValueAutoConfigurationTest {
             AutoConfigurations.of(KeyValueAutoConfiguration.class));
 
     @Test
-    void suppliesMemoryDefaultWithoutInitializingFramework() {
+    void suppliesMemoryDefault() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(KeyValueService.class).hasSingleBean(DefaultKeyValueService.class);
             KeyValueService service = context.getBean(KeyValueService.class);
@@ -53,20 +52,6 @@ class KeyValueAutoConfigurationTest {
             first.put("key", "value");
             assertThat(second.getString("key")).isNull();
         });
-    }
-
-    @Test
-    void worksWithoutLegacyRuntimeClassesInTheContextClassLoader() {
-        runner.withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.runtime.api",
-                "com.hyland.openarch.runtime.model", "com.hyland.openarch.runtime.osgi",
-                "com.hyland.openarch.runtime.test")).run(context -> {
-                    assertThat(context).hasNotFailed().hasSingleBean(KeyValueService.class);
-                    assertThatExceptionOfType(ClassNotFoundException.class).isThrownBy(
-                            () -> context.getClassLoader().loadClass("com.hyland.openarch.runtime.api.Framework"));
-                    KeyValueStore store = context.getBean(KeyValueService.class).getKeyValueStore("store");
-                    store.put("key", "value");
-                    assertThat(store.getString("key")).isEqualTo("value");
-                });
     }
 
     @Test

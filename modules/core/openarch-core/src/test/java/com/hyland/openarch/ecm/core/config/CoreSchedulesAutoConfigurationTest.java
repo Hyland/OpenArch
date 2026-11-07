@@ -31,7 +31,6 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskService;
@@ -137,7 +136,6 @@ class CoreSchedulesAutoConfigurationTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(CoreSchedulesAutoConfiguration.class));
     }
 }

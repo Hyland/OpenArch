@@ -29,7 +29,6 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
 
@@ -76,7 +75,6 @@ class EmbeddingsParserDirectoryOwnershipTest {
         var client = mock(OpenSearchClient.class);
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class))
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
 
                 .withBean(MetricRegistry.class, MetricRegistry::new)
                 .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))

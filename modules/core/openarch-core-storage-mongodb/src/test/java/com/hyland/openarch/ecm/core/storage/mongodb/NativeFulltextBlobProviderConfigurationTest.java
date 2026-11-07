@@ -23,7 +23,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
@@ -33,7 +32,6 @@ import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderA
 class NativeFulltextBlobProviderConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
             .withConfiguration(AutoConfigurations.of(FulltextBlobProviderAutoConfiguration.class));
 
     @Test

@@ -20,7 +20,6 @@ import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,7 +33,6 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 class NativeBlobDispatcherConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))
             .withBean(BlobService.class, () -> mock(BlobService.class))
             .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class));

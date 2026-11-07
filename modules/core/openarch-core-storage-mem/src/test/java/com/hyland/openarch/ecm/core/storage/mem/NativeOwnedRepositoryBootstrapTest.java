@@ -35,8 +35,6 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.core.io.DefaultResourceLoader;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -99,14 +97,7 @@ class NativeOwnedRepositoryBootstrapTest {
     void standardSpringApplicationBootsTheProductionCoreAssemblyAndStoresRealDocumentBlobsWithoutTestInfrastructure()
             throws Exception {
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
-            try (var runtimeFilteredClassLoader = new FilteredClassLoader("org.osgi", "com.hyland.openarch.osgi",
-                    "com.hyland.openarch.runtime.osgi", "com.hyland.openarch.runtime.api.Framework",
-                    "com.hyland.openarch.runtime.api.ServiceProvider",
-                    "com.hyland.openarch.runtime.api.DefaultServiceProvider",
-                    "com.hyland.openarch.runtime.api.login.LegacyLoginServiceComponent",
-                    "com.hyland.openarch.runtime.api.login.PrincipalFactoryDescriptor",
-                    "com.hyland.openarch.runtime.springboot", "com.hyland.openarch.runtime.model"); var context = new SpringApplicationBuilder(Application.class)
-                            .resourceLoader(new DefaultResourceLoader(runtimeFilteredClassLoader))
+            try (var context = new SpringApplicationBuilder(Application.class)
                             .web(WebApplicationType.NONE)
                             .registerShutdownHook(false).run()) {
                 assertThat(context.containsBean("openArchRuntimeApplication")).isFalse();

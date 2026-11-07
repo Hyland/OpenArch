@@ -33,7 +33,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -81,7 +80,6 @@ class NativeQueryManagersTest {
         var capture = new EventListenerDescriptor("native-query-audit", 0,
                 Set.of("documentQueried", "generic-query"), event -> received.add(event.getName()));
         new ApplicationContextRunner()
-                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                             SpringRepositoryTestConfiguration.class, Storage.class,
                             RepositoryQueryManager.class, OpenSearchQueryManager.class, QueryAPI.class)

@@ -30,7 +30,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -146,7 +145,6 @@ class NativeCoreSessionTest {
         manager.start();
         when(fixture.repositories.getActiveSessionsCount()).thenReturn(7);
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(CoreSessionServiceAutoConfiguration.class))
                 .withBean(RepositoryManager.class, () -> manager)
                 .withBean(RepositoryService.class, () -> fixture.repositories)

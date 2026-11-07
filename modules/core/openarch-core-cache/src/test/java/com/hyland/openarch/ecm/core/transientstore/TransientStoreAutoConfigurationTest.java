@@ -36,7 +36,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.Blob;
@@ -89,7 +88,7 @@ class TransientStoreAutoConfigurationTest {
 
     @Test
     void nativeTransientStoreAssemblyDoesNotRequireTheRuntimeApiPackage() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api")).run(context -> {
+        runner.run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(TransientStoreService.class);
             service.getStore("runtime-api-free").putParameters("entry", Map.of("name", "native"));

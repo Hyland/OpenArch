@@ -27,7 +27,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
@@ -98,7 +97,6 @@ class NativeUserManagerResolverTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(UserManagerResolverAutoConfiguration.class));
     }
 }

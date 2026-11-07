@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -65,7 +64,6 @@ public class TestRepositoryPrincipalImpl {
             return second;
         });
         var runner = new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withBean(LoginService.class, () -> new LoginServiceImpl(RepositoryPrincipalImpl::new));
         runner.withBean(UserManager.class, () -> firstUsers).run(left ->
                 runner.withBean(UserManager.class, () -> secondUsers).run(right -> {

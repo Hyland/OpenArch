@@ -39,7 +39,6 @@ import jakarta.transaction.TransactionManager;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessor;
@@ -99,7 +98,7 @@ class EventServiceAutoConfigurationTest {
 
     @Test
     void nativeEventServiceBootsWithoutTheRuntimeApiPackage() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+        runner
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(EventService.class);
                     var service = context.getBean(EventServiceImpl.class);

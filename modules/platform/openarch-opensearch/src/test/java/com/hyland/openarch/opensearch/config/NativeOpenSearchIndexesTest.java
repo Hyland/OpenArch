@@ -23,7 +23,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import tools.jackson.databind.ObjectMapper;
@@ -63,7 +62,6 @@ class NativeOpenSearchIndexesTest {
         Files.writeString(directory.resolve("opensearch-doc-dynamic-settings.json"),
                 "{\"index.mapping.total_fields.limit\":\"${native.fieldLimit:=1200}\"}");
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(DefaultOpenSearchIndexesAutoConfiguration.class))
                 .withPropertyValues("nuxeo.config.dir=" + directory, "opensearch.indexName=native",
                         "opensearch.indexNumberOfShards=2", "opensearch.vocabularies.indexNumberOfShards=3",

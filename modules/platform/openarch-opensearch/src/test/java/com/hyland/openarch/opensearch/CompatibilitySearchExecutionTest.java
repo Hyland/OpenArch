@@ -32,7 +32,6 @@ import java.util.HashMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
@@ -138,7 +137,6 @@ class CompatibilitySearchExecutionTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withUserConfiguration(ImperativeTransactionAutoConfiguration.class)
                 .withConfiguration(AutoConfigurations.of(SearchIndexingAutoConfiguration.class))
                 ;

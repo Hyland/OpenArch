@@ -21,7 +21,6 @@ import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
@@ -29,8 +28,8 @@ import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguratio
 class CoreSessionAccessAutoConfigurationTest {
 
     @Test
-    void nativeAccessRequiresSuppliedServicesWithoutLoadingFramework() {
-        runner().withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+    void accessRequiresSuppliedServices() {
+        runner()
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var access = context.getBean(CoreSessionAccess.class);
@@ -41,7 +40,6 @@ class CoreSessionAccessAutoConfigurationTest {
 
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(CoreSessionAccessAutoConfiguration.class));
     }
 }

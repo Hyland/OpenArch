@@ -48,7 +48,6 @@ import org.quartz.SchedulerFactory;
 import org.quartz.TriggerKey;
 import org.quartz.impl.StdSchedulerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.SmartLifecycle;
@@ -235,7 +234,6 @@ class NativeSchedulerAutoConfigurationTest {
     @Test
     void explicitSchedulerServiceReplacesTheEntireNativeAssembly() {
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(SchedulerService.class, () -> mock(SchedulerService.class)).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(SchedulerService.class);
@@ -321,7 +319,6 @@ class NativeSchedulerAutoConfigurationTest {
             throw new AssertionError("Unexpected repository lookup");
         }, () -> logins);
         return new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                 .withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(ClusterService.class, () -> cluster)
                 .withBean(CoreSessionAccess.class, () -> sessions)

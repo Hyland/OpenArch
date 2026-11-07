@@ -35,7 +35,6 @@ import jakarta.transaction.Synchronization;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
@@ -57,7 +56,7 @@ class RepositoryServiceAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
                     RepositoryServiceAutoConfiguration.class))
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
+            ;
 
     @Test
     void createsBeforeInitializingAndClosesOwnedRepositoriesAndPool() {

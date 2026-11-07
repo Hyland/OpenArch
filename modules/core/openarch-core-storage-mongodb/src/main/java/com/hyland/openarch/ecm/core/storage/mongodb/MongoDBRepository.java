@@ -307,7 +307,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
     protected static final Duration MAX_TIME_DEFAULT = Duration.ofHours(1);
 
     /**
-     * Framework property enabling MongoDB sessions and transactions for the repository.
+     * Configuration property enabling MongoDB sessions and transactions for the repository.
      * <p>
      * This is disabled by default. Note that document locks are stored as fields of the document itself and are
      * deliberately written outside of the session, because a lock must be immediately visible to other threads and

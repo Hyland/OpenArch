@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,7 +70,6 @@ class NativeOpenSearchServiceTest {
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {
                 new ApplicationContextRunner()
-                        .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                         .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                         SpringRepositoryTestConfiguration.class, Storage.class)
                         .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class,
@@ -141,7 +139,6 @@ class NativeOpenSearchServiceTest {
         when(client.waitForYellowStatus(any(), org.mockito.ArgumentMatchers.anyInt()))
                 .thenThrow(new IllegalStateException("search unavailable"));
         new ApplicationContextRunner()
-                    .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                             Storage.class)
                     .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class))

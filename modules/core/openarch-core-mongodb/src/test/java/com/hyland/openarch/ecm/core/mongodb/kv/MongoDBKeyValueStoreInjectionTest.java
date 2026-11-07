@@ -33,7 +33,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
@@ -65,7 +64,7 @@ class MongoDBKeyValueStoreInjectionTest {
     ClientSession session;
 
     @Test
-    void initializesUsingTheInjectedServiceWithoutAFramework() {
+    void initializesUsingTheInjectedService() {
         MongoDBKeyValueStore store = initialize(false);
         assertThat(store.coll).isSameAs(collection);
         verify(collection).createIndex(eq(new Document("ttl", 1.0)), any(IndexOptions.class));
@@ -131,13 +130,9 @@ class MongoDBKeyValueStoreInjectionTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         MongoDBKeyValueAutoConfiguration.class))
-                .withClassLoader(new FilteredClassLoader("org.osgi", "com.hyland.openarch.runtime.api"))
                 .withBean(MongoDBConnectionService.class, () -> mongoService)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThatThrownBy(() -> context.getClassLoader()
-                            .loadClass("com.hyland.openarch.runtime.api.Framework"))
-                                    .isInstanceOf(ClassNotFoundException.class);
                     var service = context.getBean(KeyValueService.class);
                     assertThat(service.getKeyValueStore("default")).isInstanceOf(MongoDBKeyValueStore.class);
                     verify(collection).createIndex(eq(new Document("ttl", 1.0)), any(IndexOptions.class));

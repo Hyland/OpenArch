@@ -37,7 +37,6 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.DocumentEnricher;
@@ -62,7 +61,6 @@ class CoreDocumentEnrichersAutoConfigurationTest {
         var first = new SystemPrincipal("first-actor");
         var second = new SystemPrincipal("second-actor");
         runner
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var service = context.getBean(DocumentEnrichmentService.class);

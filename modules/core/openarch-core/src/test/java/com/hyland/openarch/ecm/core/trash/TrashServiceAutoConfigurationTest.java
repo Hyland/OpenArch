@@ -26,7 +26,6 @@ import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -40,8 +39,8 @@ class TrashServiceAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(TrashServiceAutoConfiguration.class));
 
     @Test
-    void nativeOwnershipDoesNotNeedFrameworkOrEagerTaskAcquisition() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"))
+    void ownershipDoesNotRequireEagerTaskAcquisition() {
+        runner
               .withBean(EventService.class, () -> mock(EventService.class))
               .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class)).run(context -> {
                   assertThat(context).hasNotFailed().hasSingleBean(TrashService.class);

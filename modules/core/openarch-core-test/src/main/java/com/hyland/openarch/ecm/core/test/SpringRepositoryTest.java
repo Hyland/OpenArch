@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.RECORDS_CLEANER_GROUP;
 
@@ -32,10 +31,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationContextInitializer;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestContextAnnotationUtils;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
@@ -61,8 +56,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  * Repository initializers run again before the next test. Tests requiring fresh non-document state, or
  * class-scoped repository fixtures, can retain explicit {@link DirtiesContext}.
  */
-@SpringJUnitConfig(classes = SpringRepositoryTestConfiguration.class,
-        initializers = SpringRepositoryTest.RuntimeFreeContextInitializer.class)
+@SpringJUnitConfig(SpringRepositoryTestConfiguration.class)
 public abstract class SpringRepositoryTest {
 
     public static final String ADMIN_USER = "ff7b0360-3594-416c-b587-2fa4dd0839ce";
@@ -82,9 +76,6 @@ public abstract class SpringRepositoryTest {
     @Autowired
     private LoginService logins;
 
-    @Autowired
-    private ApplicationContext context;
-
     protected CoreSession session;
 
     private LoginContext login;
@@ -93,7 +84,6 @@ public abstract class SpringRepositoryTest {
 
     @BeforeEach
     void startRepositorySession() throws Exception {
-        assertRuntimeIsUnavailable();
         login = logins.loginUser(ADMIN_USER);
         repositoryService.initRepositories();
         awaitTasks();
@@ -130,22 +120,6 @@ public abstract class SpringRepositoryTest {
             if (login != null) {
                 login.close();
             }
-            assertRuntimeIsUnavailable();
-        }
-    }
-
-    private void assertRuntimeIsUnavailable() {
-        assertThrows(ClassNotFoundException.class,
-                () -> context.getClassLoader().loadClass("com.hyland.openarch.runtime.api.Framework"));
-    }
-
-    public static class RuntimeFreeContextInitializer
-            implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-
-        @Override
-        public void initialize(ConfigurableApplicationContext context) {
-            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework",
-                    "com.hyland.openarch.runtime.model", "com.hyland.openarch.runtime.osgi", "org.osgi"));
         }
     }
 

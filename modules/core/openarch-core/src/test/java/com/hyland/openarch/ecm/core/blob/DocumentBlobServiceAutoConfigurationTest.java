@@ -24,7 +24,6 @@ import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
@@ -37,7 +36,6 @@ import com.hyland.openarch.ecm.core.model.InternalDocument;
 class DocumentBlobServiceAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
             .withConfiguration(
                     AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
 

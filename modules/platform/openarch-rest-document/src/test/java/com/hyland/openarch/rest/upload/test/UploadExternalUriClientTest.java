@@ -89,7 +89,7 @@ public class UploadExternalUriClientTest {
     private HttpResponse headers;
 
     @Test
-    void springConstructionUsesEnvironmentBeforeFrameworkStarts() {
+    void springConstructionUsesEnvironment() {
         HttpClientBuilder builder = Mockito.mock(HttpClientBuilder.class, Mockito.RETURNS_SELF);
         when(builder.build()).thenReturn(Mockito.mock(CloseableHttpClient.class));
         try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class); AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {

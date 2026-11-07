@@ -34,7 +34,7 @@ class NativePostCommitEventExecutorTest {
     private final CoreSessionAccess sessions = mock(CoreSessionAccess.class);
 
     @Test
-    void usesInjectedTimeoutsWithoutFrameworkProperties() throws Exception {
+    void usesInjectedTimeouts() throws Exception {
         var observed = new ArrayList<String>();
         var executor = new PostCommitEventExecutor(42, 43000, () -> sessions) {
             @Override

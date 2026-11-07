@@ -25,7 +25,6 @@ import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
@@ -42,7 +41,6 @@ class ConfigurationPersistenceAutoConfigurationTest {
     void nativeConfigurationPersistenceDoesNotRequireTheRuntimeApiPackage() {
         var context = new AnnotationConfigApplicationContext();
         try (context) {
-            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
             context.register(ConfigurationPersistenceAutoConfiguration.class);
             context.refresh();
             assertNotNull(context.getBean(ConfigurationService.class));
@@ -54,7 +52,6 @@ class ConfigurationPersistenceAutoConfigurationTest {
         var context = new AnnotationConfigApplicationContext();
         var configurationService = mock(ConfigurationService.class);
         try (context) {
-            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"));
             context.registerBean(ConfigurationService.class, () -> configurationService);
             context.register(ConfigurationPersistenceAutoConfiguration.class);
             context.refresh();

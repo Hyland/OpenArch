@@ -182,7 +182,7 @@ public class TestRepositoryRetryHandler {
     }
 
     @Test
-    public void explicitFactoryReadsSettingsWithoutFramework() {
+    public void explicitFactoryReadsSettings() {
         Map<String, String> properties = Map.of(
                 "hxpr.httpclient.timeout.connect", "1234",
                 "hxpr.httpclient.pool.max-total", "20",

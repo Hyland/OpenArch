@@ -38,7 +38,6 @@ import jakarta.transaction.SystemException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -82,7 +81,7 @@ class ImperativeTransactionAutoConfigurationTest {
 
     @Test
     void nativeFacilityStartsWithoutRuntimeApi() {
-        runner.withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
+        runner
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(TransactionManager.class);

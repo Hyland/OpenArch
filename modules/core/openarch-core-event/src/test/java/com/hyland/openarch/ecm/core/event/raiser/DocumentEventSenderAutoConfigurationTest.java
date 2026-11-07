@@ -27,7 +27,6 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -48,7 +47,6 @@ class DocumentEventSenderAutoConfigurationTest {
         when(sessions.createCoreSession(eq("repo"), any(SystemPrincipal.class))).thenReturn(session);
         when(session.getDocument(new IdRef("doc"))).thenReturn(mock(DocumentModel.class));
         new ApplicationContextRunner()
-                .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api"))
                 .withConfiguration(AutoConfigurations.of(DocumentEventSenderAutoConfiguration.class))
                 .withBean(CoreSessionService.class, () -> sessions)
                 .withBean(EventService.class, () -> events).run(context ->

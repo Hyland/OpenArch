@@ -22,7 +22,6 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
@@ -72,7 +71,6 @@ public abstract class NativeBlobStoreTest extends TestAbstractBlobStore {
     public void setUp() throws IOException {
         transactions = ImperativeTransactionFacility.open(300, new MetricRegistry());
         context = new AnnotationConfigApplicationContext();
-        context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework"));
         context.register(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class);
         configureContext(context);
         context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(

@@ -40,7 +40,7 @@ import com.hyland.openarch.rest.document.DocumentManager;
 class NativeDocumentPermissionsBoundaryTest {
 
     @Test
-    void nativePermissionApiRequiresSpringRepositoryManagerWithoutFrameworkFallback() {
+    void permissionApiRequiresSpringRepositoryManager() {
         var services = new StaticListableBeanFactory();
         var api = new DocumentPermissionsAPI(mock(DocumentManager.class), mock(PermissionsManager.class),
                 mock(ACLMapper.class), mock(PermissionsMapper.class),
@@ -53,7 +53,7 @@ class NativeDocumentPermissionsBoundaryTest {
     }
 
     @Test
-    void nativeAceMappingRequiresSpringUserManagerWithoutFrameworkFallback() {
+    void aceMappingRequiresSpringUserManager() {
         var services = new StaticListableBeanFactory();
         var mapper = new ACEMapper(services.getBeanProvider(UserManager.class));
         var ace = ACE.builder().user("user").permission("Read").isGranted(true).build();

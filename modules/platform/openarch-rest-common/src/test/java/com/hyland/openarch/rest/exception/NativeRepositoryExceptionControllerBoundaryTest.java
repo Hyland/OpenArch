@@ -26,7 +26,7 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 class NativeRepositoryExceptionControllerBoundaryTest {
 
     @Test
-    void nativeErrorLoggingTreatsUserManagerAsOptionalWithoutFrameworkFallback() {
+    void errorLoggingTreatsUserManagerAsOptional() {
         var users = new StaticListableBeanFactory().getBeanProvider(UserManager.class);
         var controller = new RepositoryExceptionController(users);
 

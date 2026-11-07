@@ -32,8 +32,7 @@ class Resilience4jDropwizardMetricsConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(Resilience4jDropwizardMetricsConfiguration.class)
-            .withClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework",
-                    "io.dropwizard.metrics5.SharedMetricRegistries"));
+            .withClassLoader(new FilteredClassLoader("io.dropwizard.metrics5.SharedMetricRegistries"));
 
     @Test
     void ownsIndependentRegistriesAndRetainsTheExistingBeanAlias() {

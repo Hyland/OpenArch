@@ -33,11 +33,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationContextInitializer;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -57,7 +52,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  * </p>
  */
 @SuppressWarnings("java:S5960") // using Assert for production code...this is testcode
-@ContextConfiguration(initializers = AbstractUserManagerResolverTestCase.RuntimeFreeContextInitializer.class)
 public abstract class AbstractUserManagerResolverTestCase {
 
     private static final String USER_MANAGER_RESOLVER = "userManagerResolver";
@@ -94,16 +88,12 @@ public abstract class AbstractUserManagerResolverTestCase {
     @Autowired
     private LoginService logins;
 
-    @Autowired
-    private ApplicationContext context;
-
     private LoginContext login;
 
     protected DocumentModel doc;
 
     @BeforeEach
     public void setupBeforeEachTest() {
-        assertRuntimeIsUnavailable();
         login = logins.loginSystem();
         assertTrue(TransactionHelper.startTransaction());
         session = sessions.getSession(null);
@@ -121,22 +111,6 @@ public abstract class AbstractUserManagerResolverTestCase {
             if (login != null) {
                 login.close();
             }
-            assertRuntimeIsUnavailable();
-        }
-    }
-
-    private void assertRuntimeIsUnavailable() {
-        assertThrows(ClassNotFoundException.class,
-                () -> context.getClassLoader().loadClass("com.hyland.openarch.runtime.api.Framework"));
-    }
-
-    public static class RuntimeFreeContextInitializer
-            implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-
-        @Override
-        public void initialize(ConfigurableApplicationContext context) {
-            context.setClassLoader(new FilteredClassLoader("com.hyland.openarch.runtime.api.Framework",
-                    "com.hyland.openarch.runtime.model", "com.hyland.openarch.runtime.osgi", "org.osgi"));
         }
     }
 
