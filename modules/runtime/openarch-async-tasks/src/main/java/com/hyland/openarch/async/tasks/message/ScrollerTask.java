@@ -68,6 +68,9 @@ public class ScrollerTask extends AbstractTask {
         return batchSize;
     }
 
+    /**
+     * Captures the default transaction timestamp when the builder is created.
+     */
     public static class Builder {
 
         String taskName;
@@ -84,7 +87,7 @@ public class ScrollerTask extends AbstractTask {
 
         String nodeId;
 
-        Long timestamp;
+        Long timestamp = getTransactionTimestamp();
 
         int batchSize;
 
@@ -125,6 +128,9 @@ public class ScrollerTask extends AbstractTask {
             return this;
         }
 
+        /**
+         * Sets the timestamp explicitly; null disables transaction timestamp inheritance.
+         */
         public Builder withTimestamp(Long timestamp) {
             this.timestamp = timestamp;
             return this;

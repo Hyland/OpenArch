@@ -113,6 +113,9 @@ public class BatchTask extends AbstractTask {
                 + ", documentIds=" + documentIds + "}";
     }
 
+    /**
+     * Captures the default transaction timestamp when the builder is created.
+     */
     public static class Builder {
 
         String taskId;
@@ -125,7 +128,7 @@ public class BatchTask extends AbstractTask {
 
         String nodeId;
 
-        Long timestamp;
+        Long timestamp = getTransactionTimestamp();
 
         List<String> documentIds;
 
@@ -159,6 +162,9 @@ public class BatchTask extends AbstractTask {
             return this;
         }
 
+        /**
+         * Sets the timestamp explicitly; null disables transaction timestamp inheritance.
+         */
         public Builder withTimestamp(Long timestamp) {
             this.timestamp = timestamp;
             return this;

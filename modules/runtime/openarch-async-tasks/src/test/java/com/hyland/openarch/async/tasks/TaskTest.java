@@ -16,9 +16,11 @@
 package com.hyland.openarch.async.tasks;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.DocumentTask;
+import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
@@ -43,6 +45,45 @@ public class TaskTest {
                     var task = new DocumentTask("TestTask2", "default", "Administrator", "1234");
                     assertThat(task.getTimestamp()).isNull();
                 });
+    }
+
+    @Test
+    public void explicitTimestampOverridesTransactionTimestamp() {
+        var timestamp = Instant.parse("2026-01-01T00:00:00Z");
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(timestamp);
+            assertThat(new ScrollerTask.Builder("bulk", "query", "test", "user").build().getTimestamp())
+                    .isEqualTo(timestamp.toEpochMilli());
+            assertThat(new ScrollerTask.Builder("bulk", "query", "test", "user")
+                    .withTimestamp(null).build().getTimestamp()).isNull();
+            assertThat(new ScrollerTask.Builder("bulk", "query", "test", "user")
+                    .withTimestamp(42L).build().getTimestamp()).isEqualTo(42L);
+            assertThat(new BatchTask.Builder("bulk", "test", "user", 50).build().getTimestamp())
+                    .isEqualTo(timestamp.toEpochMilli());
+            assertThat(new BatchTask.Builder("bulk", "test", "user", 50)
+                    .withTimestamp(null).build().getTimestamp()).isNull();
+            assertThat(new BatchTask.Builder("bulk", "test", "user", 50)
+                    .withTimestamp(42L).build().getTimestamp()).isEqualTo(42L);
+            assertThat(new DocumentTask("task", "test", "user", "doc").getTimestamp())
+                    .isEqualTo(timestamp.toEpochMilli());
+            assertThat(new DocumentTask("task", "test", "user", "doc", null).getTimestamp()).isNull();
+            assertThat(new DocumentTask("task", "test", "user", "doc", 42L).getTimestamp()).isEqualTo(42L);
+        }
+    }
+
+    @Test
+    public void buildersCaptureTransactionTimestampAtCreation() {
+        var timestamp = Instant.parse("2026-01-01T00:00:00Z");
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(timestamp);
+            var scroller = new ScrollerTask.Builder("bulk", "query", "test", "user");
+            var batch = new BatchTask.Builder("bulk", "test", "user", 50);
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(null);
+            assertThat(scroller.build().getTimestamp()).isEqualTo(timestamp.toEpochMilli());
+            assertThat(batch.build().getTimestamp()).isEqualTo(timestamp.toEpochMilli());
+            assertThat(new ScrollerTask.Builder("bulk", "query", "test", "user").build().getTimestamp()).isNull();
+            assertThat(new BatchTask.Builder("bulk", "test", "user", 50).build().getTimestamp()).isNull();
+        }
     }
 
     @Test

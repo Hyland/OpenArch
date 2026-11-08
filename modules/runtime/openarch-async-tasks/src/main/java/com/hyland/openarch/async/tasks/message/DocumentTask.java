@@ -33,9 +33,8 @@ public class DocumentTask extends AbstractTask {
     }
 
     public DocumentTask(String taskName, String repository, String username, String documentId, Long timestamp) {
-        super(taskName, repository, username);
+        super(null, taskName, repository, username, null, timestamp);
         this.documentId = documentId;
-        this.timestamp = timestamp;
     }
 
     public String getDocumentId() {

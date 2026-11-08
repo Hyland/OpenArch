@@ -55,6 +55,9 @@ public abstract class AbstractTask implements Task {
         // Empty constructor for Jackson deserialization
     }
 
+    /**
+     * Creates a task with the supplied timestamp, including null.
+     */
     protected AbstractTask(String taskId, String taskName, String repository, String username, String nodeId,
             Long timestamp) {
         if (isEmpty(taskName)) {
@@ -68,17 +71,16 @@ public abstract class AbstractTask implements Task {
         this.repository = repository;
         this.username = username;
         this.nodeId = nodeId;
-        if (timestamp == null) {
-            var transactionInstant = TransactionHelper.getTransactionStartTime();
-            if (transactionInstant != null) {
-                timestamp = transactionInstant.toEpochMilli();
-            }
-        }
         this.timestamp = timestamp;
     }
 
     protected AbstractTask(String taskName, String repository, String username) {
-        this(null, taskName, repository, username, null, null);
+        this(null, taskName, repository, username, null, getTransactionTimestamp());
+    }
+
+    protected static Long getTransactionTimestamp() {
+        var transactionInstant = TransactionHelper.getTransactionStartTime();
+        return transactionInstant == null ? null : transactionInstant.toEpochMilli();
     }
 
     @Override
