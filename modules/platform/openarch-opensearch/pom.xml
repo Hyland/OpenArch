@@ -230,9 +230,6 @@
         <artifactId>maven-jar-plugin</artifactId>
         <executions>
           <execution>
-            <configuration>
-              <archive combine.self="override" />
-            </configuration>
             <goals>
               <goal>test-jar</goal>
             </goals>
