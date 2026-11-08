@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Objects;
 
 /** A supplied runtime listener and the topics it receives synchronously. */
-public record ListenerDescriptor(List<String> topics, EventListener listener) {
+public record ListenerRegistration(List<String> topics, EventListener listener) {
 
-    public ListenerDescriptor {
+    public ListenerRegistration {
         topics = List.copyOf(topics);
         Objects.requireNonNull(listener);
     }

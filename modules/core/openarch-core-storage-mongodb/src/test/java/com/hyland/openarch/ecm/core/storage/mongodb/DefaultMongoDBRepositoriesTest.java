@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -148,14 +150,14 @@ class DefaultMongoDBRepositoriesTest {
 
     @Test
     void factoriesCaptureInfrastructureAndDescriptorsButResolveRepositoryServicesLate() {
-        var descriptor = new AtomicReference<MongoDBRepositoryDescriptor>();
+        var descriptor = new AtomicReference<DBSRepositoryConfiguration>();
         var connections = new AtomicReference<MongoDBConnectionService>();
         var configurations = new AtomicReference<ConfigurationService>();
         var services = mock(DBSRepositoryServices.class);
         var names = new ArrayList<String>();
         try (var backends = mockConstruction(MongoDBRepository.class, (backend, construction) -> {
                     assertThat(construction.arguments()).hasSize(5);
-                    descriptor.set((MongoDBRepositoryDescriptor) construction.arguments().getFirst());
+                    descriptor.set((DBSRepositoryConfiguration) construction.arguments().getFirst());
                     assertThat(construction.arguments().get(1)).isSameAs(services);
                     assertThat(construction.arguments().get(2)).isSameAs(connections.get());
                     assertThat(construction.arguments().get(3)).isSameAs(configurations.get());

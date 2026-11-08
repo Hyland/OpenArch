@@ -26,24 +26,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 
-class DBSRepositoryDescriptorTest {
+class DBSRepositoryConfigurationTest {
 
     @Test
     void shouldReturnDefaultsWhenNothingConfigured() {
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
 
         assertNull(descriptor.isDefault());
         assertNull(descriptor.isHeadless());
         assertFalse(descriptor.isFulltextSearchDisabled());
         assertFalse(descriptor.isFullTextStoredInBlob());
         assertFalse(descriptor.isCacheEnabled());
-        assertEquals(DBSRepositoryDescriptor.FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT,
+        assertEquals(DBSRepositoryConfiguration.FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT,
                 descriptor.getFulltextFieldSizeLimit());
     }
 
     @Test
     void shouldReflectConfiguredFlags() {
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.isDefault = Boolean.TRUE;
         descriptor.headless = Boolean.TRUE;
         descriptor.isFulltextDisabled = Boolean.TRUE;
@@ -59,8 +59,8 @@ class DBSRepositoryDescriptorTest {
 
     @Test
     void mergeShouldCopyNonNullScalarFields() {
-        DBSRepositoryDescriptor base = new DBSRepositoryDescriptor();
-        DBSRepositoryDescriptor other = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration base = new DBSRepositoryConfiguration();
+        DBSRepositoryConfiguration other = new DBSRepositoryConfiguration();
         other.name = "repo2";
         other.label = "Label";
         other.isDefault = Boolean.TRUE;
@@ -84,11 +84,11 @@ class DBSRepositoryDescriptorTest {
 
     @Test
     void mergeShouldKeepBaseWhenOtherFieldsAreNull() {
-        DBSRepositoryDescriptor base = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration base = new DBSRepositoryConfiguration();
         base.name = "orig";
         base.label = "OrigLabel";
 
-        base.merge(new DBSRepositoryDescriptor());
+        base.merge(new DBSRepositoryConfiguration());
 
         assertEquals("orig", base.name);
         assertEquals("OrigLabel", base.label);
@@ -96,8 +96,8 @@ class DBSRepositoryDescriptorTest {
 
     @Test
     void mergeShouldCopyPoolWhenBaseHasNone() {
-        DBSRepositoryDescriptor base = new DBSRepositoryDescriptor();
-        DBSRepositoryDescriptor other = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration base = new DBSRepositoryConfiguration();
+        DBSRepositoryConfiguration other = new DBSRepositoryConfiguration();
         other.pool = new PoolConfiguration();
 
         base.merge(other);
@@ -108,10 +108,10 @@ class DBSRepositoryDescriptorTest {
 
     @Test
     void mergeShouldMergeIntoExistingPool() {
-        DBSRepositoryDescriptor base = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration base = new DBSRepositoryConfiguration();
         base.pool = new PoolConfiguration();
         PoolConfiguration basePool = base.pool;
-        DBSRepositoryDescriptor other = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration other = new DBSRepositoryConfiguration();
         other.pool = new PoolConfiguration();
 
         base.merge(other);

@@ -21,7 +21,7 @@ import java.util.function.Function;
 
 /** Immutable cache definition; the factory may capture constructor-injected backend dependencies. */
 public record CacheConfiguration(String name, long ttl, Map<String, String> options, boolean clusterInvalidation,
-        Function<CacheDescriptor, ? extends CacheManagement> factory) {
+        Function<CacheBackendConfiguration, ? extends CacheManagement> factory) {
 
     public CacheConfiguration {
         Objects.requireNonNull(name, "Cache name must not be null");
@@ -36,8 +36,8 @@ public record CacheConfiguration(String name, long ttl, Map<String, String> opti
         this(name, ttl, options, true, InMemoryCacheImpl::new);
     }
 
-    CacheDescriptor descriptor() {
-        var descriptor = new CacheDescriptor(name, null, ttl, options);
+    CacheBackendConfiguration descriptor() {
+        var descriptor = new CacheBackendConfiguration(name, null, ttl, options);
         descriptor.clusterInvalidation = clusterInvalidation;
         return descriptor;
     }

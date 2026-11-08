@@ -16,13 +16,13 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static org.apache.commons.lang3.StringUtils.EMPTY;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.ALLOW_BYTE_RANGE;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.CREATE_FROM_KEY_GROUPS;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.CREATE_FROM_KEY_USERS;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.PREVENT_USER_UPDATE;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.RECORD;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.TRANSACTIONAL;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.TRANSIENT;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.ALLOW_BYTE_RANGE;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.CREATE_FROM_KEY_GROUPS;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.CREATE_FROM_KEY_USERS;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.PREVENT_USER_UPDATE;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.RECORD;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.TRANSACTIONAL;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.TRANSIENT;
 
 import java.io.IOException;
 import java.util.Arrays;

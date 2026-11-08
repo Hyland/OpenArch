@@ -211,7 +211,7 @@ class DefaultKeyValueServiceTest {
 
     private static class TrackingStore extends MemKeyValueStore {
 
-        KeyValueStoreDescriptor descriptor;
+        KeyValueStoreProviderConfiguration descriptor;
 
         int closeCount;
 
@@ -225,7 +225,7 @@ class DefaultKeyValueServiceTest {
         }
 
         @Override
-        public void initialize(KeyValueStoreDescriptor descriptor) {
+        public void initialize(KeyValueStoreProviderConfiguration descriptor) {
             this.descriptor = descriptor;
             super.initialize(descriptor);
             if (initializeFailure != null) {

@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import javax.management.MBeanServer;
 import javax.management.MBeanServerFactory;
 
@@ -31,13 +33,12 @@ import com.hyland.openarch.ecm.core.management.jtajca.config.CoreManagementAutoC
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 
 @Configuration(proxyBeanMethods = false)
 @Import({ ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class })
 @ImportAutoConfiguration(CoreManagementAutoConfiguration.class)
-public class JtajcaManagementFeature {
+public class JtajcaManagementTestConfiguration {
 
     @Bean
     MBeanServer mbeanServer() {
@@ -47,7 +48,7 @@ public class JtajcaManagementFeature {
     @Bean
     Repository repository(ObjectProvider<DBSRepositoryServices> services) {
         RepositoryFactory factory = () -> {
-            var descriptor = new MemRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "integration";
             descriptor.isFulltextDisabled = true;
             return new MemRepository(descriptor, services.getObject());

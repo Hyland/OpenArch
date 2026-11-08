@@ -85,7 +85,7 @@ public class TestDBSCachingRepository {
             return state;
         });
         invalidator = mock(DBSClusterInvalidator.class);
-        DBSRepositoryDescriptor descriptor = newDBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = newDBSRepositoryConfiguration();
         DBSRepository subRepository = mock(DBSRepository.class);
         var fixture = new DBSConstructionTest.Fixture();
         metrics = fixture.services.metrics();
@@ -319,8 +319,8 @@ public class TestDBSCachingRepository {
         return state;
     }
 
-    private DBSRepositoryDescriptor newDBSRepositoryDescriptor() {
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+    private DBSRepositoryConfiguration newDBSRepositoryConfiguration() {
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.setCacheEnabled(true);
         descriptor.cacheTTL = 10L;
         descriptor.cacheMaxSize = 1000L;
@@ -410,7 +410,7 @@ public class TestDBSCachingRepository {
 
     @Test
     public void testCreateClusterInvalidatorThrowsWhenClassMissing() {
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
 
         assertThrows(RepositoryException.class,
                 () -> repository.createClusterInvalidator(descriptor));
@@ -419,10 +419,10 @@ public class TestDBSCachingRepository {
     @Test
     public void testCreateClusterInvalidatorUsesInjectedFactory() {
         var fixture = new DBSConstructionTest.Fixture();
-        var candidate = new DBSCachingRepository(fixture.repository, newDBSRepositoryDescriptor(),
+        var candidate = new DBSCachingRepository(fixture.repository, newDBSRepositoryConfiguration(),
                 DummyClusterInvalidator::new);
         try {
-            assertTrue(candidate.createClusterInvalidator(newDBSRepositoryDescriptor()) instanceof DummyClusterInvalidator);
+            assertTrue(candidate.createClusterInvalidator(newDBSRepositoryConfiguration()) instanceof DummyClusterInvalidator);
         } finally {
             candidate.shutdown();
         }

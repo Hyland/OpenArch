@@ -16,7 +16,7 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
-import static com.hyland.openarch.ecm.core.blob.BlobProviderDescriptor.ALLOW_BYTE_RANGE;
+import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.ALLOW_BYTE_RANGE;
 import static com.hyland.openarch.ecm.core.blob.KeyStrategy.VER_SEP;
 
 import java.io.ByteArrayInputStream;

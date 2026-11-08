@@ -16,9 +16,9 @@
 package com.hyland.openarch.ecm.core.blob;
 
 /**
- * Configuration keys for a {@link BlobProvider}; retained under the original name for source compatibility.
+ * Configuration keys for a {@link BlobProvider}.
  */
-public final class BlobProviderDescriptor {
+public final class BlobProviderOptions {
 
     public static final String PREVENT_USER_UPDATE = "preventUserUpdate";
 
@@ -81,6 +81,6 @@ public final class BlobProviderDescriptor {
      */
     public static final String CREATE_FROM_KEY_GROUPS = "createFromKey.groups";
 
-    private BlobProviderDescriptor() {
+    private BlobProviderOptions() {
     }
 }

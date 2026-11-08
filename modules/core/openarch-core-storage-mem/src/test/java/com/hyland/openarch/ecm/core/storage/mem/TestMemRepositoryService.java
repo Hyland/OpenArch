@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mem;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,7 +44,7 @@ public class TestMemRepositoryService {
 
     protected void check(ApplicationContextRunner configuration, String label) {
         configuration.run(context -> {
-            var descriptor = context.getBean(MemRepositoryDescriptor.class);
+            var descriptor = context.getBean(DBSRepositoryConfiguration.class);
             assertEquals("testmem", descriptor.name);
             assertEquals(label, descriptor.label);
             assertTrue(descriptor.isFulltextSearchDisabled());
@@ -67,8 +69,8 @@ public class TestMemRepositoryService {
     @Configuration(proxyBeanMethods = false)
     static class Settings {
         @Bean
-        MemRepositoryDescriptor descriptor(Environment environment) {
-            var descriptor = new MemRepositoryDescriptor();
+        DBSRepositoryConfiguration repositoryConfiguration(Environment environment) {
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "testmem";
             descriptor.label = environment.getProperty("test.repository.label", "1");
             descriptor.isFulltextDisabled = true;
@@ -76,7 +78,7 @@ public class TestMemRepositoryService {
         }
 
         @Bean
-        Repository repository(MemRepositoryDescriptor descriptor, ObjectProvider<DBSRepositoryServices> services) {
+        Repository repository(DBSRepositoryConfiguration descriptor, ObjectProvider<DBSRepositoryServices> services) {
             return new Repository(descriptor.name, descriptor.label, true, false,
                     () -> new MemRepository(descriptor, services.getObject()), new PoolConfiguration());
         }

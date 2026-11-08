@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb.config;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -27,7 +29,6 @@ import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
-import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -45,7 +46,7 @@ public class DefaultMongoDBRepositoriesAutoConfiguration {
     Repository defaultRepository(MongoDBRepositoriesProperties properties, ObjectProvider<DBSRepositoryServices> services,
             MongoDBConnectionService connections, ConfigurationService configurations,
             Environment environment) {
-        return repository("default", DBSRepositoryDescriptor.FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT, properties, services,
+        return repository("default", DBSRepositoryConfiguration.FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT, properties, services,
                 connections, configurations, environment);
     }
 

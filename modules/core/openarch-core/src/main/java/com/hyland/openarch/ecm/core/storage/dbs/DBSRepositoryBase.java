@@ -51,7 +51,7 @@ public abstract class DBSRepositoryBase implements DBSRepository {
     /**
      * Constructor. Callers must still call {@link #initialize}.
      */
-    protected DBSRepositoryBase(String repositoryName, DBSRepositoryDescriptor descriptor, DBSRepositoryServices services) {
+    protected DBSRepositoryBase(String repositoryName, DBSRepositoryConfiguration descriptor, DBSRepositoryServices services) {
         this.repositoryName = repositoryName;
         this.services = Objects.requireNonNull(services, "DBS repository services are required");
     }
@@ -61,7 +61,7 @@ public abstract class DBSRepositoryBase implements DBSRepository {
         return services;
     }
 
-    protected void initialize(DBSRepositoryDescriptor descriptor) {
+    protected void initialize(DBSRepositoryConfiguration descriptor) {
         fulltextDisabled = descriptor.isFulltextSearchDisabled();
         fulltextStoredInBlob = !fulltextDisabled && descriptor.isFullTextStoredInBlob();
         fulltextFieldSizeLimit = descriptor.getFulltextFieldSizeLimit();

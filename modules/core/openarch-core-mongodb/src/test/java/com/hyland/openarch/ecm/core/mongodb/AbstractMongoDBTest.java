@@ -30,7 +30,7 @@ import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
-@SpringJUnitConfig(MongoDBTransactionsFeature.class)
+@SpringJUnitConfig(MongoDBTransactionsTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public abstract class AbstractMongoDBTest {
 

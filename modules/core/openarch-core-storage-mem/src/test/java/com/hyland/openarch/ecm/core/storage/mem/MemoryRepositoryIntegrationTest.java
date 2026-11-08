@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mem;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATED;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATOR;
@@ -93,7 +95,7 @@ class MemoryRepositoryIntegrationTest {
 
     @Test
     void rejectsMissingRepositoryOwnersBeforeMemoryInitialization() {
-        var descriptor = new MemRepositoryDescriptor();
+        var descriptor = new DBSRepositoryConfiguration();
         descriptor.name = "repo";
         assertThatThrownBy(() -> new MemRepository(descriptor, null)).isInstanceOf(NullPointerException.class)
                 .hasMessage("DBS repository services are required");
@@ -393,7 +395,7 @@ class MemoryRepositoryIntegrationTest {
         Repository memoryRepository(ObjectProvider<DBSRepositoryServices> services, Environment environment) {
             boolean caching = environment.getProperty("test.memory.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 var repository = new MemRepository(descriptor, services.getObject());

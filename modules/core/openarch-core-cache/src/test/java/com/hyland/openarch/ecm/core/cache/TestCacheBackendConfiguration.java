@@ -30,7 +30,7 @@ import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 
-public class TestCacheDescriptor {
+public class TestCacheBackendConfiguration {
 
     protected static final String NAME = "myid";
 
@@ -43,7 +43,7 @@ public class TestCacheDescriptor {
         runner.withBean(CacheConfiguration.class,
                 () -> new CacheConfiguration(NAME, 123, Map.of("foo", "foovalue", "bar", "barvalue"))).run(context -> {
                     CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
-                    CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                    CacheBackendConfiguration desc = service.getCacheBackendConfiguration(NAME);
                     assertNotNull(desc);
                     assertEquals(NAME, desc.getName());
                     assertEquals(123, desc.getTTL());
@@ -60,12 +60,12 @@ public class TestCacheDescriptor {
                             () -> new CacheConfiguration(NAME, 456, Map.of("foo", "foovalue2", "bar", "barvalue")))
                           .run(second -> {
                               CacheServiceImpl service = second.getBean(CacheServiceImpl.class);
-                              CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                              CacheBackendConfiguration desc = service.getCacheBackendConfiguration(NAME);
                               assertEquals(456, desc.getTTL());
                               assertEquals(Map.of("foo", "foovalue2", "bar", "barvalue"), desc.getOptions());
                               assertNotNull(service.getCache(NAME));
                           });
-                    assertEquals(123, first.getBean(CacheServiceImpl.class).getCacheDescriptor(NAME).getTTL());
+                    assertEquals(123, first.getBean(CacheServiceImpl.class).getCacheBackendConfiguration(NAME).getTTL());
                 });
     }
 
@@ -73,7 +73,7 @@ public class TestCacheDescriptor {
     public void testOmittedDefinition() {
         runner.run(context -> {
             CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
-            assertNull(service.getCacheDescriptor(NAME));
+            assertNull(service.getCacheBackendConfiguration(NAME));
             assertNull(service.getCache(NAME));
         });
     }
@@ -83,7 +83,7 @@ public class TestCacheDescriptor {
         runner.withBean(CacheConfiguration.class, () -> new CacheConfiguration(NAME, 456, Map.of("foo", "foovalue2")))
               .run(context -> {
                   CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
-                  CacheDescriptor desc = service.getCacheDescriptor(NAME);
+                  CacheBackendConfiguration desc = service.getCacheBackendConfiguration(NAME);
                   assertEquals(456, desc.getTTL());
                   assertEquals(Map.of("foo", "foovalue2"), desc.getOptions());
                   assertNotNull(service.getCache(NAME));
@@ -94,13 +94,13 @@ public class TestCacheDescriptor {
     public void testRegisterCache() {
         runner.run(context -> {
             CacheServiceImpl service = context.getBean(CacheServiceImpl.class);
-            assertNull(service.getCacheDescriptor(NAME));
+            assertNull(service.getCacheBackendConfiguration(NAME));
             assertNull(service.getCache(NAME));
             service.registerCache(NAME);
-            CacheDescriptor desc = service.getCacheDescriptor(NAME);
+            CacheBackendConfiguration desc = service.getCacheBackendConfiguration(NAME);
             assertNotNull(desc);
-            assertEquals(service.getCacheDescriptor(CacheServiceImpl.DEFAULT_CACHE_ID).getTTL(), desc.getTTL());
-            assertEquals(service.getCacheDescriptor(CacheServiceImpl.DEFAULT_CACHE_ID).getOptions(), desc.getOptions());
+            assertEquals(service.getCacheBackendConfiguration(CacheServiceImpl.DEFAULT_CACHE_ID).getTTL(), desc.getTTL());
+            assertEquals(service.getCacheBackendConfiguration(CacheServiceImpl.DEFAULT_CACHE_ID).getOptions(), desc.getOptions());
             assertNotNull(service.getCache(NAME));
         });
     }

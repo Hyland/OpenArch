@@ -62,13 +62,13 @@ class CacheServiceAutoConfigurationTest {
               .run(context -> {
                   assertThat(context).hasNotFailed();
                   var service = context.getBean(CacheServiceImpl.class);
-                  assertThat(service.getCacheDescriptor("default-cache").getTTL()).isEqualTo(7);
+                  assertThat(service.getCacheBackendConfiguration("default-cache").getTTL()).isEqualTo(7);
                   service.registerCache("dynamic");
                   Cache cache = service.getCache("dynamic");
                   service.registerCache("dynamic");
                   assertThat(service.getCache("dynamic")).isSameAs(cache);
-                  assertThat(service.getCacheDescriptor("dynamic").getTTL()).isEqualTo(7);
-                  assertThat(service.getCacheDescriptor("dynamic").getOptions())
+                  assertThat(service.getCacheBackendConfiguration("dynamic").getTTL()).isEqualTo(7);
+                  assertThat(service.getCacheBackendConfiguration("dynamic").getOptions())
                           .containsEntry("maxSize", "2").containsEntry("concurrencyLevel", "4");
                   cache.put("first", "one");
                   cache.put("second", "two");
@@ -213,7 +213,7 @@ class CacheServiceAutoConfigurationTest {
 
         int stops;
 
-        CountingCache(CacheDescriptor descriptor) {
+        CountingCache(CacheBackendConfiguration descriptor) {
             super(descriptor);
         }
 

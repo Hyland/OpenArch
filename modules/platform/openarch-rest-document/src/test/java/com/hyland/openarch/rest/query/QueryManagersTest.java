@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.rest.query;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -49,7 +51,6 @@ import com.hyland.openarch.ecm.core.query.QuerySyntax;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.rest.document.DocumentDTO;
@@ -144,7 +145,7 @@ class QueryManagersTest {
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());

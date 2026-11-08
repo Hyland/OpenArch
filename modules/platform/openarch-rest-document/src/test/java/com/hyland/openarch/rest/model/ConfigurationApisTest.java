@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.rest.model;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -37,7 +39,6 @@ import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.rest.security.ExternalUserRelationsSecurityPolicyAPI;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
 import com.hyland.openarch.rest.security.SecurityPolicyAPI;
@@ -109,7 +110,7 @@ class ConfigurationApisTest {
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());

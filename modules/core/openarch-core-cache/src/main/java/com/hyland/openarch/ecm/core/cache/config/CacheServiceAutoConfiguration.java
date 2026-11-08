@@ -25,7 +25,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.cache.CacheConfiguration;
-import com.hyland.openarch.ecm.core.cache.CacheDescriptor;
+import com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration;
 import com.hyland.openarch.ecm.core.cache.CacheService;
 import com.hyland.openarch.ecm.core.cache.CacheServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
@@ -52,8 +52,8 @@ public class CacheServiceAutoConfiguration {
         var definitions = new ArrayList<>(configurations);
         if (definitions.stream().noneMatch(definition -> CacheServiceImpl.DEFAULT_CACHE_ID.equals(definition.name()))) {
             definitions.add(new CacheConfiguration(CacheServiceImpl.DEFAULT_CACHE_ID, properties.ttl(),
-                    Map.of(CacheDescriptor.OPTION_MAX_SIZE, Integer.toString(properties.maxSize()),
-                            CacheDescriptor.OPTION_CONCURRENCY_LEVEL, Integer.toString(properties.concurrencyLevel()))));
+                    Map.of(CacheBackendConfiguration.OPTION_MAX_SIZE, Integer.toString(properties.maxSize()),
+                            CacheBackendConfiguration.OPTION_CONCURRENCY_LEVEL, Integer.toString(properties.concurrencyLevel()))));
         }
         return new CacheServiceImpl(definitions, clusterService, pubSubService, metricRegistry);
     }

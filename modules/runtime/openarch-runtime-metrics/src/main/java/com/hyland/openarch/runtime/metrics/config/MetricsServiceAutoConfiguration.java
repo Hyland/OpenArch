@@ -22,7 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor;
+import com.hyland.openarch.runtime.metrics.MetricsConfiguration;
 import com.hyland.openarch.runtime.metrics.MetricsReporter;
 import com.hyland.openarch.runtime.metrics.MetricsService;
 import com.hyland.openarch.runtime.metrics.MetricsServiceImpl;
@@ -35,7 +35,7 @@ public class MetricsServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(MetricsService.class)
-    MetricsServiceImpl metricsService(MetricRegistry registry, ObjectProvider<MetricsConfigurationDescriptor> configuration,
+    MetricsServiceImpl metricsService(MetricRegistry registry, ObjectProvider<MetricsConfiguration> configuration,
             ObjectProvider<MetricsReporter> reporters, Environment environment) {
         return new MetricsServiceImpl(registry, configuration.getIfAvailable(),
                 () -> reporters.orderedStream().toList(), environment::getProperty);

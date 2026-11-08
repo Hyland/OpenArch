@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import java.util.Map;
 import java.util.UUID;
 
@@ -40,7 +42,6 @@ import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -50,8 +51,8 @@ import com.mongodb.client.MongoDatabase;
 
 @Configuration(proxyBeanMethods = false)
 @Import({ ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class })
-@ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, MongoDBTransactionsFeature.Defaults.class })
-public class MongoDBTransactionsFeature {
+@ImportAutoConfiguration({ RepositoryMongoDBAutoConfiguration.class, MongoDBTransactionsTestConfiguration.Defaults.class })
+public class MongoDBTransactionsTestConfiguration {
 
     private final String databaseName = "integration_repository_fixture_" + UUID.randomUUID().toString().replace("-", "");
 
@@ -103,7 +104,7 @@ public class MongoDBTransactionsFeature {
             ConfigurationService configurations, Environment environment) {
         boolean transactional = environment.getProperty(MongoDBRepository.TRANSACTIONS_ENABLED_PROP, Boolean.class, false);
         RepositoryFactory factory = () -> {
-            var descriptor = new MongoDBRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "test";
             descriptor.isFulltextDisabled = true;
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations, transactional);

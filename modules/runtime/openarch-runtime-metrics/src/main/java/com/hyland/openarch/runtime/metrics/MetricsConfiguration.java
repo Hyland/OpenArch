@@ -27,16 +27,16 @@ import io.dropwizard.metrics5.MetricAttribute;
 import io.dropwizard.metrics5.MetricFilter;
 import io.dropwizard.metrics5.MetricName;
 
-public class MetricsConfigurationDescriptor implements MetricFilter {
+public class MetricsConfiguration implements MetricFilter {
 
     protected static final String ALL_METRICS = "ALL";
 
     protected boolean isEnabled = true;
 
-    public MetricsConfigurationDescriptor() {
+    public MetricsConfiguration() {
     }
 
-    public MetricsConfigurationDescriptor(boolean enabled, List<InstrumentDescriptor> instruments,
+    public MetricsConfiguration(boolean enabled, List<InstrumentConfiguration> instruments,
             List<String> allowedPrefixes, List<String> deniedPrefixes, List<String> deniedExpansions) {
         isEnabled = enabled;
         this.instruments = List.copyOf(instruments);
@@ -45,12 +45,12 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         filter.deniedExpansions = List.copyOf(deniedExpansions);
     }
 
-    public static class InstrumentDescriptor {
+    public static class InstrumentConfiguration {
 
-        public InstrumentDescriptor() {
+        public InstrumentConfiguration() {
         }
 
-        public InstrumentDescriptor(String name, boolean enabled) {
+        public InstrumentConfiguration(String name, boolean enabled) {
             this.name = name;
             isEnabled = enabled;
         }
@@ -68,9 +68,9 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         }
     }
 
-    protected List<InstrumentDescriptor> instruments = new ArrayList<>();
+    protected List<InstrumentConfiguration> instruments = new ArrayList<>();
 
-    public static class FilterDescriptor {
+    public static class FilterConfiguration {
 
         protected List<String> allowedPrefix = new ArrayList<>();
 
@@ -96,7 +96,7 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         }
     }
 
-    protected FilterDescriptor filter = new FilterDescriptor();
+    protected FilterConfiguration filter = new FilterConfiguration();
 
     public static String expandName(MetricName metric) {
         if (metric.getTags().isEmpty()) {
@@ -126,7 +126,7 @@ public class MetricsConfigurationDescriptor implements MetricFilter {
         return isEnabled;
     }
 
-    public List<InstrumentDescriptor> getInstruments() {
+    public List<InstrumentConfiguration> getInstruments() {
         return instruments;
     }
 

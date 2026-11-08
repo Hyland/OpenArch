@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor.InstrumentDescriptor;
+import com.hyland.openarch.runtime.metrics.MetricsConfiguration.InstrumentConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
 import io.dropwizard.metrics5.Gauge;
@@ -110,8 +110,8 @@ class MetricsServiceTest {
         assertThat(registry.counter(MetricName.build("nuxeo.instance-up")).getCount()).isZero();
     }
 
-    private MetricsConfigurationDescriptor configuration() {
-        return new MetricsConfigurationDescriptor(true, List.of(new InstrumentDescriptor("jvm", true)),
+    private MetricsConfiguration configuration() {
+        return new MetricsConfiguration(true, List.of(new InstrumentConfiguration("jvm", true)),
                 List.of(), List.of(), List.of());
     }
 }

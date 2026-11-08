@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mem;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -150,7 +152,7 @@ class OwnedRepositoryBootstrapTest {
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "default";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());
@@ -165,7 +167,7 @@ class OwnedRepositoryBootstrapTest {
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());

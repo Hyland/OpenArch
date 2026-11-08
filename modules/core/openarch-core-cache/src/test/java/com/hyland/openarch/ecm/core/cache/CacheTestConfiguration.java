@@ -41,12 +41,12 @@ public class CacheTestConfiguration {
 
     @Bean
     CacheConfiguration testCacheDefinition() {
-        return new CacheConfiguration(DEFAULT_TEST_CACHE_NAME, 1, Map.of(CacheDescriptor.OPTION_MAX_SIZE, "3"));
+        return new CacheConfiguration(DEFAULT_TEST_CACHE_NAME, 1, Map.of(CacheBackendConfiguration.OPTION_MAX_SIZE, "3"));
     }
 
     @Bean
     CacheConfiguration zeroSizeCacheDefinition() {
-        return new CacheConfiguration(MAXSIZE_TEST_CACHE_NAME, 1, Map.of(CacheDescriptor.OPTION_MAX_SIZE, "0"));
+        return new CacheConfiguration(MAXSIZE_TEST_CACHE_NAME, 1, Map.of(CacheBackendConfiguration.OPTION_MAX_SIZE, "0"));
     }
 
     @Bean(DEFAULT_TEST_CACHE_NAME)

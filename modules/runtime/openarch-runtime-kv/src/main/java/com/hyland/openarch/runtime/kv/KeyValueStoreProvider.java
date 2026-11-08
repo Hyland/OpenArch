@@ -29,7 +29,7 @@ public interface KeyValueStoreProvider extends KeyValueStore {
      *
      * @param descriptor the store provider descriptor
      */
-    void initialize(KeyValueStoreDescriptor descriptor);
+    void initialize(KeyValueStoreProviderConfiguration descriptor);
 
     /**
      * Returns a {@link Stream} of the keys contained in this Key/Value store provider.

@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.opensearch;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -47,7 +49,6 @@ import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
@@ -153,7 +154,7 @@ class OpenSearchServiceTest {
         @Bean
         Repository repository(ObjectProvider<DBSRepositoryServices> services) {
             RepositoryFactory factory = () -> {
-                var descriptor = new MemRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "default";
                 descriptor.isFulltextDisabled = true;
                 return new MemRepository(descriptor, services.getObject());

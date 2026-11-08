@@ -156,8 +156,8 @@ class SpringDBSCachingRepositoryTest {
         verify(fixture.repository).shutdown();
     }
 
-    private static DBSRepositoryDescriptor descriptor() {
-        var descriptor = new DBSRepositoryDescriptor();
+    private static DBSRepositoryConfiguration descriptor() {
+        var descriptor = new DBSRepositoryConfiguration();
         descriptor.cacheTTL = 20L;
         descriptor.cacheMaxSize = 10000L;
         descriptor.cacheConcurrencyLevel = 16;

@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.test;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,9 +50,7 @@ import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
-import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -159,7 +159,7 @@ public class SpringRepositoryTestConfiguration {
     public static Repository mongoRepository(String name, boolean isDefault, ObjectProvider<DBSRepositoryServices> services,
             MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
         RepositoryFactory factory = () -> {
-            var descriptor = new MongoDBRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = name;
             descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
                     Boolean.class, false);
@@ -174,7 +174,7 @@ public class SpringRepositoryTestConfiguration {
     public static Repository memoryRepository(String name, boolean isDefault,
             ObjectProvider<DBSRepositoryServices> services, Environment environment) {
         RepositoryFactory factory = () -> {
-            var descriptor = new MemRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = name;
             descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
                     Boolean.class, false);

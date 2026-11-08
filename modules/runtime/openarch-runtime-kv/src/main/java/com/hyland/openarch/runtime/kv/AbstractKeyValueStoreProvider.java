@@ -41,7 +41,7 @@ public abstract class AbstractKeyValueStoreProvider implements KeyValueStoreProv
     protected boolean transactional;
 
     @Override
-    public void initialize(KeyValueStoreDescriptor descriptor) {
+    public void initialize(KeyValueStoreProviderConfiguration descriptor) {
         name = descriptor.name;
         transactional = descriptor.transactional;
         if (transactional && !supportsTransactions()) {

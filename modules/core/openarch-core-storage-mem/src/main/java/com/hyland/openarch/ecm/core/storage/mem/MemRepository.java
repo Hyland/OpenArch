@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mem;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_BLOB_KEYS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_LOCK_CREATED;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_LOCK_OWNER;
@@ -59,7 +61,7 @@ public class MemRepository extends DBSRepositoryBase {
      */
     protected Map<String, State> states;
 
-    public MemRepository(MemRepositoryDescriptor descriptor, DBSRepositoryServices services) {
+    public MemRepository(DBSRepositoryConfiguration descriptor, DBSRepositoryServices services) {
         super(descriptor.name, descriptor, services);
         initialize(descriptor);
         initRepository();

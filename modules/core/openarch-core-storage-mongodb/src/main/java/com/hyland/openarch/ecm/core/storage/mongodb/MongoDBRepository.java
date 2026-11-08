@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static com.mongodb.ErrorCategory.DUPLICATE_KEY;
 import static com.mongodb.ErrorCategory.fromErrorCode;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.CINCONTEXT_PREFIX;
@@ -317,7 +319,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
      */
     public static final String TRANSACTIONS_ENABLED_PROP = "hxpr.mongodb.transactions.enabled";
 
-    protected final MongoDBRepositoryDescriptor descriptor;
+    protected final DBSRepositoryConfiguration descriptor;
 
     protected final MongoClient mongoClient;
 
@@ -346,7 +348,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
 
     private boolean closed;
 
-    public MongoDBRepository(MongoDBRepositoryDescriptor descriptor, DBSRepositoryServices services,
+    public MongoDBRepository(DBSRepositoryConfiguration descriptor, DBSRepositoryServices services,
             MongoDBConnectionService connectionService, ConfigurationService configurationService,
             boolean transactionsEnabled) {
         super(descriptor.name, descriptor, Objects.requireNonNull(services, "DBS repository services must be supplied"));

@@ -24,7 +24,7 @@ import java.util.Map;
  *
  * @since 9.1
  */
-public class KeyValueStoreDescriptor {
+public class KeyValueStoreProviderConfiguration {
 
     public String name;
 
@@ -49,7 +49,7 @@ public class KeyValueStoreDescriptor {
     /**
      * Empty constructor.
      */
-    public KeyValueStoreDescriptor() {
+    public KeyValueStoreProviderConfiguration() {
     }
 
     /**
@@ -57,7 +57,7 @@ public class KeyValueStoreDescriptor {
      *
      * @since 10.10
      */
-    public KeyValueStoreDescriptor(KeyValueStoreDescriptor other) {
+    public KeyValueStoreProviderConfiguration(KeyValueStoreProviderConfiguration other) {
         name = other.name;
         klass = other.klass;
         namespace = other.namespace;

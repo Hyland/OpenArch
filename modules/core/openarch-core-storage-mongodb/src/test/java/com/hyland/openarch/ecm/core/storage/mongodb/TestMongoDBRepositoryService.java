@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,7 +43,7 @@ public class TestMongoDBRepositoryService {
 
     protected void check(ApplicationContextRunner configuration, String label) {
         configuration.run(context -> {
-            var descriptor = context.getBean(MongoDBRepositoryDescriptor.class);
+            var descriptor = context.getBean(DBSRepositoryConfiguration.class);
             assertEquals("testmongo", descriptor.name);
             assertEquals(label, descriptor.label);
             assertTrue(descriptor.isFulltextSearchDisabled());
@@ -66,8 +68,8 @@ public class TestMongoDBRepositoryService {
     @Configuration(proxyBeanMethods = false)
     static class Settings {
         @Bean
-        MongoDBRepositoryDescriptor descriptor(Environment environment) {
-            var descriptor = new MongoDBRepositoryDescriptor();
+        DBSRepositoryConfiguration repositoryConfiguration(Environment environment) {
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "testmongo";
             descriptor.label = environment.getProperty("test.repository.label", "1");
             descriptor.isFulltextDisabled = true;
@@ -75,7 +77,7 @@ public class TestMongoDBRepositoryService {
         }
 
         @Bean
-        Repository repository(MongoDBRepositoryDescriptor descriptor, ObjectProvider<DBSRepositoryServices> services,
+        Repository repository(DBSRepositoryConfiguration descriptor, ObjectProvider<DBSRepositoryServices> services,
                 ObjectProvider<MongoDBConnectionService> mongo, ObjectProvider<ConfigurationService> configurations) {
             return new Repository(descriptor.name, descriptor.label, true, false,
                     () -> new MongoDBRepository(descriptor, services.getObject(), mongo.getObject(),

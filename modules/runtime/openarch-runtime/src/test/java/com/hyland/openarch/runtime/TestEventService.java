@@ -18,7 +18,7 @@ package com.hyland.openarch.runtime;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.runtime.services.event.Event;
 import com.hyland.openarch.runtime.services.event.EventService;
-import com.hyland.openarch.runtime.services.event.ListenerDescriptor;
+import com.hyland.openarch.runtime.services.event.ListenerRegistration;
 import java.util.List;
 import java.util.ArrayList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +33,7 @@ public class TestEventService {
     public void testSend() {
         var received = new ArrayList<Event>();
         var eventService = new EventService(List.of(
-                new ListenerDescriptor(List.of("repository", "schema"), received::add)));
+                new ListenerRegistration(List.of("repository", "schema"), received::add)));
         Event event = new Event("repository", "theId", this, null);
         eventService.sendEvent(event);
         assertEquals(List.of(event), received);
@@ -43,7 +43,7 @@ public class TestEventService {
     void listenersRetainOrderingAndFailuresAreNotSuppressed() {
         var received = new ArrayList<String>();
         var events = new EventService(List.of(
-                new ListenerDescriptor(List.of("topic"), event -> received.add("configured"))));
+                new ListenerRegistration(List.of("topic"), event -> received.add("configured"))));
         events.addListener("topic", event -> received.add("programmatic"));
         events.sendEvent(new Event("topic", "test", this, null));
         assertEquals(List.of("configured", "programmatic"), received);

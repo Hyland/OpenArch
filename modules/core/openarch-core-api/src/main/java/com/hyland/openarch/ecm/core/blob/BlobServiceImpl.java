@@ -215,7 +215,7 @@ public class BlobServiceImpl implements BlobService {
         Map<String, String> properties = new HashMap<>(configuration.properties());
         // make it transient if needed
         if (providerId.startsWith(TRANSIENT_ID_PREFIX)) {
-            properties.put(BlobProviderDescriptor.TRANSIENT, "true");
+            properties.put(BlobProviderOptions.TRANSIENT, "true");
         }
         try {
             blobProvider.initialize(providerId, properties);
@@ -257,7 +257,7 @@ public class BlobServiceImpl implements BlobService {
                                                           "Missing configuration for blob provider: " + defaultId));
         // copy
         var properties = new HashMap<>(defaultConfiguration.properties());
-        properties.put(BlobProviderDescriptor.NAMESPACE, providerId);
+        properties.put(BlobProviderOptions.NAMESPACE, providerId);
         registerBlobProvider(new BlobProviderConfiguration(providerId, defaultConfiguration.factory(), properties));
         return getBlobProvider(providerId);
     }

@@ -94,7 +94,7 @@ public class LocalBlobStoreConfiguration extends PropertyBasedConfiguration {
             base = dataDirectory.resolve(path).normalize();
         }
         // take namespace into account
-        String namespace = getProperty(BlobProviderDescriptor.NAMESPACE);
+        String namespace = getProperty(BlobProviderOptions.NAMESPACE);
         if (StringUtils.isNotBlank(namespace)) {
             base = base.resolveSibling(base.getFileName() + "_" + namespace.trim());
         }

@@ -15,9 +15,9 @@
  */
 package com.hyland.openarch.ecm.core.cache;
 
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.DEFAULT_MAX_SIZE;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.DEFAULT_TTL;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.OPTION_MAX_SIZE;
+import static com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration.DEFAULT_MAX_SIZE;
+import static com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration.DEFAULT_TTL;
+import static com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration.OPTION_MAX_SIZE;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -57,7 +57,7 @@ public class CacheServiceImpl implements CacheService {
     public static final String CACHE_INVAL_PUBSUB_TOPIC = "cacheinval";
 
     /** @since 11.5 */
-    protected static final CacheDescriptor DEFAULT_CACHE_DESCRIPTOR = new CacheDescriptor(DEFAULT_CACHE_ID, null,
+    protected static final CacheBackendConfiguration DEFAULT_CACHE_DESCRIPTOR = new CacheBackendConfiguration(DEFAULT_CACHE_ID, null,
             DEFAULT_TTL, Map.of(OPTION_MAX_SIZE, String.valueOf(DEFAULT_MAX_SIZE)));
 
     // allows us to start caches registered programmatically through registerCache(name)
@@ -67,7 +67,7 @@ public class CacheServiceImpl implements CacheService {
     protected final Map<String, CacheManagement> caches = new ConcurrentHashMap<>();
 
     /** Descriptors for caches registered programmatically . */
-    protected final Map<String, CacheDescriptor> programmaticCaches = new ConcurrentHashMap<>();
+    protected final Map<String, CacheBackendConfiguration> programmaticCaches = new ConcurrentHashMap<>();
 
     protected CachePubSubInvalidator invalidator;
 
@@ -95,7 +95,7 @@ public class CacheServiceImpl implements CacheService {
         this.metricRegistry = Objects.requireNonNull(metricRegistry);
     }
 
-    private CacheDescriptor configuredDescriptor(String name) {
+    private CacheBackendConfiguration configuredDescriptor(String name) {
         if (name == null) {
             return null;
         }
@@ -103,7 +103,7 @@ public class CacheServiceImpl implements CacheService {
         return configuration == null ? null : configuration.descriptor();
     }
 
-    private Collection<CacheDescriptor> configuredDescriptors() {
+    private Collection<CacheBackendConfiguration> configuredDescriptors() {
         return configurations.values().stream().map(CacheConfiguration::descriptor).toList();
     }
 
@@ -199,15 +199,15 @@ public class CacheServiceImpl implements CacheService {
     public synchronized void registerCache(String name) {
         checkOpen();
         log.debug("registerCache {}", name);
-        if (name == null || getCacheDescriptor(name) != null) {
+        if (name == null || getCacheBackendConfiguration(name) != null) {
             // cache already registered
             return;
         }
-        CacheDescriptor defaultDescriptor = configuredDescriptor(DEFAULT_CACHE_ID);
+        CacheBackendConfiguration defaultDescriptor = configuredDescriptor(DEFAULT_CACHE_ID);
         if (defaultDescriptor == null) {
             defaultDescriptor = DEFAULT_CACHE_DESCRIPTOR;
         }
-        CacheDescriptor descriptor = new CacheDescriptor(name, defaultDescriptor.getKlass(), defaultDescriptor.getTTL(),
+        CacheBackendConfiguration descriptor = new CacheBackendConfiguration(name, defaultDescriptor.getKlass(), defaultDescriptor.getTTL(),
                 defaultDescriptor.getOptions());
         programmaticCaches.put(name, descriptor);
         // start if needed
@@ -232,8 +232,8 @@ public class CacheServiceImpl implements CacheService {
             }
             configuredDescriptors().stream()
                                    .filter(c -> !programmaticCaches.containsKey(c.getName()))
-                                   .forEach(this::startCacheDescriptor);
-            programmaticCaches.values().forEach(this::startCacheDescriptor);
+                                   .forEach(this::startCacheBackendConfiguration);
+            programmaticCaches.values().forEach(this::startCacheBackendConfiguration);
             started = true;
         } catch (RuntimeException e) {
             try {
@@ -246,7 +246,7 @@ public class CacheServiceImpl implements CacheService {
     }
 
     /** Creates and starts the cache. */
-    protected void startCacheDescriptor(CacheDescriptor desc) {
+    protected void startCacheBackendConfiguration(CacheBackendConfiguration desc) {
         CacheManagement cache;
         CacheConfiguration definition = configurations.get(desc.name);
         if (definition == null) {
@@ -312,7 +312,7 @@ public class CacheServiceImpl implements CacheService {
         }
     }
 
-    protected void maybeStart(String name, CacheDescriptor descriptor) {
+    protected void maybeStart(String name, CacheBackendConfiguration descriptor) {
         if (!started) {
             // cache will be started by start()
             return;
@@ -323,7 +323,7 @@ public class CacheServiceImpl implements CacheService {
             cache.stop();
         }
         // start new one
-        startCacheDescriptor(descriptor);
+        startCacheBackendConfiguration(descriptor);
     }
 
     // --------------- API ---------------
@@ -336,8 +336,8 @@ public class CacheServiceImpl implements CacheService {
     /**
      * @since 9.3
      */
-    public CacheDescriptor getCacheDescriptor(String name) {
-        CacheDescriptor desc = programmaticCaches.get(name);
+    public CacheBackendConfiguration getCacheBackendConfiguration(String name) {
+        CacheBackendConfiguration desc = programmaticCaches.get(name);
         if (desc != null) {
             return desc;
         }

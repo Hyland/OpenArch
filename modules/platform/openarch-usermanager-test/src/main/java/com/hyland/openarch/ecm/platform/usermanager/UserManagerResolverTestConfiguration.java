@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.platform.usermanager;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import java.util.Map;
 import java.util.Objects;
 
@@ -35,7 +37,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
-import com.hyland.openarch.ecm.core.storage.mem.MemRepositoryDescriptor;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
@@ -79,7 +80,7 @@ public class UserManagerResolverTestConfiguration {
     @Bean
     Repository repository(ObjectProvider<DBSRepositoryServices> services) {
         RepositoryFactory factory = () -> {
-            var descriptor = new MemRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "default";
             descriptor.isFulltextDisabled = true;
             return new MemRepository(descriptor, services.getObject());

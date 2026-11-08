@@ -18,11 +18,11 @@ package com.hyland.openarch.ecm.core.storage.dbs;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 
 /**
- * DBS Repository Descriptor.
+ * Configuration shared by DBS repository backends.
  *
  * @since 7.10-HF04, 8.1
  */
-public class DBSRepositoryDescriptor {
+public class DBSRepositoryConfiguration {
 
     public static final int FULLTEXT_FIELD_SIZE_LIMIT_DEFAULT = 15 * 1024 * 1024; // 15MB
 
@@ -93,7 +93,7 @@ public class DBSRepositoryDescriptor {
 
     public PoolConfiguration pool;
 
-    public void merge(DBSRepositoryDescriptor other) {
+    public void merge(DBSRepositoryConfiguration other) {
         if (other.name != null) {
             name = other.name;
         }

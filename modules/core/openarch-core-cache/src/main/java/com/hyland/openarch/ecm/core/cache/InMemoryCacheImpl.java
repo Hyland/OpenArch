@@ -15,8 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.cache;
 
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.OPTION_CONCURRENCY_LEVEL;
-import static com.hyland.openarch.ecm.core.cache.CacheDescriptor.OPTION_MAX_SIZE;
+import static com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration.OPTION_CONCURRENCY_LEVEL;
+import static com.hyland.openarch.ecm.core.cache.CacheBackendConfiguration.OPTION_MAX_SIZE;
 
 import java.util.Map;
 import java.util.Set;
@@ -39,7 +39,7 @@ public class InMemoryCacheImpl extends AbstractCache {
 
     protected final Cache<String, Object> cache;
 
-    public InMemoryCacheImpl(CacheDescriptor desc) {
+    public InMemoryCacheImpl(CacheBackendConfiguration desc) {
         super(desc);
         CacheBuilder<Object, Object> builder = CacheBuilder.newBuilder();
         builder = builder.expireAfterWrite(desc.getTTL(), TimeUnit.MINUTES);

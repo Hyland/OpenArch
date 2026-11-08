@@ -38,7 +38,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.mongodb.kv.config.MongoDBKeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
-import com.hyland.openarch.runtime.kv.KeyValueStoreDescriptor;
+import com.hyland.openarch.runtime.kv.KeyValueStoreProviderConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
@@ -148,7 +148,7 @@ class MongoDBKeyValueStoreInjectionTest {
     private MongoDBKeyValueStore initialize(boolean transactional) {
         when(mongoService.getDatabase()).thenReturn(database);
         when(database.getCollection("kv.store")).thenReturn(collection);
-        var descriptor = new KeyValueStoreDescriptor();
+        var descriptor = new KeyValueStoreProviderConfiguration();
         descriptor.name = "store";
         descriptor.transactional = transactional;
         var store = new MongoDBKeyValueStore(mongoService);

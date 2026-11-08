@@ -25,7 +25,7 @@ import java.util.Map;
  *
  * @since 6.0
  */
-public class CacheDescriptor {
+public class CacheBackendConfiguration {
 
     /** Default TTL in minutes. */
     public static final long DEFAULT_TTL = 1;
@@ -62,11 +62,11 @@ public class CacheDescriptor {
 
     protected Map<String, String> options = new HashMap<>();
 
-    public CacheDescriptor() {
+    public CacheBackendConfiguration() {
     }
 
     /** @since 11.5 */
-    public CacheDescriptor(String name, Class<? extends CacheManagement> klass, Long ttl, Map<String, String> options) {
+    public CacheBackendConfiguration(String name, Class<? extends CacheManagement> klass, Long ttl, Map<String, String> options) {
         this.name = name;
         this.klass = klass;
         this.ttl = ttl;

@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_TITLE;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -171,7 +173,7 @@ class MongoDBRepositoryIntegrationTest {
                     Boolean.class, false);
             boolean caching = environment.getProperty("test.mongodb.cache", Boolean.class, false);
             RepositoryFactory factory = () -> {
-                var descriptor = new MongoDBRepositoryDescriptor();
+                var descriptor = new DBSRepositoryConfiguration();
                 descriptor.name = "integration";
                 descriptor.isFulltextDisabled = true;
                 var repository = new MongoDBRepository(descriptor, services.getObject(), connections,

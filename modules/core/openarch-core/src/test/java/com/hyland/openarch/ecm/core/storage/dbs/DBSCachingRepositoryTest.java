@@ -50,7 +50,7 @@ class DBSCachingRepositoryTest {
         backend = fixture.repository;
         when(backend.supportsTransactions()).thenReturn(transactions);
         when(backend.getName()).thenReturn(name);
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.name = name;
         descriptor.cacheTTL = 1L;
         descriptor.cacheMaxSize = 100L;
@@ -109,7 +109,7 @@ class DBSCachingRepositoryTest {
         var fixture = new DBSConstructionTest.Fixture();
         when(fixture.repository.supportsTransactions()).thenReturn(true);
         when(fixture.repository.getName()).thenReturn("cachingRepoTestC");
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.name = "cachingRepoTestC";
         descriptor.cacheTTL = 1L;
         descriptor.cacheMaxSize = 100L;

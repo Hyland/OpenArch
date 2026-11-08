@@ -43,9 +43,9 @@ public class EventService {
         this(List.of());
     }
 
-    public EventService(List<ListenerDescriptor> listeners) {
+    public EventService(List<ListenerRegistration> listeners) {
         topics = new HashMap<>();
-        for (ListenerDescriptor descriptor : listeners) {
+        for (ListenerRegistration descriptor : listeners) {
             for (String topic : descriptor.topics()) {
                 topics.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(descriptor.listener());
             }

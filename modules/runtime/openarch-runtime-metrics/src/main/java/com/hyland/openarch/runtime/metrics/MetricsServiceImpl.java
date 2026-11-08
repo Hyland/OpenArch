@@ -53,7 +53,7 @@ public class MetricsServiceImpl implements MetricsService {
 
     protected final Counter instanceUp;
 
-    protected final MetricsConfigurationDescriptor config;
+    protected final MetricsConfiguration config;
 
     protected List<MetricsReporter> reporters;
 
@@ -65,7 +65,7 @@ public class MetricsServiceImpl implements MetricsService {
 
     private boolean started;
 
-    public MetricsServiceImpl(MetricRegistry registry, MetricsConfigurationDescriptor config,
+    public MetricsServiceImpl(MetricRegistry registry, MetricsConfiguration config,
             Supplier<List<MetricsReporter>> reporterSource, Function<String, String> properties) {
         this.registry = Objects.requireNonNull(registry);
         this.config = config;
@@ -177,11 +177,11 @@ public class MetricsServiceImpl implements MetricsService {
         }
     }
 
-    protected void updateInstrumentation(List<MetricsConfigurationDescriptor.InstrumentDescriptor> instruments,
+    protected void updateInstrumentation(List<MetricsConfiguration.InstrumentConfiguration> instruments,
             boolean activate) {
         for (String instrument : instruments.stream()
-                                           .filter(MetricsConfigurationDescriptor.InstrumentDescriptor::isEnabled)
-                                           .map(MetricsConfigurationDescriptor.InstrumentDescriptor::getId)
+                                           .filter(MetricsConfiguration.InstrumentConfiguration::isEnabled)
+                                           .map(MetricsConfiguration.InstrumentConfiguration::getId)
                                            .toList()) {
             switch (instrument) {
             case "tomcat":

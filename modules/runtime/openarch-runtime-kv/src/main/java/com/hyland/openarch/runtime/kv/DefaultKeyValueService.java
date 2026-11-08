@@ -70,7 +70,7 @@ public class DefaultKeyValueService implements KeyValueService {
         KeyValueStoreProvider provider = Objects.requireNonNull(configuration.providerFactory().get(),
                 "Provider factory must not return null for store: " + name);
         // Keep the existing provider SPI while configuration and ownership move out of the XML runtime.
-        KeyValueStoreDescriptor descriptor = new KeyValueStoreDescriptor();
+        KeyValueStoreProviderConfiguration descriptor = new KeyValueStoreProviderConfiguration();
         descriptor.name = name;
         descriptor.klass = provider.getClass();
         descriptor.namespace = configuration.name().equals(name) ? configuration.namespace() : name;

@@ -57,7 +57,8 @@ public class TestMongoDBIndexMigration extends AbstractMongoDBTest {
         Repository repository(MongoDatabase ownedMongoDatabase, ObjectProvider<DBSRepositoryServices> services,
                 MongoDBConnectionService mongo, ConfigurationService configurations, Environment environment) {
             ownedMongoDatabase.getCollection("test").createIndex(Indexes.ascending(SYS_PARENT_ID, SYS_NAME));
-            return MongoDBTransactionsFeature.createRepository(services, mongo, configurations, environment);
+            return MongoDBTransactionsTestConfiguration.createRepository(services, mongo, configurations,
+                    environment);
         }
     }
 }

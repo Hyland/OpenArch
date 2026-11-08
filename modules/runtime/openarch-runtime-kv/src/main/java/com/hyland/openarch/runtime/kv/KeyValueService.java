@@ -34,7 +34,7 @@ public interface KeyValueService {
      *
      * @param name the store name
      * @return the store with the given name
-     * @see KeyValueStoreDescriptor#transactional
+     * @see KeyValueStoreProviderConfiguration#transactional
      */
     KeyValueStore getKeyValueStore(String name);
 

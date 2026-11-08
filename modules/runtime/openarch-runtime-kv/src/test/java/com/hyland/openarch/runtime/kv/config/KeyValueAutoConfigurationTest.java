@@ -34,7 +34,7 @@ import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
-import com.hyland.openarch.runtime.kv.KeyValueStoreDescriptor;
+import com.hyland.openarch.runtime.kv.KeyValueStoreProviderConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
 class KeyValueAutoConfigurationTest {
@@ -199,7 +199,7 @@ class KeyValueAutoConfigurationTest {
 
         final ProviderDependency dependency;
 
-        KeyValueStoreDescriptor descriptor;
+        KeyValueStoreProviderConfiguration descriptor;
 
         int closeCount;
 
@@ -213,7 +213,7 @@ class KeyValueAutoConfigurationTest {
         }
 
         @Override
-        public void initialize(KeyValueStoreDescriptor descriptor) {
+        public void initialize(KeyValueStoreProviderConfiguration descriptor) {
             super.initialize(descriptor);
             this.descriptor = descriptor;
         }

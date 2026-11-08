@@ -46,7 +46,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 /**
  * @author matic
  */
-@SpringJUnitConfig(JtajcaManagementFeature.class)
+@SpringJUnitConfig(JtajcaManagementTestConfiguration.class)
 @TestPropertySource(properties = "spring.jmx.enabled=true")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class CanMonitorTransactionsTest {

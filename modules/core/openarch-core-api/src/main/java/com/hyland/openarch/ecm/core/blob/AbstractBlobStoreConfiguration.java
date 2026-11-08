@@ -36,7 +36,7 @@ public abstract class AbstractBlobStoreConfiguration extends PropertyBasedConfig
     protected AbstractBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
             Function<String, String> deploymentProperties) {
         super(systemPropertyPrefix, properties, deploymentProperties);
-        namespace = getProperty(BlobProviderDescriptor.NAMESPACE);
+        namespace = getProperty(BlobProviderOptions.NAMESPACE);
     }
 
     public Map<String, String> propertiesWithNamespace(String ns) {
@@ -47,7 +47,7 @@ public abstract class AbstractBlobStoreConfiguration extends PropertyBasedConfig
         } else {
             newNamespace = namespace + '/' + ns;
         }
-        newProperties.put(BlobProviderDescriptor.NAMESPACE, newNamespace);
+        newProperties.put(BlobProviderOptions.NAMESPACE, newNamespace);
         return newProperties;
     }
 }

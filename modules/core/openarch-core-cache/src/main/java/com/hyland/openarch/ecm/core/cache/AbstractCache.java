@@ -26,7 +26,7 @@ public abstract class AbstractCache implements CacheManagement {
 
     public final long ttl;
 
-    protected AbstractCache(CacheDescriptor desc) {
+    protected AbstractCache(CacheBackendConfiguration desc) {
         name = desc.name;
         ttl = desc.getTTL();
     }

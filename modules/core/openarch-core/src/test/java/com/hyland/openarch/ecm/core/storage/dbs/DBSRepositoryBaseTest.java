@@ -35,7 +35,7 @@ class DBSRepositoryBaseTest {
     @Test
     void fulltextConfigurationUsesCurrentSchemaManagerAndRepositorySettings() {
         DBSRepositoryBase repository = mock(DBSRepositoryBase.class, CALLS_REAL_METHODS);
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.fulltextStoredInBlob = true;
         repository.initialize(descriptor);
         SchemaManager schemaManager = mock(SchemaManager.class);
@@ -63,7 +63,7 @@ class DBSRepositoryBaseTest {
     @Test
     void disabledFulltextDoesNotUseTheSchemaManagerOrStoreFulltextInBlob() {
         DBSRepositoryBase repository = mock(DBSRepositoryBase.class, CALLS_REAL_METHODS);
-        DBSRepositoryDescriptor descriptor = new DBSRepositoryDescriptor();
+        DBSRepositoryConfiguration descriptor = new DBSRepositoryConfiguration();
         descriptor.isFulltextDisabled = true;
         descriptor.fulltextStoredInBlob = true;
         repository.initialize(descriptor);

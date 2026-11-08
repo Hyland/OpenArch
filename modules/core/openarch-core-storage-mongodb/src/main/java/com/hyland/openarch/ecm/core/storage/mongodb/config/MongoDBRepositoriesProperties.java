@@ -15,12 +15,13 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb.config;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSPubSubInvalidator;
-import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepositoryDescriptor;
 
 /** Typed default MongoDB repository configuration, using the existing property names and defaults. */
 @ConfigurationProperties("nuxeo.dbs")
@@ -35,8 +36,8 @@ public record MongoDBRepositoriesProperties(@DefaultValue("0") int minPoolSize, 
             @DefaultValue("10") long ttl) {
     }
 
-    public MongoDBRepositoryDescriptor descriptor(String name, int defaultFulltextLimit) {
-        var descriptor = new MongoDBRepositoryDescriptor();
+    public DBSRepositoryConfiguration descriptor(String name, int defaultFulltextLimit) {
+        var descriptor = new DBSRepositoryConfiguration();
         descriptor.name = name;
         descriptor.label = "label." + name + ".repository";
         descriptor.pool = new PoolConfiguration();

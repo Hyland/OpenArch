@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -44,7 +46,7 @@ class MongoDBConstructionTest {
     @ValueSource(strings = { "repository", "connection", "configuration" })
     void missingOwnersFailBeforeAcquiringMongoResources(String missing) {
         var fixture = new Fixture();
-        var descriptor = new MongoDBRepositoryDescriptor();
+        var descriptor = new DBSRepositoryConfiguration();
         descriptor.name = "integration";
         assertThatThrownBy(() -> new MongoDBRepository(descriptor,
                 missing.equals("repository") ? null : fixture.services,
@@ -91,7 +93,7 @@ class MongoDBConstructionTest {
         }
 
         MongoDBRepository create() {
-            var descriptor = new MongoDBRepositoryDescriptor();
+            var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = "integration";
             return new MongoDBRepository(descriptor, services, connections, configurations, false);
         }

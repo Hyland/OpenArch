@@ -45,7 +45,7 @@ import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.Binary;
 import com.hyland.openarch.runtime.kv.AbstractKeyValueStoreProvider;
-import com.hyland.openarch.runtime.kv.KeyValueStoreDescriptor;
+import com.hyland.openarch.runtime.kv.KeyValueStoreProviderConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
 import com.mongodb.ErrorCategory;
@@ -110,7 +110,7 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
     }
 
     @Override
-    public void initialize(KeyValueStoreDescriptor descriptor) {
+    public void initialize(KeyValueStoreProviderConfiguration descriptor) {
         super.initialize(descriptor);
         Map<String, String> properties = descriptor.properties;
         // find which collection prefix to use

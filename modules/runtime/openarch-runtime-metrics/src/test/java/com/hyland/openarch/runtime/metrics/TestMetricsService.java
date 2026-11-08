@@ -34,7 +34,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.runtime.metrics.MetricsConfigurationDescriptor.InstrumentDescriptor;
+import com.hyland.openarch.runtime.metrics.MetricsConfiguration.InstrumentConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
 import io.dropwizard.metrics5.MetricName;
@@ -120,9 +120,9 @@ public class TestMetricsService {
     @Configuration(proxyBeanMethods = false)
     static class Settings {
         @Bean
-        MetricsConfigurationDescriptor configuration(Environment environment) {
-            return new MetricsConfigurationDescriptor(true,
-                    List.of(new InstrumentDescriptor("jvm",
+        MetricsConfiguration configuration(Environment environment) {
+            return new MetricsConfiguration(true,
+                    List.of(new InstrumentConfiguration("jvm",
                             environment.getProperty("metrics.jvm.enabled", Boolean.class, false))),
                     List.of("nuxeo.cache.default-cache.", "nuxeo.opensearch.service"),
                     List.of("nuxeo.cache", "nuxeo.directories", "nuxeo.ActionService"),

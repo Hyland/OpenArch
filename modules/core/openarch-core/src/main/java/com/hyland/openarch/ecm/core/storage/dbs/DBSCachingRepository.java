@@ -69,7 +69,7 @@ public class DBSCachingRepository implements DBSRepository {
      */
     protected final AtomicLong writeClock;
 
-    protected final DBSRepositoryDescriptor descriptor;
+    protected final DBSRepositoryConfiguration descriptor;
 
     protected final DBSInvalidationsPropagator invalidationsPropagator;
 
@@ -85,11 +85,11 @@ public class DBSCachingRepository implements DBSRepository {
 
     private boolean closed;
 
-    public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor) {
+    public DBSCachingRepository(DBSRepository repository, DBSRepositoryConfiguration descriptor) {
         this(repository, descriptor, null);
     }
 
-    public DBSCachingRepository(DBSRepository repository, DBSRepositoryDescriptor descriptor,
+    public DBSCachingRepository(DBSRepository repository, DBSRepositoryConfiguration descriptor,
             Supplier<DBSClusterInvalidator> invalidatorFactory) {
         this.repository = repository;
         this.descriptor = descriptor;
@@ -194,7 +194,7 @@ public class DBSCachingRepository implements DBSRepository {
         });
     }
 
-    protected <T> Cache<String, T> newCache(DBSRepositoryDescriptor descriptor) {
+    protected <T> Cache<String, T> newCache(DBSRepositoryConfiguration descriptor) {
         CacheBuilder<Object, Object> builder = CacheBuilder.newBuilder();
         builder = builder.expireAfterWrite(descriptor.cacheTTL.longValue(), TimeUnit.MINUTES).recordStats();
         if (descriptor.cacheConcurrencyLevel != null) {
@@ -218,7 +218,7 @@ public class DBSCachingRepository implements DBSRepository {
         }
     }
 
-    protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryDescriptor descriptor) {
+    protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryConfiguration descriptor) {
         if (clusterService.isEnabled()) {
             DBSClusterInvalidator ci = createClusterInvalidator(descriptor);
             try {
@@ -239,7 +239,7 @@ public class DBSCachingRepository implements DBSRepository {
         }
     }
 
-    protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryDescriptor descriptor) {
+    protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryConfiguration descriptor) {
         if (invalidatorFactory != null) {
             return Objects.requireNonNull(invalidatorFactory.get(), "Cluster invalidator must not be null");
         }
