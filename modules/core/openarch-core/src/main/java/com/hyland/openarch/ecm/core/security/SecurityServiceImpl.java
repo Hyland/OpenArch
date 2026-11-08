@@ -33,6 +33,9 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.async.tasks.TaskService;
@@ -55,7 +58,7 @@ import com.hyland.openarch.config.ConfigurationWithVersion;
 /**
  * Owns permission composition and repository-specific persisted security policies.
  */
-public class SecurityServiceImpl implements SecurityService, Configurable<SecurityPolicyService>, AutoCloseable {
+public class SecurityServiceImpl implements SecurityService, Configurable<SecurityPolicyService> {
 
     private static final Logger log = LogManager.getLogger(SecurityServiceImpl.class);
 
@@ -97,6 +100,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         services = new SecurityPolicyServices(this, types, configurations, tasks, retention);
     }
 
+    @PostConstruct
     public synchronized void start() {
         if (started) {
             return;
@@ -121,7 +125,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         }
     }
 
-    @Override
+    @PreDestroy
     public void close() {
         stop();
     }

@@ -52,7 +52,7 @@ import com.hyland.openarch.ecm.core.security.SecurityServiceImpl;
 @Import(RetentionAccessPolicyAutoConfiguration.class)
 public class SecurityServiceAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(SecurityService.class)
     public SecurityServiceImpl securityService(List<PermissionConfiguration> permissions,
             ConfigurationService configurations, TypeService types, ObjectProvider<TaskService> tasks,

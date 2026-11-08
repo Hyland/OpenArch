@@ -53,7 +53,7 @@ public class TaskServiceAutoConfiguration {
             };
         }
 
-        @Bean(destroyMethod = "close")
+        @Bean
         TaskServiceImpl taskService(List<TaskProcessorConfiguration<?>> processors,
                 TaskRunnerFactory runnerFactory, KeyValueService keyValueService,
                 ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> clusterService) {

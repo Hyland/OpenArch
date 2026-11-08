@@ -39,7 +39,7 @@ import io.dropwizard.metrics5.MetricRegistry;
 @ImportAutoConfiguration(JmxAutoConfiguration.class)
 public class CoreManagementAutoConfiguration {
 
-    @Bean(initMethod = "install", destroyMethod = "uninstall")
+    @Bean
     @ConditionalOnMissingBean(CoreSessionMonitor.class)
     DefaultCoreSessionMonitor coreSessionMonitor(CoreSessionService sessions, MetricRegistry metrics,
             MBeanExporter exporter) {
@@ -47,14 +47,14 @@ public class CoreManagementAutoConfiguration {
         return new DefaultCoreSessionMonitor(sessions, metrics, exporter);
     }
 
-    @Bean(initMethod = "install", destroyMethod = "uninstall")
+    @Bean
     @ConditionalOnMissingBean(TransactionMonitor.class)
     DefaultTransactionMonitor transactionMonitor(TransactionManager manager, MBeanExporter exporter) {
         exporter.addExcludedBean("transactionMonitor");
         return new DefaultTransactionMonitor(manager, exporter);
     }
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean
     RepositoryPoolMonitoring repositoryPoolMonitoring(RepositoryService repositories, MetricRegistry metrics,
             MBeanExporter exporter) {

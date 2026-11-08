@@ -41,7 +41,7 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 @EnableConfigurationProperties(TransientStoreProperties.class)
 public class TransientStoreAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(TransientStoreService.class)
     public TransientStoreServiceImpl transientStoreService(List<TransientStoreConfiguration> configurations,
             TransientStoreProperties properties, KeyValueService keyValueService, BlobService blobService) {

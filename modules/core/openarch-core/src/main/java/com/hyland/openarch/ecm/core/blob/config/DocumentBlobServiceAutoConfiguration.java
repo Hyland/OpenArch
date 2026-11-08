@@ -54,7 +54,7 @@ public class DocumentBlobServiceAutoConfiguration {
             return dispatcher;
         }
 
-        @Bean(initMethod = "start", destroyMethod = "stop")
+        @Bean
         DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
                 ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention) {
             return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention);

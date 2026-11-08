@@ -40,7 +40,7 @@ public class EventServiceAutoConfiguration {
     @EnableConfigurationProperties(EventExecutionProperties.class)
     static class DefaultEventServiceConfiguration {
 
-        @Bean(initMethod = "start", destroyMethod = "close")
+        @Bean
         EventServiceImpl eventService(List<EventListenerDescriptor> listeners, EventExecutionProperties policy,
                 ObjectProvider<CoreSessionAccess> sessions) {
             var catalog = new EventListenerList(listeners);

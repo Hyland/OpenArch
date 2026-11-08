@@ -33,7 +33,7 @@ import io.dropwizard.metrics5.MetricRegistry;
 @ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 public class MetricsServiceAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean(MetricsService.class)
     MetricsServiceImpl metricsService(MetricRegistry registry, ObjectProvider<MetricsConfigurationDescriptor> configuration,
             ObjectProvider<MetricsReporter> reporters, Environment environment) {

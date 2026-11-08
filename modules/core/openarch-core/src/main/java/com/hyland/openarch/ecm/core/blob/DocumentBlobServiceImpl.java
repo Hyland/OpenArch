@@ -32,6 +32,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -103,10 +106,12 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
         this.retention = Objects.requireNonNull(retention);
     }
 
+    @PostConstruct
     public void start() {
         blobDispatcher = configuredDispatcher;
     }
 
+    @PreDestroy
     public void stop() {
         blobDispatcher = null;
     }

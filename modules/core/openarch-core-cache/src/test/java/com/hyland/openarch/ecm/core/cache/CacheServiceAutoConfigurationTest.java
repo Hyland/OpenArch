@@ -123,6 +123,7 @@ class CacheServiceAutoConfigurationTest {
             backend.set(cache);
             return cache;
         })).run(context -> {
+            assertThat(context.getBean(CacheService.class)).isNotInstanceOf(AutoCloseable.class);
             registry.set(context.getBean(MetricRegistry.class));
             assertThat(backend.get().starts).isEqualTo(1);
             assertThat(registry.get().getMetrics()).isNotEmpty();

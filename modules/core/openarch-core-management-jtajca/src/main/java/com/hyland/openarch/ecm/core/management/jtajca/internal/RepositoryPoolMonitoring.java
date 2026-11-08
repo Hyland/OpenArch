@@ -18,6 +18,9 @@ package com.hyland.openarch.ecm.core.management.jtajca.internal;
 import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -40,6 +43,7 @@ public final class RepositoryPoolMonitoring {
         this.exporter = exporter;
     }
 
+    @PostConstruct
     public void start() {
         if (!monitors.isEmpty()) {
             return;
@@ -62,6 +66,7 @@ public final class RepositoryPoolMonitoring {
         }
     }
 
+    @PreDestroy
     public void stop() {
         Throwable failure = null;
         for (int i = monitors.size() - 1; i >= 0; i--) {

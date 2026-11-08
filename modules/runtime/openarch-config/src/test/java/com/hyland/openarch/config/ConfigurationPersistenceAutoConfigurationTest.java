@@ -15,16 +15,20 @@
  */
 package com.hyland.openarch.config;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
@@ -44,7 +48,21 @@ class ConfigurationPersistenceAutoConfigurationTest {
             context.register(ConfigurationPersistenceAutoConfiguration.class);
             context.refresh();
             assertNotNull(context.getBean(ConfigurationService.class));
+            assertFalse(context.getBean(ConfigurationService.class) instanceof AutoCloseable);
         }
+    }
+
+    @Test
+    void invokesTheDummyServicesAnnotatedLifecycle() {
+        var configuration = mock(ConfigurationService.class);
+        var dummy = new DummyServiceImpl(configuration);
+        new ApplicationContextRunner().withBean(ConfigurationService.class, () -> configuration)
+                                      .withBean(DummyServiceImpl.class, () -> dummy).run(context -> {
+                                          verify(configuration).registerConfigurable(dummy);
+                                          verify(configuration, never()).unregisterConfigurable(dummy);
+                                          assertFalse(dummy instanceof AutoCloseable);
+                                      });
+        verify(configuration).unregisterConfigurable(dummy);
     }
 
     @Test

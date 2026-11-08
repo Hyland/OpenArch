@@ -51,6 +51,8 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
+import jakarta.annotation.PreDestroy;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -63,7 +65,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-public class TaskServiceImpl implements TaskService, AutoCloseable {
+public class TaskServiceImpl implements TaskService {
 
     private static final Logger log = LoggerFactory.getLogger(TaskServiceImpl.class);
 
@@ -157,7 +159,7 @@ public class TaskServiceImpl implements TaskService, AutoCloseable {
      * Stops all task runners in parallel, bounding the total wait to {@link #STOP_RUNNERS_TIMEOUT_MS} so the shutdown
      * time doesn't scale with the number of runners.
      */
-    @Override
+    @PreDestroy
     public synchronized void close() {
         running = false;
         List<Thread> stoppers = runners.entrySet().stream().map(this::startStopperThread).toList();

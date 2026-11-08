@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
 import jakarta.transaction.Transaction;
@@ -61,6 +63,7 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
     }
 
     @Override
+    @PostConstruct
     public void install() {
         tm = lookup();
         if (tm == null) {
@@ -85,6 +88,7 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
     }
 
     @Override
+    @PreDestroy
     public void uninstall() {
         if (tm == null) {
             return;

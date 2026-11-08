@@ -29,6 +29,8 @@ import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.Synchronization;
 
 import org.apache.logging.log4j.LogManager;
@@ -51,7 +53,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 /**
  * Owns low-level repository instances and transaction-bound session pools.
  */
-public class RepositoryService implements AutoCloseable {
+public class RepositoryService {
 
     /** @since 11.1 */
     public static final String CLUSTER_START_DURATION_PROP = "com.hyland.openarch.repository.cluster.start.duration";
@@ -118,6 +120,7 @@ public class RepositoryService implements AutoCloseable {
         }
     }
 
+    @PostConstruct
     public synchronized void start() {
         if (started) {
             return;
@@ -138,7 +141,7 @@ public class RepositoryService implements AutoCloseable {
         }
     }
 
-    @Override
+    @PreDestroy
     public void close() {
         stop();
     }

@@ -33,11 +33,13 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.Status;
 import jakarta.transaction.Transaction;
 import jakarta.transaction.TransactionManager;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -98,13 +100,19 @@ class EventServiceAutoConfigurationTest {
 
     @Test
     void createsEventService() {
+        var owner = new AtomicReference<EventServiceImpl>();
         runner
+                .withInitializer(context -> context.addBeanFactoryPostProcessor(beanFactory ->
+                        ((AbstractBeanDefinition) beanFactory.getBeanDefinition("eventService")).setDestroyMethodName("")))
                 .run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(EventService.class);
                     var service = context.getBean(EventServiceImpl.class);
+                    owner.set(service);
+                    assertThat(service).isNotInstanceOf(AutoCloseable.class);
                     service.fireEvent(inlineEvent("runtime-api-free"));
                     assertThat(service.isRunning()).isTrue();
                 });
+        assertThat(owner.get().isRunning()).isFalse();
     }
 
     @Test
@@ -175,12 +183,12 @@ class EventServiceAutoConfigurationTest {
         var service = new AtomicReference<EventServiceImpl>();
         var sawShutdown = new AtomicBoolean();
         var taskStoppedBeforeEvents = new AtomicBoolean();
-        class CloseAwareListener implements EventListener, AutoCloseable {
+        class CloseAwareListener implements EventListener {
             @Override
             public void handleEvent(Event event) {
             }
 
-            @Override
+            @PreDestroy
             public void close() {
                 sawShutdown.set(!service.get().isRunning());
             }
@@ -236,19 +244,23 @@ class EventServiceAutoConfigurationTest {
         var manager = mock(TransactionManager.class);
         when(manager.getTransaction()).thenReturn(transaction);
         var executor = mock(PostCommitEventExecutor.class);
-        try (var transactions = mockStatic(TransactionHelper.class);
-                var service = service(executor)) {
-            transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
-            transactions.when(TransactionHelper::lookupTransactionManager).thenReturn(manager);
-            service.start();
-            service.fireEvent(new EventImpl("first", new EventContextImpl()));
-            service.fireEvent(new EventImpl("second", new EventContextImpl()));
-            verify(transaction, times(1)).registerSynchronization(service);
-            verify(executor, never()).run(anyList(), any());
-            service.afterCompletion(Status.STATUS_ROLLEDBACK);
-            service.afterCompletion(Status.STATUS_COMMITTED);
-            verify(executor, never()).run(anyList(), any());
-            service.close();
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            var service = service(executor);
+            try {
+                transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
+                transactions.when(TransactionHelper::lookupTransactionManager).thenReturn(manager);
+                service.start();
+                service.fireEvent(new EventImpl("first", new EventContextImpl()));
+                service.fireEvent(new EventImpl("second", new EventContextImpl()));
+                verify(transaction, times(1)).registerSynchronization(service);
+                verify(executor, never()).run(anyList(), any());
+                service.afterCompletion(Status.STATUS_ROLLEDBACK);
+                service.afterCompletion(Status.STATUS_COMMITTED);
+                verify(executor, never()).run(anyList(), any());
+                service.close();
+            } finally {
+                service.close();
+            }
         }
         verify(executor, times(1)).shutdown(5000);
     }
@@ -257,19 +269,27 @@ class EventServiceAutoConfigurationTest {
     void contextsDoNotShareThreadLocalEventBuffers() {
         var firstExecutor = mock(PostCommitEventExecutor.class);
         var secondExecutor = mock(PostCommitEventExecutor.class);
-        try (var transactions = mockStatic(TransactionHelper.class);
-                var first = service(firstExecutor);
-                var second = service(secondExecutor)) {
-            first.start();
-            second.start();
-            first.fireEvent(new EventImpl("first", new EventContextImpl()));
-            second.fireEvent(new EventImpl("second", new EventContextImpl()));
-            first.afterCompletion(Status.STATUS_COMMITTED);
-            second.afterCompletion(Status.STATUS_COMMITTED);
-            verify(firstExecutor).run(anyList(), argThat(bundle ->
-                    bundle.size() == 1 && bundle.iterator().next().getName().equals("first")));
-            verify(secondExecutor).run(anyList(), argThat(bundle ->
-                    bundle.size() == 1 && bundle.iterator().next().getName().equals("second")));
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            var first = service(firstExecutor);
+            try {
+                var second = service(secondExecutor);
+                try {
+                    first.start();
+                    second.start();
+                    first.fireEvent(new EventImpl("first", new EventContextImpl()));
+                    second.fireEvent(new EventImpl("second", new EventContextImpl()));
+                    first.afterCompletion(Status.STATUS_COMMITTED);
+                    second.afterCompletion(Status.STATUS_COMMITTED);
+                    verify(firstExecutor).run(anyList(), argThat(bundle ->
+                            bundle.size() == 1 && bundle.iterator().next().getName().equals("first")));
+                    verify(secondExecutor).run(anyList(), argThat(bundle ->
+                            bundle.size() == 1 && bundle.iterator().next().getName().equals("second")));
+                } finally {
+                    second.close();
+                }
+            } finally {
+                first.close();
+            }
         }
     }
 

@@ -46,14 +46,10 @@ public class SpringQueryAPITestConfiguration {
                 resource("default-doc-mapping.json"), new String[] { "*" }, new String[] { "sys_fulltextBinary" });
     }
 
-    @Bean(destroyMethod = "close")
-    AutoCloseable queryTestIndexCleanup(OpenSearchService search,
+    @Bean
+    QueryTestIndexCleanup queryTestIndexCleanup(OpenSearchService search,
             @Qualifier("queryTestIndex") OpenSearchIndexConfig queryTestIndex) {
-        return () -> {
-            if (search.getClient().indexExists(queryTestIndex.getName())) {
-                search.getClient().deleteIndex(queryTestIndex.getName(), 30);
-            }
-        };
+        return new QueryTestIndexCleanup(search, queryTestIndex);
     }
 
     @Bean

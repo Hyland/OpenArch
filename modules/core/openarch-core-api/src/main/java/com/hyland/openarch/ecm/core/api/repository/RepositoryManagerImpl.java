@@ -23,6 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -62,11 +65,13 @@ public class RepositoryManagerImpl implements RepositoryManager {
      * <p>
      * Re-initialization of the map at start will ensure proper hot-reload.
      */
+    @PostConstruct
     public void start() {
         repositories = Collections.synchronizedMap(new LinkedHashMap<String, Repository>());
         configuredRepositories.forEach(this::addRepository);
     }
 
+    @PreDestroy
     public void stop() {
         repositories = null;
     }

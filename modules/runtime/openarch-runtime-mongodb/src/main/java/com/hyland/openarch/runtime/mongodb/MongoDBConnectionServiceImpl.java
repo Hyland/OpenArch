@@ -25,6 +25,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.RollbackException;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
@@ -42,7 +44,7 @@ import com.mongodb.client.MongoDatabase;
  *
  * @since 9.1
  */
-public class MongoDBConnectionServiceImpl implements MongoDBConnectionService, AutoCloseable {
+public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
 
     private static final Logger log = LogManager.getLogger(MongoDBConnectionServiceImpl.class);
 
@@ -64,6 +66,7 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService, A
      */
     private final ThreadLocal<ClientSession> currentSession = new ThreadLocal<>();
 
+    @PostConstruct
     public synchronized void start() {
         if (client != null) {
             throw new IllegalStateException("MongoDB connection service is already started");
@@ -95,7 +98,7 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService, A
         }
     }
 
-    @Override
+    @PreDestroy
     public void close() {
         stop();
     }

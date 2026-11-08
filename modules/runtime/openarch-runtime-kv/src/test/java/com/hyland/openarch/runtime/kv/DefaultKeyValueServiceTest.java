@@ -38,10 +38,11 @@ class DefaultKeyValueServiceTest {
     @Test
     void createsAndCachesProvidersLazily() {
         AtomicInteger created = new AtomicInteger();
-        try (var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> {
+        var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> {
             created.incrementAndGet();
             return new MemKeyValueStore();
-        })))) {
+        })));
+        try {
             assertEquals(0, created.get());
             KeyValueStore first = service.getKeyValueStore("first");
             assertSame(first, service.getKeyValueStore("first"));
@@ -49,6 +50,8 @@ class DefaultKeyValueServiceTest {
             assertEquals(2, created.get());
             first.put("key", "value");
             assertNull(service.getKeyValueStore("second").getString("key"));
+        } finally {
+            service.close();
         }
     }
 
@@ -58,7 +61,8 @@ class DefaultKeyValueServiceTest {
         var configurations = new ArrayList<KeyValueStoreConfiguration>();
         configurations.add(new KeyValueStoreConfiguration("default", TrackingStore::new, "base", properties, true));
         configurations.add(new KeyValueStoreConfiguration("named", TrackingStore::new, "explicit", Map.of(), false));
-        try (var service = new DefaultKeyValueService(configurations)) {
+        var service = new DefaultKeyValueService(configurations);
+        try {
             properties.put("collection", "changed");
             configurations.clear();
             TrackingStore base = (TrackingStore) service.getKeyValueStore("default");
@@ -72,6 +76,8 @@ class DefaultKeyValueServiceTest {
             assertTrue(fallback.descriptor.transactional);
             fallback.descriptor.properties.clear();
             assertEquals("custom", base.descriptor.properties.get("collection"));
+        } finally {
+            service.close();
         }
     }
 
@@ -85,11 +91,14 @@ class DefaultKeyValueServiceTest {
 
     @Test
     void reportsMissingDefaultWithoutPreventingExplicitStores() {
-        try (var service = new DefaultKeyValueService(
-                List.of(new KeyValueStoreConfiguration("explicit", MemKeyValueStore::new)))) {
+        var service = new DefaultKeyValueService(
+                List.of(new KeyValueStoreConfiguration("explicit", MemKeyValueStore::new)));
+        try {
             assertTrue(service.getKeyValueStore("explicit") instanceof MemKeyValueStore);
             var error = assertThrows(IllegalStateException.class, () -> service.getKeyValueStore("missing"));
             assertEquals("Missing configuration for default key/value store", error.getMessage());
+        } finally {
+            service.close();
         }
     }
 
@@ -135,32 +144,39 @@ class DefaultKeyValueServiceTest {
         failed.initializeFailure = new IllegalArgumentException("initialization failure");
         failed.closeFailure = new IllegalStateException("cleanup failure");
         AtomicInteger attempts = new AtomicInteger();
-        try (var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default",
-                () -> attempts.getAndIncrement() == 0 ? failed : new TrackingStore())))) {
+        var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default",
+                () -> attempts.getAndIncrement() == 0 ? failed : new TrackingStore())));
+        try {
             var error = assertThrows(IllegalArgumentException.class, () -> service.getKeyValueStore("store"));
             assertSame(failed.initializeFailure, error);
             assertSame(failed.closeFailure, error.getSuppressed()[0]);
             assertEquals(1, failed.closeCount);
             assertNotSame(failed, service.getKeyValueStore("store"));
             assertEquals(2, attempts.get());
+        } finally {
+            service.close();
         }
     }
 
     @Test
     void preservesTransactionalCapabilityChecks() {
-        try (var service = new DefaultKeyValueService(List.of(
-                new KeyValueStoreConfiguration("default", MemKeyValueStore::new, null, Map.of(), true)))) {
+        var service = new DefaultKeyValueService(List.of(
+                new KeyValueStoreConfiguration("default", MemKeyValueStore::new, null, Map.of(), true)));
+        try {
             assertThrows(UnsupportedOperationException.class, () -> service.getKeyValueStore("transactional"));
+        } finally {
+            service.close();
         }
     }
 
     @Test
     void createsOneProviderForConcurrentLookups() throws Exception {
         AtomicInteger created = new AtomicInteger();
-        try (var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> {
+        var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> {
             created.incrementAndGet();
             return new MemKeyValueStore();
-        }))); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        })));
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var start = new CountDownLatch(1);
             List<Future<KeyValueStore>> results = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
@@ -175,6 +191,8 @@ class DefaultKeyValueServiceTest {
                 assertSame(store, result.get());
             }
             assertEquals(1, created.get());
+        } finally {
+            service.close();
         }
     }
 
@@ -182,9 +200,12 @@ class DefaultKeyValueServiceTest {
     void validatesDefinitionsAndFactoryResults() {
         assertThrows(IllegalArgumentException.class, () -> new KeyValueStoreConfiguration(" ", MemKeyValueStore::new));
         assertThrows(NullPointerException.class, () -> new KeyValueStoreConfiguration("default", null));
-        try (var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> null)))) {
+        var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> null)));
+        try {
             var error = assertThrows(NullPointerException.class, () -> service.getKeyValueStore("store"));
             assertEquals("Provider factory must not return null for store: store", error.getMessage());
+        } finally {
+            service.close();
         }
     }
 

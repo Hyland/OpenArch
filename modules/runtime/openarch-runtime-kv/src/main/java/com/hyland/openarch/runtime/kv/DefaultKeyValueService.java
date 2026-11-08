@@ -20,10 +20,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import jakarta.annotation.PreDestroy;
+
 /**
  * Key/value service independent of component registration and lifecycle.
  */
-public class DefaultKeyValueService implements KeyValueService, AutoCloseable {
+public class DefaultKeyValueService implements KeyValueService {
 
     public static final String DEFAULT_STORE_ID = "default";
 
@@ -87,7 +89,7 @@ public class DefaultKeyValueService implements KeyValueService, AutoCloseable {
         return provider;
     }
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         if (closed) {
             return;

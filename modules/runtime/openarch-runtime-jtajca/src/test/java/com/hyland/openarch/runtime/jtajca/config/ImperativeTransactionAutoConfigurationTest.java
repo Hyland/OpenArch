@@ -94,6 +94,7 @@ class ImperativeTransactionAutoConfigurationTest {
         assertThat(RepositoryContainer.getTransactionManager()).isNull();
         runner.withPropertyValues("nuxeo.db.transactiontimeout=42").run(context -> {
             assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ImperativeTransactionFacility.class)).isNotInstanceOf(AutoCloseable.class);
             var manager = context.getBean(TransactionManager.class);
             assertThat(manager).isSameAs(RepositoryContainer.getTransactionManager());
             assertThat(context.getBean(UserTransaction.class)).isSameAs(RepositoryContainer.getUserTransaction());

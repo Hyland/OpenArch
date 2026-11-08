@@ -40,7 +40,7 @@ import io.dropwizard.metrics5.MetricRegistry;
 @EnableConfigurationProperties(CacheProperties.class)
 public class CacheServiceAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(CacheService.class)
     public CacheServiceImpl cacheService(List<CacheConfiguration> configurations, CacheProperties properties,
             ClusterService clusterService, PubSubService pubSubService, MetricRegistry metricRegistry) {

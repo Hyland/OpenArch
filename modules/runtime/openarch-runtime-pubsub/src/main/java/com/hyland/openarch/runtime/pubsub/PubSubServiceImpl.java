@@ -23,12 +23,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 /**
  * Implementation for the Publish/Subscribe Service.
  *
  * @since 9.1
  */
-public class PubSubServiceImpl implements PubSubService, AutoCloseable {
+public class PubSubServiceImpl implements PubSubService {
 
     /** The currently-configured provider. */
     protected volatile PubSubProvider provider;
@@ -48,7 +51,7 @@ public class PubSubServiceImpl implements PubSubService, AutoCloseable {
     /** List of subscribers for each topic. */
     protected Map<String, List<BiConsumer<String, String>>> subscribers = new ConcurrentHashMap<>();
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         closed = true;
         try {
@@ -58,6 +61,7 @@ public class PubSubServiceImpl implements PubSubService, AutoCloseable {
         }
     }
 
+    @PostConstruct
     public synchronized void start() {
         checkOpen();
         if (provider != null) {

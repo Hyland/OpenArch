@@ -100,22 +100,29 @@ class BlobServiceAutoConfigurationTest {
     void deletesAtTheExactConfiguredAgeButNotBeforeIt() {
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
         var deleted = new ArrayList<String>();
-        try (var keyValues = new DefaultKeyValueService(
+        var keyValues = new DefaultKeyValueService(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
-                var service = new BlobServiceImpl(List.of(), keyValues, Duration.ofMinutes(2), clock) {
-                    @Override
-                    protected void deleteBlob(String key) {
-                        deleted.add(key);
-                    }
-                }) {
-            var store = keyValues.getKeyValueStore("blobToDelete");
-            long threshold = clock.millis() - Duration.ofMinutes(2).toMillis();
-            store.put("provider:older", threshold - 1);
-            store.put("provider:at-threshold", threshold);
-            store.put("provider:newer", threshold + 1);
-            service.deleteBlobsMarkedForDeletion();
-            assertThat(deleted).containsExactlyInAnyOrder("provider:older", "provider:at-threshold");
-            assertThat(store.getLong("provider:newer")).isEqualTo(threshold + 1);
+        try {
+            var service = new BlobServiceImpl(List.of(), keyValues, Duration.ofMinutes(2), clock) {
+                @Override
+                protected void deleteBlob(String key) {
+                    deleted.add(key);
+                }
+            };
+            try {
+                var store = keyValues.getKeyValueStore("blobToDelete");
+                long threshold = clock.millis() - Duration.ofMinutes(2).toMillis();
+                store.put("provider:older", threshold - 1);
+                store.put("provider:at-threshold", threshold);
+                store.put("provider:newer", threshold + 1);
+                service.deleteBlobsMarkedForDeletion();
+                assertThat(deleted).containsExactlyInAnyOrder("provider:older", "provider:at-threshold");
+                assertThat(store.getLong("provider:newer")).isEqualTo(threshold + 1);
+            } finally {
+                service.close();
+            }
+        } finally {
+            keyValues.close();
         }
     }
 
@@ -126,16 +133,22 @@ class BlobServiceAutoConfigurationTest {
         doThrow(new IllegalStateException("close failure")).when(first).close();
         var keyValues = new DefaultKeyValueService(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
-        try (keyValues) {
+        try {
             var service = new BlobServiceImpl(List.of(
                     new BlobProviderConfiguration("first", () -> first, Map.of()),
                     new BlobProviderConfiguration("second", () -> second, Map.of())), keyValues, Duration.ofHours(1));
-            service.getBlobProviders();
-            assertThatThrownBy(service::close).isInstanceOf(RuntimeException.class).hasMessageContaining("close");
-            service.close();
-            verify(first, times(1)).close();
-            verify(second, times(1)).close();
-            assertThatThrownBy(() -> service.getBlobProvider("first")).isInstanceOf(IllegalStateException.class);
+            try {
+                service.getBlobProviders();
+                assertThatThrownBy(service::close).isInstanceOf(RuntimeException.class).hasMessageContaining("close");
+                service.close();
+                verify(first, times(1)).close();
+                verify(second, times(1)).close();
+                assertThatThrownBy(() -> service.getBlobProvider("first")).isInstanceOf(IllegalStateException.class);
+            } finally {
+                service.close();
+            }
+        } finally {
+            keyValues.close();
         }
     }
 
@@ -168,6 +181,7 @@ class BlobServiceAutoConfigurationTest {
         runner.withBean(BlobProviderConfiguration.class,
                 () -> new BlobProviderConfiguration("provider", () -> provider, Map.of())).run(context -> {
                     service.set(context.getBean(BlobService.class));
+                    assertThat(service.get()).isNotInstanceOf(AutoCloseable.class);
                     service.get().getBlobProvider("provider");
                 });
         verify(provider, times(1)).close();
@@ -176,11 +190,14 @@ class BlobServiceAutoConfigurationTest {
 
     @Test
     void missingSuppliedStoresFailInsteadOfSilentlyDiscardingDeletionAndReplacementWrites() {
-        try (var service = new BlobServiceImpl(List.of(), mock(KeyValueService.class), Duration.ofHours(1))) {
+        var service = new BlobServiceImpl(List.of(), mock(KeyValueService.class), Duration.ofHours(1));
+        try {
             assertThatThrownBy(() -> service.markBlobForDeletion("default", "key"))
                     .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob deletion store");
             assertThatThrownBy(() -> service.setBlobKeyReplacement("default", "old", "new"))
                     .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob key replacement store");
+        } finally {
+            service.close();
         }
     }
 }

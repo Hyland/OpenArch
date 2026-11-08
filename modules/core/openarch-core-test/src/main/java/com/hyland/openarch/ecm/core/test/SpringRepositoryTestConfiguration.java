@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.annotation.PreDestroy;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -62,7 +64,7 @@ import com.mongodb.client.MongoDatabase;
         TestRepositoriesAutoConfiguration.class })
 public class SpringRepositoryTestConfiguration {
 
-    @Bean(destroyMethod = "close")
+    @Bean
     OwnedStorage testStorage() throws IOException {
         return new OwnedStorage(Files.createTempDirectory("integration-repository-tests-"),
                 "integration_repository_" + UUID.randomUUID().toString().replace("-", ""));
@@ -109,7 +111,7 @@ public class SpringRepositoryTestConfiguration {
                 Map.of("path", "default-blobs"));
     }
 
-    private static final class OwnedStorage implements AutoCloseable {
+    private static final class OwnedStorage {
 
         private final Path directory;
 
@@ -128,7 +130,7 @@ public class SpringRepositoryTestConfiguration {
             return database;
         }
 
-        @Override
+        @PreDestroy
         public void close() throws IOException {
             FileSystemUtils.deleteRecursively(directory);
         }

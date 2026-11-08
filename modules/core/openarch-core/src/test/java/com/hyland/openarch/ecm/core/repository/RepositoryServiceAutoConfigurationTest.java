@@ -21,8 +21,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -112,6 +113,7 @@ class RepositoryServiceAutoConfigurationTest {
               }).run(context -> {
                   assertThat(context).hasNotFailed();
                   var service = context.getBean(RepositoryService.class);
+                  assertThat(service).isNotInstanceOf(AutoCloseable.class);
                   services.add(service);
                   assertThat(initialized).isTrue();
                   assertThat(service.getRepository("default")).isSameAs(repository);
@@ -134,32 +136,40 @@ class RepositoryServiceAutoConfigurationTest {
         when(firstSession.getRepositoryName()).thenReturn("default");
         when(secondSession.getRepositoryName()).thenReturn("default");
         var synchronizations = new ArrayList<Synchronization>();
-        try (var transactions = imperativeTransactions();
-                var first = service(List.of(descriptor("default", () -> firstRepository)));
-                var second = service(List.of(descriptor("default", () -> secondRepository)))) {
-            transactions.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
-            transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
-            transactions.when(() -> TransactionHelper.registerSynchronization(any(Synchronization.class)))
-                        .thenAnswer(invocation -> {
-                            synchronizations.add(invocation.getArgument(0));
-                            return null;
-                        });
-            first.start();
-            second.start();
-            assertThat(first.getSession("default")).isSameAs(firstSession);
-            assertThat(first.getSession("default")).isSameAs(firstSession);
-            assertThat(second.getSession("default")).isSameAs(secondSession);
-            assertThat(synchronizations).hasSize(2);
-            for (var synchronization : synchronizations) {
-                synchronization.beforeCompletion();
-                synchronization.afterCompletion(Status.STATUS_COMMITTED);
+        try (var transactions = imperativeTransactions()) {
+            var first = service(List.of(descriptor("default", () -> firstRepository)));
+            try {
+                var second = service(List.of(descriptor("default", () -> secondRepository)));
+                try {
+                    transactions.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
+                    transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
+                    transactions.when(() -> TransactionHelper.registerSynchronization(any(Synchronization.class)))
+                                .thenAnswer(invocation -> {
+                                    synchronizations.add(invocation.getArgument(0));
+                                    return null;
+                                });
+                    first.start();
+                    second.start();
+                    assertThat(first.getSession("default")).isSameAs(firstSession);
+                    assertThat(first.getSession("default")).isSameAs(firstSession);
+                    assertThat(second.getSession("default")).isSameAs(secondSession);
+                    assertThat(synchronizations).hasSize(2);
+                    for (var synchronization : synchronizations) {
+                        synchronization.beforeCompletion();
+                        synchronization.afterCompletion(Status.STATUS_COMMITTED);
+                    }
+                    assertThat(first.getActiveSessionsCount()).isZero();
+                    assertThat(second.getActiveSessionsCount()).isZero();
+                    verify(firstSession).start();
+                    verify(firstSession).end();
+                    verify(firstSession).commit();
+                    verify(secondSession).commit();
+                } finally {
+                    second.close();
+                }
+            } finally {
+                first.close();
             }
-            assertThat(first.getActiveSessionsCount()).isZero();
-            assertThat(second.getActiveSessionsCount()).isZero();
-            verify(firstSession).start();
-            verify(firstSession).end();
-            verify(firstSession).commit();
-            verify(secondSession).commit();
         }
     }
 
@@ -187,23 +197,27 @@ class RepositoryServiceAutoConfigurationTest {
         when(repository.getInternalSession()).thenReturn(session);
         when(session.getRepositoryName()).thenReturn("default");
         var synchronizations = new ArrayList<Synchronization>();
-        try (var transactions = imperativeTransactions();
-                var service = service(List.of(descriptor("default", () -> repository)))) {
-            transactions.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
-            transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
-            transactions.when(() -> TransactionHelper.registerSynchronization(any(Synchronization.class)))
-                        .thenAnswer(invocation -> {
-                            synchronizations.add(invocation.getArgument(0));
-                            return null;
-                        });
-            service.start();
-            service.getSession("default");
-            synchronizations.getFirst().beforeCompletion();
-            synchronizations.getFirst().afterCompletion(Status.STATUS_ROLLEDBACK);
-            verify(session).rollback();
-            verify(session).destroy();
-            assertThat(service.getActiveSessionsCount()).isZero();
-            assertThat(service.getPool().getNumIdle()).isZero();
+        try (var transactions = imperativeTransactions()) {
+            var service = service(List.of(descriptor("default", () -> repository)));
+            try {
+                transactions.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
+                transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
+                transactions.when(() -> TransactionHelper.registerSynchronization(any(Synchronization.class)))
+                            .thenAnswer(invocation -> {
+                                synchronizations.add(invocation.getArgument(0));
+                                return null;
+                            });
+                service.start();
+                service.getSession("default");
+                synchronizations.getFirst().beforeCompletion();
+                synchronizations.getFirst().afterCompletion(Status.STATUS_ROLLEDBACK);
+                verify(session).rollback();
+                verify(session).destroy();
+                assertThat(service.getActiveSessionsCount()).isZero();
+                assertThat(service.getPool().getNumIdle()).isZero();
+            } finally {
+                service.close();
+            }
         }
     }
 
@@ -258,13 +272,18 @@ class RepositoryServiceAutoConfigurationTest {
     }
 
     @Test
-    void leavesApplicationRepositoryServicesAndTheirInitializationAlone() {
+    void backsOffForApplicationRepositoryServicesWithoutSkippingTheirAnnotatedLifecycle() {
         var supplied = mock(RepositoryService.class);
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(RepositoryServiceAutoConfiguration.class))
                                      .withBean(RepositoryService.class, () -> supplied).run(context -> {
                                          assertThat(context.getBean(RepositoryService.class)).isSameAs(supplied);
-                                         verifyNoInteractions(supplied);
+                                         verify(supplied).start();
+                                         verify(supplied, never()).doInitRepositories();
+                                         verify(supplied, never()).close();
+                                         verifyNoMoreInteractions(supplied);
                                      });
+        verify(supplied).close();
+        verifyNoMoreInteractions(supplied);
     }
 
     private static MockedStatic<TransactionHelper> imperativeTransactions() {

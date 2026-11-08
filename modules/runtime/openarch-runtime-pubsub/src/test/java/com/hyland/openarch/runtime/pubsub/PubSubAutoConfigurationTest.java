@@ -42,11 +42,22 @@ class PubSubAutoConfigurationTest {
         runner.withBean(PubSubProviderFactory.class, () -> () -> provider).run(context -> {
             assertThat(context).hasSingleBean(PubSubService.class);
             var service = context.getBean(PubSubServiceImpl.class);
+            assertThat(service).isNotInstanceOf(AutoCloseable.class);
             assertThat(provider.initializeCount).isEqualTo(1);
             service.close();
             service.close();
             assertThat(provider.closeCount).isEqualTo(1);
             assertThatThrownBy(() -> service.publish("topic", "message")).isInstanceOf(IllegalStateException.class);
+        });
+        assertThat(provider.closeCount).isEqualTo(1);
+    }
+
+    @Test
+    void destroysTheProviderWithTheContext() {
+        var provider = new RecordingProvider();
+        runner.withBean(PubSubProviderFactory.class, () -> () -> provider).run(context -> {
+            assertThat(provider.initializeCount).isEqualTo(1);
+            assertThat(provider.closeCount).isZero();
         });
         assertThat(provider.closeCount).isEqualTo(1);
     }
@@ -103,7 +114,8 @@ class PubSubAutoConfigurationTest {
 
     @Test
     void preservesSubscribersAcrossAnExplicitStopAndRestart() {
-        try (var service = new PubSubServiceImpl()) {
+        var service = new PubSubServiceImpl();
+        try {
             var received = new ArrayList<String>();
             service.registerSubscriber("topic", (topic, message) -> received.add(message));
             service.start();
@@ -112,6 +124,8 @@ class PubSubAutoConfigurationTest {
             service.start();
             service.publish("topic", "second");
             assertThat(received).containsExactly("first", "second");
+        } finally {
+            service.close();
         }
     }
 

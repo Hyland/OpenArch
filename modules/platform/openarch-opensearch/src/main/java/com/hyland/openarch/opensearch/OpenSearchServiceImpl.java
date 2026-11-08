@@ -74,6 +74,9 @@ import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.Timer;
 import io.dropwizard.metrics5.Timer.Context;
 import org.apache.hc.core5.http.HttpStatus;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.BatchUtils;
@@ -277,6 +280,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
     }
 
     // OpenArch Component impl ====================================================
+    @PostConstruct
     public synchronized void start() {
         if (started) {
             return;
@@ -306,6 +310,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         }
     }
 
+    @PreDestroy
     public synchronized void stop() {
         started = false;
         try {

@@ -36,7 +36,7 @@ import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 @EnableConfigurationProperties(RepositoryMongoDBProperties.class)
 public class RepositoryMongoDBAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     public MongoDBConnectionServiceImpl mongoDBConnectionService(RepositoryMongoDBProperties properties,
             TransactionManager transactionManager) {
         return new MongoDBConnectionServiceImpl(properties.toConnectionConfig(), transactionManager);

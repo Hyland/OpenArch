@@ -42,7 +42,7 @@ public class RepositoryServiceAutoConfiguration {
     @ConditionalOnMissingBean(RepositoryService.class)
     @EnableConfigurationProperties(RepositoryStartupProperties.class)
     static class DefaultRepositoryServiceConfiguration {
-        @Bean(initMethod = "start", destroyMethod = "close")
+        @Bean
         RepositoryService repositoryService(RepositoryManager manager, ClusterService cluster,
                 RepositoryStartupProperties properties, List<RepositoryContentInitializer> initializers,
                 ObjectProvider<LoginService> logins, TransactionManager transactions) {

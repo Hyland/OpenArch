@@ -111,6 +111,7 @@ class TransientStoreAutoConfigurationTest {
               .withBean("named", TransientStoreConfiguration.class, () -> named).run(context -> {
                   assertThat(context).hasNotFailed();
                   context.getBean(TransientStoreService.class).getStore("late");
+                  assertThat(context.getBean(TransientStoreService.class)).isNotInstanceOf(AutoCloseable.class);
                   assertThat(state.configurations.get("named").getFirstLevelTTL()).isEqualTo(3);
                   assertThat(state.configurations.get("named").getSecondLevelTTL()).isEqualTo(2);
                   assertThat(state.configurations.get("named").getAbsoluteMaxSizeMB()).isEqualTo(64);
@@ -180,14 +181,20 @@ class TransientStoreAutoConfigurationTest {
                   assertThat(context).hasFailed();
                   assertThat(context.getStartupFailure()).hasStackTraceContaining("Duplicate transient store");
               });
-        try (var service = new TransientStoreServiceImpl(List.of())) {
-            assertThatThrownBy(service::start).isInstanceOf(IllegalStateException.class)
+        var missingDefault = new TransientStoreServiceImpl(List.of());
+        try {
+            assertThatThrownBy(missingDefault::start).isInstanceOf(IllegalStateException.class)
                                              .hasMessageContaining("default transient store");
+        } finally {
+            missingDefault.close();
         }
-        try (var service = new TransientStoreServiceImpl(
-                List.of(new TransientStoreConfiguration(new TransientStoreConfig("default"))))) {
-            assertThatThrownBy(service::start).isInstanceOf(RuntimeException.class)
+        var missingFactory = new TransientStoreServiceImpl(
+                List.of(new TransientStoreConfiguration(new TransientStoreConfig("default"))));
+        try {
+            assertThatThrownBy(missingFactory::start).isInstanceOf(RuntimeException.class)
                                              .hasMessageContaining("provider factory");
+        } finally {
+            missingFactory.close();
         }
     }
 

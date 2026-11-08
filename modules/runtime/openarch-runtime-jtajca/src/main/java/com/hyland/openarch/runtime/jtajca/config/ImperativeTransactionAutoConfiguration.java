@@ -39,7 +39,7 @@ import io.dropwizard.metrics5.MetricRegistry;
 @ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 public class ImperativeTransactionAutoConfiguration {
 
-    @Bean(destroyMethod = "close")
+    @Bean
     public ImperativeTransactionFacility imperativeTransactionFacility(RepositoryTransactionProperties properties,
             MetricRegistry metrics) {
         return ImperativeTransactionFacility.open(properties.transactionTimeout(), metrics);

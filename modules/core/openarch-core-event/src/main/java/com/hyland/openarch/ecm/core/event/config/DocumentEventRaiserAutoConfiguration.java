@@ -51,7 +51,7 @@ public class DocumentEventRaiserAutoConfiguration {
             return new DocumentBlobModifiedEventRaiser(sender);
         }
 
-        @Bean(initMethod = "start", destroyMethod = "stop")
+        @Bean
         DocumentEventRaiserServiceImpl documentEventRaiserService(List<DocumentEventRaiser> raisers) {
             return new DocumentEventRaiserServiceImpl(raisers);
         }

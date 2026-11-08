@@ -24,6 +24,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.blob.GCAlreadyStartedException;
@@ -39,7 +42,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
  *
  * @since 7.2
  */
-public class TransientStoreServiceImpl implements TransientStoreService, AutoCloseable {
+public class TransientStoreServiceImpl implements TransientStoreService {
 
     private static final Logger log = LogManager.getLogger(TransientStoreServiceImpl.class);
 
@@ -165,6 +168,7 @@ public class TransientStoreServiceImpl implements TransientStoreService, AutoClo
         log.debug("Completed transient storage garbage collection");
     }
 
+    @PostConstruct
     public synchronized void start() {
         checkOpen();
         try {
@@ -197,7 +201,7 @@ public class TransientStoreServiceImpl implements TransientStoreService, AutoClo
         }
     }
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         closed = true;
         stop();

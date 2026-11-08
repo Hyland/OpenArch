@@ -17,6 +17,8 @@ package com.hyland.openarch.runtime.cluster;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
+import jakarta.annotation.PostConstruct;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -47,6 +49,7 @@ public class BasicClusterService implements ClusterService {
         return APPLICATION_STARTED_ORDER;
     }
 
+    @PostConstruct
     public void start() {
         setupNode(nodeConfiguration.enabled(), nodeConfiguration.nodeId());
     }

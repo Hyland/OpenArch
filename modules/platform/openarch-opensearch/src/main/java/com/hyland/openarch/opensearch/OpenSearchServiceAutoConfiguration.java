@@ -64,7 +64,7 @@ public class OpenSearchServiceAutoConfiguration {
             return factory::create;
         }
 
-        @Bean(initMethod = "start", destroyMethod = "stop")
+        @Bean
         OpenSearchServiceImpl openSearchService(MetricRegistry metrics, ObjectProvider<OpenSearchIndexConfig> indexes,
                 @Qualifier("openSearchClientFactory")
                 Supplier<OpenSearchClient> clients, Environment environment, CoreSessionAccess sessions,

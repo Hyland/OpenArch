@@ -29,6 +29,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.logging.log4j.LogManager;
@@ -45,7 +47,7 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
  *
  * @since 7.2
  */
-public class BlobServiceImpl implements BlobService, AutoCloseable {
+public class BlobServiceImpl implements BlobService {
 
     private static final Logger log = LogManager.getLogger(BlobServiceImpl.class);
 
@@ -108,6 +110,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
         return Map.copyOf(byName);
     }
 
+    @PostConstruct
     public void start() {
         synchronized (this) {
             checkOpen();
@@ -135,7 +138,7 @@ public class BlobServiceImpl implements BlobService, AutoCloseable {
         }
     }
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         closed = true;
         stop();

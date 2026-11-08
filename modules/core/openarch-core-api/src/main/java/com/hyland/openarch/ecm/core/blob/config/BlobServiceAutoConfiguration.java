@@ -33,7 +33,7 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 @EnableConfigurationProperties(BlobDeletionProperties.class)
 public class BlobServiceAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(BlobService.class)
     public BlobServiceImpl blobService(List<BlobProviderConfiguration> configurations,
             KeyValueService keyValueService, BlobDeletionProperties properties) {

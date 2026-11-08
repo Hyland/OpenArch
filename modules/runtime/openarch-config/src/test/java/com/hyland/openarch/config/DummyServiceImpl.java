@@ -18,6 +18,9 @@ package com.hyland.openarch.config;
 import java.util.Map;
 import java.util.Objects;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 public class DummyServiceImpl implements DummyService, Configurable<String> {
 
     public static final String CONFIG_DUMMY = "dummy";
@@ -40,10 +43,12 @@ public class DummyServiceImpl implements DummyService, Configurable<String> {
         return configurationService;
     }
 
+    @PostConstruct
     public void start() {
         getConfigurationService().registerConfigurable(this);
     }
 
+    @PreDestroy
     public void stop() {
         getConfigurationService().unregisterConfigurable(this);
     }

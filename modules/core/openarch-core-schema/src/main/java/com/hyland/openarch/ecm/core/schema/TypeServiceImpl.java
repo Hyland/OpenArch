@@ -21,6 +21,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
@@ -44,7 +47,7 @@ import java.util.function.Supplier;
  * <p>
  * The implementation is delegated to the SchemaManager.
  */
-public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>, AutoCloseable {
+public class TypeServiceImpl implements TypeService, Configurable<SchemaManager> {
 
     private static final Logger log = LogManager.getLogger(TypeServiceImpl.class);
 
@@ -74,6 +77,7 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
         return configurationService;
     }
 
+    @PostConstruct
     public void start() {
         defaultSchemaManager = bootstrapModel.get();
         ConfigurationService configService = getConfigurationService();
@@ -87,7 +91,7 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
         schemaManagers.clear();
     }
 
-    @Override
+    @PreDestroy
     public void close() {
         stop();
     }

@@ -16,6 +16,10 @@
 package com.hyland.openarch.ecm.core.event.raiser;
 
 import java.util.List;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,11 +51,13 @@ public class DocumentEventRaiserServiceImpl implements DocumentEventRaiserServic
     /**
      * Initializes the configured raisers.
      */
+    @PostConstruct
     public void start() {
         raisers = configuredRaisers;
         log.debug("Registered {} document event raiser(s)", raisers.size());
     }
 
+    @PreDestroy
     public void stop() {
         raisers = List.of();
     }

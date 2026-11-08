@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.TransactionManager;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.UserTransaction;
@@ -27,7 +28,7 @@ import jakarta.transaction.UserTransaction;
 import io.dropwizard.metrics5.MetricRegistry;
 
 /** Lifecycle lease for the existing process-wide imperative facility; transaction behavior is unchanged. */
-public final class ImperativeTransactionFacility implements AutoCloseable {
+public final class ImperativeTransactionFacility {
 
     private static final Map<TransactionManager, Integer> OWNERS = new IdentityHashMap<>();
 
@@ -84,7 +85,7 @@ public final class ImperativeTransactionFacility implements AutoCloseable {
         return synchronizationRegistry;
     }
 
-    @Override
+    @PreDestroy
     public void close() {
         if (!closed.compareAndSet(false, true) || !owned) {
             return;

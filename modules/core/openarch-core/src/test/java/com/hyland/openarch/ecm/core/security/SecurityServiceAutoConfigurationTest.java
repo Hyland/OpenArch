@@ -141,6 +141,7 @@ class SecurityServiceAutoConfigurationTest {
         var configuration = new TrackingConfigurationService();
         runner.withBean(ConfigurationService.class, () -> configuration).run(context -> {
             var service = context.getBean(SecurityServiceImpl.class);
+            assertThat(service).isNotInstanceOf(AutoCloseable.class);
             service.setSecurityPolicies("repo", Map.of("relations",
                     new ExternalUserRelationsSecurityPolicyConfig(null, Set.of("Doc"), Set.of(READ),
                             "Relations", List.of("owner"), "relations")));

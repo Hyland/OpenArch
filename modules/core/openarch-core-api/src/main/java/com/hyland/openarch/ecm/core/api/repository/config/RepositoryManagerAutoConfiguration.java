@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManagerImpl;
 @AutoConfiguration
 public class RepositoryManagerAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "stop")
+    @Bean
     @ConditionalOnMissingBean(RepositoryManager.class)
     public RepositoryManagerImpl repositoryManager(List<Repository> repositories) {
         return new RepositoryManagerImpl(repositories);

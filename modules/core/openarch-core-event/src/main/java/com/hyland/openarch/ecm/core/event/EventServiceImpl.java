@@ -43,6 +43,8 @@ import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.transaction.RollbackException;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
@@ -51,7 +53,7 @@ import jakarta.transaction.SystemException;
 /**
  * Dispatches inline and post-commit listeners while retaining the caller's imperative transaction semantics.
  */
-public class EventServiceImpl implements EventService, Synchronization, AutoCloseable {
+public class EventServiceImpl implements EventService, Synchronization {
 
     private static final Logger log = LogManager.getLogger(EventServiceImpl.class);
 
@@ -103,6 +105,7 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
         this.shutdownTimeoutMillis = shutdownTimeoutMillis;
     }
 
+    @PostConstruct
     public synchronized void start() {
         if (closed.get()) {
             throw new IllegalStateException("Event service is closed");
@@ -115,7 +118,7 @@ public class EventServiceImpl implements EventService, Synchronization, AutoClos
         running = true;
     }
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         if (!closed.compareAndSet(false, true)) {
             return;

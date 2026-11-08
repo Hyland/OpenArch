@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.runtime.RuntimeServiceException;
@@ -29,7 +31,7 @@ import com.hyland.openarch.runtime.RuntimeServiceException;
 /**
  * Implementation of the {@link ConfigurationService}.
  */
-public class ConfigurationServiceImpl implements ConfigurationService, AutoCloseable {
+public class ConfigurationServiceImpl implements ConfigurationService {
 
     private static final Logger log = LogManager.getLogger(ConfigurationServiceImpl.class);
 
@@ -68,7 +70,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, AutoClose
      */
     private static final String RESERVED_PREFIX = "_";
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         services.clear();
         configurables.clear();

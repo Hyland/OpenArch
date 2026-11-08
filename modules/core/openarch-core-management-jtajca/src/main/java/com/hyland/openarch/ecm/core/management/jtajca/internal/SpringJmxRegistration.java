@@ -21,7 +21,7 @@ import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.management.jtajca.Defaults;
 
-final class SpringJmxRegistration implements AutoCloseable {
+final class SpringJmxRegistration {
 
     private final MBeanExporter exporter;
 
@@ -36,7 +36,6 @@ final class SpringJmxRegistration implements AutoCloseable {
         registered = true;
     }
 
-    @Override
     public void close() {
         if (registered) {
             exporter.unregisterManagedResource(name);

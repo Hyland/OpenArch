@@ -85,6 +85,7 @@ class TaskServiceAutoConfigurationTest {
               .run(context -> {
                   assertThat(context).hasNotFailed();
                   var service = context.getBean(TaskServiceImpl.class);
+                  assertThat(service).isNotInstanceOf(AutoCloseable.class);
                   assertThat(service.isRunning()).isTrue();
                   assertThat(factory.runners).hasSize(1);
                   assertThat(factory.runners.getFirst().processor).isSameAs(processor);

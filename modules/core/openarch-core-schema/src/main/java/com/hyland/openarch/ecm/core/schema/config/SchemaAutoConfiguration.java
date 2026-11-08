@@ -34,7 +34,7 @@ import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 @Import(ObjectResolverAutoConfiguration.class)
 public class SchemaAutoConfiguration {
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(TypeService.class)
     public TypeServiceImpl typeService(List<ContentModelResource> resources,
             ConfigurationService configurationService, ObjectResolverService objectResolverService) {

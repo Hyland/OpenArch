@@ -28,7 +28,7 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 @EnableConfigurationProperties(ClusterNodeProperties.class)
 public class ClusterNodeAutoConfiguration {
 
-    @Bean(initMethod = "start")
+    @Bean
     @ConditionalOnMissingBean(ClusterService.class)
     public BasicClusterService clusterService(ClusterNodeProperties properties) {
         return new BasicClusterService(properties.enabled(), properties.id());

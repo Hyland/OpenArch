@@ -34,7 +34,7 @@ public class PubSubAutoConfiguration {
         return MemPubSubProvider::new;
     }
 
-    @Bean(initMethod = "start", destroyMethod = "close")
+    @Bean
     @ConditionalOnMissingBean(PubSubService.class)
     public PubSubServiceImpl pubSubService(PubSubProviderFactory providerFactory) {
         return new PubSubServiceImpl(providerFactory::create);

@@ -80,13 +80,21 @@ class TaskServiceImplBeforeRuntimeStopTest {
                 return new SlowTaskRunner<>(allStopsStarted, stoppedCount);
             }
         };
-        try (var stores = stores(); var service = service(stores, factory, RUNNER_COUNT)) {
-            long start = System.nanoTime();
-            service.close();
-            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-            assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
-            // A serial shutdown would wait for the full latch timeout once per runner.
-            assertThat(elapsedMs).isLessThan(RUNNER_COUNT * PER_RUNNER_STOP_DELAY_MS / 2);
+        var stores = stores();
+        try {
+            var service = service(stores, factory, RUNNER_COUNT);
+            try {
+                long start = System.nanoTime();
+                service.close();
+                long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+                assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
+                // A serial shutdown would wait for the full latch timeout once per runner.
+                assertThat(elapsedMs).isLessThan(RUNNER_COUNT * PER_RUNNER_STOP_DELAY_MS / 2);
+            } finally {
+                service.close();
+            }
+        } finally {
+            stores.close();
         }
     }
 
@@ -101,9 +109,17 @@ class TaskServiceImplBeforeRuntimeStopTest {
                         : new SlowTaskRunner<>(new CountDownLatch(0), stoppedCount);
             }
         };
-        try (var stores = stores(); var service = service(stores, factory, RUNNER_COUNT + 1)) {
-            service.close();
-            assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
+        var stores = stores();
+        try {
+            var service = service(stores, factory, RUNNER_COUNT + 1);
+            try {
+                service.close();
+                assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
+            } finally {
+                service.close();
+            }
+        } finally {
+            stores.close();
         }
     }
 

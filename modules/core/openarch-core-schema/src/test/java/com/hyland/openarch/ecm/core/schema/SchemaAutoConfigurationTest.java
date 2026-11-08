@@ -87,6 +87,7 @@ class SchemaAutoConfigurationTest {
               .run(context -> {
                   assertThat(context).hasNotFailed().hasSingleBean(TypeService.class);
                   service.set(context.getBean(TypeServiceImpl.class));
+                  assertThat(service.get()).isNotInstanceOf(AutoCloseable.class);
                   var manager = service.get().getDefaultSchemaManager();
                   assertThat(manager.getMixin("First")).isNotNull();
                   assertThat(manager.getMixin("Second")).isNotNull();

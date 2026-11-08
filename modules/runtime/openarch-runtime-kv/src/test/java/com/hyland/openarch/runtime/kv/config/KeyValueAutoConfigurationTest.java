@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -120,11 +121,15 @@ class KeyValueAutoConfigurationTest {
     void ownsAndClosesProvidersWhenTheContextCloses() {
         var service = new AtomicReference<DefaultKeyValueService>();
         var store = new AtomicReference<RecordingStore>();
-        runner.withUserConfiguration(CustomDefault.class).run(context -> {
-            service.set(context.getBean(DefaultKeyValueService.class));
-            store.set((RecordingStore) service.get().getKeyValueStore("store"));
-            assertThat(store.get().closeCount).isZero();
-        });
+        runner.withUserConfiguration(CustomDefault.class)
+              .withInitializer(context -> context.addBeanFactoryPostProcessor(beanFactory ->
+                      ((AbstractBeanDefinition) beanFactory.getBeanDefinition("keyValueService")).setDestroyMethodName("")))
+              .run(context -> {
+                  service.set(context.getBean(DefaultKeyValueService.class));
+                  assertThat(service.get()).isNotInstanceOf(AutoCloseable.class);
+                  store.set((RecordingStore) service.get().getKeyValueStore("store"));
+                  assertThat(store.get().closeCount).isZero();
+              });
         assertThat(store.get().closeCount).isEqualTo(1);
         assertThatExceptionOfType(IllegalStateException.class).isThrownBy(
                 () -> service.get().getKeyValueStore("store")).withMessage("Key/value service is closed");

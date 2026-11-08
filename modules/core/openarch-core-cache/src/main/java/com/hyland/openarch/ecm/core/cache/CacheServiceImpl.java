@@ -30,6 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.hyland.openarch.runtime.pubsub.AbstractPubSubBroker;
 import com.hyland.openarch.runtime.pubsub.SerializableMessage;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -43,7 +46,7 @@ import io.dropwizard.metrics5.MetricRegistry;
  *
  * @since 6.0
  */
-public class CacheServiceImpl implements CacheService, AutoCloseable {
+public class CacheServiceImpl implements CacheService {
 
     private static final Logger log = LogManager.getLogger(CacheServiceImpl.class);
 
@@ -211,6 +214,7 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
         maybeStart(name, descriptor);
     }
 
+    @PostConstruct
     public synchronized void start() {
         checkOpen();
         if (started) {
@@ -296,7 +300,7 @@ public class CacheServiceImpl implements CacheService, AutoCloseable {
         }
     }
 
-    @Override
+    @PreDestroy
     public synchronized void close() {
         closed = true;
         stop();

@@ -17,6 +17,9 @@ package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
 import java.util.Objects;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.springframework.jmx.export.MBeanExporter;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -59,6 +62,7 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
     }
 
     @Override
+    @PostConstruct
     public void install() {
         registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
         sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
@@ -79,6 +83,7 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
     }
 
     @Override
+    @PreDestroy
     public void uninstall() {
         try {
             if (registration != null) {

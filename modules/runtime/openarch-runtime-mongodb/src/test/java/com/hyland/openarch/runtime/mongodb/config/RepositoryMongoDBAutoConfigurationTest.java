@@ -54,6 +54,7 @@ class RepositoryMongoDBAutoConfigurationTest {
             runner.withPropertyValues("nuxeo.mongodb.dbname=integration_test").run(context -> {
                 assertThat(context).hasSingleBean(MongoDBConnectionService.class);
                 var service = context.getBean(MongoDBConnectionService.class);
+                assertThat(service).isNotInstanceOf(AutoCloseable.class);
                 assertThat(service.getClient()).isSameAs(client);
                 assertThat(service.getDatabase()).isSameAs(database);
             });

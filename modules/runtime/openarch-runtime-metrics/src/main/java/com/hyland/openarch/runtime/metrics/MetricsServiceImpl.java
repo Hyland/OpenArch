@@ -27,6 +27,9 @@ import java.util.function.Supplier;
 import javax.management.MalformedObjectNameException;
 import javax.management.ObjectName;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -71,6 +74,7 @@ public class MetricsServiceImpl implements MetricsService {
         instanceUp = registry.counter(MetricRegistry.name("nuxeo", "instance-up"));
     }
 
+    @PostConstruct
     public void start() {
         if (started) {
             return;
@@ -91,6 +95,7 @@ public class MetricsServiceImpl implements MetricsService {
         }
     }
 
+    @PreDestroy
     public void stop() {
         if (!started) {
             return;

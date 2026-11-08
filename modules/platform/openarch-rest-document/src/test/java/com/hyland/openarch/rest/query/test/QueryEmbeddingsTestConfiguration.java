@@ -39,14 +39,10 @@ public class QueryEmbeddingsTestConfiguration {
                 new String[] { "*" }, new String[] { "sys_fulltextBinary" });
     }
 
-    @Bean(destroyMethod = "close")
-    AutoCloseable queryTestEmbeddingsIndexCleanup(OpenSearchService search,
+    @Bean
+    QueryTestIndexCleanup queryTestEmbeddingsIndexCleanup(OpenSearchService search,
             @Qualifier("queryTestEmbeddingsIndex") OpenSearchIndexConfig index) {
-        return () -> {
-            if (search.getClient().indexExists(index.getName())) {
-                search.getClient().deleteIndex(index.getName(), 30);
-            }
-        };
+        return new QueryTestIndexCleanup(search, index);
     }
 
     private static String resource(String name, Environment environment) throws IOException {
