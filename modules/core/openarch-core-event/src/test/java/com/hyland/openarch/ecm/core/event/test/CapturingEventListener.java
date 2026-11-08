@@ -28,7 +28,7 @@ import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventContext;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 
 /**
  * {@link EventListener} to use in tests in order to programmatically add this listener to event bus and catch desired
@@ -50,7 +50,7 @@ import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
  *
  * @since 10.3
  */
-public class CapturingEventListener extends EventListenerDescriptor implements EventListener, Closeable {
+public class CapturingEventListener extends EventListenerRegistration implements EventListener, Closeable {
 
     private static final String DEFAULT_NAME = "EVENT_LISTENER_FOR_TEST";
 
@@ -119,7 +119,7 @@ public class CapturingEventListener extends EventListenerDescriptor implements E
         results.clear();
     }
 
-    // EventListenerDescriptor part
+    // EventListenerRegistration part
 
     @Override
     public EventListener asEventListener() {

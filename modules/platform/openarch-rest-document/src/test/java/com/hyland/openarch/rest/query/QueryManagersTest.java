@@ -44,7 +44,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.query.QuerySyntax;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
@@ -78,7 +78,7 @@ class QueryManagersTest {
         var search = mock(OpenSearchService.class);
         var tasks = mock(TaskService.class);
         var received = new ConcurrentLinkedQueue<String>();
-        var capture = new EventListenerDescriptor("integration-query-audit", 0,
+        var capture = new EventListenerRegistration("integration-query-audit", 0,
                 Set.of("documentQueried", "generic-query"), event -> received.add(event.getName()));
         new ApplicationContextRunner()
                     .withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
@@ -88,7 +88,7 @@ class QueryManagersTest {
                     .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
                     .withBean(OpenSearchService.class, () -> search)
                     .withBean(TaskService.class, () -> tasks)
-                    .withBean(EventListenerDescriptor.class, () -> capture)
+                    .withBean(EventListenerRegistration.class, () -> capture)
                     .withPropertyValues("nuxeo.query.limit=2",
                             "nuxeo.query.max-result-window=3").run(context -> {
                         assertThat(context).hasNotFailed();

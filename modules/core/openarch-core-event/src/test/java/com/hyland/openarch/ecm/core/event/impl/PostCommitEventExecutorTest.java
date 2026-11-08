@@ -38,7 +38,7 @@ class PostCommitEventExecutorTest {
         var observed = new ArrayList<String>();
         var executor = new PostCommitEventExecutor(42, 43000, () -> sessions) {
             @Override
-            public void run(List<EventListenerDescriptor> listeners, EventBundle bundle, long timeout, boolean bulk) {
+            public void run(List<EventListenerRegistration> listeners, EventBundle bundle, long timeout, boolean bulk) {
                 observed.add(timeout + ":" + bulk);
             }
         };

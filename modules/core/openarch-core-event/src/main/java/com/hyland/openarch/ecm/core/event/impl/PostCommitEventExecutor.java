@@ -135,19 +135,19 @@ public class PostCommitEventExecutor {
         }
     }
 
-    public void run(List<EventListenerDescriptor> listeners, EventBundle event) {
+    public void run(List<EventListenerRegistration> listeners, EventBundle event) {
         log.debug("Running post commit event listeners: {}.", listeners);
         run(listeners, event, getDefaultTimeoutMs(), false);
     }
 
-    public void runBulk(List<EventListenerDescriptor> listeners, EventBundle event) {
+    public void runBulk(List<EventListenerRegistration> listeners, EventBundle event) {
         run(listeners, event, getBulkTimeoutMillis(), true);
     }
 
-    public void run(List<EventListenerDescriptor> listeners, EventBundle bundle, long timeoutMillis, boolean bulk) {
+    public void run(List<EventListenerRegistration> listeners, EventBundle bundle, long timeoutMillis, boolean bulk) {
         // check that there's at list one listener interested
         boolean some = false;
-        for (EventListenerDescriptor listener : listeners) {
+        for (EventListenerRegistration listener : listeners) {
             if (listener.acceptBundle(bundle)) {
                 some = true;
                 break;
@@ -210,7 +210,7 @@ public class PostCommitEventExecutor {
      */
     protected static class EventBundleRunner implements Callable<Boolean> {
 
-        protected final List<EventListenerDescriptor> listeners;
+        protected final List<EventListenerRegistration> listeners;
 
         protected final EventBundle bundle;
 
@@ -220,7 +220,7 @@ public class PostCommitEventExecutor {
 
         private final Supplier<CoreSessionAccess> sessions;
 
-        public EventBundleRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
+        public EventBundleRunner(List<EventListenerRegistration> listeners, EventBundle bundle,
                 Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
@@ -237,7 +237,7 @@ public class PostCommitEventExecutor {
             long t0 = System.currentTimeMillis();
             Span span = getTracingSpan("postcommit/EventBundleBulkRunner");
             try (Scope scope = Tracing.getTracer().withSpan(span)) {
-                for (EventListenerDescriptor listener : listeners) {
+                for (EventListenerRegistration listener : listeners) {
                     EventBundle filtered = listener.filterBundle(bundle);
                     if (filtered.isEmpty()) {
                         continue;
@@ -326,7 +326,7 @@ public class PostCommitEventExecutor {
      */
     protected static class EventBundleBulkRunner implements Callable<Boolean> {
 
-        protected final List<EventListenerDescriptor> listeners;
+        protected final List<EventListenerRegistration> listeners;
 
         protected final EventBundle bundle;
 
@@ -336,7 +336,7 @@ public class PostCommitEventExecutor {
 
         private final Supplier<CoreSessionAccess> sessions;
 
-        public EventBundleBulkRunner(List<EventListenerDescriptor> listeners, EventBundle bundle,
+        public EventBundleBulkRunner(List<EventListenerRegistration> listeners, EventBundle bundle,
                 Supplier<CoreSessionAccess> sessions) {
             this.listeners = listeners;
             this.bundle = bundle;
@@ -361,7 +361,7 @@ public class PostCommitEventExecutor {
             boolean tx = TransactionHelper.startTransaction();
             try (Scope scope = Tracing.getTracer().withSpan(span)) {
                 reconnected = new ReconnectedEventBundleImpl(bundle, listeners.toString(), sessions);
-                for (EventListenerDescriptor listener : listeners) {
+                for (EventListenerRegistration listener : listeners) {
                     EventBundle filtered = listener.filterBundle(reconnected);
                     if (filtered.isEmpty()) {
                         continue;

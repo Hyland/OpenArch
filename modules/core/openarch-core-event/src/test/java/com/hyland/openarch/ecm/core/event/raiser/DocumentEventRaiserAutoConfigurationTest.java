@@ -41,7 +41,7 @@ import com.hyland.openarch.ecm.core.event.Event;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.config.DocumentEventRaiserAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 
 class DocumentEventRaiserAutoConfigurationTest {
 
@@ -115,8 +115,8 @@ class DocumentEventRaiserAutoConfigurationTest {
         }
 
         @Bean
-        EventListenerDescriptor observer(State state) {
-            return new EventListenerDescriptor("observer", 0, null, event -> {
+        EventListenerRegistration observer(State state) {
+            return new EventListenerRegistration("observer", 0, null, event -> {
                 state.events.add(event);
                 event.setInline(true);
             });

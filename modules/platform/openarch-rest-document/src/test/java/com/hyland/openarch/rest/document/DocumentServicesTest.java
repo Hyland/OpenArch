@@ -44,7 +44,7 @@ import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -98,8 +98,8 @@ class DocumentServicesTest {
                 .withBean(ACLMapper.class, () -> mock(ACLMapper.class))
                 .withBean(ACLChangesHandler.class, () -> mock(ACLChangesHandler.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new)
-                .withBean(EventListenerDescriptor.class,
-                        () -> new EventListenerDescriptor("test-document-view", 0, Set.of(DOCUMENT_VIEWED), audit));
+                .withBean(EventListenerRegistration.class,
+                        () -> new EventListenerRegistration("test-document-view", 0, Set.of(DOCUMENT_VIEWED), audit));
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             var manager = context.getBean(DocumentManager.class);

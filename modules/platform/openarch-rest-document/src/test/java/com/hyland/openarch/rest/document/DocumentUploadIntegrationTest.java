@@ -58,7 +58,7 @@ import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.GenericEvent;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -105,8 +105,8 @@ class DocumentUploadIntegrationTest {
     void committedAttachmentsRetainDocumentBytesAndReleaseUploadsWhileRollbackLeavesThemRetryable(@TempDir Path temp) {
         var usage = new ConcurrentLinkedQueue<String>();
         EventListener listener = event -> usage.add((String) event.getContext().getProperty(GenericEvent.DATA));
-        runner(temp).withBean(EventListenerDescriptor.class,
-                () -> new EventListenerDescriptor("integration-upload-usage", 0, Set.of("generic-upload"), listener))
+        runner(temp).withBean(EventListenerRegistration.class,
+                () -> new EventListenerRegistration("integration-upload-usage", 0, Set.of("generic-upload"), listener))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var handler = context.getBean(UploadHandler.class);

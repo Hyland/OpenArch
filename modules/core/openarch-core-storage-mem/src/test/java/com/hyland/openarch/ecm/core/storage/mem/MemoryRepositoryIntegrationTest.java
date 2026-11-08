@@ -78,7 +78,7 @@ import com.hyland.openarch.ecm.core.event.config.DocumentEventTasksAutoConfigura
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
@@ -312,7 +312,7 @@ class MemoryRepositoryIntegrationTest {
                 observed.add(title);
             };
             runner.withPropertyValues("com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=5000")
-                  .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("integration-post", 0,
+                  .withBean(EventListenerRegistration.class, () -> new EventListenerRegistration("integration-post", 0,
                           Set.of(DOCUMENT_CREATED), listener, null, null, false))
                   .run(context -> {
                       context.getBean(EventServiceImpl.class).setBulkModeEnabled(bulk);

@@ -33,7 +33,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTestConfiguration;
 import com.hyland.openarch.opensearch.SearchIndexingAutoConfiguration;
@@ -47,7 +47,7 @@ class TestDisableAutoIndexingEventPropagation {
     @Test
     void earlierListenerCanDisableAutomaticIndexingThroughSharedEventContext() {
         var search = mock(OpenSearchService.class);
-        var disableIndexer = new EventListenerDescriptor("disableAutoIndexing", 100, Set.of("documentCreated"),
+        var disableIndexer = new EventListenerRegistration("disableAutoIndexing", 100, Set.of("documentCreated"),
                 event -> {
                     if (event.getContext() instanceof DocumentEventContext docContext
                             && "skip-indexing".equals(docContext.getSourceDocument().getPropertyValue(SYS_TITLE))) {
@@ -60,7 +60,7 @@ class TestDisableAutoIndexingEventPropagation {
                     .withPropertyValues("nuxeo.test.core=mem")
                     .withConfiguration(AutoConfigurations.of(SearchIndexingAutoConfiguration.class))
                     .withBean(OpenSearchService.class, () -> search)
-                    .withBean("disableAutoIndexingListener", EventListenerDescriptor.class, () -> disableIndexer)
+                    .withBean("disableAutoIndexingListener", EventListenerRegistration.class, () -> disableIndexer)
                     .run(context -> {
                         Assertions.assertThat(context).hasNotFailed();
                         TransactionHelper.runInTransaction(() -> {

@@ -59,7 +59,7 @@ import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
@@ -85,9 +85,9 @@ class DownloadPipelineTest {
     @Test
     void realDocumentDownloadsRetainRangeHeadConditionalDispositionAndUsageBehavior(@TempDir Path directory) {
         var events = new ConcurrentLinkedQueue<String>();
-        var capture = new EventListenerDescriptor("integration-download-events", 0, Set.of("download", "generic-download"),
+        var capture = new EventListenerRegistration("integration-download-events", 0, Set.of("download", "generic-download"),
                 event -> events.add(event.getName()));
-        runner(directory).withBean(EventListenerDescriptor.class, () -> capture).run(context -> {
+        runner(directory).withBean(EventListenerRegistration.class, () -> capture).run(context -> {
             assertThat(context).hasNotFailed();
             try (var login = context.getBean(LoginService.class).loginSystem()) {
                 String id = createDocument(context.getBean(CoreSessionAccess.class), "integration download");
@@ -203,9 +203,9 @@ class DownloadPipelineTest {
     void presignedUrlsRetainExpirySafeDispositionAndScopedAuditUsageEvents(@TempDir Path directory) {
         URI uri = URI.create("https://storage.example.test/integration");
         var received = new ConcurrentLinkedQueue<Event>();
-        var capture = new EventListenerDescriptor("integration-presign-events", 0, Set.of("download", "generic-download"),
+        var capture = new EventListenerRegistration("integration-presign-events", 0, Set.of("download", "generic-download"),
                 received::add);
-        runner(directory).withBean(EventListenerDescriptor.class, () -> capture).run(context -> {
+        runner(directory).withBean(EventListenerRegistration.class, () -> capture).run(context -> {
             assertThat(context).hasNotFailed();
             var blobs = spy(context.getBean(BlobService.class));
             doReturn(uri).when(blobs).getURI(any(), eq(BlobService.UsageHint.DOWNLOAD), eq(60L), eq(false), isNull());

@@ -28,7 +28,7 @@ import org.springframework.context.annotation.Configuration;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.EventServiceImpl;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 
@@ -41,7 +41,7 @@ public class EventServiceAutoConfiguration {
     static class DefaultEventServiceConfiguration {
 
         @Bean
-        EventServiceImpl eventService(List<EventListenerDescriptor> listeners, EventExecutionProperties policy,
+        EventServiceImpl eventService(List<EventListenerRegistration> listeners, EventExecutionProperties policy,
                 ObjectProvider<CoreSessionAccess> sessions) {
             var catalog = new EventListenerList(listeners);
             var executor = new PostCommitEventExecutor(policy.tx().postCommitExecutor().timeoutMs(),

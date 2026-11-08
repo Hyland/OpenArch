@@ -45,26 +45,26 @@ public class EventListenerList {
      *
      * @since 11.5
      */
-    protected final List<EventListenerDescriptor> programmaticDescriptors = new CopyOnWriteArrayList<>();
+    protected final List<EventListenerRegistration> programmaticDescriptors = new CopyOnWriteArrayList<>();
 
-    protected final List<EventListenerDescriptor> inlineListenersDescriptors = new CopyOnWriteArrayList<>();
+    protected final List<EventListenerRegistration> inlineListenersDescriptors = new CopyOnWriteArrayList<>();
 
-    protected final List<EventListenerDescriptor> syncPostCommitListenersDescriptors = new CopyOnWriteArrayList<>();
+    protected final List<EventListenerRegistration> syncPostCommitListenersDescriptors = new CopyOnWriteArrayList<>();
 
-    private Map<String, EventListenerDescriptor> contributions = Map.of();
+    private Map<String, EventListenerRegistration> contributions = Map.of();
 
     private final Set<String> disabled = ConcurrentHashMap.newKeySet();
 
     public EventListenerList() {
     }
 
-    public EventListenerList(Collection<EventListenerDescriptor> descriptors) {
+    public EventListenerList(Collection<EventListenerRegistration> descriptors) {
         setDefinitions(descriptors, Set.of());
     }
 
-    void setDefinitions(Collection<EventListenerDescriptor> descriptors, Set<String> disabledNames) {
-        var definitions = new LinkedHashMap<String, EventListenerDescriptor>();
-        for (EventListenerDescriptor descriptor : descriptors) {
+    void setDefinitions(Collection<EventListenerRegistration> descriptors, Set<String> disabledNames) {
+        var definitions = new LinkedHashMap<String, EventListenerRegistration>();
+        for (EventListenerRegistration descriptor : descriptors) {
             String name = descriptor.getName();
             if (definitions.putIfAbsent(name == null ? "null" : name, descriptor) != null) {
                 throw new IllegalArgumentException("Duplicate event listener: " + name);
@@ -76,13 +76,13 @@ public class EventListenerList {
         initCache();
     }
 
-    public Optional<EventListenerDescriptor> getContribution(String name) {
+    public Optional<EventListenerRegistration> getContribution(String name) {
         String key = name == null ? "null" : name;
         return disabled.contains(key) ? Optional.empty() : Optional.ofNullable(contributions.get(key));
     }
 
     public void setListenerEnabledFlag(String listenerName, boolean enabled) {
-        EventListenerDescriptor desc = contributions.get(listenerName);
+        EventListenerRegistration desc = contributions.get(listenerName);
         if (desc == null) {
             return;
         }
@@ -97,12 +97,12 @@ public class EventListenerList {
         initCache();
     }
 
-    public void add(EventListenerDescriptor descriptor) {
+    public void add(EventListenerRegistration descriptor) {
         programmaticDescriptors.add(descriptor);
         updateOnAdd(descriptor);
     }
 
-    public void removeDescriptor(EventListenerDescriptor descriptor) {
+    public void removeDescriptor(EventListenerRegistration descriptor) {
         programmaticDescriptors.remove(descriptor);
         updateOnRemove(descriptor);
     }
@@ -118,20 +118,20 @@ public class EventListenerList {
         programmaticDescriptors.forEach(this::updateOnAdd);
     }
 
-    protected void updateOnAdd(EventListenerDescriptor descriptor) {
+    protected void updateOnAdd(EventListenerRegistration descriptor) {
         if (descriptor == null || !descriptor.isEnabled()) {
             return;
         }
         if (descriptor.asPostCommitListener() != null) {
             syncPostCommitListenersDescriptors.add(descriptor);
-            Collections.sort(syncPostCommitListenersDescriptors, new EventListenerDescriptorComparator());
+            Collections.sort(syncPostCommitListenersDescriptors, new EventListenerRegistrationComparator());
         } else {
             inlineListenersDescriptors.add(descriptor);
-            Collections.sort(inlineListenersDescriptors, new EventListenerDescriptorComparator());
+            Collections.sort(inlineListenersDescriptors, new EventListenerRegistrationComparator());
         }
     }
 
-    protected void updateOnRemove(EventListenerDescriptor descriptor) {
+    protected void updateOnRemove(EventListenerRegistration descriptor) {
         if (descriptor == null) {
             return;
         }
@@ -144,21 +144,21 @@ public class EventListenerList {
 
     public List<EventListener> getInLineListeners() {
         return getInlineListenersDescriptors().stream()
-                                              .map(EventListenerDescriptor::asEventListener)
+                                              .map(EventListenerRegistration::asEventListener)
                                               .toList();
     }
 
     public List<PostCommitEventListener> getSyncPostCommitListeners() {
         return getSyncPostCommitListenersDescriptors().stream()
-                                                      .map(EventListenerDescriptor::asPostCommitListener)
+                                                      .map(EventListenerRegistration::asPostCommitListener)
                                                       .toList();
     }
 
-    public List<EventListenerDescriptor> getInlineListenersDescriptors() {
+    public List<EventListenerRegistration> getInlineListenersDescriptors() {
         return Collections.unmodifiableList(inlineListenersDescriptors);
     }
 
-    public List<EventListenerDescriptor> getSyncPostCommitListenersDescriptors() {
+    public List<EventListenerRegistration> getSyncPostCommitListenersDescriptors() {
         return Collections.unmodifiableList(syncPostCommitListenersDescriptors);
     }
 

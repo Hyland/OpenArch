@@ -15,7 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.event;
 
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 
 /**
@@ -42,19 +42,19 @@ public interface EventService {
     /**
      * Adds a new event listener. Used by the framework.
      * <p>
-     * The event listener is described by a {@link EventListenerDescriptor} that may specify a priority. Both types of
+     * The event listener is described by a {@link EventListenerRegistration} that may specify a priority. Both types of
      * listeners (immediate and post-commit) are registered.
      *
      * @param listener the listener to add
      */
-    void addEventListener(EventListenerDescriptor listener);
+    void addEventListener(EventListenerRegistration listener);
 
     /**
      * Removes an event listener. Used by the framework.
      *
      * @param listener the listener to remove
      */
-    void removeEventListener(EventListenerDescriptor listener);
+    void removeEventListener(EventListenerRegistration listener);
 
     /**
      * Fires an event.
@@ -82,7 +82,7 @@ public interface EventService {
      * @param name the event listener name
      * @return the descriptor, or {@code null} if not found
      */
-    EventListenerDescriptor getEventListener(String name);
+    EventListenerRegistration getEventListener(String name);
 
     // admin
 

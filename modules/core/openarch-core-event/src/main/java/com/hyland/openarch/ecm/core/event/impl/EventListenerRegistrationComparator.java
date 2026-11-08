@@ -18,10 +18,10 @@ package com.hyland.openarch.ecm.core.event.impl;
 
 import java.util.Comparator;
 
-public class EventListenerDescriptorComparator implements Comparator<EventListenerDescriptor> {
+public class EventListenerRegistrationComparator implements Comparator<EventListenerRegistration> {
 
     @Override
-    public int compare(EventListenerDescriptor o1, EventListenerDescriptor o2) {
+    public int compare(EventListenerRegistration o1, EventListenerRegistration o2) {
         return o1.getPriority() - o2.getPriority();
     }
 

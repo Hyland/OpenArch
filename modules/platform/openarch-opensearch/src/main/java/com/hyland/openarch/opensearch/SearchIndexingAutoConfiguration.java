@@ -31,7 +31,7 @@ import com.hyland.openarch.async.tasks.config.DefaultTaskProcessorsAutoConfigura
 import com.hyland.openarch.async.tasks.message.BatchTask;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.listener.OpenSearchInlineListener;
 import com.hyland.openarch.opensearch.tasks.IndexingBatchTaskProcessor;
@@ -73,9 +73,9 @@ public class SearchIndexingAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(name = "openSearchInlineListenerDescriptor")
-    EventListenerDescriptor openSearchInlineListenerDescriptor(OpenSearchInlineListener listener) {
-        return new EventListenerDescriptor("openSearchInlineListener", 500,
+    @ConditionalOnMissingBean(name = "openSearchInlineListenerRegistration")
+    EventListenerRegistration openSearchInlineListenerRegistration(OpenSearchInlineListener listener) {
+        return new EventListenerRegistration("openSearchInlineListener", 500,
                 Set.of("documentModified", "documentCreated", "documentCreatedByCopy", "documentMoved",
                         "documentRestored", "documentSecurityUpdated", "documentRemoved", "aboutToCheckIn",
                         "documentCheckedOut", "documentCheckedIn", "binaryTextUpdated", "childrenOrderChanged",

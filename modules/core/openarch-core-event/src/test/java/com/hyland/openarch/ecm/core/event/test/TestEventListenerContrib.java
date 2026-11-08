@@ -24,17 +24,17 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.event.EventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 
 public class TestEventListenerContrib {
 
     @Test
     public void rejectsInvalidListenerDefinitionsAtConstruction() {
-        assertThatThrownBy(() -> new EventListenerDescriptor("", 0, null, event -> { }))
+        assertThatThrownBy(() -> new EventListenerRegistration("", 0, null, event -> { }))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("Event listener name must be nonblank");
-        assertThatThrownBy(() -> new EventListenerDescriptor("inline", 0, null, (EventListener) null))
+        assertThatThrownBy(() -> new EventListenerRegistration("inline", 0, null, (EventListener) null))
                 .isInstanceOf(NullPointerException.class);
-        assertThatThrownBy(() -> new EventListenerDescriptor("postcommit", 0, null,
+        assertThatThrownBy(() -> new EventListenerRegistration("postcommit", 0, null,
                 (PostCommitEventListener) null, null, null, false))
                 .isInstanceOf(NullPointerException.class);
     }
@@ -42,10 +42,10 @@ public class TestEventListenerContrib {
     @Test
     public void conflictingListenerBeansFailContextStartupRatherThanLoggingAnIncompleteRuntime() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(EventServiceAutoConfiguration.class))
-                .withBean("first", EventListenerDescriptor.class,
-                        () -> new EventListenerDescriptor("duplicate", 0, null, event -> { }))
-                .withBean("second", EventListenerDescriptor.class,
-                        () -> new EventListenerDescriptor("duplicate", 0, null, event -> { }))
+                .withBean("first", EventListenerRegistration.class,
+                        () -> new EventListenerRegistration("duplicate", 0, null, event -> { }))
+                .withBean("second", EventListenerRegistration.class,
+                        () -> new EventListenerRegistration("duplicate", 0, null, event -> { }))
                 .run(context -> {
                     assertThat(context).hasFailed();
                     assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(IllegalArgumentException.class)

@@ -55,7 +55,7 @@ import com.hyland.openarch.ecm.core.event.config.EventExecutionProperties;
 import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.event.impl.EventContextImpl;
 import com.hyland.openarch.ecm.core.event.impl.EventImpl;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -70,8 +70,8 @@ class EventServiceAutoConfigurationTest {
     void cachedContextPauseAndRestartKeepTheEventServiceUsable() {
         var observed = new ArrayList<String>();
         var owner = new AtomicReference<EventServiceImpl>();
-        runner.withBean(EventListenerDescriptor.class, () ->
-                new EventListenerDescriptor("owned", 0, null, event -> observed.add(event.getName())))
+        runner.withBean(EventListenerRegistration.class, () ->
+                new EventListenerRegistration("owned", 0, null, event -> observed.add(event.getName())))
               .run(context -> {
                   assertThat(context).hasNotFailed();
                   var service = context.getBean(EventServiceImpl.class);
@@ -84,7 +84,7 @@ class EventServiceAutoConfigurationTest {
                       service.fireEvent(inlineEvent("restarted-" + attempt));
                   }
                   assertThat(observed).containsExactly("restarted-0", "restarted-1");
-                  service.addEventListener(new EventListenerDescriptor("added", 1, Set.of("explicit-restart"),
+                  service.addEventListener(new EventListenerRegistration("added", 1, Set.of("explicit-restart"),
                           event -> observed.add("added")));
                   context.getSourceApplicationContext().stop();
                   assertThat(service.isRunning()).isFalse();
@@ -118,10 +118,10 @@ class EventServiceAutoConfigurationTest {
     @Test
     void invokesInjectedListenersInPriorityOrderAndAppliesFilters() {
         var observed = new ArrayList<String>();
-        runner.withBean("later", EventListenerDescriptor.class, () ->
-                      new EventListenerDescriptor("later", 20, Set.of("accepted"), event -> observed.add("later")))
-              .withBean("earlier", EventListenerDescriptor.class, () ->
-                      new EventListenerDescriptor("earlier", 10, Set.of("accepted"), event -> observed.add("earlier")))
+        runner.withBean("later", EventListenerRegistration.class, () ->
+                      new EventListenerRegistration("later", 20, Set.of("accepted"), event -> observed.add("later")))
+              .withBean("earlier", EventListenerRegistration.class, () ->
+                      new EventListenerRegistration("earlier", 10, Set.of("accepted"), event -> observed.add("earlier")))
               .run(context -> {
                   var service = context.getBean(EventServiceImpl.class);
                   service.fireEvent(inlineEvent("ignored"));
@@ -134,8 +134,8 @@ class EventServiceAutoConfigurationTest {
 
     @Test
     void retainsConcurrentUpdatePropagation() {
-        runner.withBean(EventListenerDescriptor.class, () ->
-                new EventListenerDescriptor("failing", 0, null, event -> {
+        runner.withBean(EventListenerRegistration.class, () ->
+                new EventListenerRegistration("failing", 0, null, event -> {
                     throw new ConcurrentUpdateException("retry");
                 })).run(context -> assertThatThrownBy(() ->
                         context.getBean(EventService.class).fireEvent(inlineEvent("event")))
@@ -232,7 +232,7 @@ class EventServiceAutoConfigurationTest {
               .withBean(TaskRunnerFactory.class, () -> factory)
               .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(processor))
               .withBean(CloseAwareListener.class, () -> listener)
-              .withBean(EventListenerDescriptor.class, () -> new EventListenerDescriptor("owned", 0, null, listener))
+              .withBean(EventListenerRegistration.class, () -> new EventListenerRegistration("owned", 0, null, listener))
               .run(context -> service.set(context.getBean(EventServiceImpl.class)));
         assertThat(taskStoppedBeforeEvents).isTrue();
         assertThat(sawShutdown).isTrue();
@@ -300,7 +300,7 @@ class EventServiceAutoConfigurationTest {
     }
 
     private static EventServiceImpl service(PostCommitEventExecutor executor) {
-        var descriptor = new EventListenerDescriptor("post", 0, null, (PostCommitEventListener) bundle -> { },
+        var descriptor = new EventListenerRegistration("post", 0, null, (PostCommitEventListener) bundle -> { },
                 null, null, false);
         return new EventServiceImpl(new EventListenerList(List.of(descriptor)), executor, 5000);
     }

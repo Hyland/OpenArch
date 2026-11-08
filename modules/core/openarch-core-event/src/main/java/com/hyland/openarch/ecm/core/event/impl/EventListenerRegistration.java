@@ -27,11 +27,11 @@ import com.hyland.openarch.ecm.core.event.PostCommitEventListener;
 import com.hyland.openarch.ecm.core.event.PostCommitFilteringEventListener;
 
 /**
- * Typed definition of an explicitly supplied event listener.
+ * An event listener and its dispatch registration metadata.
  */
-public class EventListenerDescriptor {
+public class EventListenerRegistration {
 
-    public static final Logger log = LogManager.getLogger(EventListenerDescriptor.class);
+    public static final Logger log = LogManager.getLogger(EventListenerRegistration.class);
 
     protected String name;
 
@@ -54,12 +54,12 @@ public class EventListenerDescriptor {
 
     protected PostCommitEventListener postCommitEventListener;
 
-    public EventListenerDescriptor(String name, int priority, Set<String> events, EventListener listener) {
+    public EventListenerRegistration(String name, int priority, Set<String> events, EventListener listener) {
         this(name, priority, events);
         inLineListener = Objects.requireNonNull(listener);
     }
 
-    public EventListenerDescriptor(String name, int priority, Set<String> events, PostCommitEventListener listener,
+    public EventListenerRegistration(String name, int priority, Set<String> events, PostCommitEventListener listener,
             Integer retryCount, Integer transactionTimeout, boolean singleThreaded) {
         this(name, priority, events);
         postCommitEventListener = Objects.requireNonNull(listener);
@@ -68,7 +68,7 @@ public class EventListenerDescriptor {
         this.singleThreaded = singleThreaded;
     }
 
-    protected EventListenerDescriptor(String name, int priority, Set<String> events) {
+    protected EventListenerRegistration(String name, int priority, Set<String> events) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Event listener name must be nonblank");
         }
@@ -161,7 +161,7 @@ public class EventListenerDescriptor {
 
     @Override
     public String toString() {
-        return "EventListenerDescriptor [name=" + name + "]";
+        return "EventListenerRegistration [name=" + name + "]";
     }
 
 }

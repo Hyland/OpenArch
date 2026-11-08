@@ -33,10 +33,10 @@ class EventListenerListTest {
     void categorizesInjectedListenersAndPreservesPriorityAndTieOrder() {
         EventListener inline = event -> { };
         PostCommitEventListener postCommit = bundle -> { };
-        var later = new EventListenerDescriptor("later", 20, null, inline);
-        var earlier = new EventListenerDescriptor("earlier", 10, null, inline);
-        var tied = new EventListenerDescriptor("tied", 10, null, inline);
-        var post = new EventListenerDescriptor("post", 0, null, postCommit, 2, 60, true);
+        var later = new EventListenerRegistration("later", 20, null, inline);
+        var earlier = new EventListenerRegistration("earlier", 10, null, inline);
+        var tied = new EventListenerRegistration("tied", 10, null, inline);
+        var post = new EventListenerRegistration("post", 0, null, postCommit, 2, 60, true);
         var listeners = new EventListenerList(List.of(later, earlier, tied, post));
         assertThat(listeners.getInlineListenersDescriptors()).containsExactly(earlier, tied, later);
         assertThat(listeners.getSyncPostCommitListenersDescriptors()).containsExactly(post);
@@ -49,7 +49,7 @@ class EventListenerListTest {
     @Test
     void snapshotsEventFiltersAndRejectsDuplicateNames() {
         var events = new HashSet<>(Set.of("created"));
-        var descriptor = new EventListenerDescriptor("listener", 0, events, event -> { });
+        var descriptor = new EventListenerRegistration("listener", 0, events, event -> { });
         events.add("changed");
         assertThat(descriptor.acceptEvent("created")).isTrue();
         assertThat(descriptor.acceptEvent("changed")).isFalse();
@@ -59,8 +59,8 @@ class EventListenerListTest {
 
     @Test
     void preservesDynamicEnablementAndProgrammaticRegistration() {
-        var configured = new EventListenerDescriptor("configured", 10, null, event -> { });
-        var programmatic = new EventListenerDescriptor("programmatic", 0, null, event -> { });
+        var configured = new EventListenerRegistration("configured", 10, null, event -> { });
+        var programmatic = new EventListenerRegistration("programmatic", 0, null, event -> { });
         var listeners = new EventListenerList(List.of(configured));
         listeners.add(programmatic);
         listeners.setListenerEnabledFlag("configured", false);
@@ -74,8 +74,8 @@ class EventListenerListTest {
 
     @Test
     void definitionRefreshRetainsProgrammaticListeners() {
-        var programmatic = new EventListenerDescriptor("programmatic", 0, null, event -> { });
-        var configured = new EventListenerDescriptor("configured", 10, null, event -> { });
+        var programmatic = new EventListenerRegistration("programmatic", 0, null, event -> { });
+        var configured = new EventListenerRegistration("configured", 10, null, event -> { });
         var listeners = new EventListenerList();
         listeners.add(programmatic);
         listeners.setDefinitions(List.of(configured), Set.of("configured"));

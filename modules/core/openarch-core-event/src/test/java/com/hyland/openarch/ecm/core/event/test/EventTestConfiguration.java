@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.event.config.EventServiceAutoConfiguration;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 
 @Configuration(proxyBeanMethods = false)
@@ -49,13 +49,13 @@ public class EventTestConfiguration {
     @ConditionalOnProperty(name = "test.listener.mode", havingValue = "async")
     static class Async {
         @Bean
-        EventListenerDescriptor postCommit(DummyPostCommitEventListener probe) {
-            return new EventListenerDescriptor("testPostCommit", 0, Set.of("testasync"), probe, null, null, false);
+        EventListenerRegistration postCommit(DummyPostCommitEventListener probe) {
+            return new EventListenerRegistration("testPostCommit", 0, Set.of("testasync"), probe, null, null, false);
         }
 
         @Bean
-        EventListenerDescriptor inline() {
-            return new EventListenerDescriptor("inlineListener", 0, null, new DummyInlineListener());
+        EventListenerRegistration inline() {
+            return new EventListenerRegistration("inlineListener", 0, null, new DummyInlineListener());
         }
     }
 
@@ -63,14 +63,14 @@ public class EventTestConfiguration {
     @ConditionalOnProperty(name = "test.listener.mode", havingValue = "postcommit")
     static class PostCommit {
         @Bean
-        EventListenerDescriptor first(DummyPostCommitEventListener probe) {
-            return new EventListenerDescriptor("testPostCommit1", 0, Set.of("testsyncpostcommit"),
+        EventListenerRegistration first(DummyPostCommitEventListener probe) {
+            return new EventListenerRegistration("testPostCommit1", 0, Set.of("testsyncpostcommit"),
                     probe, null, null, false);
         }
 
         @Bean
-        EventListenerDescriptor second(DummyPostCommitEventListener probe) {
-            return new EventListenerDescriptor("testPostCommit2", 1, Set.of("testsyncpostcommit"),
+        EventListenerRegistration second(DummyPostCommitEventListener probe) {
+            return new EventListenerRegistration("testPostCommit2", 1, Set.of("testsyncpostcommit"),
                     probe, null, null, false);
         }
     }
@@ -79,8 +79,8 @@ public class EventTestConfiguration {
     @ConditionalOnProperty(name = "test.listener.mode", havingValue = "rollback")
     static class Rollback {
         @Bean
-        EventListenerDescriptor rollback() {
-            return new EventListenerDescriptor("testRollbackListener", 0, Set.of("markRollback"), new RollbackListener());
+        EventListenerRegistration rollback() {
+            return new EventListenerRegistration("testRollbackListener", 0, Set.of("markRollback"), new RollbackListener());
         }
     }
 }

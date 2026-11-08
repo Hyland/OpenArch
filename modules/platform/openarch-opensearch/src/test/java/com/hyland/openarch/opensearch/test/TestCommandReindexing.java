@@ -46,7 +46,7 @@ import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.event.EventListener;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
@@ -121,9 +121,9 @@ public class TestCommandReindexing extends SpringRepositoryTest {
                     SearchConfiguration.class.getResource("/model/opensearch-test-contrib-types.patch.json"), true, 300);
         }
 
-        @Bean("openSearchInlineListenerDescriptor")
-        EventListenerDescriptor disabledOpenSearchInlineListener() {
-            return new EventListenerDescriptor("openSearchInlineListener", 500, Set.of(), (EventListener) event -> {
+        @Bean("openSearchInlineListenerRegistration")
+        EventListenerRegistration disabledOpenSearchInlineListener() {
+            return new EventListenerRegistration("openSearchInlineListener", 500, Set.of(), (EventListener) event -> {
             }) {
                 @Override
                 public boolean isEnabled() {

@@ -37,7 +37,7 @@ import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.RecoverableClientException;
 import com.hyland.openarch.ecm.core.event.impl.DocumentEventContext;
 import com.hyland.openarch.ecm.core.event.impl.EventBundleImpl;
-import com.hyland.openarch.ecm.core.event.impl.EventListenerDescriptor;
+import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerList;
 import com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor;
 import com.hyland.openarch.ecm.core.event.impl.ShallowEvent;
@@ -156,13 +156,13 @@ public class EventServiceImpl implements EventService, Synchronization {
     }
 
     @Override
-    public void addEventListener(EventListenerDescriptor listener) {
+    public void addEventListener(EventListenerRegistration listener) {
         listenerDescriptors.add(listener);
         log.debug("Registered event listener: {}" , listener.getName());
     }
 
     @Override
-    public void removeEventListener(EventListenerDescriptor listener) {
+    public void removeEventListener(EventListenerRegistration listener) {
         listenerDescriptors.removeDescriptor(listener);
         log.debug("Unregistered event listener: {}" , listener.getName());
     }
@@ -172,7 +172,7 @@ public class EventServiceImpl implements EventService, Synchronization {
 
         String ename = event.getName();
         Tracer tracer = Tracing.getTracer();
-        for (EventListenerDescriptor desc : listenerDescriptors.getInlineListenersDescriptors()) {
+        for (EventListenerRegistration desc : listenerDescriptors.getInlineListenersDescriptors()) {
             if (!desc.acceptEvent(ename)) {
                 continue;
             }
@@ -275,11 +275,11 @@ public class EventServiceImpl implements EventService, Synchronization {
         Span span = Tracing.getTracer().getCurrentSpan();
         span.addAnnotation("EventService#fireEventBundle");
         try {
-            List<EventListenerDescriptor> postCommitSync = listenerDescriptors.getSyncPostCommitListenersDescriptors();
+            List<EventListenerRegistration> postCommitSync = listenerDescriptors.getSyncPostCommitListenersDescriptors();
 
             if (bulkModeEnabled) {
                 // run all listeners synchronously in one transaction
-                List<EventListenerDescriptor> listeners = new ArrayList<>();
+                List<EventListenerRegistration> listeners = new ArrayList<>();
                 listeners.addAll(postCommitSync);
                 if (!listeners.isEmpty()) {
                     postCommitExec.runBulk(listeners, event);
@@ -296,7 +296,7 @@ public class EventServiceImpl implements EventService, Synchronization {
     }
 
     @Override
-    public EventListenerDescriptor getEventListener(String name) {
+    public EventListenerRegistration getEventListener(String name) {
         return listenerDescriptors.getContribution(name).orElse(null);
     }
 
