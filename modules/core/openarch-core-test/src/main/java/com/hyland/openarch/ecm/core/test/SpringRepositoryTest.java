@@ -30,6 +30,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestContextAnnotationUtils;
@@ -46,14 +47,19 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.ecm.core.api.security.ACL;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
+import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
+import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 
 /**
- * Reuses the Spring context while removing committed documents and restoring root ACLs after each test.
- * Repository initializers run again before the next test. Tests requiring fresh non-document state, or
+ * Reuses the Spring context while removing committed documents and clearing test-owned storage after each test.
+ * Root ACLs are restored and repository initializers run again before the next test. Tests requiring fresh beans, or
  * class-scoped repository fixtures, can retain explicit {@link DirtiesContext}.
  */
 @SpringJUnitConfig(SpringRepositoryTestConfiguration.class)
@@ -75,6 +81,15 @@ public abstract class SpringRepositoryTest {
 
     @Autowired
     private LoginService logins;
+
+    @Autowired
+    private BlobService blobs;
+
+    @Autowired
+    private ObjectProvider<DefaultKeyValueService> keyValues;
+
+    @Autowired
+    private ObjectProvider<TransientStoreServiceImpl> transientStores;
 
     protected CoreSession session;
 
@@ -114,6 +129,9 @@ public abstract class SpringRepositoryTest {
                     && methodIsolation.methodMode() == DirtiesContext.MethodMode.AFTER_METHOD;
             if (!classScoped && !contextClosed) {
                 cleanupRepositories();
+                cleanupTransientStores();
+                cleanupBlobStores();
+                cleanupKeyValueStores();
             }
         } finally {
             session = null;
@@ -171,6 +189,25 @@ public abstract class SpringRepositoryTest {
         if (remaining.length != 0) {
             admin.removeDocuments(remaining);
         }
+    }
+
+    private void cleanupTransientStores() {
+        transientStores.ifAvailable(service -> service.getStores().forEach((name, provider) -> {
+            provider.removeAll();
+            assertEquals(0, provider.getStorageSize(), "Transient storage cleanup failed for " + name);
+        }));
+    }
+
+    private void cleanupBlobStores() {
+        blobs.getInitializedBlobProviders().forEach((name, provider) -> {
+            if (provider instanceof BlobStoreBlobProvider blobProvider) {
+                blobProvider.getStore().clear();
+            }
+        });
+    }
+
+    private void cleanupKeyValueStores() {
+        keyValues.ifAvailable(service -> service.getKeyValueStores().values().forEach(KeyValueStoreProvider::clear));
     }
 
     protected void awaitTasks() {

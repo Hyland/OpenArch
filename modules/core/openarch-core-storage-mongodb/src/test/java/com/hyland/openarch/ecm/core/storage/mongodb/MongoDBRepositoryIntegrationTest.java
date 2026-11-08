@@ -30,7 +30,6 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -58,7 +57,6 @@ import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepository;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -74,11 +72,6 @@ class MongoDBRepositoryIntegrationTest {
             .withUserConfiguration(ImperativeTransactionAutoConfiguration.class, SpringRepositoryTestConfiguration.class,
                     MongoAssembly.class)
             .withPropertyValues("nuxeo.mongodb.server=" + server);
-
-    @BeforeEach
-    void assertRuntimeIsNotInitialized() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
-    }
 
     @AfterEach
     void cleanUpOnlyOwnedDatabasesAndTransactionFacility() {

@@ -121,6 +121,11 @@ public interface BlobService {
     Map<String, BlobProvider> getBlobProviders();
 
     /**
+     * Returns an immutable snapshot of initialized providers without creating unused providers.
+     */
+    Map<String, BlobProvider> getInitializedBlobProviders();
+
+    /**
      * Records the fact that a blob key has been replaced by another one.
      *
      * @param blobProviderId the blob provider id

@@ -23,7 +23,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.annotation.DirtiesContext;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
 import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
@@ -34,7 +33,6 @@ import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.api.login.LoginService;
 
 @Import(UploadTestConfiguration.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 public class DefaultUploadHandlerTest extends SpringRepositoryTest implements UploadHandlerContract {
 
     @Autowired

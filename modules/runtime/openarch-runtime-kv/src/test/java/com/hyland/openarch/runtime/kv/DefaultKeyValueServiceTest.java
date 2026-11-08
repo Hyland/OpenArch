@@ -36,6 +36,29 @@ import org.junit.jupiter.api.Test;
 class DefaultKeyValueServiceTest {
 
     @Test
+    void exposesOnlyInstantiatedStoresForCleanupWithoutReplacingProviders() {
+        var service = new DefaultKeyValueService(
+                List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+        try {
+            assertTrue(service.getKeyValueStores().isEmpty());
+            KeyValueStore store = service.getKeyValueStore("dynamic");
+            store.put("key", "value");
+            var snapshot = service.getKeyValueStores();
+            assertEquals(Map.of("dynamic", store), snapshot);
+            assertThrows(UnsupportedOperationException.class, snapshot::clear);
+            service.getKeyValueStore("later");
+            assertEquals(1, snapshot.size());
+            snapshot.values().forEach(KeyValueStoreProvider::clear);
+            assertNull(store.getString("key"));
+            assertSame(store, service.getKeyValueStore("dynamic"));
+            store.put("next", "usable");
+            assertEquals("usable", store.getString("next"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void createsAndCachesProvidersLazily() {
         AtomicInteger created = new AtomicInteger();
         var service = new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", () -> {

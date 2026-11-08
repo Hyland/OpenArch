@@ -211,6 +211,11 @@ public class TransientStoreServiceImpl implements TransientStoreService {
         return List.copyOf(stores.values());
     }
 
+    /** Snapshot of instantiated providers, without creating unused stores. */
+    public synchronized Map<String, TransientStoreProvider> getStores() {
+        return Map.copyOf(stores);
+    }
+
     public void cleanUpStores() {
         snapshotStores().forEach(TransientStoreProvider::removeAll);
     }

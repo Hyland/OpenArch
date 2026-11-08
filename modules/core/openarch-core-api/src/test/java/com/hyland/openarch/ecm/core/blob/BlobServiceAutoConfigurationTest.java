@@ -60,8 +60,12 @@ class BlobServiceAutoConfigurationTest {
         }, Map.of("kind", "main"))).run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(BlobService.class);
+            assertThat(service.getInitializedBlobProviders()).isEmpty();
             assertThat(creations).hasValue(0);
             BlobProvider base = service.getBlobProvider("default");
+            var snapshot = service.getInitializedBlobProviders();
+            assertThat(snapshot).containsExactlyEntriesOf(Map.of("default", base));
+            assertThatThrownBy(snapshot::clear).isInstanceOf(UnsupportedOperationException.class);
             BlobProvider namespaced = service.getBlobProviderWithNamespace("other", "default");
             BlobProvider transientProvider = service.getBlobProviderWithNamespace("transient-test", "default");
             assertThat(service.getBlobProvider("default")).isSameAs(base);
@@ -75,6 +79,9 @@ class BlobServiceAutoConfigurationTest {
             assertThat(base.readBlob(info).getString()).isEqualTo("integration content");
             assertThatThrownBy(() -> namespaced.readBlob(info)).isInstanceOf(IOException.class);
             assertThat(creations).hasValue(3);
+            assertThat(snapshot).hasSize(1);
+            assertThat(service.getInitializedBlobProviders()).containsExactlyInAnyOrderEntriesOf(
+                    Map.of("default", base, "other", namespaced, "transient-test", transientProvider));
         });
     }
 

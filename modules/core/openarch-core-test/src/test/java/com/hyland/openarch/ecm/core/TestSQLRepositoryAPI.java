@@ -126,7 +126,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.annotation.DirtiesContext;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.common.function.ThrowableRunnable;
@@ -2905,7 +2904,6 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
     }
 
     @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     public void testBinaryGC() throws Exception {
         // GC binaries from previous tests
         runBinariesGC(true, false);
@@ -3032,7 +3030,6 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
     /** Test that stores blobs in attachments (complex list). */
     @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
     public void testBinaryGC2() throws Exception {
         // GC binaries from previous tests
         runBinariesGC(true, false);

@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -110,6 +111,12 @@ class OpenSearchComponentTest extends SpringRepositoryTest {
     private final boolean syncMode = false;
 
     private int commandProcessed;
+
+    @BeforeEach
+    void initializeTestIndex() {
+        REINDEX_ON_STARTUP.set(false);
+        openSearchService.dropAndInitRepositoryIndex(session.getRepositoryName());
+    }
 
     @Test
     public void shouldReindexRepositoriesOnStartUp(CapturedOutput output) throws Exception {

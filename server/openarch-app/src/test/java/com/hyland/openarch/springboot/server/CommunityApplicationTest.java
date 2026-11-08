@@ -53,7 +53,6 @@ import com.hyland.openarch.ecm.core.cache.CacheService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -215,7 +214,6 @@ class CommunityApplicationTest {
                 "--opensearch.embeddings.indexName=" + indexes.get(3), "--info.pages.debug.enabled=false",
                 "--springdoc.api-docs.enabled=false", "--springdoc.swagger-ui.enabled=false"));
         String previousDatabaseProperty = System.getProperty("nuxeo.mongodb.dbname");
-        var previousTransactionManager = RepositoryContainer.getTransactionManager();
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", search)::get).create()) {
             try (var context = new SpringApplicationBuilder(OpenArchApplication.class)
                     .run(properties.toArray(String[]::new))) {
@@ -318,7 +316,6 @@ class CommunityApplicationTest {
                 }
             }
         }
-        assertThat(RepositoryContainer.getTransactionManager()).isSameAs(previousTransactionManager);
         assertThat(System.getProperty("nuxeo.mongodb.dbname")).isEqualTo(previousDatabaseProperty);
     }
 

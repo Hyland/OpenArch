@@ -89,6 +89,11 @@ public class DefaultKeyValueService implements KeyValueService {
         return provider;
     }
 
+    /** Snapshot of instantiated providers, without creating unused stores. */
+    public synchronized Map<String, KeyValueStoreProvider> getKeyValueStores() {
+        return Map.copyOf(providers);
+    }
+
     @PreDestroy
     public synchronized void close() {
         if (closed) {

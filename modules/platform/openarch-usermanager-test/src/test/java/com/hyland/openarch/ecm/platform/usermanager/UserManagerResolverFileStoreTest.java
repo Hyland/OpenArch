@@ -19,7 +19,6 @@ package com.hyland.openarch.ecm.platform.usermanager;
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStore;
 import com.hyland.openarch.ecm.platform.login.filestore.UserManagerFileStoreTestConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Integration tests for {@link UserManagerResolver} backed by the file-based
@@ -27,7 +26,6 @@ import org.springframework.test.annotation.DirtiesContext;
  */
 @SpringBootTest(classes = { UserManagerFileStoreTestConfiguration.class,
         UserManagerResolverTestConfiguration.class })
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class UserManagerResolverFileStoreTest extends AbstractUserManagerResolverTestCase {
 
 }

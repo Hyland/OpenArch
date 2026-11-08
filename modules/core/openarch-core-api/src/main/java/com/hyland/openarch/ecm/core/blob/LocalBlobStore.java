@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -224,7 +226,7 @@ public class LocalBlobStore extends AbstractPathBlobStore {
         try {
             FileUtils.cleanDirectory(pathStrategy.dir.toFile());
         } catch (IOException e) {
-            log.warn(e.getMessage(), e);
+            throw new RepositoryException("Cannot clear blob store " + pathStrategy.dir, e);
         }
     }
 

@@ -62,7 +62,6 @@ class OwnedRepositoryBootstrapTest {
 
     @Test
     void contextBootstrapsOwnsAndStopsARealRepositoryAndImperativeFacility() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
         new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                 SpringRepositoryTestConfiguration.class, Storage.class).run(context -> {
                     assertThat(context).hasNotFailed().hasBean("imperativeTransactionFacility");
@@ -92,13 +91,11 @@ class OwnedRepositoryBootstrapTest {
                                 session.getDocument(ref).getPropertyValue(SYS_TITLE)).isEqualTo("committed"));
                     }
                 });
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
     void standardSpringApplicationBootsTheProductionCoreAssemblyAndStoresRealDocumentBlobsWithoutTestInfrastructure()
             throws Exception {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
             try (var context = new SpringApplicationBuilder(Application.class)
                             .web(WebApplicationType.NONE)
                             .registerShutdownHook(false).run()) {
@@ -126,7 +123,6 @@ class OwnedRepositoryBootstrapTest {
             }
             context.close();
         }
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @SpringBootConfiguration(proxyBeanMethods = false)

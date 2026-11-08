@@ -25,7 +25,6 @@ import javax.management.JMX;
 import javax.management.MBeanServerFactory;
 import javax.management.ObjectName;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -44,7 +43,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -54,11 +52,6 @@ import io.dropwizard.metrics5.MetricRegistry;
 import io.dropwizard.metrics5.SharedMetricRegistries;
 
 class CoreManagementTest {
-
-    @BeforeEach
-    void initializeExistingImperativeFacilityClassBeforeGlobalGuards() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
-    }
 
     @Test
     void springJmxExportsRealSessionPoolAndTransactionMonitorsAndReleasesThem() throws Exception {

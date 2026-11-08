@@ -310,6 +310,12 @@ public class BlobServiceImpl implements BlobService {
         return Collections.unmodifiableMap(blobProviders);
     }
 
+    @Override
+    public synchronized Map<String, BlobProvider> getInitializedBlobProviders() {
+        checkOpen();
+        return Map.copyOf(blobProviders);
+    }
+
     protected KeyValueStore getBlobKeyReplacementKeyValuestore() {
         return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV),
                 "Blob key replacement store is unavailable");

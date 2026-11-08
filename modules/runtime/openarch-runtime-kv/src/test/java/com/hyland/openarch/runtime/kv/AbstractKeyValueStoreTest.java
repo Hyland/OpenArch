@@ -42,7 +42,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -51,7 +50,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  * @since 9.1
  */
 @SpringJUnitConfig(KeyValueTestConfiguration.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractKeyValueStoreTest {
 
     protected static final String BAR = "bar";

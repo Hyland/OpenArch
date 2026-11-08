@@ -25,7 +25,6 @@ import javax.management.ObjectName;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
@@ -39,7 +38,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  */
 @SpringJUnitConfig(JtajcaManagementTestConfiguration.class)
 @TestPropertySource(properties = "spring.jmx.enabled=true")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public class CanMonitorCoreSessionTest {
 
     @Autowired

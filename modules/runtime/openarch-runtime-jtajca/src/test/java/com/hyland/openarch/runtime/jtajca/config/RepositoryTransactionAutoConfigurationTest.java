@@ -49,6 +49,7 @@ import org.springframework.transaction.jta.JtaTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class RepositoryTransactionAutoConfigurationTest {
 
@@ -66,6 +67,30 @@ class RepositoryTransactionAutoConfigurationTest {
             assertThat(context.getBean(RepositoryTransactionProperties.class).transactionTimeout()).isEqualTo(300);
             assertThat(RepositoryContainer.getTransactionManager()).isNull();
         });
+    }
+
+    @Test
+    void contextOwnedManagerLeavesAnExistingImperativeFacilityUsable() {
+        new ApplicationContextRunner().withConfiguration(
+                AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class)).run(owner -> {
+                    var imperativeManager = owner.getBean(TransactionManager.class);
+                    runner.run(context -> {
+                        assertThat(context).hasNotFailed();
+                        var manager = context.getBean(TransactionManager.class);
+                        assertThat(manager).isNotSameAs(imperativeManager);
+                        var template = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+                        template.executeWithoutResult(status ->
+                                assertDoesNotThrow(() -> assertThat(manager.getStatus()).isEqualTo(Status.STATUS_ACTIVE)));
+                        template.executeWithoutResult(status -> status.setRollbackOnly());
+                        assertDoesNotThrow(() -> assertThat(manager.getStatus()).isEqualTo(Status.STATUS_NO_TRANSACTION));
+                        assertThat(RepositoryContainer.getTransactionManager()).isSameAs(imperativeManager);
+                        assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
+                    });
+                    assertThat(RepositoryContainer.getTransactionManager()).isSameAs(imperativeManager);
+                    TransactionHelper.runInTransaction(() -> assertThat(TransactionHelper.isTransactionActive()).isTrue());
+                    assertThat(TransactionHelper.isTransactionActiveOrMarkedRollback()).isFalse();
+                });
+        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test

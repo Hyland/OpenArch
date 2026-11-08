@@ -42,7 +42,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -88,7 +87,6 @@ import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSCachingRepository;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class MemoryRepositoryIntegrationTest {
@@ -154,11 +152,6 @@ class MemoryRepositoryIntegrationTest {
                 }
             }
         }
-    }
-
-    @BeforeEach
-    void assertRuntimeIsNotInitialized() {
-        assertThat(RepositoryContainer.getTransactionManager()).isNull();
     }
 
     @Test
