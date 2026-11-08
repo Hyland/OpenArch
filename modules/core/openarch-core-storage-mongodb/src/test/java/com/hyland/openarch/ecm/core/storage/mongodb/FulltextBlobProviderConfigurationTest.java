@@ -17,7 +17,6 @@ package com.hyland.openarch.ecm.core.storage.mongodb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 
 import java.util.Map;
 
@@ -35,16 +34,22 @@ class FulltextBlobProviderConfigurationTest {
             .withConfiguration(AutoConfigurations.of(FulltextBlobProviderAutoConfiguration.class));
 
     @Test
-    void retainsLegacyContributionGateRatherThanChangingRepositoryStorageFlags() {
-        runner.withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true").run(context -> assertThat(context)
+    void disabledStorageDoesNotRegisterProviderOrRule() {
+        runner.withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=false").run(context -> assertThat(context)
                 .hasNotFailed().doesNotHaveBean(BlobProviderConfiguration.class).doesNotHaveBean(BlobDispatcherRule.class));
+    }
+
+    @Test
+    void absentStoragePropertyDoesNotRegisterProviderOrRule() {
+        runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(BlobProviderConfiguration.class)
+                .doesNotHaveBean(BlobDispatcherRule.class));
     }
 
     @Test
     void usesSelectedDefaultFactoryAndOriginalLocalPathAndKeyProperties() {
         var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class), Map.of());
         runner.withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
-                .withPropertyValues("nuxeo.vcs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=/tmp/integration-blobs",
+                .withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=/tmp/integration-blobs",
                         "nuxeo.core.binarymanager_key=example-test-key")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -61,7 +66,7 @@ class FulltextBlobProviderConfigurationTest {
     void explicitProviderAndRuleBeansReplaceDefaults() {
         var supplied = new BlobProviderConfiguration("fulltext", () -> mock(BlobProvider.class), Map.of());
         var rule = new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "custom");
-        runner.withPropertyValues("nuxeo.vcs.fulltext.storedInBlob=true")
+        runner.withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true")
                 .withBean("fulltextBlobProvider", BlobProviderConfiguration.class, () -> supplied)
                 .withBean("fulltextBlobDispatchRule", BlobDispatcherRule.class, () -> rule)
                 .run(context -> {

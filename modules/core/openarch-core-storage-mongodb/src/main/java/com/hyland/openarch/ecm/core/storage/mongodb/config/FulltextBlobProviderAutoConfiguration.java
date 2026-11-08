@@ -30,9 +30,8 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration.LocalBlobProperties;
 
-/** Retains the legacy provider contribution's gate; repository storage uses the separate nuxeo.dbs flag. */
 @AutoConfiguration(after = DefaultLocalBlobProviderAutoConfiguration.class)
-@ConditionalOnProperty(name = "nuxeo.vcs.fulltext.storedInBlob", havingValue = "true")
+@ConditionalOnProperty(name = "nuxeo.dbs.fulltext.storedInBlob", havingValue = "true")
 @EnableConfigurationProperties(LocalBlobProperties.class)
 public class FulltextBlobProviderAutoConfiguration {
 
