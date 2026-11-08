@@ -25,8 +25,13 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +46,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
+import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
@@ -79,6 +85,39 @@ class UploadPipelineTest {
             login.close();
             login = null;
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "key-value-blob", "file" })
+    void concurrentChunksKeepTheLatestSnapshotAndFullPartialSize(String backend,
+            @TempDir Path temporary, @TempDir Path data) {
+        runner(backend, temporary, data).run(context -> {
+            assertThat(context).hasNotFailed();
+            var handler = context.getBean(UploadHandler.class);
+            try (var workers = Executors.newFixedThreadPool(5)) {
+                for (int attempt = 0; attempt < 20; attempt++) {
+                    var upload = handler.newUpload();
+                    var ready = new CyclicBarrier(5);
+                    var chunks = new ArrayList<Future<?>>();
+                    for (int index = 0; index < 5; index++) {
+                        int chunkIndex = index;
+                        chunks.add(workers.submit(() -> {
+                            ready.await(10, TimeUnit.SECONDS);
+                            upload.addChunk(Blobs.createBlob("chunk-" + chunkIndex), "chunks.txt",
+                                    "text/plain", "UTF-8", 5, chunkIndex);
+                            return null;
+                        }));
+                    }
+                    for (var chunk : chunks) {
+                        chunk.get(10, TimeUnit.SECONDS);
+                    }
+                    assertThat(upload.getChunkIndexes()).containsExactly(0, 1, 2, 3, 4);
+                    assertThat(upload.getPartialFileSize()).isEqualTo(35);
+                    assertThat(upload.getBlob().getString()).isEqualTo("chunk-0chunk-1chunk-2chunk-3chunk-4");
+                    upload.clean();
+                }
+            }
+        });
     }
 
     @ParameterizedTest
