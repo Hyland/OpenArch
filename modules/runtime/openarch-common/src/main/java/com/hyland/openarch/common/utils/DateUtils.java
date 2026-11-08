@@ -25,7 +25,6 @@ import static java.time.temporal.ChronoField.NANO_OF_SECOND;
 import static java.time.temporal.ChronoField.SECOND_OF_MINUTE;
 
 import java.time.DateTimeException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -63,10 +62,6 @@ public class DateUtils {
             return ISO_DATE_ONLY.format(zdt);
         }
         return ISO_ROBUST_DATE_TIME.format(zdt);
-    }
-
-    public static Instant nowIfNull(Instant instant) {
-        return instant == null ? Instant.now() : instant;
     }
 
     public static ZonedDateTime parseISODateTime(String string) {

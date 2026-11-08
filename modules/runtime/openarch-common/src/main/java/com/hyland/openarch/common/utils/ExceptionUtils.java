@@ -16,8 +16,6 @@
 
 package com.hyland.openarch.common.utils;
 
-import java.io.InterruptedIOException;
-import java.lang.reflect.InvocationTargetException;
 import java.nio.channels.ClosedByInterruptException;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,78 +61,6 @@ public final class ExceptionUtils {
             return throwable.getCause();
         }
         return null;
-    }
-
-    /**
-     * Throws a {@link RuntimeException} if the passed exception is an {@link InterruptedException} or
-     * {@link InterruptedIOException}, or if the current thread is marked interrupted.
-     *
-     * @param e the exception to check
-     * @throws RuntimeException if there was an interrupt
-     * @since 7.1
-     */
-    public static void checkInterrupt(Exception e) {
-        if (isInterrupted(e)) {
-            // reset interrupted status
-            Thread.currentThread().interrupt();
-            // continue interrupt
-            throw new RuntimeException(e);
-        }
-        if (Thread.currentThread().isInterrupted()) {
-            // if an InterruptedException occurred earlier but was wrapped,
-            // continue interrupt
-            if (e instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            } else {
-                throw new RuntimeException(e);
-            }
-        }
-    }
-
-    /**
-     * Unwraps the exception if it's an {@link InvocationTargetException}.
-     * <p>
-     * Also deals with interrupts by immediately throwing an exception.
-     *
-     * @param e the exception to unwrap
-     * @return the unwrapped exception
-     * @throws RuntimeException if there was an interrupt
-     * @since 7.1
-     */
-    public static Exception unwrapInvoke(Exception e) {
-        if (e instanceof InvocationTargetException) {
-            Throwable cause = e.getCause();
-            if (cause instanceof Error causeError) {
-                // Error, throw immediately
-                throw causeError;
-            } else if (cause instanceof Exception causeException) {
-                e = causeException;
-            } else {
-                // Throwable direct subclass?!
-                e = new RuntimeException(cause);
-            }
-        }
-        checkInterrupt(e);
-        return e;
-    }
-
-    /**
-     * Wraps the exception into a {@link RuntimeException}, if needed, for re-throw.
-     * <p>
-     * Deals with {@link InvocationTargetException}, {@link InterruptedException} and {@link InterruptedIOException}.
-     *
-     * @param e the exception to wrap
-     * @return a {@link RuntimeException}
-     * @throws RuntimeException if there was an interrupt
-     * @since 7.1
-     */
-    public static RuntimeException runtimeException(Exception e) {
-        e = unwrapInvoke(e);
-        if (e instanceof RuntimeException runtimeException) {
-            return runtimeException;
-        } else {
-            return new RuntimeException(e);
-        }
     }
 
     /**

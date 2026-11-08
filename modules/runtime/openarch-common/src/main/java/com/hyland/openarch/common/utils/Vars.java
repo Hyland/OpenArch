@@ -21,7 +21,6 @@ import java.util.function.UnaryOperator;
 /**
  * Yet Another variable resolver.
  *
- * @see TextTemplate
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
 public class Vars {

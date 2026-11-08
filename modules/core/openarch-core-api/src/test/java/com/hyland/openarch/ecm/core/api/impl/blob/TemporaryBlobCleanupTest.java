@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import com.hyland.openarch.ecm.core.api.CloseableFile;
-import com.hyland.openarch.ecm.core.utils.BlobUtils;
 
 class TemporaryBlobCleanupTest {
 
@@ -56,8 +55,7 @@ class TemporaryBlobCleanupTest {
                 () -> FileBlob.fromStream(input(), directory),
                 () -> new FileBlob(input(), "text/plain", "UTF-8", directory.toFile()),
                 () -> new FileBlob(".tmp", directory),
-                () -> new FileBlob(Files.createTempFile(directory, "explicit-", ".tmp").toFile(), true),
-                () -> (FileBlob) BlobUtils.zip(new StringBlob("content"), "content.zip", directory, null));
+                () -> new FileBlob(Files.createTempFile(directory, "explicit-", ".tmp").toFile(), true));
         for (var factory : factories) {
             var abandoned = abandon(factory);
             await(() -> abandoned.marker().refersTo(null) && !Files.exists(Path.of(abandoned.path())));

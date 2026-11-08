@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
@@ -72,6 +74,10 @@ class CommunityApplicationTest {
             throws Exception {
         Path archive = Path.of(System.getProperty("test.community.packaged.jar"));
         assertThat(archive).isAbsolute();
+        try (var jar = new JarFile(archive.toFile())) {
+            assertThat(jar.stream().map(JarEntry::getName))
+                    .anyMatch(name -> name.startsWith("BOOT-INF/lib/commons-io-"));
+        }
         String mongo = System.getProperty("test.community.mongodb.server");
         Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
                 "Set test.community.mongodb.server to run the packaged application test");

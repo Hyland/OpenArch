@@ -17,12 +17,8 @@ package com.hyland.openarch.common.utils;
 
 import java.io.File;
 import java.io.UnsupportedEncodingException;
-import java.net.MalformedURLException;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLDecoder;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -73,70 +69,6 @@ public final class FileUtils {
             file = new File(filename);
         }
         return file;
-    }
-
-    public static File[] findFiles(File root, String pattern, boolean recurse) {
-        List<File> result = new ArrayList<>();
-        if (pattern == null) {
-            if (recurse) {
-                collectFiles(root, result);
-            } else {
-                return root.listFiles();
-            }
-        } else {
-            FileNamePattern pat = new FileNamePattern(pattern);
-            if (recurse) {
-                collectFiles(root, pat, result);
-            } else {
-                File[] files = root.listFiles();
-                for (File file : files) {
-                    if (pat.match(file)) {
-                        result.add(file);
-                    }
-                }
-            }
-        }
-        return result.toArray(new File[result.size()]);
-    }
-
-    public static void collectFiles(File root, FileNamePattern pattern, List<File> result) {
-        File[] files = root.listFiles();
-        for (File file : files) {
-            if (pattern.match(file)) {
-                result.add(file);
-                if (file.isDirectory()) {
-                    collectFiles(file, pattern, result);
-                }
-            }
-        }
-    }
-
-    public static void collectFiles(File root, List<File> result) {
-        File[] files = root.listFiles();
-        for (File file : files) {
-            result.add(file);
-            if (file.isDirectory()) {
-                collectFiles(file, result);
-            }
-        }
-    }
-
-    /**
-     * Create a file handler (this doesn't create a real file) given a file URI. This method can be used to create files
-     * from invalid URL strings (e.g. containing spaces ..)
-     *
-     * @return a file object
-     */
-    public static File urlToFile(String url) throws MalformedURLException {
-        return urlToFile(new URL(url));
-    }
-
-    public static File urlToFile(URL url) {
-        try {
-            return new File(url.toURI());
-        } catch (URISyntaxException e) {
-            return new File(url.getPath());
-        }
     }
 
 }

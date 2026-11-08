@@ -15,75 +15,14 @@
  */
 package com.hyland.openarch.common.utils;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Arrays;
 
-import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 
 public class TestFileUtils {
-
-    @Test
-    public void testReadFromStreamWithPredefinedData() throws IOException {
-        final byte[] data = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 123, 3, 3, 4, 5, 2, 13, 34, 5, 56, 31, 34, 5, 65, 3, 4, 34,
-                3, 4, 34, 34, 24, 3, 1, 65, 67, 68, 7, 58, 7, 8, 75, 98, 7, 9, 5, 7, 45, 7, 43, 6, };
-
-        final InputStream is = new ByteArrayInputStream(data);
-        final byte[] readData = IOUtils.toByteArray(is);
-
-        assertEquals(data.length, readData.length);
-        assertTrue(Arrays.equals(data, readData));
-    }
-
-    @Test
-    public void testReadFromStreamWithGeneratedData() throws IOException {
-        int n = 10000;
-        final byte[] data = new byte[n];
-        for (int i = 0; i < n; i++) {
-            data[i] = (byte) (i % 256);
-        }
-        final InputStream is = new ByteArrayInputStream(data);
-        final byte[] readData = IOUtils.toByteArray(is);
-
-        assertEquals(data.length, readData.length);
-        assertTrue(Arrays.equals(data, readData));
-    }
-
-    @Test
-    public void testReadFromStreamWithLongGeneratedData() throws IOException {
-        int n = 1000000; // 1M
-        final byte[] data = new byte[n];
-        for (int i = 0; i < n; i++) {
-            data[i] = (byte) (i % 256);
-        }
-        final InputStream is = new ByteArrayInputStream(data);
-        final byte[] readData = IOUtils.toByteArray(is);
-
-        assertEquals(data.length, readData.length);
-        assertTrue(Arrays.equals(data, readData));
-    }
-
-    @Test
-    public void testReadFromStreamWithVLongGeneratedData() throws IOException {
-        int n = 0xFFFFFF; // 16M
-        final byte[] data = new byte[n];
-        for (int i = 0; i < n; i++) {
-            data[i] = (byte) (i % 256);
-        }
-        final InputStream is = new ByteArrayInputStream(data);
-        final byte[] readData = IOUtils.toByteArray(is);
-
-        assertEquals(data.length, readData.length);
-        assertTrue(Arrays.equals(data, readData));
-    }
 
     @Test
     public void testGetRessourceFromUrl() {

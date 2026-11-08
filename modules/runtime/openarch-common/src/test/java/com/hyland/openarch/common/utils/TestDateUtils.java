@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static com.hyland.openarch.common.utils.DateUtils.*;
 
 import java.time.DateTimeException;
-import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.Map.Entry;
@@ -66,12 +65,6 @@ public class TestDateUtils {
     @Test
     public void testParseException() {
         assertThrows(DateTimeException.class, () -> parseISODateTime("exception"));
-    }
-
-    @Test
-    public void testNowIfNullWithInstant() {
-        Instant instant = Instant.now();
-        assertEquals(instant, nowIfNull(instant));
     }
 
 }
