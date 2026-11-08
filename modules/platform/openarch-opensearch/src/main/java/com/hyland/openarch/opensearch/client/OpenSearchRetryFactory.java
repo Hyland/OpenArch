@@ -71,6 +71,8 @@ public final class OpenSearchRetryFactory {
      * without stacking duplicate listeners.
      */
     public static Retry create(int maxAttempts, long waitDurationMs) {
+        // Use thread-safe createRetryWithListener to atomically check-create-attach.
+        // This prevents race conditions where two threads could both see isNew=true and attach duplicate listeners.
         return Resilience4jRegistries.createRetryWithListener(RETRY_NAME, config(maxAttempts, waitDurationMs),
                 OpenSearchRetryFactory::attachListener);
     }
@@ -92,7 +94,11 @@ public final class OpenSearchRetryFactory {
     }
 
     private static void attachListener(Retry retry) {
-        // Avoid throwable formatting: mocked exceptions may not have a native stack trace.
+        // Callback invoked once the number of retries has been reached: RetryOnErrorEvent is only published
+        // when the current attempt count reaches maxAttempts (i.e. all retries are exhausted).
+        // Note: the last throwable is deliberately NOT passed as a trailing log parameter, since Log4j2 would
+        // then attempt to render its stack trace; this can throw an NPE for exceptions whose native
+        // stack trace was never filled in (e.g. mocked exceptions in unit tests).
         retry.getEventPublisher().onError(event -> {
             Throwable last = event.getLastThrowable();
             log.error("OpenSearch API call failed after exhausting all {} attempt(s), giving up: {}: {}",
