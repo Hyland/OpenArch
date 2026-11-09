@@ -148,13 +148,6 @@ jobs:
         -Dopenarch.skip.enforcer.convergence=true \
         -Pcoverage \
         -Dcoverage.reporting.outputDirectory=${COVERAGE_OUTPUT_DIRECTORY}
-    - name: Test shared server utilities
-      run: |
-        mvn --no-transfer-progress test -pl :openarch-server-common \
-        -Dopenarch.skip.enforcer=true \
-        -Dopenarch.skip.enforcer.convergence=true \
-        -Pcoverage \
-        -Dcoverage.reporting.outputDirectory=${COVERAGE_OUTPUT_DIRECTORY}
     - name: Echo Longest Tests run
       run: find . -name TEST-*.xml -exec grep -h testcase {} \; | awk -F '"' '{printf("%s#%s() - %.3fms\n", $4, $2, $6); }' | sort -n -k 3 | tail -20
     - name: Upload reports

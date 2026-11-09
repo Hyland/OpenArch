@@ -1,9 +1,9 @@
 name: 'Test OpenArch Server'
-description: 'Starts the server test services and runs the Maven verify for a server module'
+description: 'Starts the server test services and runs Maven verify for the server reactor'
 inputs:
   module-path:
     required: true
-    description: 'Path to the server module, relative to the repository root'
+    description: 'Path to the application module under the server reactor, relative to the repository root'
   coverage-output-directory:
     required: true
     description: 'Directory the jacoco exec files are written to'
@@ -34,8 +34,9 @@ runs:
         MONGODB_PORT: 27017
       run: |
         # Skip clean install since artifacts are already built and cached
+        # Maven runs the parent POM so both openarch-app and openarch-server-common are tested.
         mvn --no-transfer-progress -nsu verify \
-        -f "$MODULE_PATH" \
+        -f "$MODULE_PATH/.." \
         -Dnuxeo.mongodb.server=$MONGODB_HOST:$MONGODB_PORT \
         -Dnuxeo.mongodb.dbname=unittests \
         -Dtest.community.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
