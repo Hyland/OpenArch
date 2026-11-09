@@ -21,11 +21,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /** Immutable resolver catalog independent of XML registration and runtime lookup. */
-public class DefaultObjectResolverService implements ObjectResolverService {
+public class ObjectResolverServiceImpl implements ObjectResolverService {
 
     private final Map<String, ObjectResolverFactory> factories;
 
-    public DefaultObjectResolverService(Collection<ObjectResolverFactory> factories) {
+    public ObjectResolverServiceImpl(Collection<ObjectResolverFactory> factories) {
         var byName = new HashMap<String, ObjectResolverFactory>();
         for (ObjectResolverFactory factory : factories) {
             if (byName.putIfAbsent(factory.name(), factory) != null) {

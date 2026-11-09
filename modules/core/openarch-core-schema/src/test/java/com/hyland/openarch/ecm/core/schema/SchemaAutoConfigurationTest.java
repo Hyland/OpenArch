@@ -36,7 +36,7 @@ import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguratio
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
@@ -178,8 +178,8 @@ class SchemaAutoConfigurationTest {
     @Test
     void resolverCatalogRejectsDuplicatesAndCreatesIndependentConfiguredInstances() {
         var factory = new ObjectResolverFactory("colors", TestingColorResolver::new);
-        assertThrows(IllegalArgumentException.class, () -> new DefaultObjectResolverService(List.of(factory, factory)));
-        var service = new DefaultObjectResolverService(List.of(factory));
+        assertThrows(IllegalArgumentException.class, () -> new ObjectResolverServiceImpl(List.of(factory, factory)));
+        var service = new ObjectResolverServiceImpl(List.of(factory));
         var parameters = Map.of("mode", "PRIMARY");
         var first = service.getResolver("colors", parameters);
         var second = service.getResolver("colors", parameters);

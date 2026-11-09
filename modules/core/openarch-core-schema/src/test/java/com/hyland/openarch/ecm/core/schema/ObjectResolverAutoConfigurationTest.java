@@ -28,7 +28,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.schema.config.ObjectResolverAutoConfiguration;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.TestingColorResolver;
@@ -71,7 +71,7 @@ class ObjectResolverAutoConfigurationTest {
 
     @Test
     void bindsApplicationOverridesRatherThanConstructingTheDefault() {
-        var supplied = new DefaultObjectResolverService(List.of());
+        var supplied = new ObjectResolverServiceImpl(List.of());
         runner
                 .withBean(ObjectResolverService.class, () -> supplied).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(ObjectResolverService.class);

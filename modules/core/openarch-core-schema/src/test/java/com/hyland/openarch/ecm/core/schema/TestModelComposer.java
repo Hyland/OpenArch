@@ -31,7 +31,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
 import com.hyland.openarch.ecm.core.schema.dto.PrimaryTypeDTO;
 import com.hyland.openarch.runtime.RuntimeServiceException;
@@ -56,7 +56,7 @@ class TestModelComposer {
             var resource = resources.get(index);
             return new ContentModelResource(resource.id(), resource.resource(), resource.patch(), index);
         }).toList();
-        return ModelComposer.compose(base, ordered, new DefaultObjectResolverService(List.of()));
+        return ModelComposer.compose(base, ordered, new ObjectResolverServiceImpl(List.of()));
     }
 
     @Test

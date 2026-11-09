@@ -21,7 +21,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 
@@ -31,8 +31,8 @@ public class ObjectResolverAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(ObjectResolverService.class)
-    public DefaultObjectResolverService objectResolverService(List<ObjectResolverFactory> factories) {
-        return new DefaultObjectResolverService(factories);
+    public ObjectResolverServiceImpl objectResolverService(List<ObjectResolverFactory> factories) {
+        return new ObjectResolverServiceImpl(factories);
     }
 
 }

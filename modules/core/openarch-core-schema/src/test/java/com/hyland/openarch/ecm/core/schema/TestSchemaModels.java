@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 
 public final class TestSchemaModels {
 
@@ -39,6 +39,6 @@ public final class TestSchemaModels {
             resources.add(new ContentModelResource(name, resource("model/" + name), name.endsWith(".patch.json"),
                     resources.size()));
         }
-        return ModelComposer.compose(ContentModelDTO.empty(), resources, new DefaultObjectResolverService(List.of()));
+        return ModelComposer.compose(ContentModelDTO.empty(), resources, new ObjectResolverServiceImpl(List.of()));
     }
 }

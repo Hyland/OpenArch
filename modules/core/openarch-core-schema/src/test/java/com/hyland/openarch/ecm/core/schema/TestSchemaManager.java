@@ -46,7 +46,7 @@ import com.hyland.openarch.ecm.core.schema.dto.FieldDTO;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
 import com.hyland.openarch.ecm.core.schema.dto.SchemaDTO;
 import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationException;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -175,7 +175,7 @@ public class TestSchemaManager {
                  "constraints":{"resolver":{"name":"absentResolver"}}}}}}}
                 """, Map.class);
         ContentModelDTO dto = ModelMapCodec.read(map);
-        var resolvers = new DefaultObjectResolverService(List.of());
+        var resolvers = new ObjectResolverServiceImpl(List.of());
         SchemaManager bootstrap = new SchemaManagerDTO(dto, new ArrayList<>(), false, true, resolvers);
         assertTrue(bootstrap.getField("custom_value").getConstraints().isEmpty());
         assertThrows(SchemaValidationException.class, () -> new SchemaManagerDTO(dto, null, false, resolvers));

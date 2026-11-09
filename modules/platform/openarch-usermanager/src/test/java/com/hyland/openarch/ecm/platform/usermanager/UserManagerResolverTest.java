@@ -33,7 +33,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.SystemPrincipal;
-import com.hyland.openarch.ecm.core.schema.types.resolver.DefaultObjectResolverService;
+import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverServiceImpl;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverFactory;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
 
@@ -92,7 +92,7 @@ class UserManagerResolverTest {
     }
 
     private UserManagerResolver resolver(ObjectResolverFactory factory, Map<String, String> parameters) {
-        return (UserManagerResolver) new DefaultObjectResolverService(List.of(factory))
+        return (UserManagerResolver) new ObjectResolverServiceImpl(List.of(factory))
                 .getResolver("userManagerResolver", parameters);
     }
 
