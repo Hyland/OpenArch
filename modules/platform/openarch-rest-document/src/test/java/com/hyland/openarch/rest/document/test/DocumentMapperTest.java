@@ -107,13 +107,13 @@ public class DocumentMapperTest extends SpringRepositoryTest {
         doc.setACL(acl, true);
         session.save();
 
-        CoreSession readerSession = openSessionAs("reader");
+        CoreSession readerSession = getCoreSession("reader");
         DocumentDTO readerDTO = mapper.documentModelToDocumentDTO(readerSession.getDocument(doc.getRef()));
         assertThat(readerDTO.getAcl()).isNull();
         assertThat(readerDTO.getEffectiveAcl()).isNull();
         assertThat(readerDTO.getReadAcl()).isNull();
 
-        CoreSession managerSession = openSessionAs("securityManager");
+        CoreSession managerSession = getCoreSession("securityManager");
         DocumentDTO managerDTO = mapper.documentModelToDocumentDTO(managerSession.getDocument(doc.getRef()));
         assertThat(managerDTO.getAcl()).isNotNull();
         assertThat(managerDTO.getEffectiveAcl()).isNotNull();
@@ -130,10 +130,6 @@ public class DocumentMapperTest extends SpringRepositoryTest {
             systemSession.getDocument(doc.getRef()).setPropertyValue(SYS_IS_TRASHED, Boolean.TRUE);
         });
         assertThat(mapper.documentModelToDocumentDTO(doc).getIsTrashed()).isTrue();
-    }
-
-    protected CoreSession openSessionAs(String username) {
-        return getCoreSession(username);
     }
 
     @Test

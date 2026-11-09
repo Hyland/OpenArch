@@ -47,17 +47,6 @@ public class TestSQLRepositoryJTAJCA extends SpringRepositoryTest {
 
     private static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
 
-    protected void waitForAsyncCompletion() {
-        nextTransaction();
-    }
-
-    protected void nextTransaction() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
-        }
-    }
-
     protected CoreSession getCoreSession() {
         return getCoreSession("toto");
     }
@@ -225,7 +214,7 @@ public class TestSQLRepositoryJTAJCA extends SpringRepositoryTest {
         session.save();
         CoreSession closedSession = session;
 
-        waitForAsyncCompletion();
+        nextTransaction();
         releaseCoreSession();
 
         // use a closed session. because of tx, we can reconnect it
@@ -256,7 +245,7 @@ public class TestSQLRepositoryJTAJCA extends SpringRepositoryTest {
         session.save();
         CoreSession closedSession = session;
 
-        waitForAsyncCompletion();
+        nextTransaction();
         releaseCoreSession();
         TransactionHelper.commitOrRollbackTransaction();
 

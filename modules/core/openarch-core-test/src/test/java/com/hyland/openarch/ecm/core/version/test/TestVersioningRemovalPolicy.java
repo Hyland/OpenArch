@@ -43,7 +43,7 @@ public class TestVersioningRemovalPolicy extends AbstractTestVersioning {
         // now remove the doc
         session.removeDocument(doc.getRef());
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // version should not be found
         vs = getVersion();
@@ -66,7 +66,7 @@ public class TestVersioningRemovalPolicy extends AbstractTestVersioning {
         session.removeDocument(doc.getRef());
         session.save();
 
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // version should not be found
         vs = getVersion();
@@ -85,7 +85,7 @@ public class TestVersioningRemovalPolicy extends AbstractTestVersioning {
         // create first version
         session.checkIn(doc.getRef());
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // versions found
         DocumentModelList vs = getVersion();
@@ -94,7 +94,7 @@ public class TestVersioningRemovalPolicy extends AbstractTestVersioning {
         // delete folder containing the doc
         session.removeDocument(folder.getRef());
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // versions should not be found
         vs = getVersion();

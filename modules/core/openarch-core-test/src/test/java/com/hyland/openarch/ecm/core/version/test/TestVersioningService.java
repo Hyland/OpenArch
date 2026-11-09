@@ -80,7 +80,7 @@ public class TestVersioningService extends AbstractTestVersioning {
 
         // wait before doing a restore
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // restore 1
         doc = session.restoreVersion(v1Ref);

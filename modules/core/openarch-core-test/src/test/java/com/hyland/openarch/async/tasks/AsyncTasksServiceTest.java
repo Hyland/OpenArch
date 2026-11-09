@@ -63,16 +63,12 @@ public abstract class AsyncTasksServiceTest extends SpringRepositoryTest {
         nextTransaction();
     }
 
-    protected void waitForAsyncCompletion() {
-        nextTransaction();
-    }
-
     @Test
     public void serviceCanTriggerAsyncTask() {
         var task = new ScrollerTask.Builder(DummyBatchTaskProcessor.DUMMY_TASK_NAME, "SELECT * FROM SysFile",
                 session.getRepositoryName(), session.getPrincipal().getId()).build();
         String id = asyncTasksService.submitTask(task);
-        waitForAsyncCompletion();
+        nextTransaction();
         docIds.forEach(doc -> assertThat(session.getDocument(new IdRef(doc)).getPropertyValue(SYS_DESCRIPTION))
                 .isEqualTo("Updated description by dummy taskName"));
         assertThat(asyncTasksService.getStatus(id).getState()).isEqualTo(COMPLETED);

@@ -237,7 +237,7 @@ public class TestSysCreatedModified extends SpringRepositoryTest {
         Thread.sleep(10);
         DocumentModel copy = session.copy(file.getRef(), file.getParentRef(), "filecopy");
 
-        waitForAsyncCompletion();
+        nextTransaction();
 
         assertNotNull(copy);
         // with the new system-based create/modified update, all documents have new values
@@ -254,7 +254,7 @@ public class TestSysCreatedModified extends SpringRepositoryTest {
         DocumentModel copy = session.copy(file.getRef(), file.getParentRef(), "file-008");
         session.save();
 
-        waitForAsyncCompletion();
+        nextTransaction();
 
         assertNotNull(copy);
         assertNotEquals(file.getPropertyValue(SYS_CREATED), copy.getPropertyValue(SYS_CREATED));
@@ -283,13 +283,6 @@ public class TestSysCreatedModified extends SpringRepositoryTest {
         assertNotNull(versionCreated);
         assertEquals(created, versionCreated);
         assertEquals(ADMIN_USER, version.getPropertyValue(SYS_LAST_CONTRIBUTOR));
-    }
-
-    protected void waitForAsyncCompletion() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
-        }
     }
 
 }

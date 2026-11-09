@@ -229,20 +229,8 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         schemaManager = session.getSchemaManager();
     }
 
-    protected CoreSession openSessionAs(String username) {
-        return getCoreSession(username);
-    }
-
-    protected CoreSession openSessionAs(RepositoryPrincipal principal) {
-        return getCoreSession(principal);
-    }
-
     protected void reopenSession() {
         session = reopenCoreSession();
-    }
-
-    protected void waitForAsyncCompletion() {
-        nextTransaction();
     }
 
     private DocumentModelList getVersions(DocumentModel doc) {
@@ -437,7 +425,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         doc.create();
         DocumentRef docRef = doc.getRef();
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // test setting and reading a map with an empty list
         reopenSession();
@@ -926,7 +914,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
         // user shouldn't have access to any document
         String user = "user";
-        CoreSession userSession = openSessionAs(user);
+        CoreSession userSession = getCoreSession(user);
         List<DocumentModel> ancestors = userSession.getAncestorDocuments(file.getRef());
         assertEquals(0, ancestors.size());
 
@@ -1115,7 +1103,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         docs[nbLevels - 1].setACL(blockedACL, true);
         session.save();
 
-        CoreSession firstUserSession = openSessionAs(firstUser);
+        CoreSession firstUserSession = getCoreSession(firstUser);
         // remove tree
         firstUserSession.removeDocument(docs[0].getRef());
 
@@ -1265,7 +1253,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         assertEquals(2, dml.size());
 
         // as bob
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
 
         // check bob doesn't see doc1
         dml = bobSession.query("SELECT * FROM SysContent WHERE sys_path STARTSWITH '/f1'");
@@ -2710,7 +2698,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         assertNull(doc.getParentRef());
         assertEquals("My Rel", doc.getPropertyValue(SYS_TITLE));
 
-        waitForAsyncCompletion(); // before remove
+        nextTransaction(); // before remove
         // remove
         session.removeDocument(rel.getRef());
         session.save();
@@ -2788,7 +2776,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         file3.create();
         session.save();
         // wait for async completion before deletes
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // start some changes
         // modify file1 title
@@ -2915,7 +2903,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         }
         session.save();
         // wait for async completion before deletes
-        waitForAsyncCompletion();
+        nextTransaction();
 
         BinaryManagerStatus status = runBinariesGC(true, false);
         assertEquals(4, status.getNumBinaries()); // ABC, DEF, GHI, JKL
@@ -2973,7 +2961,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
         addBinary("STU", "STU");
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // keep the managed blob around, then drop the only reference to it
         ManagedBlob blob = (ManagedBlob) session.getDocument(new PathRef("/STU")).getPropertyValue(SYSFILE_BLOB);
@@ -3149,7 +3137,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         acl.add(ACE.builder().user("pete").permission(READ_WRITE).build());
         doc.setACL(acl, true);
 
-        DocumentModel peteDoc = openSessionAs("pete").getDocument(doc.getRef());
+        DocumentModel peteDoc = getCoreSession("pete").getDocument(doc.getRef());
         assertThrows(DocumentSecurityException.class, () -> peteDoc.getPropertyValue(SYS_ACL));
         assertThrows(DocumentSecurityException.class, () -> peteDoc.getPropertyValue(SYS_EFFECTIVE_ACL));
         assertThrows(DocumentSecurityException.class,
@@ -3201,7 +3189,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         assertEquals(lock.getFailed(), relock.getFailed());
         assertEquals(lock.getCreated().truncatedTo(MILLIS), relock.getCreated().truncatedTo(MILLIS));
 
-        CoreSession peteSession = openSessionAs("pete");
+        CoreSession peteSession = getCoreSession("pete");
         // cannot relock as pete
         // try to relock as pete
         try {
@@ -3458,7 +3446,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         session.setRecord(doc.getRef(), true);
 
         // bob can delete it
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertTrue(bobSession.hasPermission(doc.getRef(), SecurityConstants.DELETE));
 
         // first, set inderminate retention
@@ -3550,7 +3538,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         session.setRecord(doc.getRef(), true);
 
         // bob can delete it
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertTrue(bobSession.hasPermission(doc.getRef(), SecurityConstants.DELETE));
 
         // set legal hold
@@ -3844,7 +3832,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
 
         // re-start a new transaction that hasn't done any writes
         nextTransaction();
-        waitForAsyncCompletion();
+        nextTransaction();
         reopenSession();
 
         doc = session.getDocument(docRef);
@@ -4050,7 +4038,7 @@ public class TestSQLRepositoryAPI extends SpringRepositoryTest {
         }
         session.save();
         for (int tries = 0; tries < TRIES; tries++) {
-            waitForAsyncCompletion();
+            nextTransaction();
 
             CyclicBarrier barrier = new CyclicBarrier(CONCUR);
             List<SavingJob> jobs = new ArrayList<>(CONCUR);

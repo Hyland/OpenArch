@@ -72,10 +72,6 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
 
     private static final String MY_FILE = "MyFile";
 
-    protected CoreSession openSessionAs(RepositoryPrincipal pal) {
-        return getCoreSession(pal);
-    }
-
     protected void maybeSleepToNextSecond() {
         try {
             Thread.sleep(10);
@@ -83,10 +79,6 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
             Thread.currentThread().interrupt();
             throw new RepositoryException("Interrupted waiting for the next version timestamp", e);
         }
-    }
-
-    protected void waitForAsyncCompletion() {
-        nextTransaction();
     }
 
     private DocumentModelList getVersions(DocumentModel doc) {
@@ -327,7 +319,7 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
         assertEquals("desc 1", newDoc.getPropertyValue(SYS_DESCRIPTION));
 
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
         maybeSleepToNextSecond();
         DocumentModel restoredDoc = session.restoreVersion(v1Ref);
 
@@ -336,7 +328,7 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
         assertNull(restoredDoc.getPropertyValue(SYS_DESCRIPTION));
 
         session.save();
-        waitForAsyncCompletion();
+        nextTransaction();
         maybeSleepToNextSecond();
         restoredDoc = session.restoreVersion(v2Ref);
 
@@ -357,14 +349,14 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
         doc.setPropertyValue(SYS_TITLE, "t2");
         session.save();
 
-        waitForAsyncCompletion();
+        nextTransaction();
 
         // we need 2 threads to get 2 different sessions that send each other invalidations
         final CyclicBarrier barrier = new CyclicBarrier(2);
         try (var executor = Executors.newFixedThreadPool(2)) {
             var t1 = executor.submit(() -> {
                 runVersionWorker(pal, () -> {
-                    CoreSession session = openSessionAs(pal);
+                    CoreSession session = getCoreSession(pal);
                     DocumentModel doc1 = session.getDocument(docRef);
                     assertEquals("t2", doc1.getPropertyValue(SYS_TITLE));
                     barrier.await(30, TimeUnit.SECONDS);
@@ -378,7 +370,7 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
             });
             var t2 = executor.submit(() -> {
                 runVersionWorker(pal, () -> {
-                    CoreSession session = openSessionAs(pal);
+                    CoreSession session = getCoreSession(pal);
                     DocumentModel doc12 = session.getDocument(docRef);
                     assertEquals("t2", doc12.getPropertyValue(SYS_TITLE));
                     barrier.await(30, TimeUnit.SECONDS);
@@ -438,7 +430,7 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
         assertEquals("desc 1", newDoc.getPropertyValue(SYS_DESCRIPTION));
 
         // restore, no snapshot as already pristine
-        waitForAsyncCompletion();
+        nextTransaction();
         maybeSleepToNextSecond();
         DocumentModel restoredDoc = session.restoreVersion(v1Ref);
 
@@ -570,7 +562,7 @@ public class TestSQLRepositoryVersioning extends SpringRepositoryTest {
         session.checkOut(co);
         maybeSleepToNextSecond();
         session.checkIn(co);
-        waitForAsyncCompletion();
+        nextTransaction();
         maybeSleepToNextSecond();
         session.restoreVersion(ci1);
 

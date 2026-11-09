@@ -165,24 +165,12 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         return repositoryService.getRepository(session.getRepositoryName()) instanceof MongoDBRepository;
     }
 
-    protected void waitForFulltextIndexing() {
-        nextTransaction();
-        awaitTasks();
-    }
-
     protected void maybeSleepToNextSecond() {
         try {
             Thread.sleep(10);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RepositoryException("Interrupted waiting for a query timestamp", e);
-        }
-    }
-
-    protected void nextTransaction() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
         }
     }
 
@@ -195,10 +183,6 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
 
     public boolean supportsScroll() {
         return isDBSMongoDB();
-    }
-
-    protected CoreSession openSessionAs(String username) {
-        return getCoreSession(username);
     }
 
     // ---------------------------------------
@@ -1356,7 +1340,7 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         folder1.setACL(acl, true);
         session.save();
 
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         DocumentModelList dml = bobSession.query("SELECT * FROM SysContent");
         assertEquals(3, dml.size());
     }
@@ -1377,7 +1361,7 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         folder1.setACL(acl, true);
         session.save();
 
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         IterableQueryResult res = bobSession.queryAndFetch("SELECT * FROM SysContent");
         assertEquals(3, res.size());
         res.close();
@@ -1491,7 +1475,7 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
 
     @Test
     public void testForbiddenSecurityQueries() {
-        CoreSession userSession = openSessionAs("bob");
+        CoreSession userSession = getCoreSession("bob");
         for (String property : List.of("sys_acl/*/principal", "sys_racl", "sys_secpol")) {
             String query = "SELECT * FROM SysContent WHERE " + property + " IS NULL";
             QueryParseException exception = assertThrows(QueryParseException.class, () -> userSession.query(query));
@@ -1911,8 +1895,6 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         file1.setPropertyValue(SYS_TITLE, "hello world 1");
 
         session.save();
-
-        waitForFulltextIndexing();
 
         query = "SELECT * FROM MyDocType Where sys_title = 'hello world 1' ORDER BY sysver_version";
 
@@ -3217,7 +3199,7 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         doc1.create();
         session.save();
 
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         ScrollResult<String> ret = bobSession.scroll("SELECT * FROM SysContent", 1, 10);
         assertTrue(ret.hasResults());
         assertEquals(1, ret.getResults().size());
@@ -3384,7 +3366,7 @@ public class TestSQLRepositoryQuery extends SpringRepositoryTest {
         folder1.setACL(acl, true);
         session.save();
 
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         ScrollResult<String> ret = bobSession.scroll("SELECT * FROM SysContent", 1, 10);
         int total = 0;
         while (ret.hasResults()) {

@@ -60,7 +60,7 @@ public class TestVersionACL extends AbstractTestVersioning {
         ver.setACL(acl, true);
 
         session.save();
-        waitForAsyncCompletion(); // DBS read ACL computation is async
+        nextTransaction(); // DBS read ACL computation is async
 
         // check ACLs on the version
         ver.refresh();
@@ -113,7 +113,7 @@ public class TestVersionACL extends AbstractTestVersioning {
         String verId = ver.getId();
 
         session.save();
-        waitForAsyncCompletion(); // DBS read ACL computation is async
+        nextTransaction(); // DBS read ACL computation is async
         ver.refresh();
 
         // check ACLs on the version

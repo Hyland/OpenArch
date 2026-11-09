@@ -118,11 +118,6 @@ public class TestSQLRepositoryProperties extends SpringRepositoryTest {
         session = reopenCoreSession();
     }
 
-    protected void nextTransaction() {
-        TransactionHelper.commitOrRollbackTransaction();
-        TransactionHelper.startTransaction();
-    }
-
     /** Helper function to build a simple map with minimal syntax. */
     protected static Map<String, Object> map(Object... values) {
         if (values.length % 2 != 0) {

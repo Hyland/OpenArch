@@ -27,7 +27,6 @@ import org.springframework.test.context.ContextConfiguration;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
-import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = TestAnyType.Model.class)
 public class TestAnyType extends SpringRepositoryTest {
@@ -49,11 +48,6 @@ public class TestAnyType extends SpringRepositoryTest {
 
     protected void reopenSession() {
         session = reopenCoreSession();
-    }
-
-    protected void nextTransaction() {
-        TransactionHelper.commitOrRollbackTransaction();
-        TransactionHelper.startTransaction();
     }
 
     @Test

@@ -40,10 +40,6 @@ public abstract class AbstractTestVersioning extends SpringRepositoryTest {
         }
     }
 
-    protected void waitForAsyncCompletion() {
-        nextTransaction();
-    }
-
     protected void assertVersion(long expected, DocumentModel doc) {
         assertEquals(expected, (long) doc.getVersion());
     }

@@ -99,10 +99,6 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         }
     }
 
-    protected CoreSession openSessionAs(String username) {
-        return getCoreSession(username);
-    }
-
     protected CoreSession openAdminSessionAs(String username) {
         return getCoreSession(new UserPrincipal(username, null, true));
     }
@@ -152,7 +148,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         // so that we can create a folder
         setPermissionToAnonymous(EVERYTHING);
 
-        CoreSession anonSession = openSessionAs("anonymous");
+        CoreSession anonSession = getCoreSession("anonymous");
         DocumentModel root = anonSession.getRootDocument();
 
         DocumentModel folder = anonSession.createDocumentModel(root.getPathAsString(), "folder#1", SYS_FOLDER);
@@ -348,7 +344,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
     public void testPermissionChecks() throws Throwable {
         DocumentRef ref = createDocumentModelWithSamplePermissions("docWithPerms");
 
-        CoreSession joeReaderSession = openSessionAs("joe_reader");
+        CoreSession joeReaderSession = getCoreSession("joe_reader");
         // reader only has the right to consult the document
         DocumentModel joeReaderDoc = joeReaderSession.getDocument(ref);
         try {
@@ -367,7 +363,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
 
         // contributor only has the right to write the properties of
         // document
-        CoreSession joeContributorSession = openSessionAs("joe_contributor");
+        CoreSession joeContributorSession = getCoreSession("joe_contributor");
         DocumentModel joeContributorDoc = joeContributorSession.getDocument(ref);
 
         DocumentModel child = joeContributorSession.createDocumentModel(joeContributorDoc.getPathAsString(), "child", SYS_FILE);
@@ -394,7 +390,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         joeContributorSession.save();
 
         // local manager can read, write, create and remove
-        CoreSession joeLocalManagerSession = openSessionAs("joe_localmanager");
+        CoreSession joeLocalManagerSession = getCoreSession("joe_localmanager");
         DocumentModel joeLocalManagerDoc = joeLocalManagerSession.getDocument(ref);
 
         child = joeLocalManagerSession.createDocumentModel(joeLocalManagerDoc.getPathAsString(), "child2", SYS_FILE);
@@ -452,7 +448,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // create a session for anotherUser user
-        CoreSession anotherUserSession = openSessionAs("anotherUser");
+        CoreSession anotherUserSession = getCoreSession("anotherUser");
 
         // anotherUser user cannot create document without Read on parent
         try {
@@ -513,7 +509,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         TransactionHelper.startTransaction();
 
         // creation is not possible because we miss Write
-        CoreSession userSession = openSessionAs("user");
+        CoreSession userSession = getCoreSession("user");
         DocumentModel file = userSession.createDocumentModel("/folder", "file", SYS_FILE);
         try {
             file.create();
@@ -559,7 +555,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         }
         session.save();
 
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list;
         list = joeSession.query("SELECT * FROM SysFolder");
         List<String> names = new ArrayList<>();
@@ -601,7 +597,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         doc.setACL(acl, true);
         session.save();
 
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list;
         list = joeSession.query("SELECT * FROM SysFolder");
         assertEquals(1, list.size());
@@ -611,7 +607,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         list = joeSession.query("SELECT * FROM SysFolder");
         assertEquals(0, list.size());
 
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         // Perform a query to init the ACLR cache
         list = bobSession.query("SELECT * FROM SysFolder");
         assertEquals(0, list.size());
@@ -634,7 +630,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // nothing can be seen by joe
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list = joeSession.query("SELECT * FROM SysFolder");
         assertEquals(0, list.size());
         list = joeSession.query("SELECT * FROM SysFile");
@@ -662,7 +658,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // folder cannot be seen
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list = joeSession.query("SELECT * FROM SysFolder");
         assertEquals(0, list.size());
 
@@ -704,7 +700,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // doc under folder1 cannot be read by joe
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list = joeSession.query("SELECT * FROM SysFile");
         assertEquals(0, list.size());
 
@@ -733,7 +729,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // doc under folder1 cannot be read by joe
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModelList list = joeSession.query("SELECT * FROM SysFile");
         assertEquals(0, list.size());
 
@@ -830,7 +826,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
     }
 
     protected int numberOfReadableDocuments(String username) {
-        CoreSession userSession = openSessionAs(username);
+        CoreSession userSession = getCoreSession(username);
         String nxql = "SELECT sys_id FROM SysContent";
         PartialList<Map<String, Object>> pl = userSession.queryProjection(nxql, false, 0, 0, 0);
         return pl.size();
@@ -904,17 +900,17 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         assertEquals(allPerms, adminSession.getDocument(doc.getRef()).getEffectivePermissions());
 
         // for joe
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         assertEquals(readPerms, joeSession.getDocument(folder.getRef()).getEffectivePermissions());
         assertEquals(readPerms, joeSession.getDocument(doc.getRef()).getEffectivePermissions());
 
         // for bob
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertEquals(readPerms, bobSession.getDocument(folder.getRef()).getEffectivePermissions());
         assertEquals(readWritePerms, bobSession.getDocument(doc.getRef()).getEffectivePermissions());
 
         // for someone else
-        CoreSession otherSession = openSessionAs("some_random_dude");
+        CoreSession otherSession = getCoreSession("some_random_dude");
         assertFalse(otherSession.exists(folder.getRef()));
         assertFalse(otherSession.exists(doc.getRef()));
     }
@@ -980,12 +976,12 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         assertEquals(allPerms, adminSession.getDocument(doc.getRef()).getEffectivePermissions());
 
         // for bob
-        CoreSession bobSession = openSessionAs("bob");
+        CoreSession bobSession = getCoreSession("bob");
         assertEquals(readWritePerms, bobSession.getDocument(folder.getRef()).getEffectivePermissions());
         assertEquals(readWriteWithoutWritePerms, bobSession.getDocument(doc.getRef()).getEffectivePermissions());
 
         // for someone else
-        CoreSession otherSession = openSessionAs("some_random_dude");
+        CoreSession otherSession = getCoreSession("some_random_dude");
         assertFalse(otherSession.exists(folder.getRef()));
         assertFalse(otherSession.exists(doc.getRef()));
     }
@@ -1003,7 +999,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // check that joe cannot set the version title or description
-        CoreSession joeSession = openSessionAs("joe");
+        CoreSession joeSession = getCoreSession("joe");
         DocumentModel ver = joeSession.getDocument(verRef);
         String title = "custom version title";
         try {
@@ -1026,7 +1022,7 @@ public class TestSQLRepositorySecurity extends SpringRepositoryTest {
         session.save();
 
         // check that joe can now set the version title and description
-        joeSession = openSessionAs("joe");
+        joeSession = getCoreSession("joe");
         ver = joeSession.getDocument(verRef);
         ver.setPropertyValue(SYSVER_TITLE, title);
         ver.setPropertyValue(SYSVER_DESCRIPTION, description);

@@ -40,13 +40,6 @@ public class TestSQLRepositoryLocking extends SpringRepositoryTest {
 
     protected static final Logger log = LogManager.getLogger(TestSQLRepositoryJTAJCA.class);
 
-    protected void nextTransaction() {
-        if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-            TransactionHelper.commitOrRollbackTransaction();
-            TransactionHelper.startTransaction();
-        }
-    }
-
     @Test
     public void testLocking() throws Exception {
         DocumentModel root = session.getRootDocument();
