@@ -15,11 +15,13 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
 /** A dispatcher contribution; bean ordering determines first-match precedence. */
 public record BlobDispatcherRule(String condition, String providerId) {
 
     public BlobDispatcherRule {
-        if (condition == null || condition.isBlank() || providerId == null || providerId.isBlank()) {
+        if (isBlank(condition) || isBlank(providerId)) {
             throw new IllegalArgumentException("Blob dispatch condition and provider id must be nonblank");
         }
     }

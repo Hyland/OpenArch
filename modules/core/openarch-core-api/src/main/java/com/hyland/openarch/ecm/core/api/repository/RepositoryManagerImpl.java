@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.api.repository;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -51,7 +53,7 @@ public class RepositoryManagerImpl implements RepositoryManager {
         var names = new HashSet<String>();
         for (Repository repository : configuredRepositories) {
             String name = repository.getName();
-            if (name == null || name.isBlank()) {
+            if (isBlank(name)) {
                 throw new IllegalArgumentException("Repository name must be nonblank");
             }
             if (!names.add(name)) {

@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.event.impl;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
 import java.util.Objects;
 import java.util.Set;
 
@@ -69,7 +71,7 @@ public class EventListenerRegistration {
     }
 
     protected EventListenerRegistration(String name, int priority, Set<String> events) {
-        if (name == null || name.isBlank()) {
+        if (isBlank(name)) {
             throw new IllegalArgumentException("Event listener name must be nonblank");
         }
         this.name = name;

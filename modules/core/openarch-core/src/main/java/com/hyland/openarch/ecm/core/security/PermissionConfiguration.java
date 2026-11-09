@@ -15,13 +15,15 @@
  */
 package com.hyland.openarch.ecm.core.security;
 
+import static org.apache.commons.lang3.StringUtils.isBlank;
+
 import java.util.List;
 
 /** Fully composed definition of an atomic or compound permission. */
 public record PermissionConfiguration(String name, List<String> subPermissions) {
 
     public PermissionConfiguration {
-        if (name == null || name.isBlank()) {
+        if (isBlank(name)) {
             throw new IllegalArgumentException("Permission name must be nonblank");
         }
         subPermissions = List.copyOf(subPermissions);
