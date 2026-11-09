@@ -135,7 +135,7 @@ public final class ConstraintUtils {
     }
 
     public static Set<Constraint> constraintsFromMap(Object o, ObjectResolverService resolverService) {
-        Objects.requireNonNull(resolverService, "Object resolver service must not be null");
+        Objects.requireNonNull(resolverService);
         return buildConstraints(o, map -> ObjectResolverConstraint.fromMap(map, resolverService));
     }
 

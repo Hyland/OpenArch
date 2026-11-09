@@ -30,8 +30,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProviderConfiguration;
@@ -45,7 +45,7 @@ class KeyValueAutoConfigurationTest {
     @Test
     void suppliesMemoryDefault() {
         runner.run(context -> {
-            assertThat(context).hasSingleBean(KeyValueService.class).hasSingleBean(DefaultKeyValueService.class);
+            assertThat(context).hasSingleBean(KeyValueService.class).hasSingleBean(KeyValueServiceImpl.class);
             KeyValueService service = context.getBean(KeyValueService.class);
             KeyValueStore first = service.getKeyValueStore("first");
             KeyValueStore second = service.getKeyValueStore("second");
@@ -112,20 +112,20 @@ class KeyValueAutoConfigurationTest {
                   throw new IllegalStateException("definitions must not be resolved when service is replaced");
               }, definition -> definition.setLazyInit(true))
               .run(context -> {
-                  assertThat(context).hasSingleBean(KeyValueService.class).doesNotHaveBean(DefaultKeyValueService.class);
+                  assertThat(context).hasSingleBean(KeyValueService.class).doesNotHaveBean(KeyValueServiceImpl.class);
                   assertThat(context.getBean(KeyValueService.class)).isSameAs(custom);
               });
     }
 
     @Test
     void ownsAndClosesProvidersWhenTheContextCloses() {
-        var service = new AtomicReference<DefaultKeyValueService>();
+        var service = new AtomicReference<KeyValueServiceImpl>();
         var store = new AtomicReference<RecordingStore>();
         runner.withUserConfiguration(CustomDefault.class)
               .withInitializer(context -> context.addBeanFactoryPostProcessor(beanFactory ->
                       ((AbstractBeanDefinition) beanFactory.getBeanDefinition("keyValueService")).setDestroyMethodName("")))
               .run(context -> {
-                  service.set(context.getBean(DefaultKeyValueService.class));
+                  service.set(context.getBean(KeyValueServiceImpl.class));
                   assertThat(service.get()).isNotInstanceOf(AutoCloseable.class);
                   store.set((RecordingStore) service.get().getKeyValueStore("store"));
                   assertThat(store.get().closeCount).isZero();

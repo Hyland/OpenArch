@@ -47,7 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
@@ -65,7 +65,7 @@ public class TestBlobGarbageCollectorCluster {
     /** Shared by the simulated nodes, standing in for the key/value store of a real cluster. */
     protected KeyValueStore sharedStore;
 
-    private DefaultKeyValueService keyValues;
+    private KeyValueServiceImpl keyValues;
 
     private Duration previousActiveCache;
 
@@ -142,7 +142,7 @@ public class TestBlobGarbageCollectorCluster {
 
     @BeforeEach
     public void setUp() {
-        keyValues = new DefaultKeyValueService(
+        keyValues = new KeyValueServiceImpl(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
         sharedStore = keyValues.getKeyValueStore(
                 AbstractBlobGarbageCollector.GC_KV_STORE_NAME_PREFIX + UUID.randomUUID());

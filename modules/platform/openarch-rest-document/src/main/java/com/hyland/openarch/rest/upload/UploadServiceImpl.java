@@ -265,7 +265,7 @@ public class UploadServiceImpl implements UploadService {
         TemporaryUploadBlob() {}
 
         Blob read(InputStream input) throws IOException {
-            Objects.requireNonNull(input, "null inputstream");
+            Objects.requireNonNull(input);
             try {
                 file = Files.createTempFile("nxblob-", ".tmp");
                 try (var output = Files.newOutputStream(file)) {

@@ -94,7 +94,7 @@ public class DBSCachingRepository implements DBSRepository {
         this.repository = repository;
         this.descriptor = descriptor;
         this.invalidatorFactory = invalidatorFactory;
-        var services = Objects.requireNonNull(repository.getServices(), "DBS repository services must be supplied");
+        var services = Objects.requireNonNull(repository.getServices());
         registry = services.metrics();
         try {
             clusterService = services.cluster();
@@ -241,7 +241,7 @@ public class DBSCachingRepository implements DBSRepository {
 
     protected DBSClusterInvalidator createClusterInvalidator(DBSRepositoryConfiguration descriptor) {
         if (invalidatorFactory != null) {
-            return Objects.requireNonNull(invalidatorFactory.get(), "Cluster invalidator must not be null");
+            return Objects.requireNonNull(invalidatorFactory.get());
         }
         Class<? extends DBSClusterInvalidator> klass = descriptor.clusterInvalidatorClass;
         if (klass == null) {

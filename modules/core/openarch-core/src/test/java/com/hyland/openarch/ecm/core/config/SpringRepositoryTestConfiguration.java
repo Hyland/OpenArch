@@ -50,7 +50,6 @@ public class SpringRepositoryTestConfiguration {
     @Bean(destroyMethod = "")
     @ConditionalOnMissingBean(TransactionManager.class)
     TransactionManager existingImperativeTransactionManager() {
-        return Objects.requireNonNull(RepositoryContainer.getTransactionManager(),
-                "The test must install the existing imperative transaction facility");
+        return Objects.requireNonNull(RepositoryContainer.getTransactionManager());
     }
 }

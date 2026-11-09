@@ -99,7 +99,7 @@ public class DBSCachingConnection implements DBSConnection {
 
     public DBSCachingConnection(DBSConnection connection, DBSCachingRepository repository) {
         this.connection = connection;
-        clusterService = Objects.requireNonNull(repository.getClusterService(), "DBS cluster service is required");
+        clusterService = Objects.requireNonNull(repository.getClusterService());
         // Init caches
         if (repository.supportsTransactions()) {
             // connection-local cache

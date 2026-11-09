@@ -44,8 +44,7 @@ public class DefaultObjectResolverService implements ObjectResolverService {
         if (factory == null) {
             return null;
         }
-        ObjectResolver resolver = Objects.requireNonNull(factory.factory().get(),
-                "Object resolver factory returned null: " + type);
+        ObjectResolver resolver = Objects.requireNonNull(factory.factory().get());
         var configuration = new HashMap<>(parameters);
         configuration.put(ObjectResolver.NAME_KEY, type);
         resolver.configure(configuration);

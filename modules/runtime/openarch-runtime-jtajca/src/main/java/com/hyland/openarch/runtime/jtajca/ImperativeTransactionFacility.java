@@ -53,7 +53,7 @@ public final class ImperativeTransactionFacility {
         if (timeoutSeconds <= 0) {
             throw new IllegalArgumentException("Transaction timeout must be positive");
         }
-        Objects.requireNonNull(metrics, "metrics");
+        Objects.requireNonNull(metrics);
         synchronized (RepositoryContainer.class) {
             var manager = RepositoryContainer.getTransactionManager();
             if (manager == null) {

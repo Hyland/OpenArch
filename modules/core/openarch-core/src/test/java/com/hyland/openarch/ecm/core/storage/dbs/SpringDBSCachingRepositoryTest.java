@@ -44,7 +44,7 @@ class SpringDBSCachingRepositoryTest {
     void missingRepositoryOwnersFailWithoutAcquiringSharedMetrics() {
         try (var shared = mockStatic(SharedMetricRegistries.class)) {
             assertThatThrownBy(() -> new DBSCachingRepository(mock(DBSRepository.class), descriptor()))
-                    .isInstanceOf(NullPointerException.class).hasMessage("DBS repository services must be supplied");
+                    .isInstanceOf(NullPointerException.class);
             shared.verifyNoInteractions();
         }
     }

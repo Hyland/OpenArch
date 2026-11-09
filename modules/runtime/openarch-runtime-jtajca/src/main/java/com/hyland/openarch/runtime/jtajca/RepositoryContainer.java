@@ -152,8 +152,8 @@ public class RepositoryContainer {
         protected final ConcurrentHashMap<Transaction, Timer.Context> timers = new ConcurrentHashMap<>();
 
         public UserTransactionImpl(TransactionManager manager, MetricRegistry registry) {
-            transactionManager = Objects.requireNonNull(manager, "Transaction manager is required");
-            Objects.requireNonNull(registry, "Transaction metrics registry is required");
+            transactionManager = Objects.requireNonNull(manager);
+            Objects.requireNonNull(registry);
             rollbackCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "rollbacks"));
             concurrentCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency"));
             concurrentMaxCount = registry.counter(MetricRegistry.name("nuxeo", "transactions", "concurrency", "max"));

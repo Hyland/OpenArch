@@ -67,7 +67,7 @@ public class PubSubServiceImpl implements PubSubService {
         if (provider != null) {
             throw new IllegalStateException("Publish/subscribe service is already started");
         }
-        PubSubProvider candidate = Objects.requireNonNull(providerFactory.get(), "PubSub provider factory returned null");
+        PubSubProvider candidate = Objects.requireNonNull(providerFactory.get());
         try {
             candidate.initialize(subscribers);
         } catch (RuntimeException e) {

@@ -37,11 +37,11 @@ public final class CoreSessionAccess {
     }
 
     public LoginContext loginUserOrSystem(String username) throws LoginException {
-        return Objects.requireNonNull(logins.get().loginUserOrSystem(username), "Login context must not be null");
+        return Objects.requireNonNull(logins.get().loginUserOrSystem(username));
     }
 
     public LoginContext loginSystem() {
-        return Objects.requireNonNull(logins.get().loginSystem(), "System login context must not be null");
+        return Objects.requireNonNull(logins.get().loginSystem());
     }
 
     public CoreSession getSession(String repositoryName) {
@@ -86,7 +86,7 @@ public final class CoreSessionAccess {
             if (RepositoryPrincipal.isCurrentAdministrator()) {
                 return operation.apply(session);
             }
-            try (var login = Objects.requireNonNull(logins.get().loginSystem(), "System login context must not be null")) {
+            try (var login = Objects.requireNonNull(logins.get().loginSystem())) {
                 return operation.apply(session);
             }
         }
@@ -94,7 +94,7 @@ public final class CoreSessionAccess {
     }
 
     private <T> T doPrivilegedResult(String repositoryName, String origin, Function<CoreSession, T> operation) {
-        try (var login = Objects.requireNonNull(logins.get().loginSystem(origin), "System login context must not be null")) {
+        try (var login = Objects.requireNonNull(logins.get().loginSystem(origin))) {
             return operation.apply(sessions.get().createCoreSession(repositoryName, new SystemPrincipal(origin)));
         }
     }

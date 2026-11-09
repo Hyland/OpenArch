@@ -130,7 +130,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         }
         try {
             return new ScheduledJobRunner(() -> this,
-                    Objects.requireNonNull(definition.jobs().get(), "Scheduled job must not be null: " + id), sessions);
+                    Objects.requireNonNull(definition.jobs().get()), sessions);
         } catch (RuntimeException e) {
             throw new SchedulerException("Cannot construct scheduled job: " + id, e);
         }

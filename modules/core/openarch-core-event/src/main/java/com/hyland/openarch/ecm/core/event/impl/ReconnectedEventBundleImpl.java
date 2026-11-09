@@ -83,7 +83,7 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
             if (sessions == null) {
                 throw new IllegalStateException("Event bundles must be reconnected with their receiving context");
             }
-            var access = Objects.requireNonNull(sessions.get(), "Event session access is required");
+            var access = Objects.requireNonNull(sessions.get());
             loginCtx = access.loginSystem();
             try {
                 reconnectedCoreSession = access.getSystemSession(repoName, originatingUserId);

@@ -253,7 +253,7 @@ public class CacheServiceImpl implements CacheService {
             definition = configurations.get(DEFAULT_CACHE_ID);
         }
         cache = definition == null ? new InMemoryCacheImpl(desc)
-                : Objects.requireNonNull(definition.factory().apply(desc), "Cache factory returned null: " + desc.name);
+                : Objects.requireNonNull(definition.factory().apply(desc));
         try {
             cache = new CacheAttributesChecker(cache);
             cache = new CacheMetrics(cache, metricRegistry);

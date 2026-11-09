@@ -122,6 +122,6 @@ public class RetentionExpiredBatchTaskProcessor extends AbstractBatchTaskProcess
     }
 
     protected EventService getEventService() {
-        return Objects.requireNonNull(events.get(), "Event service is not configured");
+        return Objects.requireNonNull(events.get());
     }
 }

@@ -156,11 +156,11 @@ public class ComputeDigestHelper {
     }
 
     protected BlobService getBlobService() {
-        return Objects.requireNonNull(blobs, "Blob service is not configured");
+        return Objects.requireNonNull(blobs);
     }
 
     protected RepositoryManager getRepositoryManager() {
-        return Objects.requireNonNull(repositories, "Repository manager is not configured");
+        return Objects.requireNonNull(repositories);
     }
 
     protected Path createTemporaryFile() throws IOException {
@@ -168,7 +168,7 @@ public class ComputeDigestHelper {
     }
 
     protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {
-        Objects.requireNonNull(sessions, "Core session access is not configured")
+        Objects.requireNonNull(sessions)
                 .doPrivileged(repositoryName, operation);
     }
 

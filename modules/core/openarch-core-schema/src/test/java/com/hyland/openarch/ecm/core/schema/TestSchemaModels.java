@@ -29,7 +29,7 @@ public final class TestSchemaModels {
     }
 
     public static URL resource(String path) {
-        return Objects.requireNonNull(TestSchemaModels.class.getResource("/" + path), "Missing test resource: " + path);
+        return Objects.requireNonNull(TestSchemaModels.class.getResource("/" + path));
     }
 
     public static SchemaManager compose(String... names) {

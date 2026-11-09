@@ -26,8 +26,8 @@ public record TransientStoreConfiguration(TransientStoreConfig descriptor,
         Supplier<? extends TransientStoreProvider> factory) {
 
     public TransientStoreConfiguration {
-        Objects.requireNonNull(descriptor, "Transient store configuration must not be null");
-        Objects.requireNonNull(descriptor.getName(), "Transient store name must not be null");
+        Objects.requireNonNull(descriptor);
+        Objects.requireNonNull(descriptor.getName());
         descriptor = new TransientStoreConfig(descriptor);
     }
 

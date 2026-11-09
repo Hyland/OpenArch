@@ -67,8 +67,8 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
     public TypeServiceImpl(List<ContentModelResource> resources, ConfigurationService configurationService,
             ObjectResolverService objectResolvers) {
         List<ContentModelResource> modelResources = List.copyOf(resources);
-        this.configurationService = Objects.requireNonNull(configurationService, "Configuration service must not be null");
-        this.objectResolvers = Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
+        this.configurationService = Objects.requireNonNull(configurationService);
+        this.objectResolvers = Objects.requireNonNull(objectResolvers);
         bootstrapModel = () -> ModelComposer.compose(ContentModelDTO.empty(), modelResources, objectResolvers);
     }
 

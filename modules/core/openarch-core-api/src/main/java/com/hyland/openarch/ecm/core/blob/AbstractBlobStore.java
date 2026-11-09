@@ -343,7 +343,7 @@ public abstract class AbstractBlobStore implements BlobStore {
     }
 
     private BlobService getBlobService() {
-        return Objects.requireNonNull(services.blobs().get(), "Blob service is unavailable");
+        return Objects.requireNonNull(services.blobs().get());
     }
 
     /**
@@ -354,8 +354,7 @@ public abstract class AbstractBlobStore implements BlobStore {
 
         @Override
         protected KeyValueStore getKVStore() {
-            return Objects.requireNonNull(services.keyValues().getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId()),
-                    "Blob garbage collection store is unavailable");
+            return Objects.requireNonNull(services.keyValues().getKeyValueStore(GC_KV_STORE_NAME_PREFIX + getId()));
         }
 
         @Override

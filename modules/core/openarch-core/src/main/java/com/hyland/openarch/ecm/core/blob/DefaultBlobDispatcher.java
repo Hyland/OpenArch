@@ -513,11 +513,11 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
     }
 
     protected BlobService getBlobService() {
-        return Objects.requireNonNull(blobService.get(), "Blob service is unavailable");
+        return Objects.requireNonNull(blobService.get());
     }
 
     protected RepositoryManager getRepositoryManager() {
-        return Objects.requireNonNull(repositoryManager, "Repository manager is not configured");
+        return Objects.requireNonNull(repositoryManager);
     }
 
     protected void checkBlobCanBeDeleted(InternalDocument doc, String xpath) {

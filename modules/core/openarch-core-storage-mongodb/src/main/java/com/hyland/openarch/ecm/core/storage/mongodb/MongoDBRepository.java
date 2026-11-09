@@ -351,7 +351,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
     public MongoDBRepository(DBSRepositoryConfiguration descriptor, DBSRepositoryServices services,
             MongoDBConnectionService connectionService, ConfigurationService configurationService,
             boolean transactionsEnabled) {
-        super(descriptor.name, descriptor, Objects.requireNonNull(services, "DBS repository services must be supplied"));
+        super(descriptor.name, descriptor, Objects.requireNonNull(services));
         this.descriptor = descriptor;
 
         this.connectionService = Objects.requireNonNull(connectionService);

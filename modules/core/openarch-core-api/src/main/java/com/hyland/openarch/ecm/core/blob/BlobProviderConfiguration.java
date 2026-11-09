@@ -24,8 +24,8 @@ public record BlobProviderConfiguration(String name, Supplier<? extends BlobProv
         Map<String, String> properties) {
 
     public BlobProviderConfiguration {
-        Objects.requireNonNull(name, "Blob provider name must not be null");
-        Objects.requireNonNull(factory, "Blob provider factory must not be null");
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(factory);
         properties = Map.copyOf(properties);
     }
 

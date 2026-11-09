@@ -58,7 +58,7 @@ public class BlobGarbageCollectorTaskProcessor implements TaskProcessor<Reposito
     }
 
     protected DocumentBlobService getDocumentBlobService() {
-        return Objects.requireNonNull(blobs.get(), "Document blob service is not configured");
+        return Objects.requireNonNull(blobs.get());
     }
 
     protected TaskService getTaskService() {

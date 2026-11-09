@@ -70,9 +70,9 @@ class LockHelperOwnershipTest {
         var store = mock(KeyValueStore.class);
         Supplier<Object> missingOperation = null;
         assertThatThrownBy(() -> LockHelper.doAtomically(null, "doc", () -> "result"))
-                .isInstanceOf(NullPointerException.class).hasMessage("Lock key/value store is required");
+                .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> LockHelper.doAtomically(store, "doc", missingOperation))
-                .isInstanceOf(NullPointerException.class).hasMessage("Atomic operation is required");
+                .isInstanceOf(NullPointerException.class);
         verifyNoInteractions(store);
     }
 }

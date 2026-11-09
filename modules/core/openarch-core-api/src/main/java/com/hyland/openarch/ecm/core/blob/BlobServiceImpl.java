@@ -209,8 +209,7 @@ public class BlobServiceImpl implements BlobService {
      * registered yet.
      */
     private BlobProvider createBlobProvider(BlobProviderConfiguration configuration) {
-        BlobProvider blobProvider = Objects.requireNonNull(configuration.factory().get(),
-                "Blob provider factory returned null: " + configuration.name());
+        BlobProvider blobProvider = Objects.requireNonNull(configuration.factory().get());
         String providerId = configuration.name();
         Map<String, String> properties = new HashMap<>(configuration.properties());
         // make it transient if needed
@@ -317,8 +316,7 @@ public class BlobServiceImpl implements BlobService {
     }
 
     protected KeyValueStore getBlobKeyReplacementKeyValuestore() {
-        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV),
-                "Blob key replacement store is unavailable");
+        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_KEY_REPLACEMENT_KV));
     }
 
     @Override
@@ -335,8 +333,7 @@ public class BlobServiceImpl implements BlobService {
     }
 
     protected KeyValueStore getBlobDeletionKeyValueStore() {
-        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_DELETION_KV),
-                "Blob deletion store is unavailable");
+        return Objects.requireNonNull(keyValueService.getKeyValueStore(BLOB_DELETION_KV));
     }
 
     @Override

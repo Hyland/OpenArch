@@ -25,7 +25,7 @@ import jakarta.annotation.PreDestroy;
 /**
  * Key/value service independent of component registration and lifecycle.
  */
-public class DefaultKeyValueService implements KeyValueService {
+public class KeyValueServiceImpl implements KeyValueService {
 
     public static final String DEFAULT_STORE_ID = "default";
 
@@ -35,7 +35,7 @@ public class DefaultKeyValueService implements KeyValueService {
 
     private boolean closed;
 
-    public DefaultKeyValueService(Collection<KeyValueStoreConfiguration> configurations) {
+    public KeyValueServiceImpl(Collection<KeyValueStoreConfiguration> configurations) {
         Map<String, KeyValueStoreConfiguration> byName = new HashMap<>();
         for (KeyValueStoreConfiguration configuration : configurations) {
             if (byName.putIfAbsent(configuration.name(), configuration) != null) {
@@ -47,7 +47,7 @@ public class DefaultKeyValueService implements KeyValueService {
 
     @Override
     public synchronized KeyValueStore getKeyValueStore(String name) {
-        Objects.requireNonNull(name, "Store name must not be null");
+        Objects.requireNonNull(name);
         if (closed) {
             throw new IllegalStateException("Key/value service is closed");
         }
@@ -67,8 +67,7 @@ public class DefaultKeyValueService implements KeyValueService {
     }
 
     private KeyValueStoreProvider createProvider(String name, KeyValueStoreConfiguration configuration) {
-        KeyValueStoreProvider provider = Objects.requireNonNull(configuration.providerFactory().get(),
-                "Provider factory must not return null for store: " + name);
+        KeyValueStoreProvider provider = Objects.requireNonNull(configuration.providerFactory().get());
         // Keep the existing provider SPI while configuration and ownership move out of the XML runtime.
         KeyValueStoreProviderConfiguration descriptor = new KeyValueStoreProviderConfiguration();
         descriptor.name = name;

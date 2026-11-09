@@ -23,7 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.ecm.core.mongodb.kv.MongoDBKeyValueStore;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
@@ -37,7 +37,7 @@ public class MongoDBKeyValueAutoConfiguration {
     @ConditionalOnBean(MongoDBConnectionService.class)
     @ConditionalOnMissingBean(name = "defaultKeyValueStoreConfiguration")
     public KeyValueStoreConfiguration defaultKeyValueStoreConfiguration(MongoDBConnectionService connection) {
-        return new KeyValueStoreConfiguration(DefaultKeyValueService.DEFAULT_STORE_ID,
+        return new KeyValueStoreConfiguration(KeyValueServiceImpl.DEFAULT_STORE_ID,
                 () -> new MongoDBKeyValueStore(connection), null,
                 Map.of(MongoDBKeyValueStore.COLLECTION_PROP, MongoDBKeyValueStore.COLLECTION_DEFAULT), false);
     }

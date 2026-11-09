@@ -226,7 +226,7 @@ public class DBSDocument implements InternalDocument {
         this.docState = docState;
         this.type = type;
         this.session = session;
-        services = Objects.requireNonNull(session.getServices(), "DBS repository services are required");
+        services = Objects.requireNonNull(session.getServices());
         schemaManager = session.getSchemaManager();
         this.readonly = readonly;
         SecurityService security = services.security();

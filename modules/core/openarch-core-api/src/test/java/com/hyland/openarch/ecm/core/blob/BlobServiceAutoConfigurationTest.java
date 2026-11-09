@@ -41,7 +41,7 @@ import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.runtime.kv.KeyValueService;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -107,7 +107,7 @@ class BlobServiceAutoConfigurationTest {
     void deletesAtTheExactConfiguredAgeButNotBeforeIt() {
         Clock clock = Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"), ZoneOffset.UTC);
         var deleted = new ArrayList<String>();
-        var keyValues = new DefaultKeyValueService(
+        var keyValues = new KeyValueServiceImpl(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
         try {
             var service = new BlobServiceImpl(List.of(), keyValues, Duration.ofMinutes(2), clock) {
@@ -138,7 +138,7 @@ class BlobServiceAutoConfigurationTest {
         BlobProvider first = mock(BlobProvider.class);
         BlobProvider second = mock(BlobProvider.class);
         doThrow(new IllegalStateException("close failure")).when(first).close();
-        var keyValues = new DefaultKeyValueService(
+        var keyValues = new KeyValueServiceImpl(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
         try {
             var service = new BlobServiceImpl(List.of(
@@ -200,9 +200,9 @@ class BlobServiceAutoConfigurationTest {
         var service = new BlobServiceImpl(List.of(), mock(KeyValueService.class), Duration.ofHours(1));
         try {
             assertThatThrownBy(() -> service.markBlobForDeletion("default", "key"))
-                    .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob deletion store");
+                    .isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> service.setBlobKeyReplacement("default", "old", "new"))
-                    .isInstanceOf(NullPointerException.class).hasMessageContaining("Blob key replacement store");
+                    .isInstanceOf(NullPointerException.class);
         } finally {
             service.close();
         }

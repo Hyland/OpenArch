@@ -60,15 +60,15 @@ public class MongoSchedulerFactory implements SchedulerFactory {
     private Scheduler scheduler;
 
     public MongoSchedulerFactory(MongoDBConnectionService mongo, Properties properties, String schedulerName) {
-        this(Objects.requireNonNull(mongo, "MongoDB connection service must not be null")::getDatabase,
+        this(Objects.requireNonNull(mongo)::getDatabase,
                 properties, schedulerName);
     }
 
     public MongoSchedulerFactory(Supplier<MongoDatabase> database, Properties properties, String schedulerName) {
-        this.database = Objects.requireNonNull(database, "MongoDB database supplier must not be null");
+        this.database = Objects.requireNonNull(database);
         this.properties = new Properties();
-        this.properties.putAll(Objects.requireNonNull(properties, "Quartz properties must not be null"));
-        this.schedulerName = Objects.requireNonNull(schedulerName, "Scheduler name must not be null");
+        this.properties.putAll(Objects.requireNonNull(properties));
+        this.schedulerName = Objects.requireNonNull(schedulerName);
     }
 
     @Override
@@ -95,7 +95,7 @@ public class MongoSchedulerFactory implements SchedulerFactory {
         var threadPool = new SimpleThreadPool(threadCount, intProperty(THREAD_POOL_PREFIX + "threadPriority", 4));
         threadPool.setMakeThreadsDaemons(booleanProperty(THREAD_POOL_PREFIX + "makeThreadsDaemons", true));
 
-        var ownedDatabase = Objects.requireNonNull(database.get(), "MongoDB connection service is not started");
+        var ownedDatabase = Objects.requireNonNull(database.get());
         var jobStore = new MongoDBJobStore(new ExternalMongoConnector(
                 WriteConcern.MAJORITY.withWTimeout(
                         intProperty(SCHEDULER_PREFIX + "mongoOptionWriteConcernTimeoutMillis", 5000),

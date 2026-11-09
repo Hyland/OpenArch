@@ -191,7 +191,7 @@ public class DBSSession implements InternalSession {
 
     public DBSSession(DBSRepository repository) {
         this.repository = repository;
-        services = Objects.requireNonNull(repository.getServices(), "DBS repository services are required");
+        services = Objects.requireNonNull(repository.getServices());
         registry = services.metrics();
         transaction = new DBSTransactionState(repository, this);
         try {

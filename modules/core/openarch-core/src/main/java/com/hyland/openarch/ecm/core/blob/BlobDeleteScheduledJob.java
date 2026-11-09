@@ -40,7 +40,7 @@ public class BlobDeleteScheduledJob implements ScheduledJob {
 
     @Override
     public void run() {
-        Objects.requireNonNull(blobs.get(), "Blob service is not configured").deleteBlobsMarkedForDeletion();
+        Objects.requireNonNull(blobs.get()).deleteBlobsMarkedForDeletion();
     }
 
 }

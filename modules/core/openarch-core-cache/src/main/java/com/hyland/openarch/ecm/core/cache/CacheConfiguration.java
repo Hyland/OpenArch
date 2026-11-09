@@ -24,8 +24,8 @@ public record CacheConfiguration(String name, long ttl, Map<String, String> opti
         Function<CacheBackendConfiguration, ? extends CacheManagement> factory) {
 
     public CacheConfiguration {
-        Objects.requireNonNull(name, "Cache name must not be null");
-        Objects.requireNonNull(factory, "Cache factory must not be null");
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(factory);
         options = Map.copyOf(options);
         if (ttl < 0) {
             throw new IllegalArgumentException("Cache TTL must not be negative");

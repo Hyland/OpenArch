@@ -82,7 +82,7 @@ public class TransientStoreServiceImpl implements TransientStoreService {
     @Override
     public synchronized TransientStore getStore(String name) {
         checkOpen();
-        Objects.requireNonNull(name, "Transient store name cannot be null");
+        Objects.requireNonNull(name);
         TransientStore store = stores.get(name);
         if (store == null) {
             TransientStoreConfig descriptor;
@@ -100,7 +100,7 @@ public class TransientStoreServiceImpl implements TransientStoreService {
             TransientStoreProvider provider;
             Supplier<? extends TransientStoreProvider> factory = factory(name, optDescriptor.orElse(null));
             if (factory != null) {
-                provider = Objects.requireNonNull(factory.get(), "Transient store factory returned null: " + name);
+                provider = Objects.requireNonNull(factory.get());
             } else {
                 if (descriptor.implClass == null
                         && (descriptor.getDataDir() == null || descriptor.getDataDir().isBlank())) {

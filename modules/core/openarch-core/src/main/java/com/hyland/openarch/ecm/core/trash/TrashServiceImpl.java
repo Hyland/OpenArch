@@ -244,11 +244,11 @@ public class TrashServiceImpl implements TrashService {
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(tasks.get(), "Task service is unavailable");
+        return Objects.requireNonNull(tasks.get());
     }
 
     protected EventService getEventService() {
-        return Objects.requireNonNull(events.get(), "Event service is unavailable");
+        return Objects.requireNonNull(events.get());
     }
 
     private static class TrashInfo {

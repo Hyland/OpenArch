@@ -54,7 +54,7 @@ import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 
 /**
@@ -86,7 +86,7 @@ public abstract class SpringRepositoryTest {
     private BlobService blobs;
 
     @Autowired
-    private ObjectProvider<DefaultKeyValueService> keyValues;
+    private ObjectProvider<KeyValueServiceImpl> keyValues;
 
     @Autowired
     private ObjectProvider<TransientStoreServiceImpl> transientStores;
@@ -166,8 +166,7 @@ public abstract class SpringRepositoryTest {
                     }
                 }
                 removeDocuments(admin, ids);
-                admin.getRootDocument().setACL(Objects.requireNonNull(rootAcls.get(repository),
-                        "Missing initial root ACL for repository " + repository), true);
+                admin.getRootDocument().setACL(Objects.requireNonNull(rootAcls.get(repository)), true);
                 admin.save();
             });
             awaitTasks();

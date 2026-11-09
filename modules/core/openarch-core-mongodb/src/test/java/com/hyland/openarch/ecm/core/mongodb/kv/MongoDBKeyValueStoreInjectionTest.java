@@ -141,8 +141,7 @@ class MongoDBKeyValueStoreInjectionTest {
 
     @Test
     void rejectsANullInjectedDependency() {
-        assertThatThrownBy(() -> new MongoDBKeyValueStore(null)).isInstanceOf(NullPointerException.class)
-                                                              .hasMessageContaining("connection service");
+        assertThatThrownBy(() -> new MongoDBKeyValueStore(null)).isInstanceOf(NullPointerException.class);
     }
 
     private MongoDBKeyValueStore initialize(boolean transactional) {

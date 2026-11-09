@@ -25,11 +25,11 @@ import java.util.Objects;
 public record ContentModelResource(String id, URL resource, boolean patch, int order) {
 
     public ContentModelResource {
-        Objects.requireNonNull(id, "Model contribution id must not be null");
+        Objects.requireNonNull(id);
         if (id.isBlank()) {
             throw new IllegalArgumentException("Model contribution id must not be blank");
         }
-        Objects.requireNonNull(resource, "Model resource must not be null");
+        Objects.requireNonNull(resource);
     }
 
     public ContentModelResource(String id, URL resource, boolean patch) {

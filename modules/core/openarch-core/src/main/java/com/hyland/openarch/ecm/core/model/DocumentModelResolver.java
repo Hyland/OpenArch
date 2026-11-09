@@ -117,7 +117,7 @@ public class DocumentModelResolver extends AbstractObjectResolver implements Obj
     }
 
     protected CoreSession openSession(String repositoryName) {
-        return Objects.requireNonNull(sessions.get(), "Core session access is required").getSession(repositoryName);
+        return Objects.requireNonNull(sessions.get()).getSession(repositoryName);
     }
 
     public MODE getMode() {

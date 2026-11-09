@@ -117,11 +117,11 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     }
 
     protected BlobService getBlobService() {
-        return Objects.requireNonNull(blobService.get(), "Blob service is unavailable");
+        return Objects.requireNonNull(blobService.get());
     }
 
     protected RepositoryService getRepositoryService() {
-        return Objects.requireNonNull(repositories.get(), "Repository service is unavailable");
+        return Objects.requireNonNull(repositories.get());
     }
 
     protected BlobDispatcher getBlobDispatcher() {

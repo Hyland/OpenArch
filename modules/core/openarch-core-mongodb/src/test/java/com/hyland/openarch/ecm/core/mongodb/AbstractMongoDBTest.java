@@ -33,7 +33,7 @@ import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -54,7 +54,7 @@ public abstract class AbstractMongoDBTest {
     private RepositoryService repositories;
 
     @Autowired
-    private DefaultKeyValueService keyValues;
+    private KeyValueServiceImpl keyValues;
 
     private LoginContext loginScope;
 

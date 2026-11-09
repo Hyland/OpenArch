@@ -374,7 +374,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
             return;
         }
         log.info("Connecting to OpenSearch");
-        client = Objects.requireNonNull(clients.get(), "OpenSearch client factory returned null");
+        client = Objects.requireNonNull(clients.get());
         try {
             checkClusterHealth();
             log.info("OpenSearch Connected");

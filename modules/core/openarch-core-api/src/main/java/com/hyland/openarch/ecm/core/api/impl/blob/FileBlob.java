@@ -63,7 +63,7 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
     }
 
     private static File copyStream(InputStream in) throws IOException {
-        Objects.requireNonNull(in, "Input stream must not be null");
+        Objects.requireNonNull(in);
         Path file = null;
         try (in) {
             file = Files.createTempFile("blob-", ".tmp");

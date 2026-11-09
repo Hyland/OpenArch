@@ -27,11 +27,11 @@ public record KeyValueStoreConfiguration(String name, Supplier<? extends KeyValu
         String namespace, Map<String, String> properties, boolean transactional) {
 
     public KeyValueStoreConfiguration {
-        Objects.requireNonNull(name, "Store name must not be null");
+        Objects.requireNonNull(name);
         if (name.isBlank()) {
             throw new IllegalArgumentException("Store name must not be blank");
         }
-        Objects.requireNonNull(providerFactory, "Provider factory must not be null");
+        Objects.requireNonNull(providerFactory);
         properties = Map.copyOf(properties);
     }
 

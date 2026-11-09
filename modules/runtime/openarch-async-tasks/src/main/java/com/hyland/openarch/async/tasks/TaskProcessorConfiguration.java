@@ -24,8 +24,8 @@ public record TaskProcessorConfiguration<T extends Task>(String name, int bucket
         TaskProcessor<T> processor) {
 
     public TaskProcessorConfiguration {
-        Objects.requireNonNull(name, "Task name must not be null");
-        Objects.requireNonNull(processor, "Task processor must not be null");
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(processor);
         if (name.isBlank() || bucketSize <= 0 || batchSize <= 0) {
             throw new IllegalArgumentException("Task name must be nonblank and bucket/batch sizes must be positive");
         }

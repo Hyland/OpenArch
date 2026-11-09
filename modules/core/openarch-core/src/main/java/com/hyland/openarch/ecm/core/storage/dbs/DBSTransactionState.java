@@ -170,7 +170,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     public DBSTransactionState(DBSRepository repository, DBSSession session) {
         this.repository = repository;
-        services = Objects.requireNonNull(repository.getServices(), "DBS repository services are required");
+        services = Objects.requireNonNull(repository.getServices());
         this.connection = repository.getConnection();
         this.session = session;
         try {

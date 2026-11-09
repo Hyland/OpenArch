@@ -97,7 +97,7 @@ public class MongoDBKeyValueStore extends AbstractKeyValueStoreProvider {
     private final MongoDBConnectionService mongoService;
 
     public MongoDBKeyValueStore(MongoDBConnectionService mongoService) {
-        this.mongoService = Objects.requireNonNull(mongoService, "MongoDB connection service must not be null");
+        this.mongoService = Objects.requireNonNull(mongoService);
     }
 
     private MongoDBConnectionService getMongoService() {

@@ -91,7 +91,7 @@ public class UserManagerResolver extends AbstractObjectResolver implements Objec
 
     public UserManager getUserManager() {
         if (userManager == null) {
-            userManager = Objects.requireNonNull(userManagers.get(), "User manager must not be null");
+            userManager = Objects.requireNonNull(userManagers.get());
         }
         return userManager;
     }

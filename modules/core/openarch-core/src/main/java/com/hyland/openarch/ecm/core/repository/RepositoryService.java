@@ -259,7 +259,7 @@ public class RepositoryService {
             return;
         }
         for (String name : getRepositoryNames()) {
-            try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
+            try (var login = Objects.requireNonNull(systemLogin.get())) {
                 initializers.forEach(initializer -> initializer.initialize(name));
             }
         }

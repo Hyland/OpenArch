@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.ByteArrayBlob;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
@@ -57,13 +57,13 @@ public class TestCachingBlobStoreCaching {
 
     protected MutableClock clock;
 
-    private DefaultKeyValueService keyValues;
+    private KeyValueServiceImpl keyValues;
 
     private BlobStoreServices services;
 
     @BeforeEach
     public void setUp() throws IOException {
-        keyValues = new DefaultKeyValueService(
+        keyValues = new KeyValueServiceImpl(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
         services = new BlobStoreServices(() -> {
             throw new AssertionError("Unexpected managed blob");

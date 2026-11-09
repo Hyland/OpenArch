@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.async.tasks.message.Task;
 import com.hyland.openarch.async.tasks.executors.DummyTask;
-import com.hyland.openarch.runtime.kv.DefaultKeyValueService;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
@@ -41,7 +41,7 @@ class TaskServiceImplBeforeRuntimeStopTest {
 
     private static final long PER_RUNNER_STOP_DELAY_MS = 300;
 
-    private static TaskServiceImpl service(DefaultKeyValueService stores, TaskRunnerFactory factory, int runnerCount) {
+    private static TaskServiceImpl service(KeyValueServiceImpl stores, TaskRunnerFactory factory, int runnerCount) {
         List<TaskProcessorConfiguration<?>> processors = new ArrayList<>();
         for (int i = 0; i < runnerCount; i++) {
             String name = "queue-" + i;
@@ -66,8 +66,8 @@ class TaskServiceImplBeforeRuntimeStopTest {
         return service;
     }
 
-    private static DefaultKeyValueService stores() {
-        return new DefaultKeyValueService(List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+    private static KeyValueServiceImpl stores() {
+        return new KeyValueServiceImpl(List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
     }
 
     @Test

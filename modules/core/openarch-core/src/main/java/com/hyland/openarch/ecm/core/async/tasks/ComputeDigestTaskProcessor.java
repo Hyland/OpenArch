@@ -51,7 +51,7 @@ public class ComputeDigestTaskProcessor implements TaskProcessor<ComputeDigestTa
     }
 
     protected ComputeDigestHelper getComputeDigestHelper(ComputeDigestTask task) {
-        return Objects.requireNonNull(digests, "Digest helper factory is not configured")
+        return Objects.requireNonNull(digests)
                 .apply(task.getBlobProviderId(), task.getKey());
     }
 

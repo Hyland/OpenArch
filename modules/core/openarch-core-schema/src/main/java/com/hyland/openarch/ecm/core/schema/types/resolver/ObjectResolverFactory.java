@@ -22,10 +22,10 @@ import java.util.function.Supplier;
 public record ObjectResolverFactory(String name, Supplier<? extends ObjectResolver> factory) {
 
     public ObjectResolverFactory {
-        Objects.requireNonNull(name, "Resolver name must not be null");
+        Objects.requireNonNull(name);
         if (name.isBlank()) {
             throw new IllegalArgumentException("Resolver name must not be blank");
         }
-        Objects.requireNonNull(factory, "Resolver factory must not be null");
+        Objects.requireNonNull(factory);
     }
 }

@@ -50,8 +50,8 @@ public class LockHelper {
      */
     public static <R> R doAtomically(KeyValueStore kvStore, String key, Supplier<R> supplier)
             throws ConcurrentUpdateException {
-        Objects.requireNonNull(kvStore, "Lock key/value store is required");
-        Objects.requireNonNull(supplier, "Atomic operation is required");
+        Objects.requireNonNull(kvStore);
+        Objects.requireNonNull(supplier);
         try {
             if (tryLock(key, kvStore)) {
                 try {

@@ -293,7 +293,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private <T extends Task> void initTaskProcessor(TaskProcessorConfiguration<T> configuration) {
-        TaskRunner<T> runner = Objects.requireNonNull(runnerFactory.createRunner(this), "Task runner must not be null");
+        TaskRunner<T> runner = Objects.requireNonNull(runnerFactory.createRunner(this));
         runners.put(configuration.name(), runner);
         runner.initTaskProcessor(configuration.processor());
         batchSizes.put(configuration.name(), configuration.batchSize());

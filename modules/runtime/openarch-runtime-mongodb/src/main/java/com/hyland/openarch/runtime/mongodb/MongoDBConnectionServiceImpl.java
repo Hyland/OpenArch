@@ -57,8 +57,8 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
     private final TransactionManager transactionManager;
 
     public MongoDBConnectionServiceImpl(MongoDBConnectionConfig configuration, TransactionManager transactionManager) {
-        this.configuration = Objects.requireNonNull(configuration, "MongoDB configuration must not be null");
-        this.transactionManager = Objects.requireNonNull(transactionManager, "Transaction manager must not be null");
+        this.configuration = Objects.requireNonNull(configuration);
+        this.transactionManager = Objects.requireNonNull(transactionManager);
     }
 
     /**

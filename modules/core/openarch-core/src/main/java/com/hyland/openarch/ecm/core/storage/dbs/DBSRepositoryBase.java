@@ -53,7 +53,7 @@ public abstract class DBSRepositoryBase implements DBSRepository {
      */
     protected DBSRepositoryBase(String repositoryName, DBSRepositoryConfiguration descriptor, DBSRepositoryServices services) {
         this.repositoryName = repositoryName;
-        this.services = Objects.requireNonNull(services, "DBS repository services are required");
+        this.services = Objects.requireNonNull(services);
     }
 
     @Override

@@ -46,7 +46,7 @@ public final class ObjectResolverConstraint extends AbstractConstraint {
     }
 
     public static ObjectResolverConstraint fromMap(Map<String, Object> map, ObjectResolverService resolverService) {
-        Objects.requireNonNull(resolverService, "Object resolver service must not be null");
+        Objects.requireNonNull(resolverService);
         if (!(map.get(RESOLVER) instanceof Map<?, ?> resolverMap)) {
             return null;
         }

@@ -40,7 +40,7 @@ public class UserManagerPrincipalFactory implements PrincipalFactory {
     @Override
     public Principal createPrincipal(String username) throws LoginException {
         RepositoryPrincipal principal;
-        try (var login = Objects.requireNonNull(systemLogin.get(), "System login context must not be null")) {
+        try (var login = Objects.requireNonNull(systemLogin.get())) {
             principal = userManager.getPrincipal(username);
         }
         if (principal != null) {

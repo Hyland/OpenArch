@@ -64,7 +64,7 @@ final class ModelComposer {
 
     static SchemaManagerDTO compose(ContentModelDTO base, Collection<ContentModelResource> contributions,
             ObjectResolverService objectResolvers) {
-        Objects.requireNonNull(objectResolvers, "Object resolver service must not be null");
+        Objects.requireNonNull(objectResolvers);
         var ids = new HashSet<String>();
         for (ContentModelResource contribution : contributions) {
             if (!ids.add(contribution.id())) {
