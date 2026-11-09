@@ -68,16 +68,6 @@ public class TestDocumentValidationService extends SpringRepositoryTest {
             return model("test-validation-service-contrib-types.json");
         }
 
-        @Bean
-        ValidationActivation disableCreateValidation() {
-            return new ValidationActivation("createDocument", false);
-        }
-
-        @Bean
-        ValidationActivation disableSaveValidation() {
-            return new ValidationActivation("saveDocument", false);
-        }
-
         private static ContentModelResource model(String name) {
             return new ContentModelResource(name,
                     Objects.requireNonNull(TestDocumentValidationService.class.getResource("/model/" + name)), false);

@@ -18,8 +18,6 @@ package com.hyland.openarch.ecm.core.api.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import java.util.Map;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -32,55 +30,8 @@ class DocumentValidationAutoConfigurationTest {
             AutoConfigurations.of(DocumentValidationAutoConfiguration.class));
 
     @Test
-    void enablesDocumentCreateAndSaveValidationByDefault() {
-        runner
-                .run(context -> {
-                    var service = context.getBean(DocumentValidationService.class);
-                    assertThat(context).hasSingleBean(DocumentValidationService.class);
-                    assertThat(service.isActivated(DocumentValidationService.CTX_CREATEDOC, null)).isTrue();
-                    assertThat(service.isActivated(DocumentValidationService.CTX_SAVEDOC, null)).isTrue();
-                    assertThat(service.isActivated("unknown", null)).isFalse();
-                });
-    }
-
-    @Test
-    void retainsContextDefaultsAndPerCallForcing() {
-        runner.withBean(ValidationActivation.class, () -> new ValidationActivation("saveDocument", true)).run(context -> {
-            var service = context.getBean(DocumentValidationService.class);
-            assertThat(service.isActivated("createDocument", null)).isTrue();
-            assertThat(service.isActivated("saveDocument", null)).isTrue();
-            assertThat(service.isActivated("unknown", null)).isFalse();
-            assertThat(service.isActivated("saveDocument",
-                    Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.TURN_OFF))).isFalse();
-            assertThat(service.isActivated("unknown",
-                    Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.TURN_ON))).isTrue();
-            assertThat(service.isActivated("saveDocument",
-                    Map.of(DocumentValidationService.CTX_MAP_KEY, DocumentValidationService.Forcing.USUAL))).isTrue();
-        });
-    }
-
-    @Test
-    void allowsExplicitOverridesOfDefaultContextsAndAdditionalActivations() {
-        runner.withBean("disableCreateValidation", ValidationActivation.class,
-                        () -> new ValidationActivation("createDocument", false))
-              .withBean("enableCustomValidation", ValidationActivation.class,
-                        () -> new ValidationActivation("customDocument", true))
-              .run(context -> {
-                  var service = context.getBean(DocumentValidationService.class);
-                  assertThat(service.isActivated("createDocument", null)).isFalse();
-                  assertThat(service.isActivated("saveDocument", null)).isTrue();
-                  assertThat(service.isActivated("customDocument", null)).isTrue();
-              });
-    }
-
-    @Test
-    void rejectsDuplicateContextDefinitions() {
-        var activation = new ValidationActivation("saveDocument", true);
-        runner.withBean("first", ValidationActivation.class, () -> activation)
-              .withBean("second", ValidationActivation.class, () -> activation).run(context -> {
-                  assertThat(context).hasFailed();
-                  assertThat(context.getStartupFailure()).hasStackTraceContaining("Duplicate validation context");
-              });
+    void createsDocumentValidationServiceByDefault() {
+        runner.run(context -> assertThat(context).hasSingleBean(DocumentValidationService.class));
     }
 
     @Test

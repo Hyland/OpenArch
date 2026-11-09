@@ -16,9 +16,7 @@
 
 package com.hyland.openarch.ecm.core.api.validation;
 
-import java.io.Serializable;
 import java.util.List;
-import java.util.Map;
 
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.ValuesVisitor;
@@ -30,47 +28,6 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
  * @since 7.1
  */
 public interface DocumentValidationService {
-
-    String CTX_MAP_KEY = "DocumentValidationService.Forcing";
-
-    String CTX_CREATEDOC = "createDocument";
-
-    String CTX_SAVEDOC = "saveDocument";
-
-    public enum Forcing {
-        TURN_ON, TURN_OFF, USUAL;
-    }
-
-    /**
-     * Contribute {@link ValidationActivation} Spring beans to activate validation by context.
-     * Create and save validation are enabled by default; a contribution for either context overrides its default.
-     * <p>
-     * Example :
-     * </p>
-     *
-     * <pre>
-     * {@code
-     * @Bean
-     * ValidationActivation disableSaveValidation() {
-     *     return new ValidationActivation(DocumentValidationService.CTX_SAVEDOC, false);
-     * }
-     * }
-     * </pre>
-     * <p>
-     * Here are some available context :
-     * </p>
-     * <ul>
-     * <li>{@link #CTX_CREATEDOC}</li>
-     * <li>{@link #CTX_SAVEDOC}</li>
-     * </ul>
-     *
-     * @param context A string representation of the context, where validation service should be activated.
-     * @param contextMap if not null, search forcing flag in the context map. see {@link Forcing} for values and
-     *            {@link #CTX_MAP_KEY} for the key.
-     * @return true if validation is activated in the specified context, false otherwise.
-     * @since 7.1
-     */
-    boolean isActivated(String context, Map<String, Serializable> contextMap);
 
     /**
      * Validates a {@link DocumentModel}. Including no dirty properties.

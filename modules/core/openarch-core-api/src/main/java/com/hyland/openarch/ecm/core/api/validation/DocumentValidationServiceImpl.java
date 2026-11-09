@@ -16,13 +16,8 @@
 
 package com.hyland.openarch.ecm.core.api.validation;
 
-import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import com.hyland.openarch.ecm.core.api.BaseValuesVisitor;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -33,41 +28,6 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.Constraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 
 public class DocumentValidationServiceImpl implements DocumentValidationService {
-
-    private final Map<String, Boolean> validationActivations;
-
-    public DocumentValidationServiceImpl(Collection<ValidationActivation> activations) {
-        var byContext = new HashMap<String, Boolean>();
-        for (ValidationActivation activation : activations) {
-            if (byContext.putIfAbsent(activation.context(), activation.activated()) != null) {
-                throw new IllegalArgumentException("Duplicate validation context: " + activation.context());
-            }
-        }
-        validationActivations = Collections.unmodifiableMap(byContext);
-    }
-
-    @Override
-    public boolean isActivated(String context, Map<String, Serializable> contextMap) {
-        if (contextMap != null) {
-            Forcing flag = (Forcing) contextMap.get(DocumentValidationService.CTX_MAP_KEY);
-            if (flag != null) {
-                switch (flag) {
-                case TURN_ON:
-                    return true;
-                case TURN_OFF:
-                    return false;
-                case USUAL:
-                    break;
-                }
-            }
-        }
-        Boolean activated = validationActivations.get(context);
-        if (activated == null) {
-            return false;
-        } else {
-            return activated;
-        }
-    }
 
     @Override
     public ValuesVisitor getValidationVisitor(List<ValidationViolation> violations) {

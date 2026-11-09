@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ContextConfiguration;
-import com.hyland.openarch.ecm.core.api.validation.ValidationActivation;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
 import com.hyland.openarch.ecm.core.schema.dto.ModelMapCodec;
@@ -80,16 +79,6 @@ public class TestObjectResolverService extends SpringRepositoryTest {
             return new ContentModelResource("valid-resolver-fields",
                     Objects.requireNonNull(TestObjectResolverService.class.getResource(
                             "/model/test-resolver-service-valid-fields.patch.json")), true, 100);
-        }
-
-        @Bean
-        ValidationActivation disableCreateValidation() {
-            return new ValidationActivation("createDocument", false);
-        }
-
-        @Bean
-        ValidationActivation disableSaveValidation() {
-            return new ValidationActivation("saveDocument", false);
         }
 
         private static ContentModelResource model(String name) {
