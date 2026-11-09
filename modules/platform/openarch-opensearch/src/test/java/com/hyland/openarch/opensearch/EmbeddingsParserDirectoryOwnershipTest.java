@@ -22,12 +22,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
@@ -42,30 +39,21 @@ import io.dropwizard.metrics5.MetricRegistry;
 
 class EmbeddingsParserDirectoryOwnershipTest {
 
-    @TempDir
-    Path directory;
-
     @Test
-    void receivingDeploymentDirectoryMaterializesRealParquetAndCleansItAfterParsing() throws Exception {
-        var temporary = directory.resolve("receiving");
+    void defaultParserMaterializesRealParquet() throws Exception {
         var blob = spy(Blobs.createBlob(new ClassPathResource("test-embeddings.parquet").getContentAsByteArray()));
-        runner().withPropertyValues("nuxeo.tmp.dir=" + temporary).run(context -> {
+        runner().run(context -> {
             assertThat(context).hasNotFailed();
             var parser = context.getBean(EmbeddingsParser.class);
             assertThat(parser.parse(blob, "repository", "parent", "type")).hasSize(3);
-            verify(blob).getCloseableFile(null, temporary);
-            try (var files = Files.list(temporary)) {
-                assertThat(files).isEmpty();
-            }
+            verify(blob).getCloseableFile(null);
         });
     }
 
     @Test
-    void suppliedParserSuppressesUnusedDirectoryCreation() throws Exception {
-        var unavailable = Files.writeString(directory.resolve("not-a-directory"), "content");
+    void suppliedParserOverridesDefault() {
         EmbeddingsParser parser = (blob, repository, parent, type) -> List.of();
-        runner().withPropertyValues("nuxeo.tmp.dir=" + unavailable.resolve("child"))
-                .withBean(EmbeddingsParser.class, () -> parser).run(context -> {
+        runner().withBean(EmbeddingsParser.class, () -> parser).run(context -> {
                     assertThat(context).hasNotFailed().hasSingleBean(EmbeddingsParser.class);
                     assertThat(context.getBean(EmbeddingsParser.class)).isSameAs(parser);
                 });

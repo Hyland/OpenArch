@@ -68,7 +68,8 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
     @Import(RepositoryValueModelTestConfiguration.class)
     static class SlotConfiguration {
         @Bean
-        BlobProviderConfiguration otherProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+        BlobProviderConfiguration otherProvider(BlobStoreServices stores,
+                @Value("${nuxeo.binarystores.root}") Path directory) {
             return new BlobProviderConfiguration("other", () -> new LocalBlobProvider(stores, directory),
                     Map.of("path", "other"));
         }

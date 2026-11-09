@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.core.api.CloseableFile;
 class TemporaryBlobCleanupTest {
 
     @TempDir
-    Path directory;
+    Path tmpdir;
 
     @FunctionalInterface
     interface Factory {
@@ -52,10 +52,10 @@ class TemporaryBlobCleanupTest {
     @Test
     void allTemporaryFactoriesDeleteAbandonedFiles() throws Exception {
         List<Factory> factories = List.of(
-                () -> FileBlob.fromStream(input(), directory),
-                () -> new FileBlob(input(), "text/plain", "UTF-8", directory.toFile()),
-                () -> new FileBlob(".tmp", directory),
-                () -> new FileBlob(Files.createTempFile(directory, "explicit-", ".tmp").toFile(), true));
+                () -> FileBlob.fromStream(input()),
+                () -> new FileBlob(input(), "text/plain", "UTF-8"),
+                () -> new FileBlob(".tmp"),
+                () -> new FileBlob(Files.createTempFile(tmpdir, "explicit-", ".tmp").toFile(), true));
         for (var factory : factories) {
             var abandoned = abandon(factory);
             await(() -> abandoned.marker().refersTo(null) && !Files.exists(Path.of(abandoned.path())));
@@ -82,12 +82,12 @@ class TemporaryBlobCleanupTest {
     }
 
     private File retainedFile() throws Exception {
-        return FileBlob.fromStream(input(), directory).getFile();
+        return FileBlob.fromStream(input()).getFile();
     }
 
     @Test
     void closeableMaterializationsAndExtensionLinksAreCleanedUpWhenAbandoned() throws Exception {
-        var source = Files.writeString(directory.resolve("source.bin"), "content");
+        var source = Files.writeString(tmpdir.resolve("source.bin"), "content");
         var borrowed = new FileBlob(source.toFile());
         var abandoned = abandonCloseable(new StringBlob("content"));
         await(() -> !Files.exists(Path.of(abandoned.path())));
@@ -98,8 +98,7 @@ class TemporaryBlobCleanupTest {
     }
 
     private Abandoned abandonCloseable(AbstractBlob blob) throws Exception {
-        var wrapper = blob.getCloseableFile(".txt", directory);
-        assertThat(wrapper.deleteOnClose).isTrue();
+        var wrapper = blob.getCloseableFile(".txt");
         return new Abandoned(wrapper.file.toString(), new WeakReference<>(wrapper.file));
     }
 
@@ -112,7 +111,7 @@ class TemporaryBlobCleanupTest {
     }
 
     private Abandoned closeAndReplace() throws Exception {
-        var wrapper = new StringBlob("content").getCloseableFile(".txt", directory);
+        var wrapper = new StringBlob("content").getCloseableFile(".txt");
         var abandoned = new Abandoned(wrapper.file.toString(), new WeakReference<>(wrapper.file));
         wrapper.close();
         Files.writeString(wrapper.file.toPath(), "replacement");
@@ -127,13 +126,13 @@ class TemporaryBlobCleanupTest {
         await(() -> abandoned.marker().refersTo(null));
         Thread.sleep(100);
         assertThat(Path.of(abandoned.path())).hasContent("replacement");
-        assertThat(directory.resolve("destination.bin")).hasContent("content");
+        assertThat(tmpdir.resolve("destination.bin")).hasContent("content");
     }
 
     private Abandoned moveAndReplace() throws Exception {
-        var blob = FileBlob.fromStream(input(), directory);
+        var blob = FileBlob.fromStream(input());
         var source = new Abandoned(blob.getFile().toString(), new WeakReference<>(blob.getFile()));
-        blob.moveTo(directory.resolve("destination.bin").toFile());
+        blob.moveTo(tmpdir.resolve("destination.bin").toFile());
         assertThat(blob.isTemporary()).isFalse();
         Files.writeString(Path.of(source.path()), "replacement");
         return source;
@@ -145,14 +144,14 @@ class TemporaryBlobCleanupTest {
         await(() -> abandoned.marker().refersTo(null));
         Thread.sleep(100);
         assertThat(Path.of(abandoned.path())).hasContent("replacement");
-        assertThat(directory.resolve("destination.bin")).hasContent("content");
+        assertThat(tmpdir.resolve("destination.bin")).hasContent("content");
     }
 
     private Abandoned moveWithFallback() throws Exception {
-        var blob = FileBlob.fromStream(input(), directory);
+        var blob = FileBlob.fromStream(input());
         File sourceFile = blob.getFile();
         Path source = sourceFile.toPath();
-        Path destination = directory.resolve("destination.bin");
+        Path destination = tmpdir.resolve("destination.bin");
         try (var files = mockStatic(Files.class, invocation -> {
             if (invocation.getMethod().getName().equals("move")
                     && source.equals(invocation.getArgument(0)) && destination.equals(invocation.getArgument(1))) {
@@ -177,8 +176,8 @@ class TemporaryBlobCleanupTest {
     }
 
     private Abandoned failMove() throws Exception {
-        var blob = FileBlob.fromStream(input(), directory);
-        var destination = Files.createDirectory(directory.resolve("occupied"));
+        var blob = FileBlob.fromStream(input());
+        var destination = Files.createDirectory(tmpdir.resolve("occupied"));
         Files.writeString(destination.resolve("child"), "content");
         assertThatThrownBy(() -> blob.moveTo(destination.toFile())).isInstanceOf(IOException.class);
         assertThat(blob.isTemporary()).isTrue();
@@ -197,12 +196,10 @@ class TemporaryBlobCleanupTest {
     }
 
     private String borrowAndAbandon() throws Exception {
-        File file = Files.writeString(directory.resolve("borrowed.bin"), "content").toFile();
+        File file = Files.writeString(tmpdir.resolve("borrowed.bin"), "content").toFile();
         var blob = new FileBlob(file, false);
         assertThat(blob.isTemporary()).isFalse();
-        try (var wrapper = new CloseableFile(file, false)) {
-            assertThat(wrapper.deleteOnClose).isFalse();
-        }
+        new CloseableFile(file, false).close();
         return file.toString();
     }
 

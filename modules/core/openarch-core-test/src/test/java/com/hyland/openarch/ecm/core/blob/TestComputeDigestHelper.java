@@ -70,11 +70,8 @@ public class TestComputeDigestHelper extends SpringRepositoryTest {
     @Inject
     protected EventService events;
 
-    @Value("${nuxeo.tmp.dir}")
-    protected Path temporaryDirectory;
-
     private ComputeDigestHelper helper(String provider, String key) {
-        return new ComputeDigestHelper(provider, key, blobs, repositories, sessions, temporaryDirectory);
+        return new ComputeDigestHelper(provider, key, blobs, repositories, sessions);
     }
 
     @Test

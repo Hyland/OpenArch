@@ -25,10 +25,10 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
@@ -37,33 +37,32 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 class ComputeDigestHelperTest {
 
-    @TempDir
-    Path directory;
-
     @Test
-    void downloadsAndHashesInTheInjectedDirectoryAndRemovesItsTemporaryFile() throws Exception {
+    void downloadsAndHashesInTheJvmTemporaryDirectoryAndRemovesItsTemporaryFile() throws Exception {
         var store = store();
+        var temporary = new AtomicReference<Path>();
         when(store.readBlob(eq("key"), any(Path.class))).thenAnswer(invocation -> {
             Path file = invocation.getArgument(1);
-            assertThat(file.getParent()).isEqualTo(directory);
+            temporary.set(file);
+            assertThat(file.getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
             Files.writeString(file, "digest content");
             return true;
         });
         assertThat(helper().computeDigest(store)).isEqualTo(DigestUtils.sha256Hex("digest content"));
-        try (var files = Files.list(directory)) {
-            assertThat(files).isEmpty();
-        }
+        assertThat(temporary.get()).doesNotExist();
     }
 
     @Test
     void downloadFailureStillRemovesTheTemporaryFile() throws Exception {
         var store = store();
-        when(store.readBlob(eq("key"), any(Path.class))).thenThrow(new IOException("download failed"));
+        var temporary = new AtomicReference<Path>();
+        when(store.readBlob(eq("key"), any(Path.class))).thenAnswer(invocation -> {
+            temporary.set(invocation.getArgument(1));
+            throw new IOException("download failed");
+        });
         assertThatThrownBy(() -> helper().computeDigest(store)).hasMessage("Failed to download blob")
                 .hasCauseInstanceOf(IOException.class);
-        try (var files = Files.list(directory)) {
-            assertThat(files).isEmpty();
-        }
+        assertThat(temporary.get()).doesNotExist();
     }
 
     private BlobStore store() {
@@ -77,6 +76,6 @@ class ComputeDigestHelperTest {
         var sessions = new CoreSessionAccess(() -> mock(CoreSessionService.class),
                 () -> new LoginServiceImpl(name -> () -> name));
         return new ComputeDigestHelper("provider", "key", mock(BlobService.class), mock(RepositoryManager.class),
-                sessions, directory);
+                sessions);
     }
 }

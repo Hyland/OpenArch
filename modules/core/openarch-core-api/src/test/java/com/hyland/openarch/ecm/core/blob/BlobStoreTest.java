@@ -75,7 +75,7 @@ public abstract class BlobStoreTest extends TestAbstractBlobStore {
         configureContext(context);
         context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
                 () -> context.getBean(BlobService.class), this::asyncDigestRequested,
-                context.getBean(KeyValueService.class), directory));
+                context.getBean(KeyValueService.class)));
         try {
             beforeContextRefresh();
         } catch (Exception e) {

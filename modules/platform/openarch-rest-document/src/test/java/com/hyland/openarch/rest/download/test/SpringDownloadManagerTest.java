@@ -62,9 +62,6 @@ public abstract class SpringDownloadManagerTest extends SpringRepositoryTest {
     @Autowired
     private ObjectProvider<TypeService> types;
 
-    @Value("${nuxeo.tmp.dir}")
-    private Path temporaryDirectory;
-
     private final List<DownloadManager> managers = new ArrayList<>();
 
     protected String repoId;
@@ -81,7 +78,7 @@ public abstract class SpringDownloadManagerTest extends SpringRepositoryTest {
     }
 
     protected DownloadManager newDownloadManager() {
-        var manager = new DownloadManager(request, sessionAccess, blobs, events, types, temporaryDirectory);
+        var manager = new DownloadManager(request, sessionAccess, blobs, events, types);
         managers.add(manager);
         return manager;
     }

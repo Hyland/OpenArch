@@ -37,13 +37,13 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
 @Configuration(proxyBeanMethods = false)
 @Import({ KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class, TransientStoreAutoConfiguration.class })
-public class KeyValueBlobTransientStoreFeature {
+public class KeyValueBlobTransientStoreTestConfiguration {
 
     @Bean
     BlobStoreServices blobStoreServices(ObjectProvider<BlobService> blobs, KeyValueService keys, Path directory) {
         return new BlobStoreServices(blobs::getObject, (provider, key) -> {
             throw new AssertionError("Unexpected asynchronous digest");
-        }, keys, directory);
+        }, keys);
     }
 
     @Bean

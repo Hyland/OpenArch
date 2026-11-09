@@ -81,7 +81,7 @@ class InMemoryBlobProviderTest {
     }
 
     @Test
-    void emulatedLocalFilesUseTheReceivingTemporaryDirectory() {
+    void emulatedLocalFilesUseJvmTemporaryDirectory() {
         runner().run(context -> {
             var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
                     true, true, context.getBean(BlobStoreServices.class));
@@ -89,7 +89,7 @@ class InMemoryBlobProviderTest {
                     new BlobContext(new StringBlob("local file"), "entry", DocumentConstants.SYSFILE_BLOB));
             Path file = store.getFile(key).get();
             try {
-                assertThat(file.getParent()).isEqualTo(directory);
+                assertThat(file.getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
                 assertThat(file).isRegularFile();
                 assertThat(Files.readString(file)).isEqualTo("local file");
             } finally {
@@ -116,7 +116,7 @@ class InMemoryBlobProviderTest {
 
     private String borrowEmulatedFile(AtomicReference<WeakReference<Path>> marker) throws Exception {
         var services = new BlobStoreServices(() -> mock(BlobService.class), (providerId, key) -> {},
-                mock(KeyValueService.class), directory);
+                mock(KeyValueService.class));
         var store = new InMemoryBlobStore("emulated", "mem", null, new KeyStrategyDigest("SHA-256"),
                 false, true, services) {
             @Override
@@ -210,7 +210,7 @@ class InMemoryBlobProviderTest {
                 Environment environment) {
             return new BlobStoreServices(blobs::getObject, (provider, key) -> {
                 throw new AssertionError("Unexpected asynchronous digest");
-            }, keyValues, Path.of(environment.getRequiredProperty("test.blob.tmp")));
+            }, keyValues);
         }
 
         @Bean

@@ -86,7 +86,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import jakarta.annotation.PreDestroy;
 import org.springframework.web.context.annotation.RequestScope;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -124,26 +123,21 @@ public class DownloadManager {
 
     private final Supplier<TypeService> types;
 
-    private final Path temporaryDirectory;
-
     private final Set<Path> ownedTemporaryDownloads = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
-            ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+            ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types) {
         this(request, repository -> sessions.getObject().getSession(repository), blobs::getObject, events::getObject,
-                types::getObject, temporaryDirectory);
+                types::getObject);
     }
 
     private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,
-            Supplier<BlobService> blobs, Supplier<EventService> events, Supplier<TypeService> types,
-            Path temporaryDirectory) {
+            Supplier<BlobService> blobs, Supplier<EventService> events, Supplier<TypeService> types) {
         this.sessions = sessions;
         this.blobs = blobs;
         this.events = events;
         this.types = types;
-        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
         this.request = request;
         this.requestMethod = request.getMethod();
         this.headers = new HttpHeaders();
@@ -326,8 +320,7 @@ public class DownloadManager {
                     if (uri != null) {
                         // check Blob Manager external download link (servlet request is not used)
                         try (InputStream is = uri.toURL().openStream()) {
-                            Files.createDirectories(temporaryDirectory);
-                            Path temporary = Files.createTempFile(temporaryDirectory, "download-", ".tmp");
+                            Path temporary = Files.createTempFile("download-", ".tmp");
                             ownedTemporaryDownloads.add(temporary);
                             try {
                                 Files.copy(is, temporary, StandardCopyOption.REPLACE_EXISTING);

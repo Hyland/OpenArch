@@ -24,14 +24,12 @@ import static com.hyland.openarch.ecm.core.model.EmbeddingModel.VECTOR_SIZE;
 import java.io.File;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
 import org.apache.avro.SchemaBuilder;
 import org.apache.avro.generic.GenericData;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.common.utils.IdUtils;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -39,9 +37,6 @@ import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
 
 public class ParquetEmbeddingsParserTest {
-
-    @TempDir
-    Path directory;
 
     private static final ClassLoader classLoader = ParquetEmbeddingsParserTest.class.getClassLoader();
 
@@ -55,7 +50,7 @@ public class ParquetEmbeddingsParserTest {
         Blob blob = Blobs.createBlob(parquetFile);
         assertNotNull(blob, "The blob must not be null");
 
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
         String parentId = UUID.randomUUID().toString();
         String embeddingsType = "goat_twitter_3";
         List<EmbeddingModel> embeddings = parser.parse(blob, "repository", parentId,
@@ -100,7 +95,7 @@ public class ParquetEmbeddingsParserTest {
     void parseShouldAssignDeterministicUuidWhenMissing() {
         Blob blob = blobOf(TEST_EMBEDDINGS_PARQUET_FILENAME);
 
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
         List<EmbeddingModel> embeddings = parser.parse(blob, "repository", UUID.randomUUID().toString(), "type")
                 .stream()
                 .toList();
@@ -111,7 +106,7 @@ public class ParquetEmbeddingsParserTest {
 
     @Test
     void toDoubleShouldHandleNumberAndNestedRecord() {
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
 
         // Test direct Number
         assertEquals(1.5, parser.toDouble(1.5));
@@ -131,7 +126,7 @@ public class ParquetEmbeddingsParserTest {
     @Test
     void toVectorShouldHandleGenericArrayAndCollection() {
         Blob blob = blobOf(TEST_EMBEDDINGS_PARQUET_FILENAME);
-        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser(directory);
+        ParquetEmbeddingsParser parser = new ParquetEmbeddingsParser();
 
         List<EmbeddingModel> embeddings = parser.parse(blob, "repository", UUID.randomUUID().toString(), "type")
                                                 .stream()

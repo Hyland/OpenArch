@@ -21,11 +21,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.nio.file.Path;
-
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -39,21 +36,18 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 class BlobStoreServicesAutoConfigurationTest {
 
     @Test
-    void bindsTemporaryStorageAndSubmitsDigestRequests(@TempDir Path directory) {
+    void createsBlobServicesAndSubmitsDigestRequests() {
         var tasks = mock(TaskService.class);
         var blobs = mock(BlobService.class);
-        var temporary = directory.resolve("temporary");
         new ApplicationContextRunner()
                     .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                             BlobStoreServicesAutoConfiguration.class))
                     .withBean(TaskService.class, () -> tasks)
                     .withBean(BlobService.class, () -> blobs)
-                    .withPropertyValues("nuxeo.tmp.dir=" + temporary).run(context -> {
+                    .run(context -> {
                         assertThat(context).hasNotFailed();
                         verifyNoInteractions(tasks, blobs);
                         var services = context.getBean(BlobStoreServices.class);
-                        assertThat(services.temporaryDirectory()).isEqualTo(temporary);
-                        assertThat(temporary).isDirectory();
                         assertThat(services.blobs().get()).isSameAs(blobs);
                         services.digestRequests().accept("provider", "key");
                         verify(tasks).submitTask(argThat(task -> task instanceof ComputeDigestTask digest
@@ -62,11 +56,10 @@ class BlobStoreServicesAutoConfigurationTest {
     }
 
     @Test
-    void taskAcquisitionIsDeferredAndMissingOwnersFailOnSubmission(@TempDir Path directory) {
+    void taskAcquisitionIsDeferredAndMissingOwnersFailOnSubmission() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                         BlobStoreServicesAutoConfiguration.class))
-                .withPropertyValues("nuxeo.tmp.dir=" + directory)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     Assertions.assertThatThrownBy(() ->

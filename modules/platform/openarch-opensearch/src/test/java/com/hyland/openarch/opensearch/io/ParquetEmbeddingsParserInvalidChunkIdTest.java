@@ -21,13 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.io.TempDir;
 
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
@@ -48,14 +46,11 @@ class ParquetEmbeddingsParserInvalidChunkIdTest {
     private static final String PARENT_DOC_ID = "parent-1";
     private static final String EMBEDDING_DOC_ID = "embedding-doc-1";
 
-    @TempDir
-    Path directory;
-
     private ParquetEmbeddingsParser parser;
 
     @BeforeEach
     void createParser() {
-        parser = new ParquetEmbeddingsParser(directory);
+        parser = new ParquetEmbeddingsParser();
     }
     private final StandaloneGenerator generator = new StandaloneGenerator();
 

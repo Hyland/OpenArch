@@ -193,8 +193,7 @@ class DocumentUploadIntegrationTest {
                 .withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class,
                         TransientStoreAutoConfiguration.class))
                 .withBean(UserManager.class, () -> users)
-                .withBean(ObjectMapper.class, ObjectMapper::new)
-                .withPropertyValues("nuxeo.tmp.dir=" + temp);
+                .withBean(ObjectMapper.class, ObjectMapper::new);
     }
 
     @Configuration(proxyBeanMethods = false)

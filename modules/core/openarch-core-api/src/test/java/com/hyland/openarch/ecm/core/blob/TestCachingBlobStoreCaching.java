@@ -69,7 +69,7 @@ public class TestCachingBlobStoreCaching {
             throw new AssertionError("Unexpected managed blob");
         }, (provider, key) -> {
             throw new AssertionError("Unexpected asynchronous digest");
-        }, keyValues, dir);
+        }, keyValues);
     }
 
     @AfterEach

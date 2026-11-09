@@ -36,7 +36,7 @@ class DownloadBoundaryTest {
         var services = new StaticListableBeanFactory();
         var manager = new DownloadManager(new MockHttpServletRequest(), services.getBeanProvider(CoreSessionAccess.class),
                 services.getBeanProvider(BlobService.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(TypeService.class), Path.of("."));
+                services.getBeanProvider(TypeService.class));
 
         assertThatThrownBy(() -> manager.resolveXPathAndFilename("file:content", "repository"))
                 .isInstanceOf(NoSuchBeanDefinitionException.class);

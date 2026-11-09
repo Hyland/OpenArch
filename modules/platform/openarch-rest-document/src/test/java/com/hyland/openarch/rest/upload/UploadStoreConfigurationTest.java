@@ -134,7 +134,7 @@ class UploadStoreConfigurationTest {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
-        var handler = new UploadHandlerConfig().handler(stores, directory);
+        var handler = new UploadHandlerConfig().handler(stores);
         assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
         assertThat(handler.getTransientStore()).isSameAs(store);
     }
@@ -144,14 +144,14 @@ class UploadStoreConfigurationTest {
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
                 TransientStoreAutoConfiguration.class, UploadStoreAutoConfiguration.class))
                 .withUserConfiguration(Storage.class)
-                .withPropertyValues("nuxeo.tmp.dir=" + directory, "nuxeo.binarystores.root=" + directory);
+                .withPropertyValues("nuxeo.binarystores.root=" + directory);
     }
 
     @Configuration(proxyBeanMethods = false)
     static class Storage {
         @Bean
         BlobProviderConfiguration defaultBlobProvider(BlobStoreServices services,
-                @Value("${nuxeo.tmp.dir}") Path directory) {
+                @Value("${nuxeo.binarystores.root}") Path directory) {
             return new BlobProviderConfiguration("default", () -> new LocalBlobProvider(services, directory),
                     Map.of("path", "default", "custom-setting", "preserved"));
         }

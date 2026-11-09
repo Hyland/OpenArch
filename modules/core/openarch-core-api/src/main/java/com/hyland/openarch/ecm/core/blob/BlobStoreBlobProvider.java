@@ -147,7 +147,7 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
             // underlying store is low-level and doesn't have a stream available
             // this should only happen in test situations, in real life there's a cache in front
             boolean returned = false;
-            Path tmp = Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
+            Path tmp = Files.createTempFile("bin_", ".tmp");
             try { // NOSONAR
                 boolean found = store.readBlob(key, tmp);
                 if (!found) {

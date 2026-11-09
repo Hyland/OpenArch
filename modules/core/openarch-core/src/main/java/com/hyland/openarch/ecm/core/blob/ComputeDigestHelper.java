@@ -64,16 +64,13 @@ public class ComputeDigestHelper {
     private final BlobService blobs;
     private final RepositoryManager repositories;
     private final CoreSessionAccess sessions;
-    private final Path temporaryDirectory;
-
     public ComputeDigestHelper(String blobProviderId, String key, BlobService blobs, RepositoryManager repositories,
-            CoreSessionAccess sessions, Path temporaryDirectory) {
+            CoreSessionAccess sessions) {
         this.blobProviderId = Objects.requireNonNull(blobProviderId);
         this.key = Objects.requireNonNull(key);
         this.blobs = Objects.requireNonNull(blobs);
         this.repositories = Objects.requireNonNull(repositories);
         this.sessions = Objects.requireNonNull(sessions);
-        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
     }
 
     public void computeAndReplaceDigest() {
@@ -167,8 +164,7 @@ public class ComputeDigestHelper {
     }
 
     protected Path createTemporaryFile() throws IOException {
-        return Files.createTempFile(Objects.requireNonNull(temporaryDirectory, "Temporary directory is not configured"),
-                "blobdigest_", ".tmp");
+        return Files.createTempFile("blobdigest_", ".tmp");
     }
 
     protected void doPrivileged(String repositoryName, Consumer<CoreSession> operation) {

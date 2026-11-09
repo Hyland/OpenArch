@@ -41,13 +41,13 @@ class RepositoryIsolationTest extends SpringRepositoryTest {
     @Autowired
     Environment environment;
 
-    private final List<Path> directories = new ArrayList<>();
+    private final List<Path> storageDirectories = new ArrayList<>();
 
     private final List<String> databases = new ArrayList<>();
 
     @RepeatedTest(2)
     void committedDocumentsDoNotEscapeTheirOwningTestContext() {
-        directories.add(Path.of(environment.getRequiredProperty("nuxeo.tmp.dir")));
+        storageDirectories.add(Path.of(environment.getRequiredProperty("nuxeo.binarystores.root")));
         databases.add(environment.getRequiredProperty("nuxeo.mongodb.dbname"));
         assertEquals(ADMIN_USER, session.getPrincipal().getId());
         assertFalse(session.exists(new PathRef("/context-owned")));
@@ -60,8 +60,8 @@ class RepositoryIsolationTest extends SpringRepositoryTest {
 
     @AfterAll
     void ownedStorageIsDistinctAndRemovedAfterItsContextsClose() {
-        assertEquals(2, directories.stream().distinct().count());
+        assertEquals(2, storageDirectories.stream().distinct().count());
         assertEquals(2, databases.stream().distinct().count());
-        directories.forEach(directory -> assertFalse(Files.exists(directory), directory.toString()));
+        storageDirectories.forEach(directory -> assertFalse(Files.exists(directory), directory.toString()));
     }
 }

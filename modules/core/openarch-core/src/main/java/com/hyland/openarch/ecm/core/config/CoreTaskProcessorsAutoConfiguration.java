@@ -18,8 +18,6 @@ package com.hyland.openarch.ecm.core.config;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.beans.factory.annotation.Value;
-import java.nio.file.Path;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskProcessorServices;
@@ -77,11 +75,9 @@ public class CoreTaskProcessorsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name = "computeDigestTask")
     public TaskProcessorConfiguration<ComputeDigestTask> computeDigestTask(TaskProcessorServices services,
-            BlobService blobs, RepositoryManager repositories, CoreSessionAccess sessions,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) {
+            BlobService blobs, RepositoryManager repositories, CoreSessionAccess sessions) {
         return new TaskProcessorConfiguration<>(new ComputeDigestTaskProcessor(services,
-                (provider, key) -> new ComputeDigestHelper(provider, key, blobs, repositories, sessions,
-                        temporaryDirectory)));
+                (provider, key) -> new ComputeDigestHelper(provider, key, blobs, repositories, sessions)));
     }
 
 }

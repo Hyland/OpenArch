@@ -20,13 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
@@ -37,9 +35,6 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 public class TestBlobManager {
 
     private static final String DUMMY = "dummy";
-
-    @TempDir
-    Path directory;
 
     private AnnotationConfigApplicationContext context;
 
@@ -52,7 +47,7 @@ public class TestBlobManager {
         context.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
                 () -> context.getBean(BlobService.class), (provider, key) -> {
                     throw new AssertionError("Unexpected asynchronous digest");
-                }, context.getBean(KeyValueService.class), directory));
+                }, context.getBean(KeyValueService.class)));
         for (String name : new String[] { "default", "otherdefault", DUMMY, "fromdoc", "fromdoc2" }) {
             Map<String, String> properties = switch (name) {
                 case "default" -> Map.of("kind", "main");

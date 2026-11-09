@@ -25,13 +25,11 @@ import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 import java.util.Map;
-import java.nio.file.Path;
 
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
@@ -49,9 +47,6 @@ public class TestDocumentBlobService {
     protected BlobService blobService;
 
     protected DocumentBlobService documentBlobService;
-
-    @TempDir
-    Path directory;
 
     private AnnotationConfigApplicationContext context;
 
@@ -74,7 +69,7 @@ public class TestDocumentBlobService {
         owner.registerBean(BlobStoreServices.class, () -> new BlobStoreServices(
                 () -> owner.getBean(BlobService.class), (provider, key) -> {
                     throw new AssertionError("Unexpected asynchronous digest");
-                }, owner.getBean(KeyValueService.class), directory));
+                }, owner.getBean(KeyValueService.class)));
         for (String name : new String[] { "default", DUMMY, "dummy2", DummyBlobProvider.FROMDOC,
                 DummyBlobProvider.FROMDOC2 }) {
             owner.registerBean(name + "Definition", BlobProviderConfiguration.class,

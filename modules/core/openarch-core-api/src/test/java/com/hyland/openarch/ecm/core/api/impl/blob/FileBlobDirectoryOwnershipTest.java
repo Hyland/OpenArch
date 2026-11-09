@@ -17,7 +17,8 @@ package com.hyland.openarch.ecm.core.api.impl.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,9 +27,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 import com.hyland.openarch.ecm.core.api.Blobs;
 
@@ -38,7 +41,7 @@ class FileBlobDirectoryOwnershipTest {
     Path directory;
 
     @Test
-    void streamFactoryRetainsContentMetadataAndClosesItsInputInTheReceivingDirectory() throws Exception {
+    void streamFactoryRetainsContentMetadataAndClosesItsInputInTheJvmTemporaryDirectory() throws Exception {
         var closed = new AtomicBoolean();
         var input = new ByteArrayInputStream("content".getBytes(StandardCharsets.UTF_8)) {
             @Override
@@ -46,10 +49,10 @@ class FileBlobDirectoryOwnershipTest {
                 closed.set(true);
             }
         };
-        var blob = (FileBlob) Blobs.createBlob(input, "text/plain", "UTF-8", directory.toFile());
+        var blob = (FileBlob) Blobs.createBlob(input, "text/plain", "UTF-8");
         assertThat(closed).isTrue();
         assertThat(blob.isTemporary()).isTrue();
-        assertThat(blob.getFile().toPath().getParent()).isEqualTo(directory);
+        assertThat(blob.getFile().toPath().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
         assertThat(blob.getFilename()).isEqualTo(blob.getFile().getName());
         assertThat(blob.getMimeType()).isEqualTo("text/plain");
         assertThat(blob.getEncoding()).isEqualTo("UTF-8");
@@ -57,16 +60,16 @@ class FileBlobDirectoryOwnershipTest {
     }
 
     @Test
-    void emptyFileFactoryPreservesExactSuffixAndRequiresItsReceivingDirectory() throws Exception {
-        var blob = (FileBlob) Blobs.createBlobWithExtension(".parquet", directory);
+    void emptyFileFactoryPreservesExactSuffixAndUsesTheJvmTemporaryDirectory() throws Exception {
+        var blob = (FileBlob) Blobs.createBlobWithExtension(".parquet");
         assertThat(blob.isTemporary()).isTrue();
         assertThat(blob.getLength()).isZero();
-        assertThat(blob.getFile().toPath().getParent()).isEqualTo(directory);
+        assertThat(blob.getFile().toPath().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
         assertThat(blob.getFilename()).endsWith(".parquet");
-        assertThat(Blobs.createBlobWithExtension(null, directory).getFilename()).endsWith(".tmp");
-        assertThatNullPointerException().isThrownBy(() -> Blobs.createBlobWithExtension(".tmp", null));
-        assertThatNullPointerException().isThrownBy(
-                () -> Blobs.createBlob(new ByteArrayInputStream(new byte[0]), null, null, null));
+        assertThat(Blobs.createBlobWithExtension(null).getFilename()).endsWith(".tmp");
+        var streamBlob = (FileBlob) Blobs.createBlob(new ByteArrayInputStream(new byte[0]), null, null);
+        assertThat(streamBlob.isTemporary()).isTrue();
+        assertThat(streamBlob.getFile().toPath().getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
     }
 
     @Test
@@ -84,12 +87,17 @@ class FileBlobDirectoryOwnershipTest {
                 throw closeFailure;
             }
         };
-        assertThatExceptionOfType(IOException.class)
-                .isThrownBy(() -> new FileBlob(input, null, null, directory.toFile()))
-                .isSameAs(failure).satisfies(thrown -> assertThat(thrown.getSuppressed()).containsExactly(closeFailure));
-        try (var files = Files.list(directory)) {
-            assertThat(files).isEmpty();
+        var temporary = new AtomicReference<Path>();
+        try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+            files.when(() -> Files.createTempFile("blob-", ".tmp")).thenAnswer(invocation -> {
+                var path = (Path) invocation.callRealMethod();
+                temporary.set(path);
+                return path;
+            });
+            assertThatExceptionOfType(IOException.class).isThrownBy(() -> new FileBlob(input, null, null))
+                    .isSameAs(failure).satisfies(thrown -> assertThat(thrown.getSuppressed()).containsExactly(closeFailure));
         }
+        assertThat(temporary.get()).doesNotExist();
     }
 
     @Test
@@ -101,11 +109,17 @@ class FileBlobDirectoryOwnershipTest {
                 throw failure;
             }
         };
-        assertThatExceptionOfType(IOException.class)
-                .isThrownBy(() -> FileBlob.fromStream(input, directory)).isSameAs(failure);
-        try (var files = Files.list(directory)) {
-            assertThat(files).isEmpty();
+        var temporary = new AtomicReference<Path>();
+        try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+            files.when(() -> Files.createTempFile("blob-", ".tmp")).thenAnswer(invocation -> {
+                var path = (Path) invocation.callRealMethod();
+                temporary.set(path);
+                return path;
+            });
+            assertThatExceptionOfType(IOException.class).isThrownBy(() -> FileBlob.fromStream(input))
+                    .isSameAs(failure);
         }
+        assertThat(temporary.get()).doesNotExist();
     }
 
     @Test
@@ -117,23 +131,20 @@ class FileBlobDirectoryOwnershipTest {
                 closed.set(true);
             }
         };
-        assertThatExceptionOfType(IOException.class)
-                .isThrownBy(() -> FileBlob.fromStream(input, directory.resolve("missing")));
+        try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+            files.when(() -> Files.createTempFile("blob-", ".tmp")).thenThrow(new IOException("creation failed"));
+            assertThatExceptionOfType(IOException.class).isThrownBy(() -> FileBlob.fromStream(input));
+        }
         assertThat(closed).isTrue();
     }
 
     @Test
     void movingATemporaryBlobTransfersOwnershipWithoutDeletingTheDestination() throws Exception {
-        var source = Files.createDirectory(directory.resolve("source"));
         var destination = directory.resolve("destination.bin");
-        var blob = FileBlob.fromStream(new ByteArrayInputStream(new byte[] { 1, 2, 3 }), source);
+        var blob = FileBlob.fromStream(new ByteArrayInputStream(new byte[] { 1, 2, 3 }));
         blob.moveTo(destination.toFile());
         assertThat(blob.isTemporary()).isFalse();
         assertThat(blob.getFile().toPath()).isEqualTo(destination);
-        try (var files = Files.list(source)) {
-            assertThat(files).isEmpty();
-        }
-        Files.delete(source);
         assertThat(Files.readAllBytes(destination)).containsExactly(1, 2, 3);
         assertThatExceptionOfType(IOException.class)
                 .isThrownBy(() -> blob.moveTo(directory.resolve("second.bin").toFile()));

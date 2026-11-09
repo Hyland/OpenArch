@@ -23,7 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +30,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
@@ -52,14 +50,11 @@ class ParquetEmbeddingsParserChunksTest {
 
     private static final String REPO = "unit-repo";
 
-    @TempDir
-    Path directory;
-
     private ParquetEmbeddingsParser parser;
 
     @BeforeEach
     void createParser() {
-        parser = new ParquetEmbeddingsParser(directory);
+        parser = new ParquetEmbeddingsParser();
     }
 
     private final StandaloneParquetBlobGenerator generator = new StandaloneParquetBlobGenerator();

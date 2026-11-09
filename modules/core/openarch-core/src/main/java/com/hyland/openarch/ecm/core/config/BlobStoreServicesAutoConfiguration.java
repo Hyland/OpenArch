@@ -15,12 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -37,12 +32,10 @@ public class BlobStoreServicesAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public BlobStoreServices blobStoreServices(ObjectProvider<BlobService> blobs, ObjectProvider<TaskService> tasks,
-            KeyValueService keyValues, @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory)
-            throws IOException {
-        Files.createDirectories(temporaryDirectory);
+            KeyValueService keyValues) {
         return new BlobStoreServices(blobs::getObject,
                 (provider, key) -> tasks.getObject().submitTask(new ComputeDigestTask(provider, key)),
-                keyValues, temporaryDirectory);
+                keyValues);
     }
 
 }

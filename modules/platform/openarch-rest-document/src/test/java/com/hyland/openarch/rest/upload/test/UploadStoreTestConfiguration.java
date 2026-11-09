@@ -35,7 +35,7 @@ import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
 public class UploadStoreTestConfiguration {
 
     @Bean("uploadTransientStoreDefinition")
-    TransientStoreConfiguration uploadStore(@Value("${nuxeo.tmp.dir}") Path directory,
+    TransientStoreConfiguration uploadStore(@Value("${nuxeo.binarystores.root}") Path directory,
             UploadStoreProperties properties) {
         return new TransientStoreConfiguration(UploadStoreAutoConfiguration.descriptor(properties),
                 () -> new SimpleTransientStore(directory.resolve("transient")));

@@ -31,13 +31,10 @@ public class CloseableFile implements Closeable {
 
     public final File file;
 
-    public final boolean deleteOnClose;
-
     private final TemporaryFileCleanup cleanup;
 
     public CloseableFile(File file, boolean deleteOnClose) {
         this.file = file;
-        this.deleteOnClose = deleteOnClose;
         cleanup = deleteOnClose ? TemporaryFileCleanup.track(file, file.toPath()) : null;
     }
 

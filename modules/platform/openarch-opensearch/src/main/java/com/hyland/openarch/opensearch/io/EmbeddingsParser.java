@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.nio.file.Path;
 
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.ChunkTexts;
@@ -29,7 +28,7 @@ import com.hyland.openarch.ecm.core.model.EmbeddingModel;
  * Contract used to parse an embeddings {@link Blob} and build a collection of {@link EmbeddingOSDTO}.
  * <p>
  * Supply a single implementation as a Spring bean. If none is supplied, the owning auto-configuration
- * registers {@link #newParser(Path)}; multiple implementations or a failed bean initialization fail explicitly.
+ * registers {@link #newParser()}; multiple implementations or a failed bean initialization fail explicitly.
  * </p>
  */
 public interface EmbeddingsParser {
@@ -37,8 +36,8 @@ public interface EmbeddingsParser {
     /**
      * Provides the default parser instance.
      */
-    static EmbeddingsParser newParser(Path directory) {
-        return new ParquetEmbeddingsParser(directory);
+    static EmbeddingsParser newParser() {
+        return new ParquetEmbeddingsParser();
     }
 
     /**

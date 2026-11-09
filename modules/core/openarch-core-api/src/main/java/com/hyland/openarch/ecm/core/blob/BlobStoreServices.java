@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
-import java.nio.file.Path;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -24,12 +23,11 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 
 /** Explicit blob-store collaborators; digest requests cross the API/core module boundary through a typed callback. */
 public record BlobStoreServices(Supplier<BlobService> blobs, BiConsumer<String, String> digestRequests,
-        KeyValueService keyValues, Path temporaryDirectory) {
+        KeyValueService keyValues) {
 
     public BlobStoreServices {
         Objects.requireNonNull(blobs);
         Objects.requireNonNull(digestRequests);
         Objects.requireNonNull(keyValues);
-        Objects.requireNonNull(temporaryDirectory);
     }
 }

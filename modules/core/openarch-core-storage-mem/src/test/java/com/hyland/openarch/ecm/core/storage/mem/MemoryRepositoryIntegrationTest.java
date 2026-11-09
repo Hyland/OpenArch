@@ -113,7 +113,7 @@ class MemoryRepositoryIntegrationTest {
             for (boolean caching : cacheOptions) {
                 runner.withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class))
                         .withUserConfiguration(BlobAssembly.class)
-                        .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.blob.backend=" + backend,
+                        .withPropertyValues("test.blob.backend=" + backend,
                                 "test.blob.data=" + dataDirectory,
                                 "test.blob.transactional=" + transactional, "test.blob.cache=" + caching)
                         .run(context -> {

@@ -68,7 +68,7 @@ public class TestBlobDispatcher extends SpringRepositoryTest {
 
         private final Path directory;
 
-        DispatchConfiguration(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+        DispatchConfiguration(BlobStoreServices stores, @Value("${nuxeo.binarystores.root}") Path directory) {
             this.stores = stores;
             this.directory = directory;
         }

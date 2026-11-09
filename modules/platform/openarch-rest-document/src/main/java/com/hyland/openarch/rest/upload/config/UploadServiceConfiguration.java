@@ -20,18 +20,14 @@ import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import java.nio.file.Path;
-import java.io.IOException;
 
 @Configuration(proxyBeanMethods = false)
 public class UploadServiceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(UploadService.class)
-    public UploadService uploadService(Environment environment,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path directory) throws IOException {
-        return new UploadServiceImpl(environment, directory);
+    public UploadService uploadService(Environment environment) {
+        return new UploadServiceImpl(environment);
     }
 }

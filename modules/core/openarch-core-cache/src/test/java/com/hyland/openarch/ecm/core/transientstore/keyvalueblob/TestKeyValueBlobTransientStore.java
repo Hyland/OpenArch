@@ -111,7 +111,7 @@ public class TestKeyValueBlobTransientStore {
         AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = 0;
         context = new AnnotationConfigApplicationContext();
         context.registerBean(Path.class, () -> directory);
-        context.register(KeyValueBlobTransientStoreFeature.class);
+        context.register(KeyValueBlobTransientStoreTestConfiguration.class);
         context.refresh();
         tss = context.getBean(TransientStoreService.class);
         keyValueService = context.getBean(KeyValueService.class);

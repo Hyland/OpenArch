@@ -18,7 +18,6 @@ package com.hyland.openarch.ecm.core.api;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Path;
 
 import com.hyland.openarch.ecm.core.api.impl.blob.ByteArrayBlob;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
@@ -80,11 +79,13 @@ public class Blobs {
     /**
      * Creates a {@link Blob} backed by an empty temporary {@link File} with the given extension.
      *
+     * <p>
+     * Abandoned output is cleaned up on GC.
+     *
      * @param ext the extension
-     * @param directory the directory for temporary file creation; abandoned output is cleaned up on GC
      */
-    public static Blob createBlobWithExtension(String ext, Path directory) throws IOException {
-        return new FileBlob(ext, directory);
+    public static Blob createBlobWithExtension(String ext) throws IOException {
+        return new FileBlob(ext);
     }
 
     /**
@@ -95,10 +96,10 @@ public class Blobs {
      * @param in the input stream, which is closed after use
      * @param mimeType the MIME type
      * @param encoding the encoding
-     * @param tmpDir the directory for temporary file creation; abandoned output is cleaned up on GC
+     * Abandoned output is cleaned up on GC.
      */
-    public static Blob createBlob(InputStream in, String mimeType, String encoding, File tmpDir) throws IOException {
-        return new FileBlob(in, mimeType, encoding, tmpDir);
+    public static Blob createBlob(InputStream in, String mimeType, String encoding) throws IOException {
+        return new FileBlob(in, mimeType, encoding);
     }
 
     /**

@@ -56,13 +56,6 @@ public class Environment {
      */
     public static final String DEFAULT_LOG_DIR = "log";
 
-    public static final String TMP_DIR = "nuxeo.tmp.dir";
-
-    /**
-     * @since 5.9.4
-     */
-    public static final String DEFAULT_TMP_DIR = "tmp";
-
     public static final String CONFIG_DIR = "nuxeo.config.dir";
 
     /**
@@ -80,8 +73,6 @@ public class Environment {
     protected File log;
 
     protected File config;
-
-    protected File temp;
 
     protected final Properties properties;
 
@@ -149,28 +140,6 @@ public class Environment {
 
     public File getHome() {
         return rootHome;
-    }
-
-    public File getTemp() {
-        if (temp == null) {
-            setTemp(properties.getProperty(TMP_DIR, DEFAULT_TMP_DIR));
-        }
-        return temp;
-    }
-
-    /**
-     * Resolve the path against {@link Environment#serverHome} if not absolute.
-     *
-     * @since 8.1
-     */
-    public void setTemp(String temp) {
-        setTemp(getServerHome().toPath().resolve(temp).toFile());
-    }
-
-    public void setTemp(File temp) {
-        this.temp = temp.getAbsoluteFile();
-        setProperty(TMP_DIR, temp.getAbsolutePath());
-        temp.mkdirs();
     }
 
     public File getConfig() {
@@ -293,10 +262,6 @@ public class Environment {
             setLog(new File(logDir));
         }
 
-        String tmpDir = System.getProperty(TMP_DIR);
-        if (StringUtils.isNotEmpty(tmpDir)) {
-            setTemp(new File(tmpDir));
-        }
     }
 
     private void initRuntimeHome() {

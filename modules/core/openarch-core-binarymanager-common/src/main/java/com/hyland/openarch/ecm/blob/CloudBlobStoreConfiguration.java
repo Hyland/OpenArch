@@ -56,11 +56,11 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
     private final Path ownedCacheDirectory;
 
     protected CloudBlobStoreConfiguration(String systemPropertyPrefix, Map<String, String> properties,
-            Function<String, String> deploymentProperties, Path temporaryDirectory) throws IOException {
+            Function<String, String> deploymentProperties) throws IOException {
         super(systemPropertyPrefix, properties, deploymentProperties);
 
         digestConfiguration = new DigestConfiguration(systemPropertyPrefix, properties, deploymentProperties);
-        ownedCacheDirectory = Files.createTempDirectory(Objects.requireNonNull(temporaryDirectory), "nxbincache.");
+        ownedCacheDirectory = Files.createTempDirectory("nxbincache.");
         try {
             cachingConfiguration = new CachingConfiguration(systemPropertyPrefix, properties, ownedCacheDirectory,
                     deploymentProperties);

@@ -83,7 +83,6 @@ public class SpringRepositoryTestConfiguration {
         return properties -> {
             properties.add("nuxeo.test.core", () -> selected);
             properties.add("nuxeo.mongodb.dbname", storage::database);
-            properties.add("nuxeo.tmp.dir", () -> storage.directory().toString());
             properties.add("nuxeo.binarystores.root", () -> storage.directory().toString());
         };
     }

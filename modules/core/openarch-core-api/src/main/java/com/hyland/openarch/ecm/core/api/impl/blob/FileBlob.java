@@ -55,19 +55,18 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
     private transient TemporaryFileCleanup cleanup;
 
     /**
-     * Copies and closes a stream into a temporary file in the supplied directory.
+     * Copies and closes a stream into a temporary file.
      * Abandoned output is deleted when its backing File becomes unreachable.
      */
-    public static FileBlob fromStream(InputStream in, Path directory) throws IOException {
-        return new FileBlob(copyStream(in, directory), true);
+    public static FileBlob fromStream(InputStream in) throws IOException {
+        return new FileBlob(copyStream(in), true);
     }
 
-    private static File copyStream(InputStream in, Path directory) throws IOException {
+    private static File copyStream(InputStream in) throws IOException {
         Objects.requireNonNull(in, "Input stream must not be null");
-        Objects.requireNonNull(directory, "Temporary directory must not be null");
         Path file = null;
         try (in) {
-            file = Files.createTempFile(directory, "blob-", ".tmp");
+            file = Files.createTempFile("blob-", ".tmp");
             Files.copy(in, file, REPLACE_EXISTING);
         } catch (IOException | RuntimeException | Error failure) {
             if (file != null) {
@@ -113,11 +112,9 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * @param in the input stream, which is closed after use
      * @param mimeType the MIME type
      * @param encoding the encoding
-     * @param tmpDir the directory for temporary file creation
      */
-    public FileBlob(InputStream in, String mimeType, String encoding, File tmpDir) throws IOException {
-        this(copyStream(in, Objects.requireNonNull(tmpDir, "Temporary directory must not be null").toPath()),
-                true);
+    public FileBlob(InputStream in, String mimeType, String encoding) throws IOException {
+        this(copyStream(in), true);
         this.mimeType = mimeType;
         this.encoding = encoding;
     }
@@ -126,12 +123,10 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
      * Creates a {@link FileBlob} with an empty temporary file with the given extension.
      *
      * @param ext the temporary file extension
-     * @param directory the directory for temporary file creation
      * @since 7.2
      */
-    public FileBlob(String ext, Path directory) throws IOException {
-        this(Files.createTempFile(Objects.requireNonNull(directory, "Temporary directory must not be null"), "nxblob-",
-                ext).toFile(), true);
+    public FileBlob(String ext) throws IOException {
+        this(Files.createTempFile("nxblob-", ext).toFile(), true);
     }
 
     /**

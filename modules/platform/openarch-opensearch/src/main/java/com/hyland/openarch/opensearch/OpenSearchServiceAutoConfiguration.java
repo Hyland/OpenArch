@@ -16,9 +16,6 @@
 package com.hyland.openarch.opensearch;
 
 import java.util.function.Supplier;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -51,10 +48,8 @@ public class OpenSearchServiceAutoConfiguration {
     static class SpringSearch {
         @Bean
         @ConditionalOnMissingBean(EmbeddingsParser.class)
-        EmbeddingsParser embeddingsParser(@Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path directory)
-                throws IOException {
-            Files.createDirectories(directory);
-            return EmbeddingsParser.newParser(directory);
+        EmbeddingsParser embeddingsParser() {
+            return EmbeddingsParser.newParser();
         }
 
         @Bean

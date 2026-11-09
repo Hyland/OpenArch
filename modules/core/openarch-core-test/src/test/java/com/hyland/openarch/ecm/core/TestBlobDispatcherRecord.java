@@ -61,7 +61,8 @@ public class TestBlobDispatcherRecord extends SpringRepositoryTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class RecordConfiguration {
         @Bean
-        BlobProviderConfiguration recordProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+        BlobProviderConfiguration recordProvider(BlobStoreServices stores,
+                @Value("${nuxeo.binarystores.root}") Path directory) {
             return new BlobProviderConfiguration("records1", () -> new LocalBlobProvider(stores, directory),
                     Map.of("record", "true", "path", "records1"));
         }

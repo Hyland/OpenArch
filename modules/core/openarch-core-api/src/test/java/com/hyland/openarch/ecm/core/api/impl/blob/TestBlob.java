@@ -30,14 +30,12 @@ import java.net.URL;
 import java.util.Arrays;
 import java.util.Random;
 import java.nio.file.Path;
-import java.nio.file.Files;
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 
@@ -46,9 +44,6 @@ import com.hyland.openarch.ecm.core.api.Blobs;
  * @author <a href="mailto:sf@nuxeo.com">Stefane Fermigier</a>
  */
 public class TestBlob {
-
-    @TempDir
-    Path temporary;
 
     private URL url;
 
@@ -93,13 +88,13 @@ public class TestBlob {
     @Test
     public void testFileBlobFromStream() throws Exception {
         try (InputStream in = new FileInputStream(new File(url.toURI()))) {
-            Blob blob = FileBlob.fromStream(in, temporary);
+            Blob blob = FileBlob.fromStream(in);
             checkFileBlob(blob);
         }
     }
 
     @Test
-    void streamFactoryClosesItsInputAndUsesTheOwnedDirectory() throws Exception {
+    void streamFactoryClosesItsInputAndUsesTheJvmTemporaryDirectory() throws Exception {
         var closed = new AtomicBoolean();
         var input = new ByteArrayInputStream(blobContent) {
             @Override
@@ -107,14 +102,14 @@ public class TestBlob {
                 closed.set(true);
             }
         };
-        var blob = FileBlob.fromStream(input, temporary);
+        var blob = FileBlob.fromStream(input);
         assertTrue(closed.get());
-        assertEquals(temporary, blob.getFile().toPath().getParent());
+        assertEquals(Path.of(System.getProperty("java.io.tmpdir")), blob.getFile().toPath().getParent());
         checkFileBlob(blob);
     }
 
     @Test
-    void streamFactoryClosesInputAndRemovesAPartialFileOnFailure() throws Exception {
+    void streamFactoryClosesInputAndPropagatesReadFailure() throws Exception {
         var failure = new IOException("Cannot read input");
         var closed = new AtomicBoolean();
         var input = new InputStream() {
@@ -128,15 +123,12 @@ public class TestBlob {
                 closed.set(true);
             }
         };
-        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary)));
+        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input)));
         assertTrue(closed.get());
-        try (var files = Files.list(temporary)) {
-            assertEquals(0, files.count());
-        }
     }
 
     @Test
-    void streamFactoryRemovesTheFileWhenClosingTheInputFails() throws Exception {
+    void streamFactoryPropagatesInputCloseFailure() throws Exception {
         var failure = new IOException("Cannot close input");
         var input = new ByteArrayInputStream(blobContent) {
             @Override
@@ -144,23 +136,7 @@ public class TestBlob {
                 throw failure;
             }
         };
-        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary)));
-        try (var files = Files.list(temporary)) {
-            assertEquals(0, files.count());
-        }
-    }
-
-    @Test
-    void streamFactoryClosesInputWhenFileCreationFails() {
-        var closed = new AtomicBoolean();
-        var input = new ByteArrayInputStream(blobContent) {
-            @Override
-            public void close() {
-                closed.set(true);
-            }
-        };
-        assertThrows(IOException.class, () -> FileBlob.fromStream(input, temporary.resolve("missing")));
-        assertTrue(closed.get());
+        assertSame(failure, assertThrows(IOException.class, () -> FileBlob.fromStream(input)));
     }
 
     @Test

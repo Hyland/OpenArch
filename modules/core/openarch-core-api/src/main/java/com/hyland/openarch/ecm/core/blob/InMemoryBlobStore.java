@@ -152,7 +152,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return putBytes(key, bytes);
         }
         // else use readBlobTo
-        Path tmp = Files.createTempFile(services.temporaryDirectory(), "bin_", ".tmp");
+        Path tmp = Files.createTempFile("bin_", ".tmp");
         try {
             boolean found = sourceStore.readBlob(sourceKey, tmp);
             if (!found) {
@@ -209,7 +209,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
             return OptionalOrUnknown.missing();
         }
         try {
-            Path tmp = Files.createTempFile(services.temporaryDirectory(), "tmp_", ".tmp");
+            Path tmp = Files.createTempFile("tmp_", ".tmp");
             var cleanup = TemporaryFileCleanup.track(tmp, tmp);
             try {
                 FileUtils.copyToFile(stream, tmp.toFile());

@@ -55,7 +55,7 @@ public class InMemoryBlobProvider extends BlobStoreBlobProvider {
             store = new TransactionalBlobStore(blobProviderId, store, transientStore, services);
         }
         if (config.getBooleanProperty("test-caching")) { // for tests
-            ownedCacheDirectory = Files.createTempDirectory(services.temporaryDirectory(), "nxbincache.");
+            ownedCacheDirectory = Files.createTempDirectory("nxbincache.");
             CachingConfiguration cachingConfiguration = new CachingConfiguration(properties, ownedCacheDirectory);
             store = new CachingBlobStore(blobProviderId, "Cache", store, cachingConfiguration, services);
         }

@@ -249,7 +249,7 @@ class UploadPipelineTest {
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
                 TransientStoreAutoConfiguration.class))
                 .withUserConfiguration(UploadHandlerConfig.class, UploadServiceImpl.class, Storage.class)
-                .withPropertyValues("nuxeo.tmp.dir=" + temporary, "test.upload.backend=" + backend,
+                .withPropertyValues("test.upload.backend=" + backend,
                         "test.upload.data=" + data);
     }
 

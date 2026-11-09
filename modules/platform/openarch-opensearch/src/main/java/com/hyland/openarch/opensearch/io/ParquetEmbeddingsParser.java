@@ -48,10 +48,7 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
 
     private static final Logger log = LogManager.getLogger(ParquetEmbeddingsParser.class);
 
-    private final Path temporaryDirectory;
-
-    public ParquetEmbeddingsParser(Path temporaryDirectory) {
-        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory, "Temporary directory is required");
+    public ParquetEmbeddingsParser() {
     }
 
     // Field name constants for Parquet schema
@@ -75,7 +72,7 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
             return List.of();
         }
         List<EmbeddingModel> embeddings = new ArrayList<>();
-        try (CloseableFile closeableFile = blob.getCloseableFile(null, temporaryDirectory)) {
+        try (CloseableFile closeableFile = blob.getCloseableFile(null)) {
             var inputFile = new LocalInputFile(closeableFile.getFile().toPath());
 
             try (var reader = AvroParquetReader.<GenericRecord> builder(inputFile).build()) {
@@ -102,7 +99,7 @@ public class ParquetEmbeddingsParser implements EmbeddingsParser {
             return ChunkTexts.EMPTY;
         }
         Map<String, String> chunks = new HashMap<>();
-        try (CloseableFile closeableFile = chunksBlob.getCloseableFile(null, temporaryDirectory)) {
+        try (CloseableFile closeableFile = chunksBlob.getCloseableFile(null)) {
             var inputFile = new LocalInputFile(closeableFile.getFile().toPath());
             var invalidIds = 0;
             try (var reader = AvroParquetReader.<GenericRecord> builder(inputFile).build()) {

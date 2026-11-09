@@ -51,13 +51,15 @@ public class TestBlobGCSharedStorage extends SpringRepositoryTest {
     @Import(RepositoryValueModelTestConfiguration.class)
     static class SharedStorageConfiguration {
         @Bean
-        BlobProviderConfiguration firstProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+        BlobProviderConfiguration firstProvider(BlobStoreServices stores,
+                @Value("${nuxeo.binarystores.root}") Path directory) {
             return new BlobProviderConfiguration("first", () -> new LocalBlobProvider(stores, directory),
                     Map.of("path", "shared"));
         }
 
         @Bean
-        BlobProviderConfiguration secondProvider(BlobStoreServices stores, @Value("${nuxeo.tmp.dir}") Path directory) {
+        BlobProviderConfiguration secondProvider(BlobStoreServices stores,
+                @Value("${nuxeo.binarystores.root}") Path directory) {
             return new BlobProviderConfiguration("second", () -> new LocalBlobProvider(stores, directory),
                     Map.of("path", "shared"));
         }

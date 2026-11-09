@@ -19,7 +19,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.Path;
 
 /**
  * A blob contains large binary data, and is associated with a MIME type, encoding, and filename. It also has a fixed
@@ -99,10 +98,9 @@ public interface Blob {
      * The returned file may be the original file, a temporary file, or a symbolic link.
      *
      * @param ext the required extension for the file, or {@code null} if it doesn't matter
-     * @param directory the caller's temporary directory for copies or symbolic links
      * @return a closeable file, to be closed when done
      * @since 7.2
      */
-    CloseableFile getCloseableFile(String ext, Path directory) throws IOException;
+    CloseableFile getCloseableFile(String ext) throws IOException;
 
 }

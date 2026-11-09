@@ -42,7 +42,6 @@ import org.apache.http.NameValuePair;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.apache.http.message.BasicHeaderValueParser;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
@@ -69,17 +68,13 @@ public class UploadServiceImpl implements UploadService {
 
     private final CloseableHttpClient httpClient;
 
-    private final Path temporaryDirectory;
-
     private final Function<String, String> properties;
 
     // only used for testing
     public static volatile CyclicBarrier _testProcessingStatusBarrier;
 
     @Autowired
-    public UploadServiceImpl(Environment environment,
-            @Value("${nuxeo.tmp.dir:${java.io.tmpdir}}") Path temporaryDirectory) throws IOException {
-        this.temporaryDirectory = Files.createDirectories(Objects.requireNonNull(temporaryDirectory));
+    public UploadServiceImpl(Environment environment) {
         properties = environment::getProperty;
         httpClient = createHttpClient(environment);
     }
@@ -109,7 +104,7 @@ public class UploadServiceImpl implements UploadService {
 
     @Override
     public Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input) throws IOException, RepositoryException {
-        try (var temporary = new TemporaryUploadBlob(temporaryDirectory)) {
+        try (var temporary = new TemporaryUploadBlob()) {
             return processUpload(handler, mediaType, uploadDTO, input, temporary);
         }
     }
@@ -265,18 +260,14 @@ public class UploadServiceImpl implements UploadService {
     }
 
     private static class TemporaryUploadBlob implements AutoCloseable {
-        private final Path directory;
-
         private Path file;
 
-        TemporaryUploadBlob(Path directory) {
-            this.directory = directory;
-        }
+        TemporaryUploadBlob() {}
 
         Blob read(InputStream input) throws IOException {
             Objects.requireNonNull(input, "null inputstream");
             try {
-                file = Files.createTempFile(directory, "nxblob-", ".tmp");
+                file = Files.createTempFile("nxblob-", ".tmp");
                 try (var output = Files.newOutputStream(file)) {
                     input.transferTo(output);
                 }

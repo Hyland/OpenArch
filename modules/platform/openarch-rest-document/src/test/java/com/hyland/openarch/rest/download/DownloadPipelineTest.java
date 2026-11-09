@@ -51,6 +51,8 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import com.sun.net.httpserver.HttpServer;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -79,8 +81,7 @@ class DownloadPipelineTest {
         return new ApplicationContextRunner().withUserConfiguration(Storage.class)
                 .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class,
                         DefaultLocalBlobProviderAutoConfiguration.class))
-                .withPropertyValues("nuxeo.tmp.dir=" + directory.resolve("store-tmp"),
-                        "nuxeo.binarystores.root=" + directory);
+                .withPropertyValues("nuxeo.binarystores.root=" + directory);
     }
 
     @Test
@@ -94,7 +95,7 @@ class DownloadPipelineTest {
                 String id = createDocument(context.getBean(CoreSessionAccess.class), "integration download");
                 var get = new MockHttpServletRequest("GET", "/api/download");
                 var manager = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
-                        context.getBean(EventService.class), context.getBean(TypeService.class), get, directory);
+                        context.getBean(EventService.class), context.getBean(TypeService.class), get);
                 var parsed = manager.resolveXPathAndFilename("/sysfile_blob/upload.txt", "default");
                 assertThat(parsed.xpath()).isEqualTo(SYSFILE_BLOB);
                 assertThat(parsed.filename()).isEqualTo("upload.txt");
@@ -108,7 +109,7 @@ class DownloadPipelineTest {
                     var ranged = new MockHttpServletRequest("GET", "/api/download");
                     ranged.addHeader("Range", "bytes=1-4");
                     var range = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
-                            context.getBean(EventService.class), context.getBean(TypeService.class), ranged, directory)
+                            context.getBean(EventService.class), context.getBean(TypeService.class), ranged)
                                     .download("default", id, SYSFILE_BLOB, null, false);
                     assertThat(range.getStatusCode().value()).isEqualTo(206);
                     assertThat(range.getHeaders().getFirst("Content-Range")).isEqualTo("bytes 1-4/20");
@@ -118,13 +119,13 @@ class DownloadPipelineTest {
                     var conditional = new MockHttpServletRequest("GET", "/api/download");
                     conditional.addHeader("If-None-Match", response.getHeaders().getETag());
                     var cached = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
-                            context.getBean(EventService.class), context.getBean(TypeService.class), conditional, directory)
+                            context.getBean(EventService.class), context.getBean(TypeService.class), conditional)
                                     .download("default", id, SYSFILE_BLOB, null, true);
                     assertThat(cached.getStatusCode().value()).isEqualTo(304);
                     assertThat(cached.getBody()).isNull();
                     var head = manager(context.getBean(CoreSessionAccess.class), context.getBean(BlobService.class),
                             context.getBean(EventService.class), context.getBean(TypeService.class),
-                            new MockHttpServletRequest("HEAD", "/api/download"), directory)
+                            new MockHttpServletRequest("HEAD", "/api/download"))
                                     .download("default", id, SYSFILE_BLOB, null, false);
                     assertThat(head.getStatusCode().value()).isEqualTo(204);
                     assertThat(head.getBody()).isNull();
@@ -152,38 +153,35 @@ class DownloadPipelineTest {
                 assertThat(context).hasNotFailed();
                 var blobs = spy(context.getBean(BlobService.class));
                 doReturn(uri).when(blobs).getURI(any(), eq(BlobService.UsageHint.DOWNLOAD), eq(-1L), isNull());
-                Path downloads = directory.resolve("downloads");
                 try (var login = context.getBean(LoginService.class).loginSystem()) {
                     String id = createDocument(context.getBean(CoreSessionAccess.class), "integration download");
                     TransactionHelper.runInTransaction(() -> assertDoesNotThrow(() -> {
                         var request = new MockHttpServletRequest("GET", "/api/download");
                         request.setAsyncSupported(true);
                         var manager = manager(context.getBean(CoreSessionAccess.class), blobs,
-                                context.getBean(EventService.class), context.getBean(TypeService.class), request, downloads);
+                                context.getBean(EventService.class), context.getBean(TypeService.class), request);
                         var response = manager.download("default", id, SYSFILE_BLOB, null, false);
+                        Path temporary = ownedTemporaryFile(response.getBody());
+                        assertThat(temporary.getParent()).isEqualTo(Path.of(System.getProperty("java.io.tmpdir")));
+                        assertThat(temporary).exists();
                         var async = request.startAsync(request, new MockHttpServletResponse());
                         manager.closeTemporaryDownloads();
-                        try (var files = Files.list(downloads)) {
-                            assertThat(files).hasSize(1);
-                        }
                         var output = new ByteArrayOutputStream();
                         response.getBody().writeTo(output);
                         assertThat(output.toByteArray()).isEqualTo(bytes);
                         async.complete();
-                        try (var files = Files.list(downloads)) {
-                            assertThat(files).isEmpty();
-                        }
+                        assertThat(temporary).doesNotExist();
                         var abandoned = new MockHttpServletRequest("GET", "/api/download");
                         abandoned.setAsyncSupported(true);
                         var other = manager(context.getBean(CoreSessionAccess.class), blobs,
-                                context.getBean(EventService.class), context.getBean(TypeService.class), abandoned, downloads);
-                        other.download("default", id, SYSFILE_BLOB, null, false);
+                                context.getBean(EventService.class), context.getBean(TypeService.class), abandoned);
+                        var abandonedResponse = other.download("default", id, SYSFILE_BLOB, null, false);
+                        Path abandonedTemporary = ownedTemporaryFile(abandonedResponse.getBody());
+                        assertThat(abandonedTemporary).exists();
                         var completion = abandoned.startAsync(abandoned, new MockHttpServletResponse());
                         other.closeTemporaryDownloads();
                         completion.complete();
-                        try (var files = Files.list(downloads)) {
-                            assertThat(files).isEmpty();
-                        }
+                        assertThat(abandonedTemporary).doesNotExist();
                     }));
                 }
             });
@@ -193,11 +191,15 @@ class DownloadPipelineTest {
     }
 
     private static DownloadManager manager(CoreSessionAccess sessions, BlobService blobs, EventService events,
-            TypeService types, MockHttpServletRequest request, Path temporaryDirectory) {
+            TypeService types, MockHttpServletRequest request) {
         var factory = new StaticListableBeanFactory(Map.of("sessions", sessions, "blobs", blobs, "events", events, "types", types));
         return new DownloadManager(request, factory.getBeanProvider(CoreSessionAccess.class),
                 factory.getBeanProvider(BlobService.class), factory.getBeanProvider(EventService.class),
-                factory.getBeanProvider(TypeService.class), temporaryDirectory);
+                factory.getBeanProvider(TypeService.class));
+    }
+
+    private static Path ownedTemporaryFile(StreamingResponseBody body) {
+        return (Path) ReflectionTestUtils.getField(body, "ownedTemporaryFile");
     }
 
     @Test
@@ -215,7 +217,7 @@ class DownloadPipelineTest {
                 TransactionHelper.runInTransaction(() -> assertDoesNotThrow(() -> {
                     var response = manager(context.getBean(CoreSessionAccess.class), blobs,
                             context.getBean(EventService.class), context.getBean(TypeService.class),
-                            new MockHttpServletRequest("GET", "/api/download/url"), directory)
+                            new MockHttpServletRequest("GET", "/api/download/url"))
                                     .generatePresignedUrl("default", id, SYSFILE_BLOB, null, 60L, true);
                     assertThat(response.getBody()).isEqualTo(uri.toString());
                     verify(blobs).getURI(any(), eq(BlobService.UsageHint.DOWNLOAD), eq(60L), eq(false), isNull());

@@ -119,7 +119,7 @@ class LocalBlobProviderTest {
                 Environment environment) {
             return new BlobStoreServices(blobs::getObject, (provider, key) -> {
                 throw new AssertionError("Unexpected asynchronous digest");
-            }, keys, Path.of(environment.getRequiredProperty("test.local.root")));
+            }, keys);
         }
 
     }

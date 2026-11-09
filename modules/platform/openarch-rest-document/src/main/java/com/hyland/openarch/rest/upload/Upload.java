@@ -75,9 +75,6 @@ public class Upload {
     private final TransientStore transientStore;
 
     @JsonIgnore
-    private final Path temporaryDirectory;
-
-    @JsonIgnore
     private volatile ChunkInfo chunkInfo; // NOSONAR (ChunkInfo is immutable, so volatile is enough to publish it)
 
     private final Map<String, Object> properties;
@@ -108,12 +105,10 @@ public class Upload {
      * @param chunkInfo      stored chunk parameters for this upload
      * @param properties     additional properties associated to this upload
      */
-    public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties,
-            Path temporaryDirectory) {
+    public Upload(String id, TransientStore transientStore, ChunkInfo chunkInfo, Map<String, Object> properties) {
         this.id = id;
         this.user = (String) transientStore.getParameter(id, UploadHandler.USER_PARAM_NAME);
         this.transientStore = transientStore;
-        this.temporaryDirectory = Objects.requireNonNull(temporaryDirectory);
         this.chunkInfo = chunkInfo;
         this.properties = new HashMap<>();
         if (properties != null) {
@@ -348,7 +343,7 @@ public class Upload {
                 return null;
             }
             Blob localBlob = new FileBlob(
-                    Files.createTempFile(temporaryDirectory, "nxblob-chunks-", ".tmp").toFile(), true);
+                    Files.createTempFile("nxblob-chunks-", ".tmp").toFile(), true);
             // Temporary file made from concatenated chunks
             tmpChunkedFile = localBlob.getFile();
             // Sort chunk indexes and concatenate them to build the entire blob

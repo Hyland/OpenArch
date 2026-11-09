@@ -31,7 +31,7 @@ public class PresignedUrlTestConfiguration {
 
     @Bean
     BlobProviderConfiguration presignedDownloadProvider(BlobStoreServices services,
-            @Value("${nuxeo.tmp.dir}") Path directory) {
+            @Value("${nuxeo.binarystores.root}") Path directory) {
         return new BlobProviderConfiguration("presignedUrlProvider",
                 () -> new PresignedUrlProvider(services, directory), Map.of("path", "presigned-blobs"));
     }
