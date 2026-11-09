@@ -20,7 +20,6 @@ import java.util.List;
 
 import com.hyland.openarch.ecm.core.api.RepositoryGroup;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 
 /**
  * UserManager interface containing methods that are actually used for user and groups management.
@@ -32,7 +31,7 @@ import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
  * </ul>
  *
  */
-public interface UserManager extends AdministratorGroupsProvider, Serializable {
+public interface UserManager extends Serializable {
 
     // ==================== PRINCIPAL/USER OPERATIONS ====================
 
@@ -86,12 +85,4 @@ public interface UserManager extends AdministratorGroupsProvider, Serializable {
      */
     List<RepositoryGroup> searchGroupsByName(String groupName);
 
-    // ==================== CONFIGURATION/METADATA ====================
-
-    /**
-     * Returns the list of administrator group IDs.
-     *
-     * @return list of administrator group IDs
-     */
-    List<String> getAdministratorsGroups();
 }

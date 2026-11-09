@@ -56,14 +56,11 @@ public class UserStore {
 
     private final Map<String, RepositoryGroup> groupsById;
 
-    private final List<String> administratorsGroups;
-
     private UserStore(Map<String, RepositoryPrincipal> byId, Map<String, RepositoryPrincipal> byUsername,
-                      Map<String, RepositoryGroup> groupsById, List<String> administratorsGroups) {
+                      Map<String, RepositoryGroup> groupsById) {
         this.byId = Collections.unmodifiableMap(byId);
         this.byUsername = Collections.unmodifiableMap(byUsername);
         this.groupsById = Collections.unmodifiableMap(groupsById);
-        this.administratorsGroups = Collections.unmodifiableList(administratorsGroups);
     }
 
     /**
@@ -124,7 +121,7 @@ public class UserStore {
             }
         }
 
-        return new UserStore(byId, byUsername, groupsById, new ArrayList<>(model.getAdministratorsGroups()));
+        return new UserStore(byId, byUsername, groupsById);
     }
 
     /**
@@ -195,10 +192,4 @@ public class UserStore {
         return groupsById.values();
     }
 
-    /**
-     * Returns the list of group names that confer administrator privileges.
-     */
-    public List<String> getAdministratorsGroups() {
-        return administratorsGroups;
-    }
 }

@@ -108,9 +108,4 @@ public class UserManagerFileStore implements UserManager {
         return getLoader().getStore().searchGroupsByName(groupName);
     }
 
-    @Override
-    public List<String> getAdministratorsGroups() {
-        return getLoader().getStore().getAdministratorsGroups();
-    }
-
 }

@@ -26,28 +26,6 @@ import java.util.List;
 public interface ACL extends List<ACE>, Serializable, Cloneable {
 
     /**
-     * Blocks inheritance using the receiving caller's administrator groups, without acquiring a runtime service.
-     *
-     * @param userId the user blocking the inheritance
-     * @param administratorGroups the receiving caller's administrator groups
-     * @return true if the ACL was changed
-     */
-    boolean blockInheritance(String userId, Collection<String> administratorGroups);
-
-    /**
-     * Unblock the inheritance.
-     *
-     * @return true if the ACL was changed.
-     * @since 7.4
-     */
-    boolean unblockInheritance();
-
-    /**
-     * Checks if the ACL contains an ACE blocking inheritance.
-     */
-    boolean isBlockingInheritance();
-
-    /**
      * Add an ACE, except if it's already present in the ACL.
      * <p>
      * The ACE is added at the end of the ACL, except if the ACL contains a block in which case the ACE is added just

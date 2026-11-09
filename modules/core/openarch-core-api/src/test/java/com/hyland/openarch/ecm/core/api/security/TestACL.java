@@ -19,7 +19,6 @@ package com.hyland.openarch.ecm.core.api.security;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.security.Access.GRANT;
 import static com.hyland.openarch.ecm.core.api.security.Access.UNKNOWN;
@@ -35,8 +34,6 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
 
 public class TestACL {
-
-    private static final List<String> ADMINISTRATORS = List.of("theAdministrators");
 
     private ACL acl;
 
@@ -117,41 +114,44 @@ public class TestACL {
 
     @Test
     public void itCanBlockInheritance() {
-        // Given an ACL
-        ACL acl = getInheritedReadWriteACL();
+        // Given an ACL inheriting read/write permissions
+        ACL acl = new ACLImpl();
+        acl.add(ACE.BLOCK);
 
-        // When i add the permission to a user with blocking inheritance
-        acl.blockInheritance("johnId", ADMINISTRATORS);
-        // XXXX
-        // acl.add(ACE.builder().user("johnId").permission(READ_WRITE).creator("johnId").build());
+        // When the ACL blocks inheritance and adds permissions for the user and administrators
+        acl.add(ACE.builder().user("johnId").permission(EVERYTHING).creator("johnId").build());
+        acl.add(ACE.builder().group("theAdministrators").permission(EVERYTHING).build());
+        acl.add(acl.size(),
+                ACE.builder().principal(SecurityConstants.EVERYONE).permission(READ_WRITE).build());
 
-        // Then he still have access and local ACL have an entry
+        // Then only the user and administrators have access
         assertEquals(Access.GRANT, getAccess(acl, "u:johnId", READ_WRITE));
-
-        // Other user don't have access anymore
         assertEquals(Access.DENY, getAccess(acl, "u:jackId", READ_WRITE));
-
-        // Administrators still have access
         assertEquals(Access.GRANT, getAccess(acl, "g:theAdministrators", READ_WRITE));
 
-        // unblock the inheritance
-        acl.unblockInheritance();
-        assertEquals(Access.GRANT, getAccess(acl, "johnId", READ_WRITE));
-        assertEquals(Access.GRANT, getAccess(acl, "jackId", READ_WRITE));
+        // When inheritance is unblocked manually
+        assertTrue(acl.remove(ACE.BLOCK));
+
+        // Then everyone inherits read/write access
+        assertEquals(Access.GRANT, getAccess(acl, "u:johnId", READ_WRITE));
+        assertEquals(Access.GRANT, getAccess(acl, "u:jackId", READ_WRITE));
     }
 
     @Test
     public void itShouldAddInheritanceEvenIfItAlreadyHasPermission() {
-        // Given an ACL
-        ACL acl = getInheritedReadWriteACL();
+        // Given an ACL with a user permission and inheritance blocked
+        ACL acl = new ACLImpl();
+        acl.add(ACE.BLOCK);
         acl.add(ACE.builder().user("john").permission(READ_WRITE).build());
 
-        // When i add the permission to a user with blocking inheritance
-        acl.blockInheritance("john", ADMINISTRATORS);
+        // When the same permission is added with a creator
         acl.add(ACE.builder().user("john").permission(READ_WRITE).creator("john").build());
+        acl.add(acl.size(),
+                ACE.builder().principal(SecurityConstants.EVERYONE).permission(READ_WRITE).build());
 
-        // Then he still have access and local ACL have an entry
+        // Then the user's permission takes precedence over inherited access
         assertEquals(Access.GRANT, getAccess(acl, "u:john", READ_WRITE));
+        assertEquals(Access.DENY, getAccess(acl, "u:jack", READ_WRITE));
     }
 
     @Test
@@ -219,25 +219,25 @@ public class TestACL {
 
     @Test
     public void testMultipleNewPermissionsWithBlockInheritance() {
-        // Given an ACL
-        ACL acl = getInheritedReadWriteACL();
+        // Given an ACL inheriting read/write permissions
+        ACL acl = new ACLImpl();
+        acl.add(ACE.BLOCK);
 
-        // Make a first call to fill cache
-        assertEquals(Access.UNKNOWN, getAccess(acl, "john", "comment"));
-
-        // When i set Permission to a user with inheritance block
-        acl.blockInheritance("john", ADMINISTRATORS);
+        // When inheritance is blocked and only john is granted read/write
         acl.add(ACE.builder().user("john").permission(READ_WRITE).creator("john").build());
+        acl.add(acl.size(),
+                ACE.builder().principal(SecurityConstants.EVERYONE).permission(READ_WRITE).build());
 
-        // only john have Permission
+        // Then other users are denied
         assertEquals(Access.GRANT, getAccess(acl, "u:john", READ_WRITE));
         assertEquals(Access.DENY, getAccess(acl, "u:jack", READ_WRITE));
         assertEquals(Access.DENY, getAccess(acl, "u:jerry", READ_WRITE));
 
+        // When john grants read/write to jack and jerry
         acl.add(ACE.builder().user("jack").permission(READ_WRITE).creator("john").build());
         acl.add(ACE.builder().user("jerry").permission(READ_WRITE).creator("john").build());
 
-        // Check jack and jerry have permission, even with inheritance block
+        // Then all three users have access
         assertEquals(Access.GRANT, getAccess(acl, "u:john", READ_WRITE));
         assertEquals(Access.GRANT, getAccess(acl, "u:jack", READ_WRITE));
         assertEquals(Access.GRANT, getAccess(acl, "u:jerry", READ_WRITE));
@@ -250,24 +250,12 @@ public class TestACL {
     }
 
     @Test
-    void explicitAdministratorGroupsKeepTheirOrderAndBlockingIsIdempotent() {
-        assertTrue(acl.blockInheritance("john", List.of("first", "second")));
-        assertEquals(ACE.builder().user("john").permission(EVERYTHING).creator("john").build(), acl.get(0));
-        assertEquals(ACE.builder().group("first").permission(EVERYTHING).build(), acl.get(1));
-        assertEquals(ACE.builder().group("second").permission(EVERYTHING).build(), acl.get(2));
-        assertEquals(ACE.BLOCK, acl.get(3));
-        assertFalse(acl.blockInheritance("john", List.of("different")));
-        assertFalse(acl.blockInheritance("john", null));
-        assertEquals(4, acl.size());
-    }
-
-    @Test
-    void missingAdministratorGroupsFailBeforeChangingTheAcl() {
-        var existing = ACE.builder().user("john").permission(READ).build();
-        acl.add(existing);
-        var failure = assertThrows(NullPointerException.class, () -> acl.blockInheritance("john", null));
-        assertEquals("Administrator groups are required", failure.getMessage());
-        assertEquals(List.of(existing), acl);
+    void inheritanceCanBeUnblocked() {
+        acl.add(ACE.BLOCK);
+        assertTrue(acl.contains(ACE.BLOCK));
+        assertTrue(acl.remove(ACE.BLOCK));
+        assertFalse(acl.contains(ACE.BLOCK));
+        assertFalse(acl.remove(ACE.BLOCK));
     }
 
 }

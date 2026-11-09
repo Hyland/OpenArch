@@ -137,8 +137,6 @@ class UserStoreTest {
         assertThat(store.findGroupById("not-a-group")).isNull();
     }
 
-    // ── administratorsGroups ─────────────────────────────────────────────────
-
     @Test
     void userAttributes_arePropagatedToPrincipal() {
         RepositoryPrincipal alice = store.findById("bbbbbbbb-0000-0000-0000-000000000001");
@@ -146,11 +144,6 @@ class UserStoreTest {
     }
 
     // ── searchPrincipalsByName ───────────────────────────────────────────────
-
-    @Test
-    void getAdministratorsGroups_returnsConfiguredNames() {
-        assertThat(store.getAdministratorsGroups()).containsExactly("administrators");
-    }
 
     @Test
     void searchByFirstName_matchesPartialCaseInsensitive() {

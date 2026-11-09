@@ -154,8 +154,6 @@ class UserManagerFileStoreTest {
         assertThat(userManager.getGroup(null)).isNull();
     }
 
-    // ── getAdministratorsGroups ──────────────────────────────────────────────
-
     @Test
     void getGroups_returnsOnlyKnownIds() {
         List<RepositoryGroup> results = userManager.getGroups(List.of("group-admin-id", "group-members-id", "unknown"));
@@ -169,11 +167,6 @@ class UserManagerFileStoreTest {
         List<RepositoryGroup> results = userManager.searchGroupsByName("admin");
         assertThat(results).hasSize(1);
         assertThat(results.getFirst().getName()).isEqualTo("administrators");
-    }
-
-    @Test
-    void getAdministratorsGroups_returnsConfiguredList() {
-        assertThat(userManager.getAdministratorsGroups()).containsExactly("administrators");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────

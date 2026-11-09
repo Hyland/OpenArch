@@ -152,9 +152,4 @@ public class UserManagerMock implements UserManager {
                      .collect(Collectors.toList());
     }
 
-    @Override
-    public List<String> getAdministratorsGroups() {
-        return List.of("administrators");
-    }
-
 }

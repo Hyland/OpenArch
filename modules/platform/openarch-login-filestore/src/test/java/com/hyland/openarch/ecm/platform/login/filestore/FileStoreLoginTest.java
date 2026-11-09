@@ -36,7 +36,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.ecm.core.api.security.AdministratorGroupsProvider;
 import com.hyland.openarch.ecm.platform.login.config.LoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.config.UserManagerLoginAutoConfiguration;
 import com.hyland.openarch.ecm.platform.login.filestore.config.FileStoreUsersProperties;
@@ -64,7 +63,6 @@ class FileStoreLoginTest {
         runner.run(context -> {
             var filter = context.getBean(RepositoryLoginFilter.class);
             var manager = context.getBean(UserManager.class);
-            assertThat(context.getBean(AdministratorGroupsProvider.class)).isSameAs(manager);
             var request = new MockHttpServletRequest("GET", "/");
             var response = new MockHttpServletResponse();
             var called = new AtomicBoolean();
