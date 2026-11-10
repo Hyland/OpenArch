@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -119,22 +120,12 @@ public class BlobServiceImpl implements BlobService {
     }
 
     public synchronized void stop() {
-        RuntimeException failure = null;
-        for (BlobProvider blobProvider : blobProviders.values()) {
-            try {
-                blobProvider.close();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = new RepositoryException("Failed to close blob providers", e);
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        blobProviders.clear();
-        blobProvidersInitialized = false;
-        if (failure != null) {
-            throw failure;
+        try {
+            ExceptionUtils.runAll(blobProviders.values(), BlobProvider::close,
+                    (provider, failure) -> new RepositoryException("Failed to close blob providers", failure));
+        } finally {
+            blobProviders.clear();
+            blobProvidersInitialized = false;
         }
     }
 
@@ -219,11 +210,7 @@ public class BlobServiceImpl implements BlobService {
         try {
             blobProvider.initialize(providerId, properties);
         } catch (IOException | RuntimeException e) {
-            try {
-                blobProvider.close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
-            }
+            ExceptionUtils.runCleanup(e, blobProvider::close);
             if (e instanceof IOException) {
                 throw new RepositoryException("Cannot initialize blob provider: " + providerId, e);
             }

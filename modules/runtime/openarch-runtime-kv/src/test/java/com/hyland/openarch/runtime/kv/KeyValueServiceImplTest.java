@@ -21,6 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -153,7 +157,14 @@ class KeyValueServiceImplTest {
         first.closeFailure = new IllegalStateException("first close failure");
         second.closeFailure = new IllegalStateException("second close failure");
         var error = assertThrows(IllegalStateException.class, service::close);
-        assertEquals(1, error.getSuppressed().length);
+        boolean firstFailedFirst = error.getCause() == first.closeFailure;
+        assertEquals("Failed to close key/value store: " + (firstFailedFirst ? "first" : "second"), error.getMessage());
+        assertSame(firstFailedFirst ? first.closeFailure : second.closeFailure, error.getCause());
+        assertEquals(List.of(firstFailedFirst ? second.closeFailure : first.closeFailure),
+                List.of(error.getSuppressed()));
+        assertEquals(0, first.closeFailure.getSuppressed().length);
+        assertEquals(0, second.closeFailure.getSuppressed().length);
+        assertTrue(service.getKeyValueStores().isEmpty());
         assertEquals(1, first.closeCount);
         assertEquals(1, second.closeCount);
         service.close();
@@ -179,6 +190,24 @@ class KeyValueServiceImplTest {
         } finally {
             service.close();
         }
+    }
+
+    @Test
+    void initializationErrorClosesTheCandidateWithoutCachingIt() {
+        var provider = mock(KeyValueStoreProvider.class);
+        var failure = new AssertionError("initialization failed");
+        var cleanupFailure = new IllegalStateException("close failed");
+        doThrow(failure).when(provider).initialize(any());
+        doThrow(cleanupFailure).when(provider).close();
+        var service = new KeyValueServiceImpl(List.of(new KeyValueStoreConfiguration("default", () -> provider)));
+        try {
+            assertSame(failure, assertThrows(AssertionError.class, () -> service.getKeyValueStore("store")));
+            assertEquals(List.of(cleanupFailure), List.of(failure.getSuppressed()));
+            assertTrue(service.getKeyValueStores().isEmpty());
+        } finally {
+            service.close();
+        }
+        verify(provider).close();
     }
 
     @Test

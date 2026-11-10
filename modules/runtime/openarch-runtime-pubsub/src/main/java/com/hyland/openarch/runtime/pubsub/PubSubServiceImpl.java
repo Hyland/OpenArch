@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.pubsub;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,16 +69,7 @@ public class PubSubServiceImpl implements PubSubService {
             throw new IllegalStateException("Publish/subscribe service is already started");
         }
         PubSubProvider candidate = Objects.requireNonNull(providerFactory.get());
-        try {
-            candidate.initialize(subscribers);
-        } catch (RuntimeException e) {
-            try {
-                candidate.close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
-            }
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> candidate.initialize(subscribers), candidate::close);
         provider = candidate;
     }
 

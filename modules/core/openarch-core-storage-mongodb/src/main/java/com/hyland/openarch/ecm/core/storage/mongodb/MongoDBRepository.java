@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
 
 import static com.mongodb.ErrorCategory.DUPLICATE_KEY;
@@ -392,20 +393,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
             supportsTransactions = hasTransactions;
             initRepository();
         } catch (RuntimeException | Error e) {
-            try {
-                unregisterConfigurationServiceIO();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            try {
-                cursorService.clear();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
+            ExceptionUtils.runCleanup(e, this::unregisterConfigurationServiceIO, cursorService::clear);
             throw e;
         }
     }

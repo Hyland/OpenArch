@@ -63,6 +63,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
+
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -173,19 +175,10 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
         services = Objects.requireNonNull(repository.getServices());
         this.connection = repository.getConnection();
         this.session = session;
-        try {
+        securityPolicyService = ExceptionUtils.callWithCleanup(() -> {
             SecurityService security = services.security();
-            securityPolicyService = security.getSecurityPolicyService(repository.getName());
-        } catch (RuntimeException | Error e) {
-            try {
-                connection.close();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw e;
-        }
+            return security.getSecurityPolicyService(repository.getName());
+        }, connection::close);
     }
 
     private ThreadLocal<List<DocumentTask>> taskBuffer() {

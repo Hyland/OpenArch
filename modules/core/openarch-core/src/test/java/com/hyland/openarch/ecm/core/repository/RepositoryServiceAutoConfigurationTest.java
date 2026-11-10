@@ -239,15 +239,18 @@ class RepositoryServiceAutoConfigurationTest {
     }
 
     @Test
-    void closesEveryRepositoryAndThePoolWhenOneBackendFailsShutdown() {
+    void closesEveryRepositoryAndThePoolWhenBackendsThrowErrors() {
         var first = mock(com.hyland.openarch.ecm.core.model.Repository.class);
         var second = mock(com.hyland.openarch.ecm.core.model.Repository.class);
-        doThrow(new IllegalStateException("shutdown failed")).when(first).shutdown();
+        var failure = new AssertionError("shutdown failed");
+        doThrow(failure).when(first).shutdown();
+        doThrow(failure).when(second).shutdown();
         try (var transactions = imperativeTransactions()) {
             var service = service(List.of(descriptor("default", () -> first), descriptor("second", () -> second)));
             service.start();
-            assertThatThrownBy(service::close).hasMessage("shutdown failed");
+            assertThatThrownBy(service::close).isSameAs(failure);
             assertThat(service.getPool().isClosed()).isTrue();
+            service.shutdown();
             verify(first).shutdown();
             verify(second).shutdown();
         }

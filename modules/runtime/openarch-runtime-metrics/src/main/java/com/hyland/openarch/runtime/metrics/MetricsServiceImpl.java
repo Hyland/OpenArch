@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import javax.management.MalformedObjectNameException;
 import javax.management.ObjectName;
 
@@ -81,18 +82,7 @@ public class MetricsServiceImpl implements MetricsService {
         }
         instanceUp.inc();
         started = true;
-        try {
-            startReporters();
-        } catch (RuntimeException | Error failure) {
-            try {
-                stop();
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        ExceptionUtils.runWithCleanup(this::startReporters, this::stop);
     }
 
     @PreDestroy
@@ -120,22 +110,13 @@ public class MetricsServiceImpl implements MetricsService {
         }
         log.debug("Starting reporters");
         reporters = new ArrayList<>();
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             updateInstrumentation(config.getInstruments(), true);
             for (var reporter : reporterSource.get()) {
                 reporters.add(reporter);
                 reporter.start(registry, config, config.getDeniedExpansions());
             }
-        } catch (RuntimeException | Error failure) {
-            try {
-                stopReporters();
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        }, this::stopReporters);
     }
 
     @Override
@@ -145,35 +126,12 @@ public class MetricsServiceImpl implements MetricsService {
             return;
         }
         log.debug("Stopping reporters");
-        Throwable failure = null;
-        for (int i = reporters.size() - 1; i >= 0; i--) {
-            try {
-                reporters.get(i).stop();
-            } catch (RuntimeException | Error e) {
-                if (failure == null) {
-                    failure = e;
-                } else if (failure != e) {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
         try {
-            registry.removeMatching((name, metric) -> ownedInstrumentation.get(name) == metric);
-        } catch (RuntimeException | Error e) {
-            if (failure == null) {
-                failure = e;
-            } else if (failure != e) {
-                failure.addSuppressed(e);
-            }
+            ExceptionUtils.runAll(() -> ExceptionUtils.runAll(reporters.reversed(), MetricsReporter::stop),
+                    () -> registry.removeMatching((name, metric) -> ownedInstrumentation.get(name) == metric));
         } finally {
             ownedInstrumentation.clear();
             reporters = null;
-        }
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (failure instanceof Error error) {
-            throw error;
         }
     }
 

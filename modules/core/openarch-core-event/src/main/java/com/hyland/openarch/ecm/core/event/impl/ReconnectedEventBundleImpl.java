@@ -29,6 +29,7 @@ import java.util.function.Supplier;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -85,13 +86,8 @@ public class ReconnectedEventBundleImpl implements ReconnectedEventBundle {
             }
             var access = Objects.requireNonNull(sessions.get());
             loginCtx = access.loginSystem();
-            try {
-                reconnectedCoreSession = access.getSystemSession(repoName, originatingUserId);
-            } catch (RuntimeException | Error e) {
-                loginCtx.close();
-                loginCtx = null;
-                throw e;
-            }
+            reconnectedCoreSession = ExceptionUtils.callWithCleanup(
+                    () -> access.getSystemSession(repoName, originatingUserId), loginCtx::close, () -> loginCtx = null);
         } else {
             // Sanity Check
             if (repoName != null && !reconnectedCoreSession.getRepositoryName().equals(repoName)) {

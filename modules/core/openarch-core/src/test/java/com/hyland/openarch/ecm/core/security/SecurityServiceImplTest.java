@@ -16,8 +16,12 @@
 package com.hyland.openarch.ecm.core.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYONE;
 
@@ -37,6 +41,28 @@ class SecurityServiceImplTest {
 
     private final SecurityServiceImpl service = new SecurityServiceImpl(List.of(), mock(ConfigurationService.class),
             mock(TypeService.class), () -> mock(TaskService.class));
+
+    @Test
+    void unregistersEveryPolicyAndTheServiceAfterAnError() {
+        var first = mock(SecurityPolicyService.class);
+        var second = mock(SecurityPolicyService.class);
+        var failure = new AssertionError("policy unregister failed");
+        var cleanupFailure = new IllegalStateException("service unregister failed");
+        service.start();
+        service.setLocalState("first", first);
+        service.setLocalState("second", second);
+        doThrow(failure).when(first).unregisterConfigurables();
+        doThrow(failure).when(second).unregisterConfigurables();
+        doThrow(cleanupFailure).when(service.getConfigurationService()).unregisterConfigurable(service);
+
+        assertSame(failure, assertThrows(AssertionError.class, service::stop));
+        assertEquals(List.of(cleanupFailure), List.of(failure.getSuppressed()));
+        service.stop();
+
+        verify(first).unregisterConfigurables();
+        verify(second).unregisterConfigurables();
+        verify(service.getConfigurationService()).unregisterConfigurable(service);
+    }
 
     @Test
     void expandPrincipalIncludesUserGroupsEveryoneAndExternalMappings() {

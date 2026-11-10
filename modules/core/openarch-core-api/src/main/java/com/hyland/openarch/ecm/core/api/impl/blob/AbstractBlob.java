@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.api.impl.blob;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -132,7 +133,7 @@ public abstract class AbstractBlob implements Blob, Serializable {
             return new CloseableFile(file, false);
         }
         var tmp = Files.createTempFile("nxblob-", ext);
-        try {
+        return ExceptionUtils.callWithCleanup(() -> {
             Files.delete(tmp);
             if (file != null) {
                 // attempt to create a symbolic link, which would be cheaper than a copy
@@ -148,14 +149,7 @@ public abstract class AbstractBlob implements Blob, Serializable {
                 }
             }
             return new CloseableFile(tmp.toFile(), true);
-        } catch (IOException | RuntimeException | Error failure) {
-            try {
-                Files.deleteIfExists(tmp);
-            } catch (IOException cleanup) {
-                failure.addSuppressed(cleanup);
-            }
-            throw failure;
-        }
+        }, () -> Files.deleteIfExists(tmp));
     }
 
     @Override

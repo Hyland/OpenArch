@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -71,20 +72,11 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
             return;
         }
         bindManagementInterface();
-        try {
-            toggle();
-        } catch (RuntimeException | Error failure) {
-            try {
-                tm.removeTransactionAssociationListener(this);
-                enabled = false;
-                unbindManagementInterface();
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        ExceptionUtils.runWithCleanup(this::toggle, () -> {
+            tm.removeTransactionAssociationListener(this);
+            enabled = false;
+            unbindManagementInterface();
+        });
     }
 
     @Override

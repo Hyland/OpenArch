@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -72,20 +73,11 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
                               .tagged("repository", monitorName);
         killedGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "killed")
                                 .tagged("repository", monitorName);
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             registerGauge(countGauge, (Gauge<Integer>) this::getConnectionCount);
             registerGauge(idleGauge, (Gauge<Integer>) this::getIdleConnectionCount);
             registerGauge(killedGauge, (Gauge<Long>) this::getKilledActiveConnectionCount);
-        } catch (RuntimeException | Error failure) {
-            try {
-                uninstall();
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        }, this::uninstall);
     }
 
     private void registerGauge(MetricName name, Metric gauge) {

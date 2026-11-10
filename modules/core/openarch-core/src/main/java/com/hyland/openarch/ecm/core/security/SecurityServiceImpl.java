@@ -33,6 +33,7 @@ import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
@@ -111,18 +112,7 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
         computePermissionGroups(permissions);
         started = true;
         ConfigurationService configService = getConfigurationService();
-        try {
-            configService.registerConfigurable(this);
-        } catch (RuntimeException | Error e) {
-            try {
-                stop();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> configService.registerConfigurable(this), this::stop);
     }
 
     @PreDestroy
@@ -135,32 +125,13 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
             return;
         }
         started = false;
-        RuntimeException failure = null;
-        for (SecurityPolicyService policyService : securityPolicyServices.values()) {
+        ExceptionUtils.runAll(() -> {
             try {
-                policyService.unregisterConfigurables();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else if (e != failure) {
-                    failure.addSuppressed(e);
-                }
+                ExceptionUtils.runAll(securityPolicyServices.values(), SecurityPolicyService::unregisterConfigurables);
+            } finally {
+                securityPolicyServices.clear();
             }
-        }
-        securityPolicyServices.clear();
-        ConfigurationService configService = getConfigurationService();
-        try {
-            configService.unregisterConfigurable(this);
-        } catch (RuntimeException e) {
-            if (failure == null) {
-                failure = e;
-            } else if (e != failure) {
-                failure.addSuppressed(e);
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
+        }, () -> getConfigurationService().unregisterConfigurable(this));
     }
 
     @Override

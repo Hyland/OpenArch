@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Objects;
 
 import jakarta.annotation.PostConstruct;
@@ -66,20 +67,13 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
     public void install() {
         registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
         sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             ownedGauge = (Gauge<Integer>) this::getCount;
             registry.register(sessionGauge, ownedGauge);
-        } catch (RuntimeException | Error failure) {
-            try {
-                registration.close();
-                registration = null;
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        }, () -> {
+            registration.close();
+            registration = null;
+        });
     }
 
     @Override

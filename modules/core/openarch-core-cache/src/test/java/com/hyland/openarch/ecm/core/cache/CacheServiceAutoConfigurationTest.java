@@ -16,6 +16,10 @@
 package com.hyland.openarch.ecm.core.cache;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +37,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.ecm.core.cache.config.CacheServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.cache.CacheServiceImpl.CachePubSubInvalidator;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.pubsub.PubSubService;
@@ -130,6 +137,32 @@ class CacheServiceAutoConfigurationTest {
         });
         assertThat(backend.get().stops).isEqualTo(1);
         assertThat(registry.get().getMetrics()).isEmpty();
+    }
+
+    @Test
+    void shutdownKeepsTheInvalidatorFailureAsCauseAndSuppressesCacheFailures() {
+        var service = new CacheServiceImpl(List.of(), mock(ClusterService.class), mock(PubSubService.class),
+                new MetricRegistry());
+        var invalidator = mock(CachePubSubInvalidator.class);
+        var cache = mock(CacheManagement.class);
+        var failure = new IllegalStateException("invalidator close failed");
+        var cacheFailure = new IllegalStateException("cache stop failed");
+        service.invalidator = invalidator;
+        service.caches.put("cache", cache);
+        service.started = true;
+        doThrow(failure).when(invalidator).close();
+        doThrow(cacheFailure).when(cache).stop();
+
+        assertThatThrownBy(service::stop).isInstanceOf(RepositoryException.class).hasMessage("Cache shutdown failed")
+                .hasCause(failure).hasSuppressedException(cacheFailure);
+        assertThat(failure.getSuppressed()).isEmpty();
+        assertThat(service.invalidator).isNull();
+        assertThat(service.caches).isEmpty();
+        assertThat(service.programmaticCaches).isEmpty();
+        assertThat(service.started).isFalse();
+        service.stop();
+        verify(invalidator).close();
+        verify(cache).stop();
     }
 
     @Test

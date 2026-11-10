@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 import java.io.IOException;
@@ -459,11 +460,7 @@ public class CachingBlobStore extends AbstractBlobStore {
             try {
                 cacheDelegate.start(delete, slot);
             } catch (RuntimeException e) {
-                try {
-                    delegate.stop(false);
-                } catch (RuntimeException cleanupException) { // NOSONAR
-                    e.addSuppressed(cleanupException);
-                }
+                ExceptionUtils.runCleanup(e, () -> delegate.stop(false));
                 throw e;
             }
         }
@@ -490,11 +487,7 @@ public class CachingBlobStore extends AbstractBlobStore {
             try {
                 cacheDelegate.stop(failure == null && delete);
             } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
+                failure = ExceptionUtils.accumulate(failure, e);
             }
             if (failure != null) {
                 throw failure;

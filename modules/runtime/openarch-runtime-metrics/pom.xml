@@ -12,6 +12,10 @@
 
   <dependencies>
     <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-common</artifactId>
+    </dependency>
+    <dependency>
       <groupId>jakarta.annotation</groupId>
       <artifactId>jakarta.annotation-api</artifactId>
     </dependency>

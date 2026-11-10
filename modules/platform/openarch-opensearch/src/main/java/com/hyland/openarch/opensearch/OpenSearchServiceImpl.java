@@ -59,6 +59,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.function.BooleanSupplier;
 
 import java.io.IOException;
@@ -293,21 +295,14 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         includeSourceFields = null;
         excludeSourceFields = null;
         embeddingsIndexer = new EmbeddingsIndexer(this, metrics, parser, chunkWriters, properties);
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             connect();
             initializeIndexes();
             ensureHybridSearchPipeline();
             initListenerThreadPool();
             processStackedCommands();
             started = true;
-        } catch (RuntimeException | Error failure) {
-            try {
-                stop();
-            } catch (RuntimeException | Error cleanup) {
-                failure.addSuppressed(cleanup);
-            }
-            throw failure;
-        }
+        }, this::stop);
     }
 
     @PreDestroy

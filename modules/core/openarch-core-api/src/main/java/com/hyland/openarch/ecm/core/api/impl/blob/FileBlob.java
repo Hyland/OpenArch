@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.api.impl.blob;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
@@ -70,11 +71,8 @@ public class FileBlob extends AbstractBlob implements Serializable { // NOSONAR 
             Files.copy(in, file, REPLACE_EXISTING);
         } catch (IOException | RuntimeException | Error failure) {
             if (file != null) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException cleanup) {
-                    failure.addSuppressed(cleanup);
-                }
+                Path fileToDelete = file;
+                ExceptionUtils.runCleanup(failure, () -> Files.deleteIfExists(fileToDelete));
             }
             throw failure;
         }

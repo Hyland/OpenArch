@@ -39,6 +39,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
@@ -137,7 +138,10 @@ class BlobServiceAutoConfigurationTest {
     void closesEveryCreatedProviderOnceEvenIfAnotherCloseFails() throws Exception {
         BlobProvider first = mock(BlobProvider.class);
         BlobProvider second = mock(BlobProvider.class);
-        doThrow(new IllegalStateException("close failure")).when(first).close();
+        var firstFailure = new IllegalStateException("first close failure");
+        var secondFailure = new IllegalStateException("second close failure");
+        doThrow(firstFailure).when(first).close();
+        doThrow(secondFailure).when(second).close();
         var keyValues = new KeyValueServiceImpl(
                 List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
         try {
@@ -146,7 +150,15 @@ class BlobServiceAutoConfigurationTest {
                     new BlobProviderConfiguration("second", () -> second, Map.of())), keyValues, Duration.ofHours(1));
             try {
                 service.getBlobProviders();
-                assertThatThrownBy(service::close).isInstanceOf(RuntimeException.class).hasMessageContaining("close");
+                assertThatThrownBy(service::close).isInstanceOf(RepositoryException.class)
+                        .hasMessage("Failed to close blob providers").satisfies(error -> {
+                            assertThat(error.getCause()).isIn(firstFailure, secondFailure);
+                            assertThat(error.getSuppressed()).containsExactly(
+                                    error.getCause() == firstFailure ? secondFailure : firstFailure);
+                        });
+                assertThat(firstFailure.getSuppressed()).isEmpty();
+                assertThat(secondFailure.getSuppressed()).isEmpty();
+                assertThat(service.blobProviders).isEmpty();
                 service.close();
                 verify(first, times(1)).close();
                 verify(second, times(1)).close();

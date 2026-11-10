@@ -23,7 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Lock;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
+import com.hyland.openarch.ecm.core.storage.State;
 
 /**
  * Unit tests for {@link DBSCachingRepository} construction (cache init, cluster/invalidator wiring) and its delegation
@@ -76,6 +80,28 @@ class DBSCachingRepositoryTest {
 
         repo.shutdown();
         verify(backend).shutdown();
+    }
+
+    @Test
+    void shutdownPreservesBackendErrorAndStillClearsCachesAndRemovesMetrics() {
+        DBSCachingRepository repo = spy(build(false, false, null, "cachingRepoShutdownFailure"));
+        var failure = new AssertionError("backend shutdown failed");
+        var cleanupFailure = new IllegalStateException("metrics cleanup failed");
+        doThrow(failure).when(backend).shutdown();
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw cleanupFailure;
+        }).when(repo).removeCacheMetrics();
+        repo.getCache().put("doc", new State());
+        repo.getChildCache().put("parent/name", "doc");
+
+        assertSame(failure, assertThrows(AssertionError.class, repo::shutdown));
+        assertEquals(List.of(cleanupFailure), List.of(failure.getSuppressed()));
+        assertEquals(0, repo.getCache().size());
+        assertEquals(0, repo.getChildCache().size());
+        repo.shutdown();
+        verify(backend).shutdown();
+        verify(repo).removeCacheMetrics();
     }
 
     @Test

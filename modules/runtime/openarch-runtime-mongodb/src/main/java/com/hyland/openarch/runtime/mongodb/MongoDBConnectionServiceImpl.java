@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.mongodb;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Objects;
 
 import javax.transaction.xa.XAException;
@@ -76,11 +77,7 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
         try {
             database = client.getDatabase(config.dbname);
         } catch (RuntimeException e) {
-            try {
-                close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
-            }
+            ExceptionUtils.runCleanup(e, this::close);
             throw e;
         }
         log.debug("Initializing MongoClient for server {}", () -> maskSecrets(config.server));
@@ -144,11 +141,7 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
             // beforeCompletion callbacks have validated the transaction, and before any afterCompletion callback
             enlistSession(transaction, session);
         } catch (RuntimeException e) {
-            try {
-                session.close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
-            }
+            ExceptionUtils.runCleanup(e, session::close);
             throw e;
         }
         currentSession.set(session);
@@ -180,7 +173,7 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
                 try {
                     transaction.setRollbackOnly();
                 } catch (SystemException | RuntimeException rollbackFailure) {
-                    e.addSuppressed(rollbackFailure);
+                    ExceptionUtils.accumulate(e, rollbackFailure);
                 }
             }
             throw new TransactionRuntimeException("Cannot enlist the MongoDB session in the transaction", e);

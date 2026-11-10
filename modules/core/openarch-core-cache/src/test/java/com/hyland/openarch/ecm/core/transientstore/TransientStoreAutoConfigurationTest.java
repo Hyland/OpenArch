@@ -39,6 +39,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.BlobInfo;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
@@ -139,14 +140,46 @@ class TransientStoreAutoConfigurationTest {
     }
 
     @Test
+    void initializationErrorShutsDownTheCandidateAndEarlierProviders() {
+        var defaults = mock(TransientStoreProvider.class);
+        var broken = mock(TransientStoreProvider.class);
+        var failure = new AssertionError("initialization failed");
+        var cleanupFailure = new IllegalStateException("shutdown failed");
+        doThrow(failure).when(broken).init(any());
+        doThrow(cleanupFailure).when(broken).shutdown();
+        var service = new TransientStoreServiceImpl(List.of(
+                new TransientStoreConfiguration(new TransientStoreConfig("default"), () -> defaults),
+                new TransientStoreConfiguration(new TransientStoreConfig("broken"), () -> broken)));
+        try {
+            assertThatThrownBy(service::start).isSameAs(failure).hasSuppressedException(cleanupFailure);
+            assertThat(service.getStores()).isEmpty();
+        } finally {
+            service.close();
+        }
+        verify(defaults).shutdown();
+        verify(broken).shutdown();
+    }
+
+    @Test
     void shutsDownAllProvidersOnceEvenWhenOneFails() {
         var state = new ProviderState();
         var definition = new TransientStoreConfiguration(new TransientStoreConfig("default"), state::provider);
         runner.withBean(TransientStoreConfiguration.class, () -> definition).run(context -> {
             var service = context.getBean(TransientStoreServiceImpl.class);
             service.getStore("late");
-            doThrow(new IllegalStateException("shutdown failure")).when(state.providers.getFirst()).shutdown();
-            assertThatThrownBy(service::close).isInstanceOf(RuntimeException.class).hasMessageContaining("shutdown");
+            var firstFailure = new IllegalStateException("first shutdown failure");
+            var lastFailure = new IllegalStateException("last shutdown failure");
+            doThrow(firstFailure).when(state.providers.getFirst()).shutdown();
+            doThrow(lastFailure).when(state.providers.getLast()).shutdown();
+            assertThatThrownBy(service::close).isInstanceOf(RepositoryException.class)
+                    .hasMessage("Transient store shutdown failed").satisfies(error -> {
+                        assertThat(error.getCause()).isIn(firstFailure, lastFailure);
+                        assertThat(error.getSuppressed()).containsExactly(
+                                error.getCause() == firstFailure ? lastFailure : firstFailure);
+                    });
+            assertThat(firstFailure.getSuppressed()).isEmpty();
+            assertThat(lastFailure.getSuppressed()).isEmpty();
+            assertThat(service.getStores()).isEmpty();
             assertThatThrownBy(() -> service.getStore("late")).isInstanceOf(IllegalStateException.class);
         });
         state.providers.forEach(provider -> verify(provider, times(1)).shutdown());

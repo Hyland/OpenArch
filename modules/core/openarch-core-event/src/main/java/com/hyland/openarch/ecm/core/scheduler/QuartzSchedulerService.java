@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.scheduler;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -78,7 +79,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         if (running) {
             return;
         }
-        try {
+        ExceptionUtils.runWithCleanup(() ->
             cluster.runAtomically("start-scheduler", clusterStartDuration, Duration.ofSeconds(1), () -> {
                 try {
                     reconcileSchedules();
@@ -87,18 +88,10 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
                 } catch (SchedulerException e) {
                     throw new RepositoryException("Cannot start scheduler", e);
                 }
-            });
-        } catch (RuntimeException | Error failure) {
+            }), () -> {
             running = false;
-            try {
-                scheduler.standby();
-            } catch (SchedulerException | RuntimeException | Error cleanupFailure) {
-                if (cleanupFailure != failure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+            scheduler.standby();
+        });
     }
 
     private void reconcileSchedules() throws SchedulerException {

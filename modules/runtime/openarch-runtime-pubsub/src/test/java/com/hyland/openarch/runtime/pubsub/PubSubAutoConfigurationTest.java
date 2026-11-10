@@ -17,6 +17,10 @@ package com.hyland.openarch.runtime.pubsub;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -71,6 +75,23 @@ class PubSubAutoConfigurationTest {
             assertThat(context.getStartupFailure()).hasRootCause(provider.initializeFailure);
         });
         assertThat(provider.closeCount).isEqualTo(1);
+    }
+
+    @Test
+    void initializationErrorClosesTheCandidateAndSuppressesCleanupFailure() {
+        var provider = mock(PubSubProvider.class);
+        var failure = new AssertionError("initialization failed");
+        var cleanupFailure = new IllegalStateException("close failed");
+        doThrow(failure).when(provider).initialize(any());
+        doThrow(cleanupFailure).when(provider).close();
+        var service = new PubSubServiceImpl(() -> provider);
+        try {
+            assertThatThrownBy(service::start).isSameAs(failure).hasSuppressedException(cleanupFailure);
+            assertThat(service.getProvider()).isNull();
+        } finally {
+            service.close();
+        }
+        verify(provider).close();
     }
 
     @Test

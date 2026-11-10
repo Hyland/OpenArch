@@ -48,6 +48,7 @@ import org.apache.hc.core5.ssl.SSLContexts;
 import org.apache.hc.core5.util.Timeout;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import org.opensearch.client.json.JsonpMapper;
@@ -218,16 +219,9 @@ public class OpenSearchRestClientFactory {
                         circuitBreakerWaitDurationInOpenStateMs);
 
         OpenSearchTransport transport = builder.build();
-        try {
-            return new OpenSearchRestClient(newJsonProvider(), newJsonpMapper(), transport, retry, circuitBreaker);
-        } catch (RuntimeException | Error failure) {
-            try {
-                transport.close();
-            } catch (Exception cleanup) {
-                failure.addSuppressed(cleanup);
-            }
-            throw failure;
-        }
+        return ExceptionUtils.callWithCleanup(
+                () -> new OpenSearchRestClient(newJsonProvider(), newJsonpMapper(), transport, retry, circuitBreaker),
+                transport::close);
     }
 
     protected JsonProvider newJsonProvider() {

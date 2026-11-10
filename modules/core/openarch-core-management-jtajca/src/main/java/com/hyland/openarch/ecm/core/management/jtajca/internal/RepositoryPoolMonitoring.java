@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.management.jtajca.internal;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,44 +49,21 @@ public final class RepositoryPoolMonitoring {
         if (!monitors.isEmpty()) {
             return;
         }
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             for (var name : repositories.getRepositoryNames()) {
                 var monitor = new ObjectPoolMonitor("repository/" + name, repositories.getPool(), name, metrics, exporter);
                 monitors.add(monitor);
                 monitor.install();
             }
-        } catch (RuntimeException | Error failure) {
-            try {
-                stop();
-            } catch (RuntimeException | Error cleanupFailure) {
-                if (failure != cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
-        }
+        }, this::stop);
     }
 
     @PreDestroy
     public void stop() {
-        Throwable failure = null;
-        for (int i = monitors.size() - 1; i >= 0; i--) {
-            try {
-                monitors.get(i).uninstall();
-            } catch (RuntimeException | Error e) {
-                if (failure == null) {
-                    failure = e;
-                } else if (failure != e) {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        monitors.clear();
-        if (failure instanceof RuntimeException runtime) {
-            throw runtime;
-        }
-        if (failure instanceof Error error) {
-            throw error;
+        try {
+            ExceptionUtils.runAll(monitors.reversed(), ObjectPoolMonitor::uninstall);
+        } finally {
+            monitors.clear();
         }
     }
 }

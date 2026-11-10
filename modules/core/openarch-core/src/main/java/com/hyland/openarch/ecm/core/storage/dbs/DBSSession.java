@@ -75,6 +75,8 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -204,13 +206,7 @@ public class DBSSession implements InternalSession {
             logMinDurationNs = services.queryLogMinDurationNanos();
             securityPolicyService = getSecurityService().getSecurityPolicyService(repository.getName());
         } catch (RuntimeException | Error e) {
-            try {
-                transaction.close();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
+            ExceptionUtils.runCleanup(e, transaction::close);
             throw e;
         }
     }

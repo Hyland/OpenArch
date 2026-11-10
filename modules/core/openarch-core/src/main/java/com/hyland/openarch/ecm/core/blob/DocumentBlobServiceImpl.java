@@ -32,6 +32,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
@@ -419,11 +420,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
                 globalStatus.add(garbageCollectBinaries(delete, slot));
             } catch (RuntimeException e) {
                 log.error("Blob GC failed for slot {}", slot, e);
-                if (failure == null) {
-                    failure = e;
-                } else {
-                    failure.addSuppressed(e);
-                }
+                failure = ExceptionUtils.accumulate(failure, e);
             }
         }
         if (failure != null) {
@@ -517,11 +514,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
                     if (stopAttempted.contains(gc)) {
                         continue;
                     }
-                    try {
-                        gc.stop(false);
-                    } catch (RuntimeException ee) { // NOSONAR
-                        e.addSuppressed(ee);
-                    }
+                    ExceptionUtils.runCleanup(e, () -> gc.stop(false));
                 }
                 throw e;
             }

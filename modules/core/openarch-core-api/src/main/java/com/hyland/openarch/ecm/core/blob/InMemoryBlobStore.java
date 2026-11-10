@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.blob;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static com.hyland.openarch.ecm.core.blob.BlobProviderOptions.ALLOW_BYTE_RANGE;
 import static com.hyland.openarch.ecm.core.blob.KeyStrategy.VER_SEP;
@@ -211,16 +212,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
         try {
             Path tmp = Files.createTempFile("tmp_", ".tmp");
             var cleanup = TemporaryFileCleanup.track(tmp, tmp);
-            try {
-                FileUtils.copyToFile(stream, tmp.toFile());
-            } catch (IOException | RuntimeException | Error e) {
-                try {
-                    cleanup.delete();
-                } catch (IOException cleanupFailure) {
-                    e.addSuppressed(cleanupFailure);
-                }
-                throw e;
-            }
+            ExceptionUtils.runWithCleanup(() -> FileUtils.copyToFile(stream, tmp.toFile()), cleanup::delete);
             return OptionalOrUnknown.of(tmp);
         } catch (IOException e) {
             throw new RepositoryException(e);

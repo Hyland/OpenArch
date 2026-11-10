@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core.transientstore;
 
 import java.util.HashMap;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +29,7 @@ import jakarta.annotation.PreDestroy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.blob.GCAlreadyStartedException;
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
@@ -117,16 +117,7 @@ public class TransientStoreServiceImpl implements TransientStoreService {
                     throw new RepositoryException("Cannot create transient store: " + name, e);
                 }
             }
-            try {
-                provider.init(descriptor);
-            } catch (RuntimeException e) {
-                try {
-                    provider.shutdown();
-                } catch (RuntimeException shutdownFailure) {
-                    e.addSuppressed(shutdownFailure);
-                }
-                throw e;
-            }
+            ExceptionUtils.runWithCleanup(() -> provider.init(descriptor), provider::shutdown);
             stores.put(name, provider);
             store = provider;
         }
@@ -171,33 +162,18 @@ public class TransientStoreServiceImpl implements TransientStoreService {
     @PostConstruct
     public synchronized void start() {
         checkOpen();
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             getStore(DEFAULT_STORE_NAME);
             descriptors().forEach(desc -> getStore(desc.getId()));
-        } catch (RuntimeException e) {
-            try {
-                stop();
-            } catch (RuntimeException shutdownFailure) {
-                e.addSuppressed(shutdownFailure);
-            }
-            throw e;
-        }
+        }, this::stop);
     }
 
     public synchronized void stop() {
-        var failures = new ArrayList<RuntimeException>();
-        stores.values().forEach(provider -> {
-            try {
-                provider.shutdown();
-            } catch (RuntimeException e) {
-                failures.add(e);
-            }
-        });
-        stores.clear();
-        if (!failures.isEmpty()) {
-            var failure = new RepositoryException("Transient store shutdown failed", failures.getFirst());
-            failures.stream().skip(1).forEach(failure::addSuppressed);
-            throw failure;
+        try {
+            ExceptionUtils.runAll(stores.values(), TransientStoreProvider::shutdown,
+                    (provider, failure) -> new RepositoryException("Transient store shutdown failed", failure));
+        } finally {
+            stores.clear();
         }
     }
 

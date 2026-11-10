@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.async.tasks;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.ABORTED;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.SCHEDULED;
@@ -143,12 +144,7 @@ public class TaskServiceImpl implements TaskService {
             return;
         }
         running = true;
-        try {
-            configuredProcessors.forEach(this::initTaskProcessor);
-        } catch (RuntimeException | Error e) {
-            close();
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> configuredProcessors.forEach(this::initTaskProcessor), this::close);
     }
 
     public boolean isRunning() {

@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.kv;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -75,16 +76,7 @@ public class KeyValueServiceImpl implements KeyValueService {
         descriptor.namespace = configuration.name().equals(name) ? configuration.namespace() : name;
         descriptor.properties.putAll(configuration.properties());
         descriptor.transactional = configuration.transactional();
-        try {
-            provider.initialize(descriptor);
-        } catch (RuntimeException e) {
-            try {
-                provider.close();
-            } catch (RuntimeException closeFailure) {
-                e.addSuppressed(closeFailure);
-            }
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> provider.initialize(descriptor), provider::close);
         return provider;
     }
 
@@ -99,21 +91,12 @@ public class KeyValueServiceImpl implements KeyValueService {
             return;
         }
         closed = true;
-        RuntimeException failure = null;
-        for (Map.Entry<String, KeyValueStoreProvider> entry : providers.entrySet()) {
-            try {
-                entry.getValue().close();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = new IllegalStateException("Failed to close key/value store: " + entry.getKey(), e);
-                } else {
-                    failure.addSuppressed(e);
-                }
-            }
-        }
-        providers.clear();
-        if (failure != null) {
-            throw failure;
+        try {
+            ExceptionUtils.runAll(providers.entrySet(), entry -> entry.getValue().close(),
+                    (entry, failure) -> new IllegalStateException("Failed to close key/value store: " + entry.getKey(),
+                            failure));
+        } finally {
+            providers.clear();
         }
     }
 }

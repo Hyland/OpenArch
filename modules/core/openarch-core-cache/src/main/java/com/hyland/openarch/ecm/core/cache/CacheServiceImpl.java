@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.runtime.pubsub.AbstractPubSubBroker;
 import com.hyland.openarch.runtime.pubsub.SerializableMessage;
 import jakarta.annotation.PostConstruct;
@@ -236,11 +237,7 @@ public class CacheServiceImpl implements CacheService {
             programmaticCaches.values().forEach(this::startCacheBackendConfiguration);
             started = true;
         } catch (RuntimeException e) {
-            try {
-                stop();
-            } catch (RuntimeException stopFailure) {
-                e.addSuppressed(stopFailure);
-            }
+            ExceptionUtils.runCleanup(e, this::stop);
             throw e;
         }
     }
@@ -263,40 +260,30 @@ public class CacheServiceImpl implements CacheService {
             cache.start();
             caches.put(desc.name, cache);
         } catch (RuntimeException e) {
-            try {
-                cache.stop();
-            } catch (RuntimeException stopFailure) {
-                e.addSuppressed(stopFailure);
-            }
+            ExceptionUtils.runCleanup(e, cache::stop);
             throw e;
         }
     }
 
     public synchronized void stop() {
-        var failures = new ArrayList<RuntimeException>();
+        var actions = new ArrayList<Runnable>();
         if (invalidator != null) {
-            try {
-                invalidator.close();
-            } catch (RuntimeException e) {
-                failures.add(e);
-            } finally {
-                invalidator = null;
-            }
+            actions.add(() -> {
+                try {
+                    invalidator.close();
+                } finally {
+                    invalidator = null;
+                }
+            });
         }
-        for (CacheManagement cache : caches.values()) {
-            try {
-                cache.stop();
-            } catch (RuntimeException e) {
-                failures.add(e);
-            }
-        }
-        caches.clear();
-        programmaticCaches.clear();
-        started = false;
-        if (!failures.isEmpty()) {
-            var failure = new RepositoryException("Cache shutdown failed", failures.getFirst());
-            failures.stream().skip(1).forEach(failure::addSuppressed);
-            throw failure;
+        caches.values().forEach(cache -> actions.add(cache::stop));
+        try {
+            ExceptionUtils.runAll(actions, Runnable::run,
+                    (action, failure) -> new RepositoryException("Cache shutdown failed", failure));
+        } finally {
+            caches.clear();
+            programmaticCaches.clear();
+            started = false;
         }
     }
 

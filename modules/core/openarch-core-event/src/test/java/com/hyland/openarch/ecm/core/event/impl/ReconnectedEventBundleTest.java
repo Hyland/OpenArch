@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -102,6 +103,25 @@ class ReconnectedEventBundleTest {
             assertThatThrownBy(bundle::peek).hasMessage("reconnect failed");
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
         }
+    }
+
+    @Test
+    void failedSessionReconnectionPreservesFailureAndClearsLoginWhenCloseFails() {
+        var access = mock(CoreSessionAccess.class);
+        var login = mock(LoginContext.class);
+        var failure = new IllegalStateException("reconnect failed");
+        var cleanupFailure = new IllegalStateException("logout failed");
+        when(access.loginSystem()).thenReturn(login);
+        when(access.getSystemSession("repo", "acting-user")).thenThrow(failure);
+        doThrow(cleanupFailure).when(login).close();
+        var bundle = new ReconnectedEventBundleImpl(new EventBundleImpl(), "listener", access);
+
+        assertThatThrownBy(() -> bundle.getReconnectedCoreSession("repo", "acting-user"))
+                .isSameAs(failure)
+                .hasSuppressedException(cleanupFailure);
+        assertThat(bundle.loginCtx).isNull();
+        assertThat(bundle.reconnectedCoreSession).isNull();
+        verify(login).close();
     }
 
     static class Fixture {

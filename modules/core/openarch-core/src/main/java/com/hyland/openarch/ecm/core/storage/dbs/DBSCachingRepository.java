@@ -25,6 +25,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Lock;
@@ -115,14 +116,7 @@ public class DBSCachingRepository implements DBSRepository {
             invalidationsPropagator = initInvalidationsPropagator();
             clusterInvalidator = initClusterInvalidator(descriptor);
         } catch (RuntimeException | Error e) {
-            removeCacheMetrics();
-            try {
-                repository.shutdown();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
+            ExceptionUtils.runCleanup(e, this::removeCacheMetrics, repository::shutdown);
             throw e;
         }
     }
@@ -221,18 +215,7 @@ public class DBSCachingRepository implements DBSRepository {
     protected DBSClusterInvalidator initClusterInvalidator(DBSRepositoryConfiguration descriptor) {
         if (clusterService.isEnabled()) {
             DBSClusterInvalidator ci = createClusterInvalidator(descriptor);
-            try {
-                ci.initialize(clusterService.getNodeId(), getName());
-            } catch (RuntimeException | Error e) {
-                try {
-                    ci.close();
-                } catch (RuntimeException | Error cleanup) {
-                    if (cleanup != e) {
-                        e.addSuppressed(cleanup);
-                    }
-                }
-                throw e;
-            }
+            ExceptionUtils.runWithCleanup(() -> ci.initialize(clusterService.getNodeId(), getName()), ci::close);
             return ci;
         } else {
             return null;
@@ -261,34 +244,24 @@ public class DBSCachingRepository implements DBSRepository {
             return;
         }
         closed = true;
-        RuntimeException failure = null;
-        if (clusterInvalidator != null) {
-            try {
-                clusterInvalidator.close();
-            } catch (RuntimeException e) {
-                failure = e;
-            }
-        }
         try {
-            repository.shutdown();
-        } catch (RuntimeException e) {
-            if (failure == null) {
-                failure = e;
-            } else if (e != failure) {
-                failure.addSuppressed(e);
-            }
+            ExceptionUtils.runAll(() -> {
+                if (clusterInvalidator != null) {
+                    clusterInvalidator.close();
+                }
+            }, repository::shutdown, () -> {
+                if (cache != null) {
+                    cache.invalidateAll();
+                }
+            }, () -> {
+                if (childCache != null) {
+                    childCache.invalidateAll();
+                }
+            }, this::removeCacheMetrics);
         } finally {
-            if (cache != null) {
-                cache.invalidateAll();
-                childCache.invalidateAll();
+            if (log.isInfoEnabled()) {
+                log.info(String.format("DBS cache deactivated on '%s' repository", getName()));
             }
-            removeCacheMetrics();
-        }
-        if (log.isInfoEnabled()) {
-            log.info(String.format("DBS cache deactivated on '%s' repository", getName()));
-        }
-        if (failure != null) {
-            throw failure;
         }
     }
 
@@ -296,18 +269,7 @@ public class DBSCachingRepository implements DBSRepository {
     @SuppressWarnings("resource") // connection closed by DBSCachingConnection.close
     public DBSConnection getConnection() {
         DBSConnection connection = repository.getConnection();
-        try {
-            return new DBSCachingConnection(connection, this);
-        } catch (RuntimeException | Error e) {
-            try {
-                connection.close();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw e;
-        }
+        return ExceptionUtils.callWithCleanup(() -> new DBSCachingConnection(connection, this), connection::close);
     }
 
     @Override

@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.rest.download;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_MODIFIED;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -322,19 +323,13 @@ public class DownloadManager {
                         try (InputStream is = uri.toURL().openStream()) {
                             Path temporary = Files.createTempFile("download-", ".tmp");
                             ownedTemporaryDownloads.add(temporary);
-                            try {
+                            HttpStatus downloadStatus = responseStatus;
+                            return ExceptionUtils.callWithCleanup(() -> {
                                 Files.copy(is, temporary, StandardCopyOption.REPLACE_EXISTING);
-                                return ResponseEntity.status(responseStatus).headers(responseHeaders)
+                                return ResponseEntity.status(downloadStatus).headers(responseHeaders)
                                         .body(new BlobStreamingOutput(new FileBlob(temporary.toFile(), contentType,
                                                 blob.getEncoding()), byteRange, temporary));
-                            } catch (IOException | RuntimeException | Error failure) {
-                                try {
-                                    deleteTemporaryDownload(temporary);
-                                } catch (IOException cleanup) {
-                                    failure.addSuppressed(cleanup);
-                                }
-                                throw failure;
-                            }
+                            }, () -> deleteTemporaryDownload(temporary));
                         }
                     }
                 }
@@ -548,37 +543,33 @@ public class DownloadManager {
             if (ownedTemporaryFile != null && !ownedTemporaryDownloads.remove(ownedTemporaryFile)) {
                 throw new UncheckedIOException(new IOException("Download completed before streaming started"));
             }
-            Throwable failure = null;
-            try (InputStream in = blob.getStream()) {
-                // Spring MVC will flush and close the stream
-                // The servlet container will automatically close the stream
-                // after the servlet is finished running as part of the servlet request life-cycle.
-                if (byteRange == null) {
-                    in.transferTo(out);
-                } else {
-                    InputStream substream = byteRange.forStream(in);
-                    // don't use IOUtils.copyLarge because it uses a skip method that reads
-                    // all intervening bytes, which is inefficient for skippable streams
-                    substream.transferTo(out);
-                }
-            } catch (IOException e) {
-                failure = e;
-                throw new UncheckedIOException(e);
-            } catch (RuntimeException | Error e) {
-                failure = e;
-                throw e;
-            } finally {
-                if (ownedTemporaryFile != null) {
-                    try {
-                        deleteTemporaryDownload(ownedTemporaryFile);
-                    } catch (IOException cleanup) {
-                        if (failure == null) {
-                            throw new UncheckedIOException(cleanup);
+            ExceptionUtils.runAll(
+                    () -> {
+                        try (InputStream in = blob.getStream()) {
+                            // Spring MVC will flush and close the stream
+                            // The servlet container will automatically close the stream
+                            // after the servlet is finished running as part of the servlet request life-cycle.
+                            if (byteRange == null) {
+                                in.transferTo(out);
+                            } else {
+                                InputStream substream = byteRange.forStream(in);
+                                // don't use IOUtils.copyLarge because it uses a skip method that reads
+                                // all intervening bytes, which is inefficient for skippable streams
+                                substream.transferTo(out);
+                            }
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
                         }
-                        failure.addSuppressed(cleanup);
-                    }
-                }
-            }
+                    },
+                    () -> {
+                        if (ownedTemporaryFile != null) {
+                            try {
+                                deleteTemporaryDownload(ownedTemporaryFile);
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        }
+                    });
         }
 
         public Blob getBlob() {
@@ -670,11 +661,7 @@ public class DownloadManager {
             try {
                 deleteTemporaryDownload(file);
             } catch (IOException cleanup) {
-                if (failure == null) {
-                    failure = cleanup;
-                } else {
-                    failure.addSuppressed(cleanup);
-                }
+                failure = ExceptionUtils.accumulate(failure, cleanup);
             }
         }
         if (failure != null) {

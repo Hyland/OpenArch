@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import jakarta.annotation.PostConstruct;
@@ -102,21 +103,10 @@ public class RepositoryService {
     public void shutdown() {
         log.debug("Shutting down repository manager");
         var owned = List.copyOf(repositories.values());
-        RuntimeException failure = null;
-        for (var repository : owned) {
-            try {
-                repository.shutdown();
-            } catch (RuntimeException e) {
-                if (failure == null) {
-                    failure = e;
-                } else if (e != failure) {
-                    failure.addSuppressed(e);
-                }
-            }
+        try {
+            ExceptionUtils.runAll(owned, repository -> repository.shutdown());
+        } finally {
             repositories.clear();
-        }
-        if (failure != null) {
-            throw failure;
         }
     }
 
@@ -126,19 +116,10 @@ public class RepositoryService {
             return;
         }
         started = true;
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
             initPool();
             TransactionHelper.runInTransaction(this::doCreateRepositories);
-        } catch (RuntimeException | Error e) {
-            try {
-                stop();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw e;
-        }
+        }, this::stop);
     }
 
     @PreDestroy
@@ -151,18 +132,7 @@ public class RepositoryService {
             return;
         }
         started = false;
-        try {
-            TransactionHelper.runInTransaction(this::shutdown);
-        } catch (RuntimeException | Error e) {
-            try {
-                shutdownPool();
-            } catch (RuntimeException | Error cleanup) {
-                if (cleanup != e) {
-                    e.addSuppressed(cleanup);
-                }
-            }
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> TransactionHelper.runInTransaction(this::shutdown), this::shutdownPool);
         shutdownPool();
     }
 

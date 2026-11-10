@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.runtime.mongodb.quartz;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
@@ -136,11 +137,7 @@ public class MongoSchedulerFactory implements SchedulerFactory {
             if (scheduler == null) {
                 shutdown(jobStore, threadPool, e);
             } else {
-                try {
-                    scheduler.shutdown(true);
-                } catch (SchedulerException | RuntimeException closeFailure) {
-                    e.addSuppressed(closeFailure);
-                }
+                ExceptionUtils.runCleanup(e, () -> scheduler.shutdown(true));
                 scheduler = null;
             }
             if (e instanceof SchedulerException schedulerException) {
@@ -151,16 +148,7 @@ public class MongoSchedulerFactory implements SchedulerFactory {
     }
 
     private void shutdown(JobStore jobStore, SimpleThreadPool threadPool, Throwable originalFailure) {
-        try {
-            jobStore.shutdown();
-        } catch (RuntimeException closeFailure) {
-            originalFailure.addSuppressed(closeFailure);
-        }
-        try {
-            threadPool.shutdown(true);
-        } catch (RuntimeException closeFailure) {
-            originalFailure.addSuppressed(closeFailure);
-        }
+        ExceptionUtils.runCleanup(originalFailure, jobStore::shutdown, () -> threadPool.shutdown(true));
     }
 
     private String stringProperty(String key, String defaultValue) {

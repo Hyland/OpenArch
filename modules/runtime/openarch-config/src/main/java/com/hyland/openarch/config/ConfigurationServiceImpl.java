@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.config;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -103,17 +104,14 @@ public class ConfigurationServiceImpl implements ConfigurationService {
                 log.debug("Registered persistence engine: {} for repo: {}", engine, repositoryName);
 
                 // now flush pending config written before engine was registered
-                try {
+                ExceptionUtils.runWithCleanup(() -> {
                     pendingConfig.forEach((configName, config) -> {
                         log.debug("Flushing pending config: {} to persistence engine for repo: {}", configName,
                                 repositoryName);
                         engine.writeConfiguration(configName, config);
                     });
                     pendingConfig.clear();
-                } catch (RuntimeException | Error e) {
-                    this.engine = null;
-                    throw e;
-                }
+                }, () -> this.engine = null);
             }
         }
 
@@ -210,20 +208,15 @@ public class ConfigurationServiceImpl implements ConfigurationService {
         synchronized (this) {
             actualConfigurables = new ArrayList<>(configurables.values());
         }
-        try {
-            actualConfigurables.forEach(configurable -> {
-                if (!readConfigurationAndSetLocally(repositoryName, configurable)) {
-                    // no existing persisted config, persist bootstrap one
-                    // We write the config without sending global invalidations because at startup all pods will read the
-                    // same configuration and there is no need to invalidate their local configuration
-                    service.writeConfiguration(configurable.getConfigurableConfigName(),
-                            localConfigMap(repositoryName, configurable));
-                }
-            });
-        } catch (RuntimeException | Error e) {
-            service.unregisterConfigurationServiceIO(engine);
-            throw e;
-        }
+        ExceptionUtils.runWithCleanup(() -> actualConfigurables.forEach(configurable -> {
+            if (!readConfigurationAndSetLocally(repositoryName, configurable)) {
+                // no existing persisted config, persist bootstrap one
+                // We write the config without sending global invalidations because at startup all pods will read the
+                // same configuration and there is no need to invalidate their local configuration
+                service.writeConfiguration(configurable.getConfigurableConfigName(),
+                        localConfigMap(repositoryName, configurable));
+            }
+        }), () -> service.unregisterConfigurationServiceIO(engine));
     }
 
     @Override

@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.blob;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,11 +68,7 @@ public abstract class CloudBlobStoreConfiguration extends AbstractBlobStoreConfi
             directDownloadExpire = parseDirectDownloadExpire();
             directUploadExpire = parseDirectUploadExpire();
         } catch (RuntimeException | Error failure) {
-            try {
-                closeCache();
-            } catch (IOException cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
-            }
+            ExceptionUtils.runCleanup(failure, this::closeCache);
             throw failure;
         }
     }
