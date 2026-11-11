@@ -15,8 +15,8 @@
       <artifactId>openarch-usermanager</artifactId>
     </dependency>
     <dependency>
-      <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-spring-context</artifactId>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
