@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -60,6 +60,9 @@ public class TestMongoDBTransactions extends AbstractMongoDBTest {
 
     @Autowired
     protected KeyValueService keyValueService;
+
+    @Autowired
+    protected CoreSessionAccess sessions;
 
     @Test
     public void testLockDocumentReadInTheSameTransaction() {
@@ -114,12 +117,11 @@ public class TestMongoDBTransactions extends AbstractMongoDBTest {
         AtomicReference<Throwable> workerFailure = new AtomicReference<>();
         Thread writer = new Thread(() -> {
             try {
-                TransactionHelper.runInTransaction(() -> {
-                    CoreSession otherSession = CoreInstance.getCoreSessionSystem(repositoryName);
+                TransactionHelper.runInTransaction(() -> sessions.doPrivileged(repositoryName, otherSession -> {
                     DocumentModel fresh = otherSession.getDocument(ref);
                     fresh.setPropertyValue(SYS_DESCRIPTION, "updated description");
                     otherSession.save();
-                });
+                }));
             } catch (Throwable t) {
                 workerFailure.set(t);
             }

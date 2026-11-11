@@ -23,38 +23,29 @@ import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_FILE;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.inject.Inject;
-
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
-import com.hyland.openarch.ecm.core.api.CoreInstance;
-import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
-import com.hyland.openarch.runtime.mongodb.MongoDBComponent;
-import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
-import com.hyland.openarch.ecm.core.test.CoreFeature;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 /**
  * Confirms that separate field updates can both succeed when MongoDB transactions are disabled.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(CoreFeature.class)
-public class TestMongoDBConcurrentUpdatesWithoutTransactions {
+@TestPropertySource(properties = MongoDBRepository.TRANSACTIONS_ENABLED_PROP + "=false")
+public class TestMongoDBConcurrentUpdatesWithoutTransactions extends AbstractMongoDBTest {
 
-    @Inject
-    protected CoreSession session;
-
-    @Inject
-    protected MongoDBConnectionService mongoService;
+    @Autowired
+    protected CoreSessionAccess sessions;
 
     @Test
     public void testConcurrentUpdatesToDifferentFieldsDoNotConflict() throws Exception {
-        assertNull(((MongoDBComponent) mongoService).getCurrentSession());
+        assertNull(((MongoDBConnectionServiceImpl) mongoService).getCurrentSession());
 
         DocumentModel doc = session.createDocumentModel("/", "concurrent-fields-no-tx", SYS_FILE);
         doc.setPropertyValue(SYS_TITLE, "initial title");
@@ -70,12 +61,11 @@ public class TestMongoDBConcurrentUpdatesWithoutTransactions {
         AtomicReference<Throwable> workerFailure = new AtomicReference<>();
         Thread writer = new Thread(() -> {
             try {
-                TransactionHelper.runInTransaction(() -> {
-                    CoreSession otherSession = CoreInstance.getCoreSessionSystem(repositoryName);
+                TransactionHelper.runInTransaction(() -> sessions.doPrivileged(repositoryName, otherSession -> {
                     DocumentModel fresh = otherSession.getDocument(ref);
                     fresh.setPropertyValue(SYS_DESCRIPTION, "updated description");
                     otherSession.save();
-                });
+                }));
             } catch (Throwable t) {
                 workerFailure.set(t);
             }

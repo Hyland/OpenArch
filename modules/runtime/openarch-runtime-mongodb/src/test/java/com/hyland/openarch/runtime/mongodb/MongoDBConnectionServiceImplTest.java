@@ -138,7 +138,7 @@ public class MongoDBConnectionServiceImplTest {
         ClientSession session = mock(ClientSession.class);
         when(session.hasActiveTransaction()).thenReturn(true);
         doThrow(failure).when(session).commitTransaction();
-        MongoDBComponent component = newComponent(session);
+        MongoDBConnectionServiceImpl component = newComponent(session);
         component.getOrCreateSession();
 
         XAResource xaResource = captureXAResource();
