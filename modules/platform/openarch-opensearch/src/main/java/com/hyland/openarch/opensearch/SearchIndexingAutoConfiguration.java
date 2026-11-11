@@ -69,7 +69,7 @@ public class SearchIndexingAutoConfiguration {
     @ConditionalOnMissingBean(OpenSearchInlineListener.class)
     OpenSearchInlineListener openSearchInlineListener(ObjectProvider<OpenSearchService> search,
             ObjectProvider<CoreSessionAccess> sessions) {
-        return new OpenSearchInlineListener(search::getObject, sessions::getObject, () -> false);
+        return new OpenSearchInlineListener(search::getObject, sessions::getObject);
     }
 
     @Bean

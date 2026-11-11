@@ -25,7 +25,6 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Objects;
 import java.util.function.Supplier;
-import java.util.function.BooleanSupplier;
 
 import jakarta.transaction.RollbackException;
 import jakarta.transaction.Status;
@@ -65,17 +64,13 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
 
     private final Supplier<CoreSessionAccess> sessions;
 
-    private final BooleanSupplier testMode;
-
     public OpenSearchInlineListener(Supplier<OpenSearchService> search, CoreSessionAccess sessions) {
-        this(search, () -> Objects.requireNonNull(sessions), () -> false);
+        this(search, () -> Objects.requireNonNull(sessions));
     }
 
-    public OpenSearchInlineListener(Supplier<OpenSearchService> search, Supplier<CoreSessionAccess> sessions,
-            BooleanSupplier testMode) {
+    public OpenSearchInlineListener(Supplier<OpenSearchService> search, Supplier<CoreSessionAccess> sessions) {
         this.search = Objects.requireNonNull(search);
         this.sessions = Objects.requireNonNull(sessions);
-        this.testMode = Objects.requireNonNull(testMode);
     }
 
     public static final ThreadLocal<Boolean> useSyncIndexing = new ThreadLocal<>() {
@@ -183,9 +178,7 @@ public class OpenSearchInlineListener extends IndexingCommandsStacker implements
                     tm.getTransaction().registerSynchronization(sync);
                     return true;
                 }
-                if (!testMode.getAsBoolean()) {
-                    log.error("Unable to register synchronization : no active transaction");
-                }
+                log.error("Unable to register synchronization : no active transaction");
                 return false;
             } else {
                 log.error("Unable to register synchronization : no TransactionManager");

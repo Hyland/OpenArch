@@ -61,7 +61,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import com.hyland.openarch.common.utils.ExceptionUtils;
-import java.util.function.BooleanSupplier;
 
 import java.io.IOException;
 
@@ -243,21 +242,12 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     private final Supplier<OnPremChunkTextWriter> chunkWriters;
 
-    private final BooleanSupplier testMode;
-
     private boolean started;
 
     public OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
             Supplier<OpenSearchClient> clients, Function<String, String> properties,
             CoreSessionAccess sessions, Supplier<TaskService> tasks, EmbeddingsParser parser,
             Supplier<OnPremChunkTextWriter> chunkWriters) {
-        this(registry, indexes, clients, properties, sessions, tasks, parser, chunkWriters, () -> false);
-    }
-
-    public OpenSearchServiceImpl(MetricRegistry registry, Supplier<Map<String, OpenSearchIndexConfig>> indexes,
-            Supplier<OpenSearchClient> clients,
-            Function<String, String> properties, CoreSessionAccess sessions, Supplier<TaskService> tasks,
-            EmbeddingsParser parser, Supplier<OnPremChunkTextWriter> chunkWriters, BooleanSupplier testMode) {
         metrics = Objects.requireNonNull(registry);
         indexDefinitions = Objects.requireNonNull(indexes);
         this.clients = Objects.requireNonNull(clients);
@@ -266,7 +256,6 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         this.tasks = Objects.requireNonNull(tasks);
         this.parser = Objects.requireNonNull(parser);
         this.chunkWriters = Objects.requireNonNull(chunkWriters);
-        this.testMode = Objects.requireNonNull(testMode);
         indexTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "index"));
         deleteTimer = registry.timer(MetricName.build("nuxeo.opensearch.service.timer").tagged("service", "delete"));
         bulkIndexTimer = registry.timer(
@@ -339,10 +328,6 @@ public class OpenSearchServiceImpl implements OpenSearchService {
     String property(String name, String defaultValue) {
         String value = properties.apply(name);
         return value == null ? defaultValue : value;
-    }
-
-    private boolean isTestMode() {
-        return testMode.getAsBoolean();
     }
 
     private TaskService getTasks() {
@@ -684,10 +669,6 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         String writeIndex = getClient().getFirstIndexForAlias(writeAlias);
         if (searchIndex == null) {
             if (getClient().indexExists(searchAlias)) {
-                if (isTestMode()) {
-                    // in test mode we drop an index that have the target alias name
-                    getClient().deleteIndex(searchAlias, TIMEOUT_DELETE_SECOND);
-                }
                 searchIndex = searchAlias;
             } else {
                 // search alias is not created, point to the write index
@@ -747,10 +728,8 @@ public class OpenSearchServiceImpl implements OpenSearchService {
                     }
                 }
             } else {
-                if (!isTestMode()) {
-                    log.warn("Initializing index: {}, type: {} with dropIfExists flag, deleting an existing index",
-                            indexName, conf.getType());
-                }
+                log.warn("Initializing index: {}, type: {} with dropIfExists flag, deleting an existing index",
+                        indexName, conf.getType());
                 getClient().deleteIndex(indexName, TIMEOUT_DELETE_SECOND);
                 indexExists = false;
             }
@@ -1126,9 +1105,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         // already removed
         String docPath = getPathOfDocFromEs(cmd.getRepositoryName(), cmd.getTargetDocumentId());
         if (docPath == null) {
-            if (!isTestMode()) {
-                log.warn("Trying to delete a non existing doc: {}", cmd);
-            }
+            log.warn("Trying to delete a non existing doc: {}", cmd);
             // best effort to delete the doc by id
             getClient().delete(indexName, cmd.getTargetDocumentId());
             // the doc was not indexed yet but its descendants may already be: without this they would stay in the
