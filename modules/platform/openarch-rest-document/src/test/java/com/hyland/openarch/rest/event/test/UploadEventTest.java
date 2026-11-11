@@ -45,7 +45,7 @@ import org.skyscreamer.jsonassert.JSONCompareMode;
 
 @Import({ DocumentAPITestConfiguration.class, DocumentAPI.class, QueryDocumentModelConfiguration.class,
         UploadTestConfiguration.class })
-@TestPropertySource("classpath:usage-application.properties")
+@TestPropertySource(properties = "hxp.usage.event.enabled=true")
 class UploadEventTest extends APITest {
 
     private static final String EVENT_NAME = UploadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(UploadEvent.EVENT_NAME_PREFIX, UploadEvent.GENERIC_TYPE_KEY_SUFFIX);

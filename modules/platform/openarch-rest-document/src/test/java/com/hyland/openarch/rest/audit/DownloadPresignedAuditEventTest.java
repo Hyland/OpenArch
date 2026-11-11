@@ -43,7 +43,7 @@ import com.hyland.openarch.rest.utils.Versions;
 
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class,
         PresignedUrlTestConfiguration.class })
-@TestPropertySource("classpath:audit-application.properties")
+@TestPropertySource(properties = "hxp.audit.events.nucleus.enabled=true")
 class DownloadPresignedAuditEventTest extends DocumentAPITest {
 
     @Autowired

@@ -47,7 +47,7 @@ import static com.hyland.openarch.rest.query.io.DocumentQueryDTO.QUERY_STRING_PR
 import static org.springframework.http.HttpMethod.POST;
 
 @Tag("useOpenSearch")
-@TestPropertySource("classpath:audit-application.properties")
+@TestPropertySource(properties = "hxp.audit.events.nucleus.enabled=true")
 public class QueryAuditEventTest extends SpringQueryAPITest {
 
     @Autowired

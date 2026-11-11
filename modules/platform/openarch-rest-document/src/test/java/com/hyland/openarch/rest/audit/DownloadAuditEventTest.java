@@ -50,7 +50,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
 @Import({ DownloadStudioFormDataAPI.class, DownloadAPI.class, DownloadManager.class })
-@TestPropertySource("classpath:audit-application.properties")
+@TestPropertySource(properties = "hxp.audit.events.nucleus.enabled=true")
 class DownloadAuditEventTest extends DocumentAPITest {
 
     @Autowired

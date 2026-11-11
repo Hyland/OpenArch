@@ -43,7 +43,7 @@ import org.skyscreamer.jsonassert.comparator.CustomComparator;
 import com.hyland.openarch.ecm.core.event.impl.query.QueryEvent;
 
 @Tag("useOpenSearch")
-@TestPropertySource("classpath:usage-application.properties")
+@TestPropertySource(properties = "hxp.usage.event.enabled=true")
 class QueryEventTest extends SpringQueryAPITest {
 
     @Autowired

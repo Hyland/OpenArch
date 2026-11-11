@@ -45,7 +45,7 @@ import com.hyland.openarch.rest.utils.Versions;
 
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class,
         PresignedUrlTestConfiguration.class })
-@TestPropertySource("classpath:usage-application.properties")
+@TestPropertySource(properties = "hxp.usage.event.enabled=true")
 class DownloadPresignedEventTest extends DocumentAPITest {
 
     @Autowired

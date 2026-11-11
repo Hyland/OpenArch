@@ -51,7 +51,7 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
 
 @Import({ DownloadAPI.class, DownloadStudioFormDataAPI.class, DownloadManager.class })
-@TestPropertySource("classpath:usage-application.properties")
+@TestPropertySource(properties = "hxp.usage.event.enabled=true")
 class DownloadEventTest extends DocumentAPITest {
 
     private static final String EVENT_NAME = DownloadEvent.GENERIC_TYPE_KEY_PATTERN.formatted(DownloadEvent.EVENT_NAME_PREFIX, DownloadEvent.GENERIC_TYPE_KEY_SUFFIX);
