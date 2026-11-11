@@ -75,7 +75,7 @@ public abstract class MongoDBAbstractQueryBuilder {
     /** What the optimizer worked out about the query's nodes. */
     protected final QueryAnnotations annotations;
 
-    private final Clock queryClock;
+    private final Clock clock;
 
     protected Document query;
 
@@ -90,11 +90,11 @@ public abstract class MongoDBAbstractQueryBuilder {
     }
 
     protected MongoDBAbstractQueryBuilder(MongoDBConverter converter, Predicate expression,
-            QueryAnnotations annotations, Clock queryClock) {
+            QueryAnnotations annotations, Clock clock) {
         this.converter = converter;
         this.expression = expression;
         this.annotations = annotations;
-        this.queryClock = queryClock;
+        this.clock = clock;
     }
 
     public void walk() {
@@ -478,7 +478,7 @@ public abstract class MongoDBAbstractQueryBuilder {
                 periodAndDurationText = ((StringLiteral) func.args().get(0)).value();
             }
             try {
-                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
+                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, clock);
                 return dateTime.toInstant();
             } catch (IllegalArgumentException e) {
                 throw new QueryParseException(e);

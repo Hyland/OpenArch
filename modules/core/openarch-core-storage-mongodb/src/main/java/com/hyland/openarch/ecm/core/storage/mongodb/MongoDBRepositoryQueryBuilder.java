@@ -107,8 +107,8 @@ public class MongoDBRepositoryQueryBuilder extends MongoDBAbstractQueryBuilder {
 
     public MongoDBRepositoryQueryBuilder(MongoDBConverter converter, Predicate expression, SelectClause selectClause,
             OrderByClause orderByClause, PathResolver pathResolver, SchemaManager schemaManager,
-            QueryAnnotations annotations, Clock queryClock) {
-        super(converter, expression, annotations, queryClock);
+            QueryAnnotations annotations, Clock clock) {
+        super(converter, expression, annotations, clock);
         this.schemaManager = schemaManager;
         this.selectClause = selectClause;
         this.orderByClause = orderByClause;

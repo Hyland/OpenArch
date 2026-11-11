@@ -104,7 +104,7 @@ public final class HXQLQueryConverter {
 
     private final java.util.function.Function<String, SecurityPolicyService> policies;
 
-    private final Clock queryClock;
+    private final Clock clock;
 
     public HXQLQueryConverter(SchemaManager schemaManager,
             java.util.function.Function<String, SecurityPolicyService> policies) {
@@ -112,10 +112,10 @@ public final class HXQLQueryConverter {
     }
 
     public HXQLQueryConverter(SchemaManager schemaManager,
-            java.util.function.Function<String, SecurityPolicyService> policies, Clock queryClock) {
+            java.util.function.Function<String, SecurityPolicyService> policies, Clock clock) {
         this.schemaManager = schemaManager;
         this.policies = Objects.requireNonNull(policies);
-        this.queryClock = queryClock;
+        this.clock = clock;
     }
 
     public ObjectBuilder<? extends QueryVariant> toESQueryBuilder(final Statement hxqlQuery, final CoreSession session) {
@@ -203,7 +203,7 @@ public final class HXQLQueryConverter {
                 } else {
                     periodAndDurationText = ((StringLiteral) function.args().get(0)).value();
                 }
-                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, queryClock);
+                ZonedDateTime dateTime = HXQL.nowPlusPeriodAndDuration(periodAndDurationText, clock);
                 value = dateTime.toInstant().toString();
             } else {
                 throw new IllegalArgumentException("Unknown function: " + func);
