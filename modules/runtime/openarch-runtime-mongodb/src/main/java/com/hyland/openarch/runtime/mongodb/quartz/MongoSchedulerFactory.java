@@ -120,13 +120,8 @@ public class MongoSchedulerFactory implements SchedulerFactory {
                         @Override
                         public void execute(Thread thread) {
                             schedulerThreads.add(thread);
-                            String name = properties.getProperty(SCHEDULER_PREFIX + "threadName");
-                            if (name != null) {
-                                thread.setName(name);
-                            }
-                            if (properties.containsKey(SCHEDULER_PREFIX + "makeSchedulerThreadDaemon")) {
-                                thread.setDaemon(booleanProperty(SCHEDULER_PREFIX + "makeSchedulerThreadDaemon", false));
-                            }
+                            thread.setName(stringProperty(SCHEDULER_PREFIX + "threadName", "Quartz_Scheduler"));
+                            thread.setDaemon(booleanProperty(SCHEDULER_PREFIX + "makeSchedulerThreadDaemon", true));
                         }
                     }, jobStore, Map.<String, SchedulerPlugin>of(), null, 0, -1, -1, false,
                     null, 1, 0);
