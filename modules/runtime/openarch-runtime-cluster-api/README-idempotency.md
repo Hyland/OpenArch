@@ -25,36 +25,43 @@ Ensures that state-mutating operations are executed at most once, even when call
 ### Dependency Flow
 
 ```
-hxpr-commands → openarch-runtime-idempotency → hxpr-runtime-kv
-hxpr-async-tasks-aws → openarch-runtime-idempotency → hxpr-runtime-kv
+hxpr-commands → openarch-runtime-cluster-api → openarch-runtime-kv
+hxpr-async-tasks-aws → openarch-runtime-cluster-api → openarch-runtime-kv
 ```
 
 ## Usage
 
 ### Basic Example
 
+Inject the context-owned `IdempotencyHandler` bean through a constructor. Register the result type before
+executing operations so cached values can be deserialized on replay.
+
 ```java
-// Native Spring applications should inject the context-owned IdempotencyHandler bean.
-// The static accessor is retained only for legacy runtime callers:
-IdempotencyHandler handler = IdempotencyHandler.instance();
+import java.util.function.Supplier;
 
-// Or, for a dedicated store / namespace / TTL
-IdempotencyHandler handler = new KeyValueStoreIdempotencyHandler(
-    keyValueService,
-    "idempotency",
-    "idempotency:commands:",
-    24 * 60 * 60L
-);
+import org.springframework.stereotype.Service;
 
-String key = clientKey; // Unique key sent by the client to identify the operation
+import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
+import com.hyland.openarch.runtime.idempotency.IdempotencyResultTypeRegistry;
 
-// Execute operation idempotently
-IdempotencyHandler.Outcome<String> outcome = handler.execute(key, () -> {
-    // Operation that must be idempotent
-    return performStateChange();
-});
-String result = outcome.value();
+@Service
+public class ExampleService {
+
+    private final IdempotencyHandler handler;
+
+    public ExampleService(IdempotencyHandler handler) {
+        this.handler = handler;
+        IdempotencyResultTypeRegistry.register("string", String.class);
+    }
+
+    public IdempotencyHandler.Outcome<String> performOnce(String clientKey, Supplier<String> operation) {
+        return handler.execute(clientKey, "string", operation);
+    }
+}
 ```
+
+The client key uniquely identifies the operation. Check `outcome.isFailure()` before consuming `outcome.value()`;
+`outcome.replay()` indicates whether the outcome came from the cache.
 
 ### Integration with Retry Patterns
 
@@ -70,11 +77,13 @@ Retry → Idempotency → Circuit Breaker
 
 ## Configuration
 
-The legacy `IdempotencyHandler.instance()` accessor uses the defaults declared on `IdempotencyHandler`
-(`DEFAULT_STORE_NAME`, `DEFAULT_IDEMPOTENCY_NAMESPACE`, `DEFAULT_TTL`) and is backed by the named
-`LegacyClusterApiRuntimeServices` adapter. Native Spring applications should inject the context-owned handler bean;
-a call site needing other values can construct a `KeyValueStoreIdempotencyHandler` with an explicit
-`KeyValueService`. There is no global feature toggle. The only externally configurable property today is the tenant id used when building idempotency keys, in
+`IdempotencyAutoConfiguration` supplies a context-owned handler using an injected `KeyValueService` and the
+defaults declared on `IdempotencyHandler`: `DEFAULT_STORE_NAME` (`idempotency`),
+`DEFAULT_IDEMPOTENCY_NAMESPACE` (`idempotency:`), and `DEFAULT_TTL` (24 hours).
+It backs off when an application supplies its own `IdempotencyHandler` bean. A custom handler can use
+`KeyValueStoreIdempotencyHandler` with an explicit `KeyValueService`, store name, namespace, and `Duration` TTL.
+
+There is no global feature toggle. The REST tenant id used when building idempotency keys can be configured in
 `application.properties`:
 
 ```properties
@@ -86,7 +95,7 @@ openarch.idempotency.tenant-id=default
 Run unit tests:
 
 ```bash
-mvn test -pl community/modules/runtime/openarch-runtime-idempotency
+mvn test -pl community/modules/runtime/openarch-runtime-cluster-api -Dtest='*Idempotency*Test'
 ```
 
 Tests verify:
@@ -96,13 +105,13 @@ Tests verify:
 
 ## Implementation Notes
 
-- **Native construction** uses the Spring auto-configuration; the static accessor and its lazily cached handler exist only for OSGi compatibility
+- **Spring ownership** - Auto-configuration supplies the handler bean; consumers use constructor injection
 - **Thread-safe** via KeyValueService's underlying implementation
 - **Failure is cached** - Exceptions are also recorded and replayed on duplicate requests
-- **Serializable results** - Results must implement `Serializable` for KV store persistence
+- **JSON results** - Result types must be registered in `IdempotencyResultTypeRegistry` for cached replay
 
 ## See Also
 
 - HXCS-8624: Resilience patterns (retry, circuit breaker)
 - HXCS-8625: Pattern 2 Idempotency implementation
-- `hxpr-runtime-kv`: KeyValue storage service
+- `openarch-runtime-kv`: KeyValue storage service
