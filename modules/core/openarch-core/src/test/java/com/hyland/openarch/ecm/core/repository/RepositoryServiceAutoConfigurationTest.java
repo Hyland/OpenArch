@@ -29,12 +29,16 @@ import static org.mockito.Mockito.when;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -173,6 +177,80 @@ class RepositoryServiceAutoConfigurationTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void stopClearsWorkerSessionsEvenWhenRepositoryShutdownFails(boolean failShutdown) throws Exception {
+        var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
+        var session = mock(InternalSession.class);
+        when(repository.getInternalSession()).thenReturn(session);
+        when(session.getRepositoryName()).thenReturn("default");
+        var failure = new IllegalStateException("shutdown failed");
+        if (failShutdown) {
+            doThrow(failure).when(repository).shutdown();
+        }
+        var synchronizations = new ArrayList<Synchronization>();
+        try (var transactions = imperativeTransactions(); var worker = Executors.newSingleThreadExecutor()) {
+            var service = service(List.of(descriptor("default", () -> repository)));
+            try {
+                service.start();
+                worker.submit(() -> {
+                    try (var workerTransactions = activeTransaction(synchronizations)) {
+                        assertThat(service.getSession("default")).isSameAs(session);
+                        assertThat(service.getSession("default")).isSameAs(session);
+                    }
+                }).get(10, TimeUnit.SECONDS);
+                var cachedSessions = service.sessions.get("default");
+                assertThat(cachedSessions).containsValue(session);
+                if (failShutdown) {
+                    assertThatThrownBy(service::stop).isSameAs(failure);
+                } else {
+                    service.stop();
+                }
+                assertThat(service.sessions).isEmpty();
+                assertThat(cachedSessions).isEmpty();
+                assertThat(service.getPool().isClosed()).isTrue();
+            } finally {
+                for (var synchronization : synchronizations) {
+                    synchronization.beforeCompletion();
+                    synchronization.afterCompletion(Status.STATUS_ROLLEDBACK);
+                }
+                service.close();
+            }
+        }
+    }
+
+    @Test
+    void transactionCompletionOnAnotherThreadClearsTheBorrowingThreadsSession() throws Exception {
+        var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
+        var session = mock(InternalSession.class);
+        when(repository.getInternalSession()).thenReturn(session);
+        when(session.getRepositoryName()).thenReturn("default");
+        var synchronizations = new ArrayList<Synchronization>();
+        try (var transactions = imperativeTransactions(); var worker = Executors.newSingleThreadExecutor()) {
+            var service = service(List.of(descriptor("default", () -> repository)));
+            try {
+                service.start();
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    worker.submit(() -> {
+                        try (var workerTransactions = activeTransaction(synchronizations)) {
+                            assertThat(service.getSession("default")).isSameAs(session);
+                            assertThat(service.getSession("default")).isSameAs(session);
+                        }
+                    }).get(10, TimeUnit.SECONDS);
+                    assertThat(synchronizations).hasSize(attempt + 1);
+                    assertThat(service.getActiveSessionsCount()).isEqualTo(1);
+                    var synchronization = synchronizations.get(attempt);
+                    synchronization.beforeCompletion();
+                    synchronization.afterCompletion(Status.STATUS_COMMITTED);
+                    assertThat(service.getActiveSessionsCount()).isZero();
+                    assertThat(service.sessions.get("default")).isEmpty();
+                }
+            } finally {
+                service.close();
+            }
+        }
+    }
+
     @Test
     void cleansUpFailedStartupWithoutMaskingItsOriginalError() {
         var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
@@ -287,6 +365,18 @@ class RepositoryServiceAutoConfigurationTest {
                                      });
         verify(supplied).close();
         verifyNoMoreInteractions(supplied);
+    }
+
+    private static MockedStatic<TransactionHelper> activeTransaction(List<Synchronization> synchronizations) {
+        var transactions = imperativeTransactions();
+        transactions.when(TransactionHelper::isTransactionActiveOrMarkedRollback).thenReturn(true);
+        transactions.when(TransactionHelper::isTransactionActive).thenReturn(true);
+        transactions.when(() -> TransactionHelper.registerSynchronization(any(Synchronization.class)))
+                    .thenAnswer(invocation -> {
+                        synchronizations.add(invocation.getArgument(0));
+                        return null;
+                    });
+        return transactions;
     }
 
     private static MockedStatic<TransactionHelper> imperativeTransactions() {

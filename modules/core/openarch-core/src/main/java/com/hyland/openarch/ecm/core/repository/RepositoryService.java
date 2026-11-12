@@ -132,8 +132,13 @@ public class RepositoryService {
             return;
         }
         started = false;
-        ExceptionUtils.runWithCleanup(() -> TransactionHelper.runInTransaction(this::shutdown), this::shutdownPool);
-        shutdownPool();
+        try {
+            ExceptionUtils.runWithCleanup(() -> TransactionHelper.runInTransaction(this::shutdown), this::shutdownPool);
+            shutdownPool();
+        } finally {
+            sessions.values().forEach(Map::clear);
+            sessions.clear();
+        }
     }
 
     private RepositoryManager getRepositoryManager() {
@@ -274,9 +279,9 @@ public class RepositoryService {
     }
 
     /**
-     * Thread-local sessions allocated, per repository.
+     * Sessions allocated per repository and borrowing thread, owned here so shutdown can clear every thread's entries.
      */
-    protected final Map<String, ThreadLocal<InternalSession>> SESSIONS = new ConcurrentHashMap<>(1);
+    protected final Map<String, Map<Thread, InternalSession>> sessions = new ConcurrentHashMap<>(1);
 
     /**
      * Gets a session.
@@ -292,14 +297,16 @@ public class RepositoryService {
             throw new RepositoryException("Cannot use a session outside a transaction");
         }
         TransactionHelper.checkTransactionTimeout();
-        ThreadLocal<InternalSession> threadSessions = SESSIONS.computeIfAbsent(repositoryName, r -> new ThreadLocal<>());
-        InternalSession session = threadSessions.get();
+        Map<Thread, InternalSession> threadSessions = sessions.computeIfAbsent(repositoryName,
+                r -> new ConcurrentHashMap<>());
+        Thread thread = Thread.currentThread();
+        InternalSession session = threadSessions.get(thread);
         if (session == null) {
             if (!TransactionHelper.isTransactionActive()) {
                 throw new RepositoryException("Cannot use a session when transaction is marked rollback-only");
             }
-            session = getSessionFromPool(repositoryName, threadSessions::remove);
-            threadSessions.set(session);
+            session = getSessionFromPool(repositoryName, () -> threadSessions.remove(thread));
+            threadSessions.put(thread, session);
         }
         return session;
     }
@@ -325,7 +332,7 @@ public class RepositoryService {
             throw new RepositoryException(e);
         }
         // register synchronization for transaction commit/rollback
-        // and to return to pool and remove from thread-local at end of transaction
+        // and to return to pool and remove the borrowing thread's entry at end of transaction
         TransactionHelper.registerSynchronization(new SessionSynchronization(session, cleanup));
         session.start();
         return session;
