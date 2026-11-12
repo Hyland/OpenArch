@@ -1,1 +1,2 @@
 com.hyland.openarch.springboot.server.config.OpenArchServerCommonAutoConfiguration
+com.hyland.openarch.springboot.server.config.ServerHealthAutoConfiguration

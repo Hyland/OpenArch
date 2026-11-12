@@ -13,16 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.auth.test.config;
+package com.hyland.openarch.web.test.config;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
-import com.hyland.openarch.runtime.api.login.PrincipalFactory;
-import com.hyland.openarch.runtime.springboot.auth.test.RepositoryLoginTestEndpoint;
+import com.hyland.openarch.web.test.RepositoryLoginTestEndpoint;
 import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.availability.ApplicationAvailability;
-import org.springframework.boot.availability.ApplicationAvailabilityBean;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpMethod;
@@ -37,11 +34,6 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 @EnableWebSecurity
 public class OpenArchLoginTestEndpointConfig {
 
-    @Bean
-    public ApplicationAvailability applicationAvailability() {
-        return new ApplicationAvailabilityBean();
-    }
-
     // @MockitoBean does not work on @Configuration classes:
     // https://github.com/spring-projects/spring-framework/issues/33934
     @Bean
@@ -52,11 +44,6 @@ public class OpenArchLoginTestEndpointConfig {
     @Bean
     public RepositoryLoginTestEndpoint repositoryLoginTestEndpoint() {
         return new RepositoryLoginTestEndpoint();
-    }
-
-    @Bean
-    public PrincipalFactory principalFactory() {
-        return userId -> () -> userId;
     }
 
     @Bean

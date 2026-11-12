@@ -37,8 +37,8 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.UserPrincipal;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.springboot.auth.test.config.OpenArchLoginTestEndpointConfig;
-import com.hyland.openarch.runtime.springboot.config.OpenArchRuntimeSpringbootAutoConfiguration;
+import com.hyland.openarch.web.test.config.OpenArchLoginTestEndpointConfig;
+import com.hyland.openarch.web.config.WebFiltersAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,7 +57,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.ServletException;
 
-@SpringBootTest(classes = { OpenArchRuntimeSpringbootAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class })
+@SpringBootTest(classes = { WebFiltersAutoConfiguration.class, OpenArchLoginTestEndpointConfig.class })
 public class RepositoryLoginFilterTest {
 
     protected static final String USER = "user";

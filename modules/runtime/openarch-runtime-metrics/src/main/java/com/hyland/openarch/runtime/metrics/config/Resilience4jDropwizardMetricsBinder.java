@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.config;
+package com.hyland.openarch.runtime.metrics.config;
 
 import java.lang.ref.WeakReference;
 import java.util.Collections;

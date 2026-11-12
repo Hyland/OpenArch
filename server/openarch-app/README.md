@@ -2,8 +2,8 @@
 
 This project uses SpringBoot.
 
-The OpenArch Runtime bootstrap is done thanks to module `openarch-runtime-springboot` (see its [README](https://github.com/Hyland/OpenArch/blob/main/modules/runtime/openarch-runtime-springboot/README.md)).
-This registers a SpringBoot listener and starts up the OpenArch Runtime, looking up `META-INF/MANIFEST.MF` files in the classpath.
+Spring Boot auto-configuration assembles the application services. Shared server
+configuration and the startup banner are provided by `openarch-server-common`.
 
 A mock REST endpoint is added by this module, available at http://localhost:8080/hello.
 

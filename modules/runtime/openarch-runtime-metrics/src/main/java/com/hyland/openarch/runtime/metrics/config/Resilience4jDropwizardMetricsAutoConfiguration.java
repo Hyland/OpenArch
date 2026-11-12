@@ -13,23 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.config;
+package com.hyland.openarch.runtime.metrics.config;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-
-import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import io.dropwizard.metrics5.MetricRegistry;
 
-@Configuration(proxyBeanMethods = false)
-@ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
-class Resilience4jDropwizardMetricsConfiguration {
+@AutoConfiguration(after = MetricsRegistryAutoConfiguration.class)
+public class Resilience4jDropwizardMetricsAutoConfiguration {
 
     @Bean
     Resilience4jDropwizardMetricsBinder resilience4jDropwizardMetricsBinder(MetricRegistry dropwizardMetricRegistry,

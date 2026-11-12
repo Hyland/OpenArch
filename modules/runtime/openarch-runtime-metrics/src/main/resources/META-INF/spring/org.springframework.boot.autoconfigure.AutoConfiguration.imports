@@ -1,2 +1,3 @@
 com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration
 com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration
+com.hyland.openarch.runtime.metrics.config.Resilience4jDropwizardMetricsAutoConfiguration

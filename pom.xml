@@ -262,11 +262,6 @@
         <artifactId>openarch-runtime-pubsub</artifactId>
         <version>${project.version}</version>
       </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-runtime-springboot</artifactId>
-        <version>${project.version}</version>
-      </dependency>
       <!-- OpenArch Core -->
       <dependency>
         <groupId>com.hyland.openarch</groupId>

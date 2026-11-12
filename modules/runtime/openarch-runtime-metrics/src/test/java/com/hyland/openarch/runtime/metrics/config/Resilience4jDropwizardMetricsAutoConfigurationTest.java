@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.config;
+package com.hyland.openarch.runtime.metrics.config;
 
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
@@ -28,10 +29,11 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 
-class Resilience4jDropwizardMetricsConfigurationTest {
+class Resilience4jDropwizardMetricsAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(Resilience4jDropwizardMetricsConfiguration.class)
+            .withConfiguration(AutoConfigurations.of(MetricsRegistryAutoConfiguration.class,
+                    Resilience4jDropwizardMetricsAutoConfiguration.class))
             .withClassLoader(new FilteredClassLoader("io.dropwizard.metrics5.SharedMetricRegistries"));
 
     @Test

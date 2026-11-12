@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.hyland.openarch.runtime.springboot.auth.test;
+package com.hyland.openarch.web.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
