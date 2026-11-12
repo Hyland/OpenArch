@@ -88,11 +88,6 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     private final RetentionAccessPolicy retention;
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
-            Supplier<RepositoryService> repositories) {
-        this(blobService, dispatcher, repositories, RetentionAccessPolicy.DEFAULT);
-    }
-
-    public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
         Objects.requireNonNull(blobService);
         this.blobService = () -> blobService;

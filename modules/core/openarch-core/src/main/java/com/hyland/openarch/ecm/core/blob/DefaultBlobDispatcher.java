@@ -168,10 +168,6 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
 
     private final RetentionAccessPolicy retention;
 
-    public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager) {
-        this(blobService, repositoryManager, RetentionAccessPolicy.DEFAULT);
-    }
-
     public DefaultBlobDispatcher(BlobService blobService, RepositoryManager repositoryManager,
             RetentionAccessPolicy retention) {
         Objects.requireNonNull(blobService);

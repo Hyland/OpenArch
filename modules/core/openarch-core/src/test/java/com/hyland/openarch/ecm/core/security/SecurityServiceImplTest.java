@@ -33,6 +33,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 
 /**
  * Unit tests for the pure principal-expansion logic of {@link SecurityServiceImpl}.
@@ -40,7 +41,7 @@ import com.hyland.openarch.ecm.core.schema.TypeService;
 class SecurityServiceImplTest {
 
     private final SecurityServiceImpl service = new SecurityServiceImpl(List.of(), mock(ConfigurationService.class),
-            mock(TypeService.class), () -> mock(TaskService.class));
+            mock(TypeService.class), () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
 
     @Test
     void unregistersEveryPolicyAndTheServiceAfterAnError() {

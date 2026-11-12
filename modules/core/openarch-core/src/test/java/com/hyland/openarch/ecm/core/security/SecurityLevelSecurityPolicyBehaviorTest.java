@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
 import com.hyland.openarch.ecm.core.query.sql.model.Operand;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
@@ -76,7 +77,7 @@ class SecurityLevelSecurityPolicyBehaviorTest {
     private static SecurityLevelSecurityPolicy newPolicy(SecurityLevelSecurityPolicyConfig config,
             List<ValidationViolation> violations, TypeService types) {
         var services = new SecurityPolicyServices(mock(SecurityService.class), types, mock(ConfigurationService.class),
-                () -> mock(TaskService.class));
+                () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
         return new SecurityLevelSecurityPolicy(REPO, NAME, config, violations, services);
     }
 

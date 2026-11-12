@@ -34,9 +34,4 @@ public record SecurityPolicyServices(SecurityService security, TypeService types
         Objects.requireNonNull(tasks);
         Objects.requireNonNull(retention);
     }
-
-    public SecurityPolicyServices(SecurityService security, TypeService types, ConfigurationService configurations,
-            Supplier<TaskService> tasks) {
-        this(security, types, configurations, tasks, RetentionAccessPolicy.DEFAULT);
-    }
 }

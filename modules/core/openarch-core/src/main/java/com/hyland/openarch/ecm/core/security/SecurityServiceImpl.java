@@ -85,11 +85,6 @@ public class SecurityServiceImpl implements SecurityService, Configurable<Securi
     private boolean started;
 
     public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
-            TypeService types, Supplier<TaskService> tasks) {
-        this(permissions, configurations, types, tasks, RetentionAccessPolicy.DEFAULT);
-    }
-
-    public SecurityServiceImpl(Collection<PermissionConfiguration> permissions, ConfigurationService configurations,
             TypeService types, Supplier<TaskService> tasks, RetentionAccessPolicy retention) {
         var definitions = new LinkedHashMap<String, PermissionConfiguration>();
         for (PermissionConfiguration permission : permissions) {

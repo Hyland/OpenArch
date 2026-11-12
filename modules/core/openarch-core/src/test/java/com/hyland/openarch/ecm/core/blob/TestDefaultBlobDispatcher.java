@@ -43,7 +43,7 @@ public class TestDefaultBlobDispatcher {
 
     protected DefaultBlobDispatcher dispatcherWith(String clause) {
         DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
-                mock(RepositoryManager.class));
+                mock(RepositoryManager.class), RetentionAccessPolicy.DEFAULT);
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put(clause, CUSTOM);
         properties.put("default", DEFAULT); // NOSONAR
@@ -540,7 +540,7 @@ public class TestDefaultBlobDispatcher {
     @Test
     public void testCheckBlobCanBeDeletedAllowedWhenNotUnderRetention() {
         DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
-                mock(RepositoryManager.class));
+                mock(RepositoryManager.class), RetentionAccessPolicy.DEFAULT);
         InternalDocument doc = mock(InternalDocument.class);
         when(doc.isUnderRetentionOrLegalHold()).thenReturn(false);
 

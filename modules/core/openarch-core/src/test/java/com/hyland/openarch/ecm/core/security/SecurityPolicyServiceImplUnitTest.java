@@ -39,6 +39,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.Configurable;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 
 /**
@@ -50,7 +51,7 @@ class SecurityPolicyServiceImplUnitTest {
     private final SecurityService securityService = mock(SecurityService.class);
 
     private final SecurityPolicyServices services = new SecurityPolicyServices(securityService, mock(TypeService.class),
-            mock(ConfigurationService.class), () -> mock(TaskService.class));
+            mock(ConfigurationService.class), () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
 
     private final InternalDocument doc = mock(InternalDocument.class);
 
@@ -66,7 +67,7 @@ class SecurityPolicyServiceImplUnitTest {
     private SecurityPolicyServiceImpl serviceWithConfigurationService(ConfigurationService configService,
             SecurityPolicy policy) {
         var services = new SecurityPolicyServices(securityService, mock(TypeService.class), configService,
-                () -> mock(TaskService.class));
+                () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
         SecurityPolicyConfig config = new SecurityPolicyConfig() {
             @Override
             public String getEngine() {
@@ -187,6 +188,6 @@ class SecurityPolicyServiceImplUnitTest {
                 () -> new SecurityPolicyServiceImpl(null, "repo", List.of(policy("p1"))));
         assertThrows(NullPointerException.class,
                 () -> new SecurityPolicyServices(securityService, mock(TypeService.class), null,
-                        () -> mock(TaskService.class)));
+                        () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT));
     }
 }

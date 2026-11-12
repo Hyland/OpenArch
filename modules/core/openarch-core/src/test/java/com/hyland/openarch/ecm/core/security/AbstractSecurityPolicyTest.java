@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation.Type;
 
@@ -62,7 +63,7 @@ public class AbstractSecurityPolicyTest {
         when(securityService.getAllPermissions()).thenReturn(PERMISSIONS);
         when(securityService.getAllPermissionsContainedIn(READ)).thenReturn(PERMISSIONS);
         services = new SecurityPolicyServices(securityService, mock(TypeService.class),
-                mock(ConfigurationService.class), () -> mock(TaskService.class));
+                mock(ConfigurationService.class), () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
     }
 
     private void build(Set<String> contentTypes, Set<String> permissions, String mixin) {

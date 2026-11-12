@@ -32,6 +32,7 @@ import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher.Clause;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher.Op;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 
 /**
  * Pure unit tests for the clause parsing and matching logic of {@link DefaultBlobDispatcher}.
@@ -39,7 +40,7 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 class DefaultBlobDispatcherUnitTest {
 
     private final DefaultBlobDispatcher dispatcher = new DefaultBlobDispatcher(mock(BlobService.class),
-            mock(RepositoryManager.class));
+            mock(RepositoryManager.class), RetentionAccessPolicy.DEFAULT);
 
     @Test
     void getClauseParsesEveryOperator() {

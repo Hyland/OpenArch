@@ -43,6 +43,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.blob.AbstractBlobGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
@@ -112,7 +113,7 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         assertEquals(1, DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH);
         List<BlobKeySlot> slots = new ArrayList<>();
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
-                () -> mock(RepositoryService.class)) {
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);
@@ -194,7 +195,7 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         RuntimeException failure2 = new RuntimeException("slot Z");
         List<BlobKeySlot> slots = new ArrayList<>();
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
-                () -> mock(RepositoryService.class)) {
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);

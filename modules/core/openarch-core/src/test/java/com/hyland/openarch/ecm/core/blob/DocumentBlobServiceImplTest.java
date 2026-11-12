@@ -28,6 +28,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 
@@ -116,7 +117,7 @@ class DocumentBlobServiceImplTest {
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(
                 blobService == null ? mock(BlobService.class) : blobService,
                 dispatcher == null ? mock(BlobDispatcher.class) : dispatcher,
-                () -> mock(RepositoryService.class));
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT);
         service.start();
         return service;
     }

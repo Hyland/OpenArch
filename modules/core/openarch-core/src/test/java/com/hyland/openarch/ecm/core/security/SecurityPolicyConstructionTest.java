@@ -40,6 +40,7 @@ import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.ACLSecurityPolicyConfig;
 import com.hyland.openarch.ecm.core.security.config.ExternalUserRelationsSecurityPolicyConfig;
@@ -100,6 +101,6 @@ class SecurityPolicyConstructionTest {
         when(security.getAllPermissionsContainedIn(anyString())).thenAnswer(invocation ->
                 Set.of(invocation.<String> getArgument(0)));
         return new SecurityPolicyServices(security, mock(TypeService.class), mock(ConfigurationService.class),
-                () -> mock(TaskService.class));
+                () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
     }
 }

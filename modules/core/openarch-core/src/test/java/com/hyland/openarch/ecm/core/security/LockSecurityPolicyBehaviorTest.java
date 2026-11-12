@@ -33,6 +33,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.security.config.LockSecurityPolicyConfig;
 import com.hyland.openarch.async.tasks.TaskService;
@@ -48,7 +49,7 @@ class LockSecurityPolicyBehaviorTest {
         when(securityService.getAllPermissions()).thenReturn(Set.of(WRITE));
         when(securityService.getAllPermissionsContainedIn(WRITE)).thenReturn(Set.of(WRITE));
         return new SecurityPolicyServices(securityService, mock(TypeService.class), mock(ConfigurationService.class),
-                () -> mock(TaskService.class));
+                () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
     }
 
     private static LockSecurityPolicy newPolicy(String name, List<ValidationViolation> violations) {

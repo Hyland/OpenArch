@@ -41,6 +41,7 @@ import com.hyland.openarch.ecm.core.security.config.ACLSecurityPolicyConfig;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 
 class ACLSecurityPolicyBehaviorTest {
 
@@ -52,7 +53,7 @@ class ACLSecurityPolicyBehaviorTest {
 
     private static SecurityPolicyServices services() {
         return new SecurityPolicyServices(mock(SecurityService.class), mock(TypeService.class),
-                mock(ConfigurationService.class), () -> mock(TaskService.class));
+                mock(ConfigurationService.class), () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
     }
 
     private static RepositoryPrincipal principal(boolean administrator) {

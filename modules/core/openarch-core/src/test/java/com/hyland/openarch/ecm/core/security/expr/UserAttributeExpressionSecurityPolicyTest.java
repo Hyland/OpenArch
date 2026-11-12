@@ -26,6 +26,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
+import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.api.query.QueryParameters;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.query.sql.model.BooleanLiteral;
@@ -46,7 +47,7 @@ class UserAttributeExpressionSecurityPolicyTest {
                 UserAttributeExpressionSecurityPolicy.USER_ATTRIBUTE_EXPRESSION_ENGINE_NAME, null, Set.of(),
                 Set.of(EVERYTHING), null);
         var services = new SecurityPolicyServices(mock(SecurityService.class), mock(TypeService.class),
-                mock(ConfigurationService.class), () -> mock(TaskService.class));
+                mock(ConfigurationService.class), () -> mock(TaskService.class), RetentionAccessPolicy.DEFAULT);
         return config.newSecurityPolicy("repo", "userAttributeExpression", null, services);
     }
 
