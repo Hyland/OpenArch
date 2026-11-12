@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
+
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -55,7 +57,8 @@ class Resilience4jDropwizardMetricsBinderTest {
         when(emptyTimeLimiterProvider.orderedStream()).thenReturn(java.util.stream.Stream.empty());
 
         Resilience4jDropwizardMetricsBinder binder = new Resilience4jDropwizardMetricsBinder(dropwizardRegistry,
-                emptyRetryProvider, emptyCircuitBreakerProvider, emptyTimeLimiterProvider);
+                emptyRetryProvider, emptyCircuitBreakerProvider, emptyTimeLimiterProvider,
+                new ProgrammaticResilienceRegistries());
 
         RetryRegistry retryRegistry = RetryRegistry.ofDefaults();
         CircuitBreakerRegistry circuitBreakerRegistry = CircuitBreakerRegistry.ofDefaults();
@@ -112,7 +115,8 @@ class Resilience4jDropwizardMetricsBinderTest {
         when(emptyTimeLimiterProvider.orderedStream()).thenReturn(java.util.stream.Stream.empty());
 
         Resilience4jDropwizardMetricsBinder binder = new Resilience4jDropwizardMetricsBinder(dropwizardRegistry,
-                emptyRetryProvider, emptyCircuitBreakerProvider, emptyTimeLimiterProvider);
+                emptyRetryProvider, emptyCircuitBreakerProvider, emptyTimeLimiterProvider,
+                new ProgrammaticResilienceRegistries());
         RetryRegistry retryRegistry = RetryRegistry.ofDefaults();
 
         binder.bindRetryRegistry(retryRegistry);

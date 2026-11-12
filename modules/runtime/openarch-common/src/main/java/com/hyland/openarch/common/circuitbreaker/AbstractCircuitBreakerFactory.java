@@ -23,6 +23,7 @@ import com.hyland.openarch.common.resilience.Resilience4jRegistries;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 
 /**
  * Base class for building programmatic Resilience4j {@link CircuitBreaker} instances, sharing the sliding
@@ -39,6 +40,8 @@ public abstract class AbstractCircuitBreakerFactory {
     private static final int DEFAULT_PERMITTED_CALLS_IN_HALF_OPEN_STATE = 3;
 
     private final Logger log = LogManager.getLogger(getClass());
+
+    private final Object circuitBreakerLock = new Object();
 
     /**
      * Returns the name under which the {@link CircuitBreaker} is registered, e.g. for metrics.
@@ -77,6 +80,18 @@ public abstract class AbstractCircuitBreakerFactory {
                 createConfig(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls, waitDurationInOpenStateMs));
         attachStateTransitionListener(circuitBreaker);
         return circuitBreaker;
+    }
+
+    protected CircuitBreaker createIsolatedCircuitBreaker(CircuitBreakerRegistry registry, float failureRateThreshold,
+            int slidingWindowSize, int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
+        var config = createConfig(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls, waitDurationInOpenStateMs);
+        synchronized (circuitBreakerLock) {
+            // Recreate rather than look up an old, possibly open circuit when its owner restarts.
+            registry.remove(getCircuitBreakerName());
+            var circuitBreaker = registry.circuitBreaker(getCircuitBreakerName(), config);
+            attachStateTransitionListener(circuitBreaker);
+            return circuitBreaker;
+        }
     }
 
     private CircuitBreakerConfig createConfig(float failureRateThreshold, int slidingWindowSize,

@@ -23,6 +23,8 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
+
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -103,5 +105,28 @@ class Resilience4jDropwizardMetricsAutoConfigurationTest {
             assertThat(metrics.getGauges()).containsKey(name);
         }));
         assertThat(metrics.getNames()).containsOnly(MetricName.build("application"));
+    }
+
+    @Test
+    void observesProgrammaticInstancesWithoutPublishingCompetingAnnotationRegistries() {
+        runner.run(context -> {
+            var registries = context.getBean(ProgrammaticResilienceRegistries.class);
+            assertThat(context).doesNotHaveBean(CircuitBreakerRegistry.class).doesNotHaveBean(RetryRegistry.class);
+            var metrics = context.getBean(MetricRegistry.class);
+            var name = MetricName.build(Resilience4jDropwizardMetricsBinder.CIRCUIT_BREAKER_STATE_METRIC)
+                    .tagged("name", "owned", "state", "open");
+            registries.circuitBreakers().circuitBreaker("owned").transitionToOpenState();
+            assertThat(metrics.getGauges().get(name).getValue()).isEqualTo(1L);
+            registries.retries().retry("owned").executeSupplier(() -> "ok");
+            var retries = MetricName.build(Resilience4jDropwizardMetricsBinder.RETRY_CALLS_METRIC)
+                    .tagged("name", "owned", "kind", "successful_without_retry");
+            assertThat(metrics.getGauges().get(retries).getValue()).isEqualTo(1L);
+            runner.run(other -> {
+                var otherRegistries = other.getBean(ProgrammaticResilienceRegistries.class);
+                assertThat(otherRegistries.circuitBreakers().find("owned")).isEmpty();
+                assertThat(otherRegistries.retries().find("owned")).isEmpty();
+                assertThat(other.getBean(MetricRegistry.class).getGauges()).doesNotContainKeys(name, retries);
+            });
+        });
     }
 }

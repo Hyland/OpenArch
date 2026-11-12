@@ -22,12 +22,14 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.OnPremChunkTextWriter;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
@@ -36,11 +38,13 @@ import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
+import com.hyland.openarch.runtime.metrics.config.Resilience4jDropwizardMetricsAutoConfiguration;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
 /** Explicit Spring backend ownership. Index definitions and worker/listener contributions compose independently. */
 @AutoConfiguration
+@ImportAutoConfiguration(Resilience4jDropwizardMetricsAutoConfiguration.class)
 public class OpenSearchServiceAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
@@ -54,8 +58,9 @@ public class OpenSearchServiceAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean(name = "openSearchClientFactory")
-        Supplier<OpenSearchClient> openSearchClientFactory(Environment environment) {
-            var factory = new OpenSearchRestClientFactory(environment::getProperty);
+        Supplier<OpenSearchClient> openSearchClientFactory(Environment environment,
+                ProgrammaticResilienceRegistries registries) {
+            var factory = new OpenSearchRestClientFactory(environment::getProperty, registries);
             return factory::create;
         }
 

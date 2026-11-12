@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.opensearch.client;
 
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 import com.hyland.openarch.common.circuitbreaker.AbstractCircuitBreakerFactory;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -76,6 +77,12 @@ public final class OpenSearchCircuitBreakerFactory extends AbstractCircuitBreake
             int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
         return INSTANCE.createIsolatedCircuitBreaker(failureRateThreshold, slidingWindowSize, minimumNumberOfCalls,
                 waitDurationInOpenStateMs);
+    }
+
+    public static CircuitBreaker createIsolated(ProgrammaticResilienceRegistries registries, float failureRateThreshold,
+            int slidingWindowSize, int minimumNumberOfCalls, long waitDurationInOpenStateMs) {
+        return INSTANCE.createIsolatedCircuitBreaker(registries.circuitBreakers(), failureRateThreshold,
+                slidingWindowSize, minimumNumberOfCalls, waitDurationInOpenStateMs);
     }
 
     @Override

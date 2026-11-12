@@ -59,6 +59,9 @@ import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
+import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricRegistry;
+
 class OpenSearchServiceTest {
 
     @Test
@@ -83,6 +86,11 @@ class OpenSearchServiceTest {
                                 "opensearch.embeddings.indexName=" + indexes.get(3)).run(context -> {
                             assertThat(context).hasNotFailed();
                             var service = context.getBean(OpenSearchServiceImpl.class);
+                            var metrics = context.getBean(MetricRegistry.class);
+                            var successful = MetricName.build("hxpr.resilience4j.retry.calls")
+                                    .tagged("name", "openSearchApi", "kind", "successful_without_retry");
+                            assertThat(metrics.getGauges().get(successful).getValue())
+                                    .isInstanceOfSatisfying(Long.class, count -> assertThat(count).isPositive());
                             var security = context.getBean(SecurityService.class);
                             assertThat(service.getIndexNameForRepository("default")).isEqualTo(prefix);
                             var session = context.getBean(CoreSessionAccess.class).getSystemSession("default");

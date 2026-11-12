@@ -16,6 +16,7 @@
 package com.hyland.openarch.opensearch.client;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -34,6 +35,14 @@ import org.apache.hc.core5.http.protocol.HttpContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
+import com.hyland.openarch.runtime.metrics.config.Resilience4jDropwizardMetricsAutoConfiguration;
+
+import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricRegistry;
 
 /**
  * Unit tests for request tracing with an explicitly supplied property lookup.
@@ -42,6 +51,51 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class OpenSearchRestClientFactoryTest {
 
     private final OpenSearchRestClientFactory factory = new OpenSearchRestClientFactory(key -> null);
+
+    @Test
+    void metricsFollowTheActualClientsAndFreshReplacementsWithoutCrossingContexts() {
+        var runner = new ApplicationContextRunner().withConfiguration(
+                AutoConfigurations.of(Resilience4jDropwizardMetricsAutoConfiguration.class));
+        runner.run(context -> {
+            var registries = context.getBean(ProgrammaticResilienceRegistries.class);
+            var ownedFactory = new OpenSearchRestClientFactory(key -> null, registries);
+            var metrics = context.getBean(MetricRegistry.class);
+            var open = MetricName.build("hxpr.resilience4j.circuitbreaker.state")
+                    .tagged("name", OpenSearchCircuitBreakerFactory.CIRCUIT_BREAKER_NAME, "state", "open");
+            var successful = MetricName.build("hxpr.resilience4j.retry.calls")
+                    .tagged("name", OpenSearchRetryFactory.RETRY_NAME, "kind", "successful_without_retry");
+            try (var first = (OpenSearchRestClient) ownedFactory.create()) {
+                assertThat(registries.circuitBreakers().find(first.circuitBreaker.getName()))
+                        .containsSame(first.circuitBreaker);
+                assertThat(registries.retries().find(first.retry.getName())).containsSame(first.retry);
+                first.retry.executeSupplier(() -> first.circuitBreaker.executeSupplier(() -> "ok"));
+                first.circuitBreaker.transitionToOpenState();
+                assertThat(metrics.getGauges().get(open).getValue()).isEqualTo(1L);
+                assertThat(metrics.getGauges().get(successful).getValue()).isEqualTo(1L);
+                runner.run(other -> {
+                    var otherFactory = new OpenSearchRestClientFactory(key -> null,
+                            other.getBean(ProgrammaticResilienceRegistries.class));
+                    try (var second = (OpenSearchRestClient) otherFactory.create()) {
+                        assertThat(second.circuitBreaker).isNotSameAs(first.circuitBreaker);
+                        assertThat(other.getBean(MetricRegistry.class).getGauges().get(open).getValue()).isEqualTo(0L);
+                        assertThat(other.getBean(MetricRegistry.class).getGauges().get(successful).getValue()).isEqualTo(0L);
+                    }
+                });
+                assertThat(metrics.getGauges().get(open).getValue()).isEqualTo(1L);
+                first.close();
+                try (var replacement = (OpenSearchRestClient) ownedFactory.create()) {
+                    assertThat(replacement.circuitBreaker).isNotSameAs(first.circuitBreaker);
+                    assertThat(replacement.retry).isNotSameAs(first.retry);
+                    assertThat(metrics.getGauges().get(open).getValue()).isEqualTo(0L);
+                    assertThat(metrics.getGauges().get(successful).getValue()).isEqualTo(0L);
+                    first.retry.executeSupplier(() -> "old");
+                    assertThat(metrics.getGauges().get(successful).getValue()).isEqualTo(0L);
+                    replacement.retry.executeSupplier(() -> "new");
+                    assertThat(metrics.getGauges().get(successful).getValue()).isEqualTo(1L);
+                }
+            }
+        });
+    }
 
     @Test
     void testTraceOpenSearchRequestReadsBodyAndClosesStream() throws IOException {

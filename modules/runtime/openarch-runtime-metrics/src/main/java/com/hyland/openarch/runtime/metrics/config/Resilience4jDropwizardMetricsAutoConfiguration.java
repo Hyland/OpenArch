@@ -18,6 +18,10 @@ package com.hyland.openarch.runtime.metrics.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -25,16 +29,24 @@ import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import io.dropwizard.metrics5.MetricRegistry;
 
 @AutoConfiguration(after = MetricsRegistryAutoConfiguration.class)
+@ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)
 public class Resilience4jDropwizardMetricsAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    ProgrammaticResilienceRegistries programmaticResilienceRegistries() {
+        return new ProgrammaticResilienceRegistries();
+    }
 
     @Bean
     Resilience4jDropwizardMetricsBinder resilience4jDropwizardMetricsBinder(MetricRegistry dropwizardMetricRegistry,
             ObjectProvider<RetryRegistry> retryRegistries, ObjectProvider<CircuitBreakerRegistry> circuitBreakerRegistries,
-            ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries) {
+            ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries,
+            ProgrammaticResilienceRegistries programmaticRegistries) {
         // Binding occurs in afterPropertiesSet() after all fields are injected.
         // destroy() is called by Spring on context close to clean up listeners and metrics.
         // This explicit lifecycle prevents dead binders from staying attached to JVM-global registries.
         return new Resilience4jDropwizardMetricsBinder(dropwizardMetricRegistry, retryRegistries, circuitBreakerRegistries,
-                timeLimiterRegistries);
+                timeLimiterRegistries, programmaticRegistries);
     }
 }

@@ -49,6 +49,7 @@ import org.apache.hc.core5.util.Timeout;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.ExceptionUtils;
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import org.opensearch.client.json.JsonpMapper;
@@ -165,8 +166,15 @@ public class OpenSearchRestClientFactory {
 
     private final Function<String, String> properties;
 
+    private final ProgrammaticResilienceRegistries registries;
+
     public OpenSearchRestClientFactory(Function<String, String> properties) {
+        this(properties, new ProgrammaticResilienceRegistries());
+    }
+
+    public OpenSearchRestClientFactory(Function<String, String> properties, ProgrammaticResilienceRegistries registries) {
         this.properties = Objects.requireNonNull(properties);
+        this.registries = Objects.requireNonNull(registries);
     }
 
     @SuppressWarnings("resource") // factory for OpenSearchRestClient
@@ -203,7 +211,7 @@ public class OpenSearchRestClientFactory {
         builder.setMapper(newJsonpMapper());
         int retryMaxAttempts = Integer.parseInt(prop(RETRY_MAX_ATTEMPTS_PROP, RETRY_MAX_ATTEMPTS_DEFAULT));
         long retryWaitDurationMs = Long.parseLong(prop(RETRY_WAIT_DURATION_MS_PROP, RETRY_WAIT_DURATION_MS_DEFAULT));
-        Retry retry = OpenSearchRetryFactory.createIsolated(retryMaxAttempts, retryWaitDurationMs);
+        Retry retry = OpenSearchRetryFactory.createIsolated(registries, retryMaxAttempts, retryWaitDurationMs);
 
         float circuitBreakerFailureRateThreshold = Float.parseFloat(
                 prop(CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_PROP, CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD_DEFAULT));
@@ -214,7 +222,8 @@ public class OpenSearchRestClientFactory {
         long circuitBreakerWaitDurationInOpenStateMs = Long.parseLong(
                 prop(CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_PROP,
                         CIRCUIT_BREAKER_WAIT_DURATION_IN_OPEN_STATE_MS_DEFAULT));
-        CircuitBreaker circuitBreaker = OpenSearchCircuitBreakerFactory.createIsolated(circuitBreakerFailureRateThreshold,
+        CircuitBreaker circuitBreaker = OpenSearchCircuitBreakerFactory.createIsolated(registries,
+                        circuitBreakerFailureRateThreshold,
                         circuitBreakerSlidingWindowSize, circuitBreakerMinimumNumberOfCalls,
                         circuitBreakerWaitDurationInOpenStateMs);
 

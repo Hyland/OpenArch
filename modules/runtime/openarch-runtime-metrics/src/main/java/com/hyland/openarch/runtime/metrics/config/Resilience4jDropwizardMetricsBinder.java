@@ -43,6 +43,7 @@ import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 
 import com.hyland.openarch.common.resilience.Resilience4jRegistries;
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 
 /**
  * Binds resilience4j registries into the receiving Dropwizard 5 registry.
@@ -97,17 +98,21 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
 
     private ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries;
 
+    private final ProgrammaticResilienceRegistries programmaticRegistries;
+
     private final Map<MetricName, Gauge<Long>> registeredMetrics = new HashMap<>();
 
     private boolean destroyed = false;
 
     Resilience4jDropwizardMetricsBinder(MetricRegistry dropwizardRegistry,
             ObjectProvider<RetryRegistry> retryRegistries, ObjectProvider<CircuitBreakerRegistry> circuitBreakerRegistries,
-            ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries) {
+            ObjectProvider<TimeLimiterRegistry> timeLimiterRegistries,
+            ProgrammaticResilienceRegistries programmaticRegistries) {
         this.dropwizardRegistry = dropwizardRegistry;
         this.retryRegistries = retryRegistries;
         this.circuitBreakerRegistries = circuitBreakerRegistries;
         this.timeLimiterRegistries = timeLimiterRegistries;
+        this.programmaticRegistries = programmaticRegistries;
     }
 
     synchronized void bindRetryRegistry(RetryRegistry retryRegistry) {
@@ -269,6 +274,8 @@ final class Resilience4jDropwizardMetricsBinder implements InitializingBean, Dis
         retryRegistries.orderedStream().forEach(this::bindRetryRegistry);
         circuitBreakerRegistries.orderedStream().forEach(this::bindCircuitBreakerRegistry);
         timeLimiterRegistries.orderedStream().forEach(this::bindTimeLimiterRegistry);
+        bindCircuitBreakerRegistry(programmaticRegistries.circuitBreakers());
+        bindRetryRegistry(programmaticRegistries.retries());
     }
 
     @Override

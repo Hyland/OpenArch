@@ -21,6 +21,7 @@ import java.util.Set;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.resilience.Resilience4jRegistries;
+import com.hyland.openarch.common.resilience.ProgrammaticResilienceRegistries;
 import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.opensearch.client.transport.httpclient5.ResponseException;
 
@@ -81,6 +82,17 @@ public final class OpenSearchRetryFactory {
         Retry retry = Retry.of(RETRY_NAME, config(maxAttempts, waitDurationMs));
         attachListener(retry);
         return retry;
+    }
+
+    public static Retry createIsolated(ProgrammaticResilienceRegistries registries, int maxAttempts, long waitDurationMs) {
+        var registry = registries.retries();
+        var config = config(maxAttempts, waitDurationMs);
+        synchronized (registry) {
+            registry.remove(RETRY_NAME);
+            Retry retry = registry.retry(RETRY_NAME, config);
+            attachListener(retry);
+            return retry;
+        }
     }
 
     private static RetryConfig config(int maxAttempts, long waitDurationMs) {
