@@ -28,27 +28,19 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-
 public class TestSimpleManagedBlob {
-
-    @Test
-    public void testBlobProviderIdFromKey() {
-        final String KEY = "foobar";
-        assertThrows(IllegalArgumentException.class, () -> SimpleManagedBlob.blobProviderIdFromKey(KEY));
-    }
 
     @Test
     public void testSetLength() {
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey("foo:bar");
-        SimpleManagedBlob simpleManagedBlob = new SimpleManagedBlob(blobInfo);
+        SimpleManagedBlob simpleManagedBlob = new SimpleManagedBlob(mock(BlobProvider.class), blobInfo);
         simpleManagedBlob.setLength(5);
         assertEquals(5, simpleManagedBlob.getLength());
     }
 
     @Test
-    public void testDetachedMetadataRequiresExplicitBindingAndPreservesMetadata() throws Exception {
+    public void testProviderBindingPreservesMetadata() throws Exception {
         BlobInfo info = new BlobInfo();
         info.setKey("foo:bar");
         info.setMimeType("text/plain");
@@ -56,10 +48,7 @@ public class TestSimpleManagedBlob {
         info.setFilename("content.txt");
         info.setDigest("digest");
         info.setLength(13L);
-        var metadata = new SimpleManagedBlob(info);
-        assertThrows(RepositoryException.class, metadata::getStream);
-        assertThrows(RepositoryException.class, metadata::getFile);
-        assertThrows(NullPointerException.class, () -> new SimpleManagedBlob((BlobProvider) null, info));
+        assertThrows(NullPointerException.class, () -> new SimpleManagedBlob(null, info));
 
         var provider = mock(BlobProvider.class);
         when(provider.getBlobProviderId()).thenReturn("foo");
@@ -71,14 +60,13 @@ public class TestSimpleManagedBlob {
         assertSame(provider, bound.getBlobProvider());
         assertEquals("bound content", bound.getString());
         assertSame(file, bound.getFile());
-        assertEquals(metadata.getProviderId(), bound.getProviderId());
-        assertEquals(metadata.getKey(), bound.getKey());
-        assertEquals(metadata.getMimeType(), bound.getMimeType());
-        assertEquals(metadata.getEncoding(), bound.getEncoding());
-        assertEquals(metadata.getFilename(), bound.getFilename());
-        assertEquals(metadata.getDigest(), bound.getDigest());
-        assertEquals(metadata.getLength(), bound.getLength());
-        assertThrows(RepositoryException.class, metadata::getStream);
+        assertEquals("foo", bound.getProviderId());
+        assertEquals(info.getKey(), bound.getKey());
+        assertEquals(info.getMimeType(), bound.getMimeType());
+        assertEquals(info.getEncoding(), bound.getEncoding());
+        assertEquals(info.getFilename(), bound.getFilename());
+        assertEquals(info.getDigest(), bound.getDigest());
+        assertEquals(info.getLength().longValue(), bound.getLength());
         var changed = bound.withKeyAndDigest("foo:new", "new-digest");
         assertSame(provider, changed.getBlobProvider());
         assertEquals("foo:new", changed.getKey());

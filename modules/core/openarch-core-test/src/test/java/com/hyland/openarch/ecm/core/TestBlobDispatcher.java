@@ -183,7 +183,8 @@ public class TestBlobDispatcher extends SpringRepositoryTest {
     public void testAlreadyManagedBlob() throws Exception {
         // register blob in provider by hand
         Blob b = Blobs.createBlob("foo", "video/mp4");
-        String key = blobService.getBlobProvider("dummy").writeBlob(b);
+        BlobProvider provider = blobService.getBlobProvider("dummy");
+        String key = provider.writeBlob(b);
         key = "dummy:" + key;
 
         // create a blob already managed and not corresponding to a dispatch target
@@ -191,7 +192,7 @@ public class TestBlobDispatcher extends SpringRepositoryTest {
         BlobInfo blobInfo = new BlobInfo();
         blobInfo.setKey(key);
         blobInfo.setMimeType("video/mp4");
-        Blob blob = new SimpleManagedBlob(blobInfo);
+        Blob blob = new SimpleManagedBlob(provider, blobInfo);
         doc.setPropertyValue(SYSFILE_BLOB, blob);
         doc.create();
 

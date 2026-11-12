@@ -16,13 +16,8 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
 import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
@@ -41,7 +36,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.DocumentConstants;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
@@ -154,37 +148,6 @@ class InMemoryBlobProviderTest {
         String result = file.toString();
         Reference.reachabilityFence(file);
         return result;
-    }
-
-    @Test
-    void serializedBlobsRequireAnExplicitReceivingContextInsteadOfGlobalLookup() throws Exception {
-        runner().run(context -> {
-            var provider = context.getBean(BlobService.class).getBlobProvider("default");
-            var stored = read(provider, provider.writeBlob(new StringBlob("serialized")));
-            var info = new BlobInfo();
-            info.setKey(stored.getKey());
-            info.setMimeType(stored.getMimeType());
-            info.setLength(stored.getLength());
-            var blob = new SimpleManagedBlob("default", info);
-            var bytes = new ByteArrayOutputStream();
-            try (var output = new ObjectOutputStream(bytes)) {
-                output.writeObject(blob);
-            }
-            SimpleManagedBlob detached;
-            try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-                detached = (SimpleManagedBlob) input.readObject();
-            }
-            assertThat(context.getBean(BlobService.class).getBlobProvider(detached)).isSameAs(provider);
-            assertThatThrownBy(detached::getStream).isInstanceOf(RepositoryException.class)
-                    .hasMessage("Managed blob requires a provider context");
-            assertThatThrownBy(detached::getFile).isInstanceOf(RepositoryException.class);
-            var rebound = new SimpleManagedBlob(provider, info);
-            assertThat(rebound.getString()).isEqualTo("serialized");
-            assertThat(rebound.getKey()).isEqualTo(detached.getKey());
-            assertThat(rebound.getLength()).isEqualTo(detached.getLength());
-            assertThat(rebound.withKeyAndDigest(rebound.getKey(), rebound.getDigest()).getString())
-                    .isEqualTo("serialized");
-        });
     }
 
     private static SimpleManagedBlob read(BlobProvider provider, String key) throws Exception {

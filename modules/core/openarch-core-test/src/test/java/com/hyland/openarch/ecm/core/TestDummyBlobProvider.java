@@ -101,7 +101,7 @@ public class TestDummyBlobProvider {
     public void testGetBlobKeyWithRightFormat() throws IOException {
         blobInfo.setKey("foo:bar");
         dummyBlobProvider.initialize("foobar", mapSS);
-        ManagedBlob blob = new SimpleManagedBlob("foobar", blobInfo);
+        ManagedBlob blob = new SimpleManagedBlob(dummyBlobProvider, blobInfo);
 
         assertEquals("bar", dummyBlobProvider.getBlobKey(blob));
     }
@@ -110,7 +110,7 @@ public class TestDummyBlobProvider {
     public void testGetBlobKeyWithoutRightFormat() throws IOException {
         blobInfo.setKey("foobar");
         dummyBlobProvider.initialize("foobar", mapSS);
-        ManagedBlob blob = new SimpleManagedBlob("foobar", blobInfo);
+        ManagedBlob blob = new SimpleManagedBlob(dummyBlobProvider, blobInfo);
 
         assertEquals("foobar", dummyBlobProvider.getBlobKey(blob));
     }
@@ -118,8 +118,8 @@ public class TestDummyBlobProvider {
     @Test
     public void testGetStatus() throws IOException {
         blobInfo.setKey("foo:bar");
-        ManagedBlob managedBlob = new SimpleManagedBlob("foobar", blobInfo);
         dummyBlobProvider.initialize("foobar", mapSS);
+        ManagedBlob managedBlob = new SimpleManagedBlob(dummyBlobProvider, blobInfo);
 
         dummyBlobProvider.addStatus(managedBlob, blobStatus);
 
@@ -129,8 +129,8 @@ public class TestDummyBlobProvider {
     @Test
     public void testAddStatus() throws IOException {
         blobInfo.setKey("foo:bar");
-        ManagedBlob managedBlob = new SimpleManagedBlob("foobar", blobInfo);
         dummyBlobProvider.initialize("foobar", mapSS);
+        ManagedBlob managedBlob = new SimpleManagedBlob(dummyBlobProvider, blobInfo);
         Map<String, BlobStatus> expectedMap = new HashMap<>();
         expectedMap.put("bar", blobStatus);
 
@@ -142,8 +142,8 @@ public class TestDummyBlobProvider {
     @Test
     public void testGetAppLinks() throws IOException {
         blobInfo.setKey("foo:bar");
-        ManagedBlob managedBlob = new SimpleManagedBlob("foobar", blobInfo);
         dummyBlobProvider.initialize("foobar", mapSS);
+        ManagedBlob managedBlob = new SimpleManagedBlob(dummyBlobProvider, blobInfo);
 
         List<AppLink> list = dummyBlobProvider.getAppLinks("foobar", managedBlob);
 

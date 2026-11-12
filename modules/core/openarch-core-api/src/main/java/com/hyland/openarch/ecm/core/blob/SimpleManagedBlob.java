@@ -22,8 +22,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
-
 /**
  * Simple managed blob implementation holding just a key and delegating to its provider for implementation.
  *
@@ -41,28 +39,15 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
 
     private final BlobProvider provider;
 
-    /** Creates detached metadata; use the provider-bound constructor before accessing stored content. */
-    public SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo) {
-        this(blobProviderId, blobInfo, null);
-    }
-
     public SimpleManagedBlob(BlobProvider provider, BlobInfo blobInfo) {
-        this(Objects.requireNonNull(provider).getBlobProviderId(), blobInfo, provider);
-    }
-
-    private SimpleManagedBlob(String blobProviderId, BlobInfo blobInfo, BlobProvider provider) {
-        this.blobProviderId = blobProviderId;
-        this.provider = provider;
+        this.provider = Objects.requireNonNull(provider);
+        blobProviderId = provider.getBlobProviderId();
         key = blobInfo.getKey();
         setMimeType(blobInfo.getMimeType());
         setEncoding(blobInfo.getEncoding());
         setFilename(blobInfo.getFilename());
         setDigest(blobInfo.getDigest());
         length = blobInfo.getLength();
-    }
-
-    public SimpleManagedBlob(BlobInfo blobInfo) {
-        this(blobProviderIdFromKey(blobInfo.getKey()), blobInfo);
     }
 
     /** Returns a copy of this blob with a new key and digest. */
@@ -74,7 +59,7 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
         blobInfo.setFilename(filename);
         blobInfo.setLength(length);
         blobInfo.setDigest(newDigest);
-        return provider == null ? new SimpleManagedBlob(blobProviderId, blobInfo) : new SimpleManagedBlob(provider, blobInfo);
+        return new SimpleManagedBlob(provider, blobInfo);
     }
 
     @Override
@@ -87,24 +72,12 @@ public class SimpleManagedBlob extends AbstractBlob implements ManagedBlob { // 
         return key;
     }
 
-    protected static String blobProviderIdFromKey(String key) {
-        int colon = key.indexOf(':');
-        if (colon < 0) {
-            // no prefix
-            throw new IllegalArgumentException("Invalid managed blob key: " + key);
-        }
-        return key.substring(0, colon);
-    }
-
     @Override
     public InputStream getStream() throws IOException {
         return getBlobProvider().getStream(this);
     }
 
     BlobProvider getBlobProvider() {
-        if (provider == null) {
-            throw new RepositoryException("Managed blob requires a provider context");
-        }
         return provider;
     }
 
