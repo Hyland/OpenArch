@@ -237,11 +237,6 @@
       </dependency>
       <dependency>
         <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-runtime-management</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
         <artifactId>openarch-runtime-metrics</artifactId>
         <version>${project.version}</version>
       </dependency>
