@@ -21,12 +21,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.same;
 
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.List;
+import java.util.Date;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -37,15 +42,19 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.quartz.CronTrigger;
 import org.quartz.JobBuilder;
 import org.quartz.Job;
 import org.quartz.JobDataMap;
+import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
+import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.SchedulerFactory;
+import org.quartz.Trigger;
 import org.quartz.TriggerKey;
 import org.quartz.impl.StdSchedulerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -55,10 +64,12 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.scheduler.config.SchedulerAutoConfiguration;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.cluster.ClusterService;
+import com.hyland.openarch.runtime.cluster.BasicClusterService;
 import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -287,6 +298,46 @@ class SchedulerAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(Scheduler.class).getSchedulerName()).isEqualTo("ProvidedFactoryQuartz");
         });
+    }
+
+    @Test
+    void duplicatePersistedScheduleIsDeletedAndRegisteredAgainBeforeStartup() throws Exception {
+        var scheduler = mock(Scheduler.class);
+        doThrow(new ObjectAlreadyExistsException("trigger already exists")).doReturn(new Date())
+                .when(scheduler).scheduleJob(any(JobDetail.class), any(Trigger.class));
+        var definition = new ScheduleDefinition("duplicate", "0 0 0 1 1 ? 2099", () -> () -> { });
+        var service = new QuartzSchedulerService(scheduler, new BasicClusterService(false, "test"),
+                Duration.ofMinutes(1), List.of(definition), true);
+
+        service.start();
+
+        assertThat(service.isRunning()).isTrue();
+        var ordered = inOrder(scheduler);
+        var job = ArgumentCaptor.forClass(JobDetail.class);
+        var trigger = ArgumentCaptor.forClass(Trigger.class);
+        ordered.verify(scheduler).scheduleJob(job.capture(), trigger.capture());
+        ordered.verify(scheduler).deleteJob(new JobKey("duplicate", QuartzSchedulerService.JOB_GROUP));
+        ordered.verify(scheduler).unscheduleJob(new TriggerKey("duplicate", QuartzSchedulerService.JOB_GROUP));
+        ordered.verify(scheduler).scheduleJob(same(job.getValue()), same(trigger.getValue()));
+        ordered.verify(scheduler).start();
+        verify(scheduler, never()).standby();
+        service.stop();
+    }
+
+    @Test
+    void failureRetryingADuplicateScheduleStillFailsStartup() throws Exception {
+        var scheduler = mock(Scheduler.class);
+        var failure = new SchedulerException("job store unavailable");
+        doThrow(new ObjectAlreadyExistsException("trigger already exists"), failure)
+                .when(scheduler).scheduleJob(any(JobDetail.class), any(Trigger.class));
+        var definition = new ScheduleDefinition("duplicate", "0 0 0 1 1 ? 2099", () -> () -> { });
+        var service = new QuartzSchedulerService(scheduler, new BasicClusterService(false, "test"),
+                Duration.ofMinutes(1), List.of(definition), true);
+
+        assertThatThrownBy(service::start).isInstanceOf(RepositoryException.class).hasCause(failure);
+        assertThat(service.isRunning()).isFalse();
+        verify(scheduler, never()).start();
+        verify(scheduler).standby();
     }
 
     @Test

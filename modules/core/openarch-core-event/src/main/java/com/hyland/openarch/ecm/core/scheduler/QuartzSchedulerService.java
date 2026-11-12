@@ -29,10 +29,13 @@ import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
 import org.quartz.JobDataMap;
 import org.quartz.JobDetail;
+import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.TriggerBuilder;
 import org.quartz.impl.matchers.GroupMatcher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -41,6 +44,8 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /** Typed schedule reconciliation and producer lifecycle; Spring owns the Quartz resource. */
 public final class QuartzSchedulerService implements SchedulerService, SmartLifecycle {
+
+    private static final Logger log = LoggerFactory.getLogger(QuartzSchedulerService.class);
 
     public static final String JOB_GROUP = "nuxeo";
 
@@ -111,7 +116,16 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
             }
             var trigger = TriggerBuilder.newTrigger().withIdentity(definition.id(), JOB_GROUP)
                     .withSchedule(cron).build();
-            scheduler.scheduleJob(job, trigger);
+            try {
+                scheduler.scheduleJob(job, trigger);
+            } catch (ObjectAlreadyExistsException e) {
+                // Recover from a registration conflict with one retry; propagate any further failure.
+                log.debug("Replacing existing Quartz job/trigger for schedule {}", definition.id());
+                scheduler.deleteJob(job.getKey());
+                // MongoDB job deletion may leave the persisted trigger behind.
+                scheduler.unscheduleJob(trigger.getKey());
+                scheduler.scheduleJob(job, trigger);
+            }
         }
     }
 
