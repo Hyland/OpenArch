@@ -15,8 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
@@ -37,8 +37,8 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
 
-/** Explicit Spring core assembly; applications supply repository/blob definitions and their login service. */
-@AutoConfiguration
+/** Explicit application/test core bundle; callers supply repository/blob definitions and their login service. */
+@Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration({ ImperativeTransactionAutoConfiguration.class, KeyValueAutoConfiguration.class,
         ConfigurationPersistenceAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
         SchemaAutoConfiguration.class, RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
@@ -50,5 +50,5 @@ import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguratio
         RepositoryServiceAutoConfiguration.class, CoreSessionServiceAutoConfiguration.class,
         TrashServiceAutoConfiguration.class, CoreSessionAccessAutoConfiguration.class,
         DBSRepositoryServicesAutoConfiguration.class, MetricsServiceAutoConfiguration.class })
-public class CoreServicesAutoConfiguration {
+public class CoreServicesConfiguration {
 }

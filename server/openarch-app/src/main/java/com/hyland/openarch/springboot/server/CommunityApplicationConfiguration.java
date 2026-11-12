@@ -15,13 +15,13 @@
  */
 package com.hyland.openarch.springboot.server;
 
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 
 /** Explicit Spring community distribution assembly. */
 @Configuration(proxyBeanMethods = false)
-@ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
+@Import(CoreServicesConfiguration.class)
 public class CommunityApplicationConfiguration {
 }

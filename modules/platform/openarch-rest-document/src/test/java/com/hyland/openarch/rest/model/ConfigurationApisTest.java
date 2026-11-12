@@ -26,7 +26,6 @@ import javax.security.auth.login.LoginException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,7 +34,7 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
@@ -55,10 +54,10 @@ class ConfigurationApisTest {
 
     @Test
     void modelPatchAndSecurityReadsWritesUseServicesAndKeepRepositoryChecksAndHiddenPolicies() {
-        new ApplicationContextRunner().withUserConfiguration(Storage.class, ModelManager.class, ModelAPI.class,
-                ModelValidator.class, SecurityPolicyManager.class, SecurityPolicyAPI.class,
+        new ApplicationContextRunner().withUserConfiguration(CoreServicesConfiguration.class, Storage.class,
+                ModelManager.class, ModelAPI.class, ModelValidator.class, SecurityPolicyManager.class,
+                SecurityPolicyAPI.class,
                 SecurityPolicyConfigMapper.class, ExternalUserRelationsSecurityPolicyAPI.class)
-                .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new).run(context -> {
                     assertThat(context).hasNotFailed();
                     var model = context.getBean(ModelAPI.class);

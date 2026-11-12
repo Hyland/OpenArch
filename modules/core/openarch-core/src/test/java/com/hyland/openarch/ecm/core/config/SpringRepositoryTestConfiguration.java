@@ -21,10 +21,10 @@ import javax.security.auth.login.LoginException;
 
 import jakarta.transaction.TransactionManager;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
@@ -32,7 +32,7 @@ import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 
 /** Test authentication and optional borrowed-manager wiring around the production Spring core assembly. */
 @Configuration(proxyBeanMethods = false)
-@ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
+@Import(CoreServicesConfiguration.class)
 public class SpringRepositoryTestConfiguration {
 
     @Bean

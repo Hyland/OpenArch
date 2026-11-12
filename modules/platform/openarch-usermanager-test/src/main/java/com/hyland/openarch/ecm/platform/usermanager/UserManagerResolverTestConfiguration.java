@@ -26,13 +26,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
@@ -42,7 +43,8 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
 
 @Configuration(proxyBeanMethods = false)
-@ImportAutoConfiguration({ CoreServicesAutoConfiguration.class, UserManagerResolverAutoConfiguration.class })
+@Import(CoreServicesConfiguration.class)
+@ImportAutoConfiguration(UserManagerResolverAutoConfiguration.class)
 public class UserManagerResolverTestConfiguration {
 
     @Bean

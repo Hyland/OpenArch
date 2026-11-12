@@ -32,6 +32,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.util.FileSystemUtils;
@@ -45,8 +46,8 @@ import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.core.config.CoreTaskProcessorsAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.ecm.core.storage.mongodb.MongoDBRepository;
@@ -59,7 +60,8 @@ import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfigura
 import com.mongodb.client.MongoDatabase;
 
 @TestConfiguration(proxyBeanMethods = false)
-@ImportAutoConfiguration({ CoreServicesAutoConfiguration.class, TaskServiceAutoConfiguration.class,
+@Import(CoreServicesConfiguration.class)
+@ImportAutoConfiguration({ TaskServiceAutoConfiguration.class,
         DefaultTaskProcessorsAutoConfiguration.class, CoreTaskProcessorsAutoConfiguration.class,
         TestRepositoriesAutoConfiguration.class })
 public class SpringRepositoryTestConfiguration {

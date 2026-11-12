@@ -25,14 +25,13 @@ import static org.mockito.Mockito.verify;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.impl.ACLImpl;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACEMapper;
@@ -53,11 +52,9 @@ class DocumentPermissionsTest {
             List<String> names = invocation.getArgument(0);
             return names.stream().map(RepositoryPrincipalImpl::new).toList();
         });
-        new ApplicationContextRunner().withUserConfiguration(ConfigurationApisTest.Storage.class,
-                DocumentPermissionsAPI.class, PermissionsManager.class, PermissionsMapper.class,
-                ACEMapper.class, ACLMapper.class)
-                .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class))
-
+        new ApplicationContextRunner().withUserConfiguration(CoreServicesConfiguration.class,
+                ConfigurationApisTest.Storage.class, DocumentPermissionsAPI.class, PermissionsManager.class,
+                PermissionsMapper.class, ACEMapper.class, ACLMapper.class)
                 .withBean(DocumentManager.class, () -> mock(DocumentManager.class))
                 .withBean(UserManager.class, () -> users).run(context -> {
                     assertThat(context).hasNotFailed();

@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.context.annotation.Import;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
@@ -45,7 +45,7 @@ import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobProvider;
@@ -126,7 +126,7 @@ class OwnedRepositoryBootstrapTest {
     }
 
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @ImportAutoConfiguration(CoreServicesAutoConfiguration.class)
+    @Import(CoreServicesConfiguration.class)
     static class Application {
         @Bean
         PrincipalFactory principalFactory() {

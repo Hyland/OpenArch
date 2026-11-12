@@ -61,7 +61,7 @@ import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.ecm.core.config.CoreServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.config.CoreServicesConfiguration;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.event.impl.EventListenerRegistration;
 import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
@@ -78,9 +78,8 @@ import org.springframework.context.annotation.Configuration;
 class DownloadPipelineTest {
 
     private ApplicationContextRunner runner(Path directory) {
-        return new ApplicationContextRunner().withUserConfiguration(Storage.class)
-                .withConfiguration(AutoConfigurations.of(CoreServicesAutoConfiguration.class,
-                        DefaultLocalBlobProviderAutoConfiguration.class))
+        return new ApplicationContextRunner().withUserConfiguration(CoreServicesConfiguration.class, Storage.class)
+                .withConfiguration(AutoConfigurations.of(DefaultLocalBlobProviderAutoConfiguration.class))
                 .withPropertyValues("nuxeo.binarystores.root=" + directory);
     }
 
