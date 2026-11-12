@@ -70,6 +70,19 @@ class ObjectResolverAutoConfigurationTest {
     }
 
     @Test
+    void returnsNullForRejectedParametersWithoutMutatingTheCallerOrAffectingLaterResolvers() {
+        runner.withBean(ObjectResolverFactory.class,
+                () -> new ObjectResolverFactory("colors", TestingColorResolver::new)).run(context -> {
+                    var service = context.getBean(ObjectResolverService.class);
+                    var parameters = new HashMap<>(Map.of("mode", "REMOVED"));
+                    assertThat(service.getResolver("colors", parameters)).isNull();
+                    assertThat(parameters).containsExactlyEntriesOf(Map.of("mode", "REMOVED"));
+                    assertThat(service.getResolver("colors", Map.of("mode", "PRIMARY")).fetch("RED"))
+                            .isEqualTo(TestingColorResolver.PrimaryColor.RED);
+                });
+    }
+
+    @Test
     void bindsApplicationOverridesRatherThanConstructingTheDefault() {
         var supplied = new ObjectResolverServiceImpl(List.of());
         runner

@@ -20,8 +20,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 /** Immutable resolver catalog independent of XML registration and runtime lookup. */
 public class ObjectResolverServiceImpl implements ObjectResolverService {
+
+    private static final Logger log = LogManager.getLogger(ObjectResolverServiceImpl.class);
 
     private final Map<String, ObjectResolverFactory> factories;
 
@@ -47,7 +52,13 @@ public class ObjectResolverServiceImpl implements ObjectResolverService {
         ObjectResolver resolver = Objects.requireNonNull(factory.factory().get());
         var configuration = new HashMap<>(parameters);
         configuration.put(ObjectResolver.NAME_KEY, type);
-        resolver.configure(configuration);
+        try {
+            resolver.configure(configuration);
+        } catch (IllegalArgumentException e) {
+            log.info("Unable to configure {} with parameters {}", resolver.getClass().getCanonicalName(), configuration,
+                    e);
+            return null;
+        }
         return resolver;
     }
 }

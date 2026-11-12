@@ -28,6 +28,7 @@ public interface ObjectResolverService {
     /**
      * @param type the xsd type, a resolver could manage.
      * @param parameters the parameters for this resolver.
+     * @return the configured resolver, or {@code null} if the resolver is unknown or rejects its parameters
      * @since 7.1
      */
     ObjectResolver getResolver(String type, Map<String, String> parameters);

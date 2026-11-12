@@ -159,6 +159,26 @@ class SchemaAutoConfigurationTest {
     }
 
     @Test
+    void skipsUnconfigurableBootstrapResolversWithoutDroppingOtherConstraints() throws Exception {
+        var model = resource(directory.resolve("stale-resolver.json"), """
+                {"types":{"color":{"extends":"string",
+                  "constraints":{"minLength":1,"resolver":{"name":"colors","mode":"REMOVED"}}}},
+                 "primaryTypes":{"SysContent":{}}}
+                """, "stale-resolver", false, 0);
+        runner.withBean(ContentModelResource.class, () -> model)
+              .withBean(ObjectResolverFactory.class, () -> new ObjectResolverFactory("colors", TestingColorResolver::new))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  var type = context.getBean(TypeService.class).getDefaultSchemaManager().getType("color");
+                  assertThat(type.getObjectResolver()).isNull();
+                  assertThat(type.getConstraints()).anySatisfy(constraint -> {
+                      assertThat(constraint.validate("")).isFalse();
+                      assertThat(constraint.validate("RED")).isTrue();
+                  });
+              });
+    }
+
+    @Test
     void rejectsDuplicateContributionIdentities() throws Exception {
         var root = resource(directory.resolve("root.json"), """
                 {"primaryTypes":{"SysContent":{}}}
