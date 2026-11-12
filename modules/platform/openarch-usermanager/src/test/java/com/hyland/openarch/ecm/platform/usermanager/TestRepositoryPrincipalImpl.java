@@ -17,102 +17,18 @@
 package com.hyland.openarch.ecm.platform.usermanager;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.InvalidObjectException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.login.LoginContext;
-import com.hyland.openarch.runtime.api.login.LoginService;
-import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 
 /**
  * @author Florent Guillaume
  */
 public class TestRepositoryPrincipalImpl {
-
-    @Test
-    void transferableReferencesResolveAgainstReceivingOwnersAndRestoreTheCaller() throws Exception {
-        var source = new RepositoryPrincipalImpl("owner", true);
-        source.setGroups(List.of("stale-source-group"));
-        source.setOriginatingPrincipal("origin");
-        Object reference = transferred(source);
-        var firstUsers = mock(UserManager.class);
-        var secondUsers = mock(UserManager.class);
-        var first = new RepositoryPrincipalImpl("owner");
-        var second = new RepositoryPrincipalImpl("owner");
-        first.setGroups(List.of("first-context"));
-        second.setGroups(List.of("second-context"));
-        when(firstUsers.getPrincipal("owner")).thenAnswer(invocation -> {
-            assertThat(RepositoryPrincipal.isCurrentAdministrator()).isTrue();
-            return first;
-        });
-        when(secondUsers.getPrincipal("owner")).thenAnswer(invocation -> {
-            assertThat(RepositoryPrincipal.isCurrentAdministrator()).isTrue();
-            return second;
-        });
-        var runner = new ApplicationContextRunner()
-                .withBean(LoginService.class, () -> new LoginServiceImpl(RepositoryPrincipalImpl::new));
-        runner.withBean(UserManager.class, () -> firstUsers).run(left ->
-                runner.withBean(UserManager.class, () -> secondUsers).run(right -> {
-                    assertThat(left).hasNotFailed();
-                    assertThat(right).hasNotFailed();
-                    try (var caller = left.getBean(LoginService.class).loginUser("caller")) {
-                        var receivedFirst = RepositoryPrincipalImpl.resolveTransferable(reference,
-                                left.getBean(UserManager.class), left.getBean(LoginService.class));
-                        var receivedSecond = RepositoryPrincipalImpl.resolveTransferable(reference,
-                                right.getBean(UserManager.class), right.getBean(LoginService.class));
-                        assertThat(receivedFirst).isSameAs(first);
-                        assertThat(receivedSecond).isSameAs(second);
-                        assertThat(receivedFirst.isAdministrator()).isFalse();
-                        assertThat(receivedFirst.getGroups()).containsExactly("first-context");
-                        assertThat(receivedSecond.getGroups()).containsExactly("second-context");
-                        assertThat(receivedFirst.getOriginatingId()).isEqualTo("origin");
-                        assertThat(receivedSecond.getOriginatingId()).isEqualTo("origin");
-                        assertThat(RepositoryPrincipal.getCurrent().getId()).isEqualTo("caller");
-                    }
-                }));
-        assertThat(LoginContext.getPrincipalStack()).isEmpty();
-    }
-
-    @Test
-    void missingAndInvalidTransferReferencesFailWithoutLeakingSystemLogin() throws Exception {
-        Object reference = transferred(new RepositoryPrincipalImpl("missing"));
-        var users = mock(UserManager.class);
-        var logins = new LoginServiceImpl(RepositoryPrincipalImpl::new);
-        assertThatThrownBy(() -> RepositoryPrincipalImpl.resolveTransferable(reference, users, logins))
-                .isInstanceOf(InvalidObjectException.class).hasMessage("No principal: missing");
-        assertThatThrownBy(() -> RepositoryPrincipalImpl.resolveTransferable("not-a-reference", users, logins))
-                .isInstanceOf(InvalidObjectException.class).hasMessage("Expected a transferable principal reference");
-        assertThat(LoginContext.getPrincipalStack()).isEmpty();
-        when(users.getPrincipal("missing")).thenThrow(new IllegalStateException("directory unavailable"));
-        assertThatThrownBy(() -> RepositoryPrincipalImpl.resolveTransferable(reference, users, logins))
-                .isInstanceOf(IllegalStateException.class).hasMessage("directory unavailable");
-        assertThat(LoginContext.getPrincipalStack()).isEmpty();
-    }
-
-    private Object transferred(RepositoryPrincipalImpl principal) throws Exception {
-        var bytes = new ByteArrayOutputStream();
-        try (var output = new ObjectOutputStream(bytes)) {
-            output.writeObject(principal.cloneTransferable());
-        }
-        try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-            return input.readObject();
-        }
-    }
 
     @Test
     public void testEquals() {

@@ -27,7 +27,7 @@ import com.hyland.openarch.runtime.api.login.LoginServiceImpl.SystemID;
 /**
  * Class to represent a principal in OpenArch. This class holds the list of roles and groups for this principal.
  */
-public interface RepositoryPrincipal extends Principal, Serializable {
+public interface RepositoryPrincipal extends Principal {
 
     String PREFIX = "user:";
 

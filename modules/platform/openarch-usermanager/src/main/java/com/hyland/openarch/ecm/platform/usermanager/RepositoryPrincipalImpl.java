@@ -19,8 +19,6 @@ import static com.hyland.openarch.ecm.platform.usermanager.UserConfig.EXTERNAL_G
 import static com.hyland.openarch.ecm.platform.usermanager.UserConfig.EXTERNAL_USER_MAPPINGS_COLUMN;
 import static com.hyland.openarch.ecm.platform.usermanager.UserConfig.USER_ATTRIBUTES;
 
-import java.io.ObjectStreamException;
-import java.io.InvalidObjectException;
 import java.io.Serializable;
 import java.security.Principal;
 import java.util.ArrayList;
@@ -29,14 +27,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.Objects;
 
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
-import com.hyland.openarch.runtime.api.login.LoginService;
 
 public class RepositoryPrincipalImpl implements RepositoryPrincipal {
-
-    private static final long serialVersionUID = 1L;
 
     protected UserConfig config = UserConfig.DEFAULT;
 
@@ -62,14 +56,6 @@ public class RepositoryPrincipalImpl implements RepositoryPrincipal {
         userAttributes = new HashMap<>();
         properties.put(config.idKey, principalId);
         this.isAdministrator = isAdministrator;
-    }
-
-    protected RepositoryPrincipalImpl(RepositoryPrincipalImpl other) {
-        config = other.config;
-        properties = new HashMap<>(other.properties);
-        userAttributes = new HashMap<>(other.userAttributes);
-        isAdministrator = other.isAdministrator;
-        origUserId = other.origUserId;
     }
 
     public void setConfig(UserConfig config) {
@@ -273,54 +259,4 @@ public class RepositoryPrincipalImpl implements RepositoryPrincipal {
         return name == null ? 0 : name.hashCode();
     }
 
-    /** Writes an identity reference; resolve the deserialized object with {@link #resolveTransferable}. */
-    public RepositoryPrincipal cloneTransferable() {
-        return new TransferableClone(this);
-    }
-
-    public static RepositoryPrincipal resolveTransferable(Object transferred, UserManager users, LoginService logins)
-            throws InvalidObjectException {
-        Objects.requireNonNull(users);
-        Objects.requireNonNull(logins);
-        if (!(transferred instanceof TransferableClone.DataTransferObject reference)) {
-            throw new InvalidObjectException("Expected a transferable principal reference");
-        }
-        try (var login = Objects.requireNonNull(logins.loginSystem())) {
-            RepositoryPrincipal principal = users.getPrincipal(reference.userid);
-            if (principal == null) {
-                throw new InvalidObjectException("No principal: " + reference.userid);
-            }
-            principal.setOriginatingPrincipal(reference.originatingId);
-            return principal;
-        }
-    }
-
-    /**
-     * Marshals identity only; resolution is explicit and uses receiving service owners.
-     */
-    protected static class TransferableClone extends RepositoryPrincipalImpl {
-
-        protected TransferableClone(RepositoryPrincipalImpl other) {
-            super(other);
-        }
-
-        static class DataTransferObject implements Serializable {
-
-            private static final long serialVersionUID = 1L;
-
-            final String userid;
-
-            final String originatingId;
-
-            DataTransferObject(RepositoryPrincipal principal) {
-                userid = principal.getId();
-                originatingId = principal.getOriginatingId();
-            }
-
-        }
-
-        private Object writeReplace() throws ObjectStreamException {
-            return new DataTransferObject(this);
-        }
-    }
 }

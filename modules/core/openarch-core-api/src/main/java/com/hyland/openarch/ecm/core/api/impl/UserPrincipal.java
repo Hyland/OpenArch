@@ -33,9 +33,7 @@ import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
  *
  * @author <a href="mailto:bs@nuxeo.com">Bogdan Stefanescu</a>
  */
-public class UserPrincipal implements RepositoryPrincipal, Serializable {
-
-    private static final long serialVersionUID = 2013321088068583749L;
+public class UserPrincipal implements RepositoryPrincipal {
 
     protected boolean administrator;
 

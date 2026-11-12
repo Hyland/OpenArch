@@ -31,8 +31,6 @@ import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
  */
 public class SystemPrincipal implements RepositoryPrincipal {
 
-    private static final long serialVersionUID = -3381784063138281706L;
-
     private static final char[] SYS_PASSWORD = null;
 
     private static final List<String> SYS_GROUPS = List.of(SecurityConstants.ADMINISTRATORS_GROUP);
