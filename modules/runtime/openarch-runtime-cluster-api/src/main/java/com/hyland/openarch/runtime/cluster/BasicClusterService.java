@@ -30,9 +30,6 @@ public class BasicClusterService implements ClusterService {
 
     private static final Logger log = LogManager.getLogger(BasicClusterService.class);
 
-    /** Very early as other services depend on us. */
-    public static final int APPLICATION_STARTED_ORDER = -1000;
-
     protected boolean enabled;
 
     protected String nodeId;
@@ -43,10 +40,6 @@ public class BasicClusterService implements ClusterService {
 
     public BasicClusterService(boolean enabled, String nodeId) {
         nodeConfiguration = new NodeConfiguration(enabled, nodeId);
-    }
-
-    public int getApplicationStartedOrder() {
-        return APPLICATION_STARTED_ORDER;
     }
 
     @PostConstruct

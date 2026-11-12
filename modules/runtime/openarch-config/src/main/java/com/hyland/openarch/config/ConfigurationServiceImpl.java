@@ -36,8 +36,6 @@ public class ConfigurationServiceImpl implements ConfigurationService {
 
     private static final Logger log = LogManager.getLogger(ConfigurationServiceImpl.class);
 
-    public static final int APPLICATION_STARTED_ORDER = -500;
-
     public static final String CONFIG_INVAL_PUBSUB_TOPIC = "config";
 
     // @GuardedBy("this")

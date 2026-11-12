@@ -57,8 +57,6 @@ public class EventServiceImpl implements EventService, Synchronization {
 
     private static final Logger log = LogManager.getLogger(EventServiceImpl.class);
 
-    public static final int APPLICATION_STARTED_ORDER = -500;
-
     public static final String NAME = "com.hyland.openarch.ecm.core.event.EventService";
 
     public static final long DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(5).toMillis();
