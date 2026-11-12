@@ -37,6 +37,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -50,6 +53,8 @@ import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import com.mongodb.client.MongoClients;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
 import com.hyland.openarch.ecm.core.cache.CacheService;
+import com.hyland.openarch.ecm.core.management.jtajca.CoreSessionMonitor;
+import com.hyland.openarch.ecm.core.management.jtajca.TransactionMonitor;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -63,6 +68,8 @@ import com.hyland.openarch.ecm.platform.vocabulary.model.CreateVocabularyEntry;
 import com.hyland.openarch.ecm.platform.vocabulary.model.VocabularyEntryWrapper;
 import com.hyland.openarch.rest.upload.UploadService;
 
+import io.dropwizard.metrics5.MetricName;
+import io.dropwizard.metrics5.MetricRegistry;
 import tools.jackson.databind.ObjectMapper;
 
 class CommunityApplicationTest {
@@ -221,6 +228,18 @@ class CommunityApplicationTest {
                 assertThat(context.getBeansOfType(VocabularyService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(CacheService.class)).hasSize(1);
                 assertThat(context.getBeansOfType(MongoDBConnectionService.class)).hasSize(1);
+                var server = context.getBean(MBeanServer.class);
+                assertThat(server.isRegistered(new ObjectName(CoreSessionMonitor.NAME))).isTrue();
+                assertThat(server.isRegistered(new ObjectName(TransactionMonitor.NAME))).isTrue();
+                var gauges = context.getBean(MetricRegistry.class).getGauges();
+                assertThat(gauges).containsKey(MetricName.build("nuxeo.repositories.sessions"));
+                for (String repository : List.of("default", "default_vocabularies", "default_configuration")) {
+                    for (String metric : List.of("count", "idle", "killed")) {
+                        assertThat(gauges).containsKey(
+                                MetricName.build("nuxeo.repositories.repository.connection." + metric)
+                                        .tagged("repository", "repository/" + repository));
+                    }
+                }
                 var defaultKeyValueStore = context.getBean(KeyValueService.class).getKeyValueStore("default");
                 assertThat(defaultKeyValueStore).isInstanceOf(MongoDBKeyValueStore.class);
                 String key = "integration-key-value-" + UUID.randomUUID();
