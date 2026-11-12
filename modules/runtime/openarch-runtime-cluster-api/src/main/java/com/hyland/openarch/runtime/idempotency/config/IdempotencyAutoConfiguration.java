@@ -23,8 +23,9 @@ import org.springframework.context.annotation.Lazy;
 import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
 import com.hyland.openarch.runtime.idempotency.KeyValueStoreIdempotencyHandler;
 import com.hyland.openarch.runtime.kv.KeyValueService;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
-@AutoConfiguration
+@AutoConfiguration(after = KeyValueAutoConfiguration.class)
 public class IdempotencyAutoConfiguration {
 
     @Bean

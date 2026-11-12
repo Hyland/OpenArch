@@ -1,1 +1,2 @@
 com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration
+com.hyland.openarch.runtime.idempotency.config.IdempotencyAutoConfiguration

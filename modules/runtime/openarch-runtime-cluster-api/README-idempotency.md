@@ -77,7 +77,8 @@ Retry → Idempotency → Circuit Breaker
 
 ## Configuration
 
-`IdempotencyAutoConfiguration` supplies a context-owned handler using an injected `KeyValueService` and the
+`IdempotencyAutoConfiguration` is listed in this module's `AutoConfiguration.imports`, so Spring Boot discovers
+it without consumer-specific imports. It supplies a context-owned handler using an injected `KeyValueService` and the
 defaults declared on `IdempotencyHandler`: `DEFAULT_STORE_NAME` (`idempotency`),
 `DEFAULT_IDEMPOTENCY_NAMESPACE` (`idempotency:`), and `DEFAULT_TTL` (24 hours).
 It backs off when an application supplies its own `IdempotencyHandler` bean. A custom handler can use
