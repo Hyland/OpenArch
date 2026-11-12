@@ -25,10 +25,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
@@ -72,10 +76,13 @@ class RepositoryMongoDBAutoConfigurationTest {
                 configuration.set(invocation.getArgument(0));
                 return client;
             });
-            runner.withPropertyValues("nuxeo.mongodb.server=mongodb://example.invalid:27017",
+            runner.withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                    new SystemEnvironmentPropertySource("testMongo-systemEnvironment", Map.of(
+                            "NUXEO_MONGODB_MAXCONNECTIONIDLETIMESEC", "123",
+                            "NUXEO_MONGODB_MAXCONNECTIONLIFETIMESEC", "456"))))
+                  .withPropertyValues("nuxeo.mongodb.server=mongodb://example.invalid:27017",
                     "nuxeo.mongodb.dbname=integration_test", "nuxeo.mongodb.ssl=true",
-                    "nuxeo.mongodb.truststore.path=test-truststore", "nuxeo.mongodb.truststore.password=test-password",
-                    "nuxeo.mongodb.maxConnectionIdleTimeSec=123", "nuxeo.mongodb.maxConnectionLifeTimeSec=456")
+                    "nuxeo.mongodb.truststore.path=test-truststore", "nuxeo.mongodb.truststore.password=test-password")
                   .run(context -> {
                       assertThat(context).hasNotFailed();
                       MongoDBConnectionConfig config = configuration.get();
@@ -92,10 +99,54 @@ class RepositoryMongoDBAutoConfigurationTest {
         }
     }
 
-    @Test
-    void rejectsInvalidSettingsBeforeCreatingAClient() {
+    @ParameterizedTest
+    @ValueSource(strings = { "", " \t " })
+    void blankEnvironmentSettingsRetainTheExistingDefaults(String blank) {
+        var client = mock(MongoClient.class);
+        var configuration = new AtomicReference<MongoDBConnectionConfig>();
         try (var helper = mockStatic(MongoDBConnectionHelper.class)) {
-            runner.withPropertyValues("nuxeo.mongodb.dbname=", "nuxeo.mongodb.maxConnectionIdleTimeSec=-1")
+            helper.when(() -> MongoDBConnectionHelper.newMongoClient(any())).thenAnswer(invocation -> {
+                configuration.set(invocation.getArgument(0));
+                return client;
+            });
+            runner.withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+                    new SystemEnvironmentPropertySource("testMongo-systemEnvironment", Map.ofEntries(
+                            Map.entry("NUXEO_MONGODB_SERVER", blank),
+                            Map.entry("NUXEO_MONGODB_DBNAME", blank),
+                            Map.entry("NUXEO_MONGODB_SSL", blank),
+                            Map.entry("NUXEO_MONGODB_TRUSTSTORE_PATH", blank),
+                            Map.entry("NUXEO_MONGODB_TRUSTSTORE_PASSWORD", blank),
+                            Map.entry("NUXEO_MONGODB_TRUSTSTORE_TYPE", blank),
+                            Map.entry("NUXEO_MONGODB_KEYSTORE_PATH", blank),
+                            Map.entry("NUXEO_MONGODB_KEYSTORE_PASSWORD", blank),
+                            Map.entry("NUXEO_MONGODB_KEYSTORE_TYPE", blank),
+                            Map.entry("NUXEO_MONGODB_MAXCONNECTIONIDLETIMESEC", blank),
+                            Map.entry("NUXEO_MONGODB_MAXCONNECTIONLIFETIMESEC", blank)))))
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        var config = configuration.get();
+                        assertThat(config.server).isEqualTo("localhost:27017");
+                        assertThat(config.dbname).isEqualTo("nuxeo");
+                        assertThat(config.ssl).isEqualTo("false");
+                        assertThat(config.trustStorePath).isEmpty();
+                        assertThat(config.trustStorePassword).isEmpty();
+                        assertThat(config.trustStoreType).isEqualTo("JKS");
+                        assertThat(config.keyStorePath).isEmpty();
+                        assertThat(config.keyStorePassword).isEmpty();
+                        assertThat(config.keyStoreType).isEqualTo("JKS");
+                        assertThat(config.maxConnectionIdleTimeSec).isEqualTo(600);
+                        assertThat(config.maxConnectionLifeTimeSec).isEqualTo(3600);
+                    });
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "nuxeo.mongodb.maxConnectionIdleTimeSec=-1",
+            "nuxeo.mongodb.maxConnectionLifeTimeSec=-1", "nuxeo.mongodb.maxConnectionIdleTimeSec=invalid",
+            "nuxeo.mongodb.ssl=invalid" })
+    void rejectsInvalidSettingsBeforeCreatingAClient(String property) {
+        try (var helper = mockStatic(MongoDBConnectionHelper.class)) {
+            runner.withPropertyValues(property)
                   .run(context -> assertThat(context).hasFailed());
             helper.verifyNoInteractions();
         }
