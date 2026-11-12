@@ -185,6 +185,12 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
 
     @Override
     public void initialize(Map<String, String> properties) {
+        initialize(properties, false);
+    }
+
+    /** Allows contributed rules to retain repository-name fallback when no explicit default is supplied. */
+    public void initialize(Map<String, String> properties, boolean useRepositoryNameAsDefault) {
+        defaultProviderId = null;
         providerIds = new HashSet<>();
         rulesXPaths = new HashSet<>();
         rules = new ArrayList<>();
@@ -208,10 +214,13 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
                 }
             }
         }
-        useRepositoryName = providerIds.isEmpty();
+        useRepositoryName = providerIds.isEmpty() || (useRepositoryNameAsDefault && defaultProviderId == null);
         if (!useRepositoryName && defaultProviderId == null) {
             log.error("Invalid dispatcher configuration, missing default, configuration will be ignored");
             useRepositoryName = true;
+            rules.clear();
+            rulesXPaths.clear();
+            providerIds.clear();
         }
     }
 
@@ -273,13 +282,18 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
             if (repositoryNames == null) {
                 repositoryNames = getRepositoryManager().getRepositoryNames();
             }
-            return repositoryNames;
+            if (providerIds == null || providerIds.isEmpty()) {
+                return repositoryNames;
+            }
+            var ids = new HashSet<>(repositoryNames);
+            ids.addAll(providerIds);
+            return ids;
         }
         return providerIds;
     }
 
     protected String getProviderId(InternalDocument doc, Blob blob, String blobXPath) {
-        if (useRepositoryName) {
+        if (rules == null) {
             return doc.getRepositoryName();
         }
         NEXT_RULE: //
@@ -297,7 +311,7 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
             }
             return rule.providerId;
         }
-        return defaultProviderId;
+        return useRepositoryName ? doc.getRepositoryName() : defaultProviderId;
     }
 
     protected Object getValue(InternalDocument doc, Blob blob, String blobXPath, Clause clause) {
@@ -427,17 +441,14 @@ public class DefaultBlobDispatcher implements BlobDispatcher {
 
     @Override
     public BlobDispatch getBlobProvider(InternalDocument doc, Blob blob, String xpath) {
-        if (useRepositoryName) {
-            String providerId = doc.getRepositoryName();
-            return new BlobDispatch(providerId, false);
-        }
         String providerId = getProviderId(doc, blob, xpath);
-        return new BlobDispatch(providerId, true);
+        boolean addPrefix = !useRepositoryName || !Objects.equals(providerId, doc.getRepositoryName());
+        return new BlobDispatch(providerId, addPrefix);
     }
 
     @Override
     public void notifyChanges(InternalDocument doc, Set<String> xpaths) {
-        if (useRepositoryName) {
+        if (rulesXPaths == null || rulesXPaths.isEmpty()) {
             return;
         }
         for (String xpath : rulesXPaths) {

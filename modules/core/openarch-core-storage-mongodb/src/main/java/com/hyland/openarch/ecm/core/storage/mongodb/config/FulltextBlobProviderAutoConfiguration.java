@@ -48,6 +48,6 @@ public class FulltextBlobProviderAutoConfiguration {
     @Order(100)
     @ConditionalOnMissingBean(name = "fulltextBlobDispatchRule")
     BlobDispatcherRule fulltextBlobDispatchRule() {
-        return new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext");
+        return new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext", true);
     }
 }

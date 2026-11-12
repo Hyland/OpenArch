@@ -70,8 +70,11 @@ public class DocumentBlobServiceAutoConfiguration {
             }
         });
         if (!properties.isEmpty()) {
-            properties.putIfAbsent("default", "default");
-            dispatcher.initialize(properties);
+            boolean useRepositoryNameAsDefault = rules.stream().allMatch(BlobDispatcherRule::useRepositoryNameAsDefault);
+            if (!useRepositoryNameAsDefault) {
+                properties.putIfAbsent("default", "default");
+            }
+            dispatcher.initialize(properties, useRepositoryNameAsDefault);
         }
     }
 

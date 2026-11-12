@@ -17,16 +17,23 @@ package com.hyland.openarch.ecm.core.storage.mongodb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
+import com.hyland.openarch.ecm.core.blob.BlobDispatcher;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 class FulltextBlobProviderConfigurationTest {
 
@@ -58,7 +65,37 @@ class FulltextBlobProviderConfigurationTest {
                     assertThat(definition.properties()).containsEntry("path", "/tmp/integration-blobs/fulltext")
                             .containsEntry("key", "example-test-key");
                     assertThat(context.getBean("fulltextBlobDispatchRule", BlobDispatcherRule.class))
-                            .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext"));
+                            .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext", true));
+                });
+    }
+
+    @Test
+    void fulltextRoutingPreservesRepositoryProvidersForOrdinaryAndLegacyBlobs() {
+        var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class), Map.of());
+        var repositories = mock(RepositoryManager.class);
+        var names = List.of("default_vocabularies", "default_configuration", "default", "custom");
+        when(repositories.getRepositoryNames()).thenReturn(names);
+        runner.withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))
+                .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withBean(RepositoryManager.class, () -> repositories)
+                .withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var dispatcher = context.getBean(BlobDispatcher.class);
+                    for (String name : names) {
+                        var document = mock(InternalDocument.class);
+                        when(document.getRepositoryName()).thenReturn(name);
+                        var ordinary = dispatcher.getBlobProvider(document, null, "sysfile_blob");
+                        assertThat(ordinary.providerId).isEqualTo(name);
+                        assertThat(ordinary.addPrefix).isFalse();
+                        assertThat(dispatcher.getBlobProvider(name)).isEqualTo(name);
+                        var fulltext = dispatcher.getBlobProvider(document, null, "sys_fulltextBinary");
+                        assertThat(fulltext.providerId).isEqualTo("fulltext");
+                        assertThat(fulltext.addPrefix).isTrue();
+                    }
+                    assertThat(dispatcher.getBlobProviderIds()).containsExactlyInAnyOrder("default",
+                            "default_vocabularies", "default_configuration", "custom", "fulltext");
                 });
     }
 

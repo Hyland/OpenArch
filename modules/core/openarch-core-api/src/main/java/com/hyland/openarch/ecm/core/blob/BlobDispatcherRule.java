@@ -17,8 +17,16 @@ package com.hyland.openarch.ecm.core.blob;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
-/** A dispatcher contribution; bean ordering determines first-match precedence. */
-public record BlobDispatcherRule(String condition, String providerId) {
+/**
+ * A dispatcher contribution; bean ordering determines first-match precedence.
+ *
+ * @param useRepositoryNameAsDefault retain repository-name fallback unless another rule selects shared default routing
+ */
+public record BlobDispatcherRule(String condition, String providerId, boolean useRepositoryNameAsDefault) {
+
+    public BlobDispatcherRule(String condition, String providerId) {
+        this(condition, providerId, false);
+    }
 
     public BlobDispatcherRule {
         if (isBlank(condition) || isBlank(providerId)) {

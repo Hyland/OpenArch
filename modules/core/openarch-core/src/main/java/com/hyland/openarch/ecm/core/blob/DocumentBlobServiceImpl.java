@@ -441,12 +441,11 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
      * Gets the prefixes of the blob keys, as stored in the repositories, that may belong to the given slot.
      * <p>
      * A stored key is either bare, or prefixed by its blob provider id and a colon ({@code providerId:key}). The
-     * provider id prefix is added when the blob dispatcher is configured with dispatch rules (as is the case for record
-     * management, where the blobs of documents that are records are dispatched to a separate blob provider), because
-     * the provider then depends on the rules and must be recorded with the key; without rules the provider is
-     * implicitly the one named after the repository and keys are stored bare. Both forms may coexist in the same
-     * repository (for instance blobs written before dispatch rules were configured), so the slot prefix is matched both
-     * bare and after each provider id.
+     * provider id prefix is added when dispatch selects a provider other than the repository-named fallback, or when
+     * an explicit default replaces that fallback (as in record management). The provider must then be recorded with
+     * the key; repository-name fallback keeps keys bare even when an override routes fulltext blobs elsewhere.
+     * Both forms may coexist in the same repository (for instance blobs written before dispatch rules were configured),
+     * so the slot prefix is matched both bare and after each provider id.
      *
      * @return the key prefixes, or {@code null} for all keys
      */
