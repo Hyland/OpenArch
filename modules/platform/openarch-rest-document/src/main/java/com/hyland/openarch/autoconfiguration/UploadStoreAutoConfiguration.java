@@ -59,6 +59,7 @@ public class UploadStoreAutoConfiguration {
             @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider,
             @Value("${nuxeo.binarystores.root:/tmp}") Path directory) {
         var properties = new HashMap<>(defaultProvider.properties());
+        properties.remove("key");
         properties.putAll(Map.of("path", directory.resolve("binaries/uploadTransient").toString(),
                 "transient", "true", "keyStrategy", "managed", "bucket.prefix", "uploadTransient/"));
         return new BlobProviderConfiguration(BLOB_PROVIDER_NAME, defaultProvider.factory(), properties);

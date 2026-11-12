@@ -39,6 +39,7 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.config.BlobStoreServicesAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.SimpleTransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
@@ -98,6 +99,29 @@ class UploadStoreConfigurationTest {
             }
             store.remove("item");
         });
+    }
+
+    @Test
+    void uploadProviderDoesNotInheritTheRepositoryBinaryManagerKey(@TempDir Path directory) {
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
+                DefaultLocalBlobProviderAutoConfiguration.class, BlobServiceAutoConfiguration.class,
+                BlobStoreServicesAutoConfiguration.class, TransientStoreAutoConfiguration.class,
+                UploadStoreAutoConfiguration.class))
+                .withPropertyValues("nuxeo.binarystores.root=" + directory, "nuxeo.data.dir=" + directory,
+                        "nuxeo.core.binarymanager_key=repository-test-key")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var defaults = context.getBean("defaultBlobProvider", BlobProviderConfiguration.class);
+                    var uploads = context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class);
+                    assertThat(defaults.properties()).containsEntry("key", "repository-test-key");
+                    assertThat(uploads.factory()).isSameAs(defaults.factory());
+                    assertThat(uploads.properties()).doesNotContainKey("key");
+                    var blobs = context.getBean(BlobService.class);
+                    assertThat(blobs.getBlobProvider("default").getProperties())
+                            .containsEntry("key", "repository-test-key");
+                    assertThat(blobs.getBlobProvider("uploadTransientBlobProvider").getProperties())
+                            .doesNotContainKey("key");
+                });
     }
 
     @Test
