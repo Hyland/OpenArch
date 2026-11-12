@@ -144,7 +144,7 @@ public class TaskServiceImpl implements TaskService {
             return;
         }
         running = true;
-        ExceptionUtils.runWithCleanup(() -> configuredProcessors.forEach(this::initTaskProcessor), this::close);
+        ExceptionUtils.runWithCleanup(() -> configuredProcessors.forEach(this::initTaskProcessor), this::stop);
     }
 
     public boolean isRunning() {
@@ -156,7 +156,10 @@ public class TaskServiceImpl implements TaskService {
      * time doesn't scale with the number of runners.
      */
     @PreDestroy
-    public synchronized void close() {
+    public synchronized void stop() {
+        if (!running) {
+            return;
+        }
         running = false;
         List<Thread> stoppers = runners.entrySet().stream().map(this::startStopperThread).toList();
         joinAllWithDeadline(stoppers, System.currentTimeMillis() + STOP_RUNNERS_TIMEOUT_MS);

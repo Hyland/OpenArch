@@ -85,8 +85,6 @@ public class BlobServiceImpl implements BlobService {
 
     private final Clock clock;
 
-    private boolean closed;
-
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay) {
         this(configurations, keyValueService, deletionDelay, Clock.systemUTC());
@@ -112,13 +110,11 @@ public class BlobServiceImpl implements BlobService {
     }
 
     @PostConstruct
-    public void start() {
-        synchronized (this) {
-            checkOpen();
-            blobProvidersInitialized = false;
-        }
+    public synchronized void start() {
+        blobProvidersInitialized = false;
     }
 
+    @PreDestroy
     public synchronized void stop() {
         try {
             ExceptionUtils.runAll(blobProviders.values(), BlobProvider::close,
@@ -126,18 +122,6 @@ public class BlobServiceImpl implements BlobService {
         } finally {
             blobProviders.clear();
             blobProvidersInitialized = false;
-        }
-    }
-
-    @PreDestroy
-    public synchronized void close() {
-        closed = true;
-        stop();
-    }
-
-    private void checkOpen() {
-        if (closed) {
-            throw new IllegalStateException("Blob service is closed");
         }
     }
 
@@ -150,7 +134,6 @@ public class BlobServiceImpl implements BlobService {
     }
 
     public synchronized void registerBlobProvider(BlobProviderConfiguration configuration) {
-        checkOpen();
         closeOldBlobProvider(configuration.name());
         BlobProvider blobProvider = createBlobProvider(configuration);
         blobProviders.put(configuration.name(), blobProvider);
@@ -221,7 +204,6 @@ public class BlobServiceImpl implements BlobService {
 
     @Override
     public synchronized BlobProvider getBlobProvider(String providerId) {
-        checkOpen();
         BlobProvider blobProvider = blobProviders.get(providerId);
         if (blobProvider == null) {
             configuration(providerId)
@@ -285,7 +267,6 @@ public class BlobServiceImpl implements BlobService {
 
     @Override
     public synchronized Map<String, BlobProvider> getBlobProviders() {
-        checkOpen();
         if (!blobProvidersInitialized) {
             configurations()
                 .stream()
@@ -298,7 +279,6 @@ public class BlobServiceImpl implements BlobService {
 
     @Override
     public synchronized Map<String, BlobProvider> getInitializedBlobProviders() {
-        checkOpen();
         return Map.copyOf(blobProviders);
     }
 

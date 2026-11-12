@@ -49,6 +49,26 @@ class DocumentEventRaiserServiceImplTest {
     }
 
     @Test
+    void repeatedLifecycleCallsPreserveConfiguredRaisers() {
+        var raiser = new RecordingRaiser();
+        component = new DocumentEventRaiserServiceImpl(List.of(raiser));
+        component.stop();
+        component.start();
+        component.start();
+        var first = newContext();
+        component.raiseEvent(first);
+        assertThat(raiser.lastContext.get()).isSameAs(first);
+        component.stop();
+        component.stop();
+        component.raiseEvent(newContext());
+        assertThat(raiser.lastContext.get()).isSameAs(first);
+        component.start();
+        var second = newContext();
+        component.raiseEvent(second);
+        assertThat(raiser.lastContext.get()).isSameAs(second);
+    }
+
+    @Test
     void raiseEventDelegatesToAllRaisers() {
         RecordingRaiser updated = new RecordingRaiser();
         RecordingRaiser blob = new RecordingRaiser();

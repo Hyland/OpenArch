@@ -154,7 +154,7 @@ class TransientStoreAutoConfigurationTest {
             assertThatThrownBy(service::start).isSameAs(failure).hasSuppressedException(cleanupFailure);
             assertThat(service.getStores()).isEmpty();
         } finally {
-            service.close();
+            service.stop();
         }
         verify(defaults).shutdown();
         verify(broken).shutdown();
@@ -166,12 +166,12 @@ class TransientStoreAutoConfigurationTest {
         var definition = new TransientStoreConfiguration(new TransientStoreConfig("default"), state::provider);
         runner.withBean(TransientStoreConfiguration.class, () -> definition).run(context -> {
             var service = context.getBean(TransientStoreServiceImpl.class);
-            service.getStore("late");
+            var late = service.getStore("late");
             var firstFailure = new IllegalStateException("first shutdown failure");
             var lastFailure = new IllegalStateException("last shutdown failure");
             doThrow(firstFailure).when(state.providers.getFirst()).shutdown();
             doThrow(lastFailure).when(state.providers.getLast()).shutdown();
-            assertThatThrownBy(service::close).isInstanceOf(RepositoryException.class)
+            assertThatThrownBy(service::stop).isInstanceOf(RepositoryException.class)
                     .hasMessage("Transient store shutdown failed").satisfies(error -> {
                         assertThat(error.getCause()).isIn(firstFailure, lastFailure);
                         assertThat(error.getSuppressed()).containsExactly(
@@ -180,7 +180,9 @@ class TransientStoreAutoConfigurationTest {
             assertThat(firstFailure.getSuppressed()).isEmpty();
             assertThat(lastFailure.getSuppressed()).isEmpty();
             assertThat(service.getStores()).isEmpty();
-            assertThatThrownBy(() -> service.getStore("late")).isInstanceOf(IllegalStateException.class);
+            service.stop();
+            assertThat(service.getStores()).isEmpty();
+            assertThat(service.getStore("late")).isNotSameAs(late);
         });
         state.providers.forEach(provider -> verify(provider, times(1)).shutdown());
     }
@@ -219,7 +221,7 @@ class TransientStoreAutoConfigurationTest {
             assertThatThrownBy(missingDefault::start).isInstanceOf(IllegalStateException.class)
                                              .hasMessageContaining("default transient store");
         } finally {
-            missingDefault.close();
+            missingDefault.stop();
         }
         var missingFactory = new TransientStoreServiceImpl(
                 List.of(new TransientStoreConfiguration(new TransientStoreConfig("default"))));
@@ -227,7 +229,7 @@ class TransientStoreAutoConfigurationTest {
             assertThatThrownBy(missingFactory::start).isInstanceOf(RuntimeException.class)
                                              .hasMessageContaining("provider factory");
         } finally {
-            missingFactory.close();
+            missingFactory.stop();
         }
     }
 

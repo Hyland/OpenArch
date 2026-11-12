@@ -46,6 +46,8 @@ import com.hyland.openarch.ecm.core.management.jtajca.TransactionStatistics;
  */
 public class DefaultTransactionMonitor implements TransactionManagerMonitor, TransactionMonitor, Synchronization {
 
+    private boolean started;
+
     protected static final Logger log = LogManager.getLogger(DefaultTransactionMonitor.class);
 
     protected TransactionManagerImpl tm;
@@ -64,33 +66,49 @@ public class DefaultTransactionMonitor implements TransactionManagerMonitor, Tra
     }
 
     @Override
-    @PostConstruct
     public void install() {
-        tm = lookup();
-        if (tm == null) {
-            log.warn("Cannot monitor transactions, not a geronimo tx manager");
+        start();
+    }
+
+    @PostConstruct
+    public synchronized void start() {
+        if (started) {
             return;
         }
-        bindManagementInterface();
-        ExceptionUtils.runWithCleanup(this::toggle, () -> {
-            tm.removeTransactionAssociationListener(this);
-            enabled = false;
-            unbindManagementInterface();
-        });
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            tm = lookup();
+            if (tm == null) {
+                log.warn("Cannot monitor transactions, not a geronimo tx manager");
+                return;
+            }
+            bindManagementInterface();
+            toggle();
+        }, this::stop);
     }
 
     @Override
-    @PreDestroy
     public void uninstall() {
-        if (tm == null) {
+        stop();
+    }
+
+    @PreDestroy
+    public synchronized void stop() {
+        if (!started) {
             return;
         }
+        started = false;
         try {
-            unbindManagementInterface();
+            ExceptionUtils.runAll(this::unbindManagementInterface, () -> {
+                if (tm != null) {
+                    tm.removeTransactionAssociationListener(this);
+                }
+            });
         } finally {
-            if (enabled) {
-                toggle();
-            }
+            registration = null;
+            tm = null;
+            enabled = false;
+            activeStatistics.clear();
         }
     }
 

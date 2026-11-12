@@ -74,7 +74,7 @@ public class TestCachingBlobStoreCaching {
 
     @AfterEach
     public void tearDown() {
-        keyValues.close();
+        keyValues.stop();
     }
 
     protected CachingBlobStore getStore(long maxSize, long maxCount, long minAge) {

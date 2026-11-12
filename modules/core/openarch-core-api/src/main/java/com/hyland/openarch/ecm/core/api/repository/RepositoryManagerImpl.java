@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.api.repository;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
+
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.util.ArrayList;
@@ -37,6 +39,8 @@ import org.apache.logging.log4j.Logger;
  * {@link CoreSession CoreSession} objects.
  */
 public class RepositoryManagerImpl implements RepositoryManager {
+
+    private boolean started;
 
     private static final Logger log = LogManager.getLogger(RepositoryManagerImpl.class);
 
@@ -68,13 +72,23 @@ public class RepositoryManagerImpl implements RepositoryManager {
      * Re-initialization of the map at start will ensure proper hot-reload.
      */
     @PostConstruct
-    public void start() {
-        repositories = Collections.synchronizedMap(new LinkedHashMap<String, Repository>());
-        configuredRepositories.forEach(this::addRepository);
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            repositories = Collections.synchronizedMap(new LinkedHashMap<String, Repository>());
+            configuredRepositories.forEach(this::addRepository);
+        }, this::stop);
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         repositories = null;
     }
 

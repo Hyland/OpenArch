@@ -156,7 +156,7 @@ public class TestBlobGarbageCollectorCluster {
     @AfterEach
     public void tearDown() {
         try {
-            keyValues.close();
+            keyValues.stop();
         } finally {
             AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = previousActiveCache;
             AbstractBlobGarbageCollector.GC_DELETION_WAIT = previousDeletionWait;

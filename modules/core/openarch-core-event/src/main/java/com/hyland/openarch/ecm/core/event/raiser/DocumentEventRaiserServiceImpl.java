@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.event.raiser;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
+
 import java.util.List;
 
 import jakarta.annotation.PostConstruct;
@@ -32,6 +34,8 @@ import org.slf4j.LoggerFactory;
  *
  */
 public class DocumentEventRaiserServiceImpl implements DocumentEventRaiserService {
+
+    private boolean started;
 
     private static final Logger log = LoggerFactory.getLogger(DocumentEventRaiserServiceImpl.class);
     /** Configured raisers, activated at {@link #start()}. */
@@ -52,13 +56,23 @@ public class DocumentEventRaiserServiceImpl implements DocumentEventRaiserServic
      * Initializes the configured raisers.
      */
     @PostConstruct
-    public void start() {
-        raisers = configuredRaisers;
-        log.debug("Registered {} document event raiser(s)", raisers.size());
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            raisers = configuredRaisers;
+            log.debug("Registered {} document event raiser(s)", raisers.size());
+        }, this::stop);
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         raisers = List.of();
     }
 

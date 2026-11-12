@@ -39,7 +39,7 @@ public class PubSubServiceImpl implements PubSubService {
 
     private final Supplier<? extends PubSubProvider> providerFactory;
 
-    private volatile boolean closed;
+    private boolean started;
 
     public PubSubServiceImpl() {
         this(MemPubSubProvider::new);
@@ -52,28 +52,25 @@ public class PubSubServiceImpl implements PubSubService {
     /** List of subscribers for each topic. */
     protected Map<String, List<BiConsumer<String, String>>> subscribers = new ConcurrentHashMap<>();
 
-    @PreDestroy
-    public synchronized void close() {
-        closed = true;
-        try {
-            stop();
-        } finally {
-            subscribers.clear();
-        }
-    }
-
     @PostConstruct
     public synchronized void start() {
-        checkOpen();
-        if (provider != null) {
-            throw new IllegalStateException("Publish/subscribe service is already started");
+        if (started) {
+            return;
         }
-        PubSubProvider candidate = Objects.requireNonNull(providerFactory.get());
-        ExceptionUtils.runWithCleanup(() -> candidate.initialize(subscribers), candidate::close);
-        provider = candidate;
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            PubSubProvider candidate = Objects.requireNonNull(providerFactory.get());
+            ExceptionUtils.runWithCleanup(() -> candidate.initialize(subscribers), candidate::close);
+            provider = candidate;
+        }, this::stop);
     }
 
+    @PreDestroy
     public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         PubSubProvider current = provider;
         provider = null;
         if (current != null) {
@@ -81,17 +78,10 @@ public class PubSubServiceImpl implements PubSubService {
         }
     }
 
-    private void checkOpen() {
-        if (closed) {
-            throw new IllegalStateException("Publish/subscribe service is closed");
-        }
-    }
-
     // ===== delegation to actual implementation =====
 
     @Override
     public void publish(String topic, String message) {
-        checkOpen();
         PubSubProvider current = provider;
         if (current == null) {
             throw new IllegalStateException("Publish/subscribe service is not started");
@@ -101,13 +91,11 @@ public class PubSubServiceImpl implements PubSubService {
 
     @Override
     public void registerSubscriber(String topic, BiConsumer<String, String> subscriber) {
-        checkOpen();
         subscribers.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).add(subscriber);
     }
 
     @Override
     public void unregisterSubscriber(String topic, BiConsumer<String, String> subscriber) {
-        checkOpen();
         // use computeIfAbsent also for removal to avoid thread-safety issues
         subscribers.computeIfAbsent(topic, k -> new CopyOnWriteArrayList<>()).remove(subscriber);
     }

@@ -27,8 +27,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -92,9 +92,7 @@ public class EventServiceImpl implements EventService, Synchronization {
 
     private final long shutdownTimeoutMillis;
 
-    private final AtomicBoolean closed = new AtomicBoolean();
-
-    private volatile boolean running;
+    private volatile boolean started;
 
     public EventServiceImpl(EventListenerList listeners, PostCommitEventExecutor executor, long shutdownTimeoutMillis) {
         if (shutdownTimeoutMillis < 0) {
@@ -107,30 +105,25 @@ public class EventServiceImpl implements EventService, Synchronization {
 
     @PostConstruct
     public synchronized void start() {
-        if (closed.get()) {
-            throw new IllegalStateException("Event service is closed");
-        }
-        if (running) {
+        if (started) {
             return;
         }
-        postCommitExec.start();
-        init();
-        running = true;
-    }
-
-    @PreDestroy
-    public synchronized void close() {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
-        stop();
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            postCommitExec.start();
+            init();
+        }, this::stop);
     }
 
     /**
      * Drains post-commit workers while retaining listener registrations for a subsequent start.
      */
+    @PreDestroy
     public synchronized void stop() {
-        running = false;
+        if (!started) {
+            return;
+        }
+        started = false;
         try {
             shutdown(getShutdownTimeoutMillis());
         } catch (InterruptedException e) {
@@ -144,7 +137,7 @@ public class EventServiceImpl implements EventService, Synchronization {
     }
 
     public boolean isRunning() {
-        return running;
+        return started;
     }
 
     public void init() {

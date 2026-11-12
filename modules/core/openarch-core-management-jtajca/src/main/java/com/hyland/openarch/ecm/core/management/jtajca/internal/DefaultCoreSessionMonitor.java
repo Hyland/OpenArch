@@ -33,6 +33,8 @@ import io.dropwizard.metrics5.MetricRegistry;
 
 public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
 
+    private boolean started;
+
     // @since 5.7.2
     private final MetricRegistry registry;
 
@@ -63,29 +65,44 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
     }
 
     @Override
-    @PostConstruct
     public void install() {
-        registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
-        sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
+        start();
+    }
+
+    @PostConstruct
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
         ExceptionUtils.runWithCleanup(() -> {
+            registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
+            sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
             ownedGauge = (Gauge<Integer>) this::getCount;
             registry.register(sessionGauge, ownedGauge);
-        }, () -> {
-            registration.close();
-            registration = null;
-        });
+        }, this::stop);
     }
 
     @Override
-    @PreDestroy
     public void uninstall() {
+        stop();
+    }
+
+    @PreDestroy
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         try {
-            if (registration != null) {
-                registration.close();
-                registration = null;
-            }
+            ExceptionUtils.runAll(() -> {
+                if (registration != null) {
+                    registration.close();
+                }
+            }, () -> registry.removeMatching((name, metric) -> name.equals(sessionGauge) && metric == ownedGauge));
         } finally {
-            registry.removeMatching((name, metric) -> name.equals(sessionGauge) && metric == ownedGauge);
+            registration = null;
+            sessionGauge = null;
             ownedGauge = null;
         }
     }

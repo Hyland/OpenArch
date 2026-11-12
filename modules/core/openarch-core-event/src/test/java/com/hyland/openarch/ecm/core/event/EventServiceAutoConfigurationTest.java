@@ -94,8 +94,9 @@ class EventServiceAutoConfigurationTest {
                   assertThat(observed).containsExactly("restarted-0", "restarted-1", "explicit-restart", "added");
               });
         assertThat(owner.get().isRunning()).isFalse();
-        assertThatThrownBy(owner.get()::start).isInstanceOf(IllegalStateException.class)
-                                            .hasMessage("Event service is closed");
+        owner.get().start();
+        assertThat(owner.get().isRunning()).isTrue();
+        owner.get().stop();
     }
 
     @Test
@@ -257,9 +258,9 @@ class EventServiceAutoConfigurationTest {
                 service.afterCompletion(Status.STATUS_ROLLEDBACK);
                 service.afterCompletion(Status.STATUS_COMMITTED);
                 verify(executor, never()).run(anyList(), any());
-                service.close();
+                service.stop();
             } finally {
-                service.close();
+                service.stop();
             }
         }
         verify(executor, times(1)).shutdown(5000);
@@ -285,10 +286,10 @@ class EventServiceAutoConfigurationTest {
                     verify(secondExecutor).run(anyList(), argThat(bundle ->
                             bundle.size() == 1 && bundle.iterator().next().getName().equals("second")));
                 } finally {
-                    second.close();
+                    second.stop();
                 }
             } finally {
-                first.close();
+                first.stop();
             }
         }
     }

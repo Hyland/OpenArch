@@ -76,7 +76,7 @@ public class MetricsServiceImpl implements MetricsService {
     }
 
     @PostConstruct
-    public void start() {
+    public synchronized void start() {
         if (started) {
             return;
         }
@@ -86,7 +86,7 @@ public class MetricsServiceImpl implements MetricsService {
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
         if (!started) {
             return;
         }

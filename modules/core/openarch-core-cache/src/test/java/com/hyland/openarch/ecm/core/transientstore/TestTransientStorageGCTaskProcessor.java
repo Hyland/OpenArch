@@ -57,7 +57,7 @@ public class TestTransientStorageGCTaskProcessor {
 
     @AfterEach
     void stopStores() {
-        component.close();
+        component.stop();
     }
 
     @Test

@@ -31,6 +31,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
 import org.apache.commons.codec.CodecPolicy;
@@ -66,7 +67,11 @@ public class UploadServiceImpl implements UploadService {
 
     private static final String BODY_ENCODING_BASE64 = "base64";
 
-    private final CloseableHttpClient httpClient;
+    private final Environment environment;
+
+    private boolean started;
+
+    private CloseableHttpClient httpClient;
 
     private final Function<String, String> properties;
 
@@ -75,8 +80,8 @@ public class UploadServiceImpl implements UploadService {
 
     @Autowired
     public UploadServiceImpl(Environment environment) {
+        this.environment = environment;
         properties = environment::getProperty;
-        httpClient = createHttpClient(environment);
     }
 
     private static CloseableHttpClient createHttpClient(Environment environment) {
@@ -86,9 +91,26 @@ public class UploadServiceImpl implements UploadService {
                 .build();
     }
 
+    @PostConstruct
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        httpClient = createHttpClient(environment);
+        started = true;
+    }
+
     @PreDestroy
-    public void close() throws IOException {
-        httpClient.close();
+    public synchronized void stop() throws IOException {
+        if (!started) {
+            return;
+        }
+        started = false;
+        try {
+            httpClient.close();
+        } finally {
+            httpClient = null;
+        }
     }
 
     @Override

@@ -127,10 +127,10 @@ class BlobServiceAutoConfigurationTest {
                 assertThat(deleted).containsExactlyInAnyOrder("provider:older", "provider:at-threshold");
                 assertThat(store.getLong("provider:newer")).isEqualTo(threshold + 1);
             } finally {
-                service.close();
+                service.stop();
             }
         } finally {
-            keyValues.close();
+            keyValues.stop();
         }
     }
 
@@ -150,7 +150,7 @@ class BlobServiceAutoConfigurationTest {
                     new BlobProviderConfiguration("second", () -> second, Map.of())), keyValues, Duration.ofHours(1));
             try {
                 service.getBlobProviders();
-                assertThatThrownBy(service::close).isInstanceOf(RepositoryException.class)
+                assertThatThrownBy(service::stop).isInstanceOf(RepositoryException.class)
                         .hasMessage("Failed to close blob providers").satisfies(error -> {
                             assertThat(error.getCause()).isIn(firstFailure, secondFailure);
                             assertThat(error.getSuppressed()).containsExactly(
@@ -159,15 +159,14 @@ class BlobServiceAutoConfigurationTest {
                 assertThat(firstFailure.getSuppressed()).isEmpty();
                 assertThat(secondFailure.getSuppressed()).isEmpty();
                 assertThat(service.blobProviders).isEmpty();
-                service.close();
+                service.stop();
                 verify(first, times(1)).close();
                 verify(second, times(1)).close();
-                assertThatThrownBy(() -> service.getBlobProvider("first")).isInstanceOf(IllegalStateException.class);
             } finally {
-                service.close();
+                service.stop();
             }
         } finally {
-            keyValues.close();
+            keyValues.stop();
         }
     }
 
@@ -204,7 +203,6 @@ class BlobServiceAutoConfigurationTest {
                     service.get().getBlobProvider("provider");
                 });
         verify(provider, times(1)).close();
-        assertThatThrownBy(() -> service.get().getBlobProvider("provider")).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -216,7 +214,7 @@ class BlobServiceAutoConfigurationTest {
             assertThatThrownBy(() -> service.setBlobKeyReplacement("default", "old", "new"))
                     .isInstanceOf(NullPointerException.class);
         } finally {
-            service.close();
+            service.stop();
         }
     }
 }

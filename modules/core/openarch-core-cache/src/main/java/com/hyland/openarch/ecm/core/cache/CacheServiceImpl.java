@@ -80,8 +80,6 @@ public class CacheServiceImpl implements CacheService {
 
     private final MetricRegistry metricRegistry;
 
-    private boolean closed;
-
     public CacheServiceImpl(Collection<CacheConfiguration> configurations, ClusterService clusterService,
             PubSubService pubSubService, MetricRegistry metricRegistry) {
         var byName = new HashMap<String, CacheConfiguration>();
@@ -198,7 +196,6 @@ public class CacheServiceImpl implements CacheService {
 
     @Override
     public synchronized void registerCache(String name) {
-        checkOpen();
         log.debug("registerCache {}", name);
         if (name == null || getCacheBackendConfiguration(name) != null) {
             // cache already registered
@@ -217,10 +214,10 @@ public class CacheServiceImpl implements CacheService {
 
     @PostConstruct
     public synchronized void start() {
-        checkOpen();
         if (started) {
-            throw new IllegalStateException("Cache service is already started");
+            return;
         }
+        started = true;
         try {
             ClusterService service = clusterService;
             if (service.isEnabled()) {
@@ -235,7 +232,6 @@ public class CacheServiceImpl implements CacheService {
                                    .filter(c -> !programmaticCaches.containsKey(c.getName()))
                                    .forEach(this::startCacheBackendConfiguration);
             programmaticCaches.values().forEach(this::startCacheBackendConfiguration);
-            started = true;
         } catch (RuntimeException e) {
             ExceptionUtils.runCleanup(e, this::stop);
             throw e;
@@ -265,7 +261,12 @@ public class CacheServiceImpl implements CacheService {
         }
     }
 
+    @PreDestroy
     public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         var actions = new ArrayList<Runnable>();
         if (invalidator != null) {
             actions.add(() -> {
@@ -283,19 +284,6 @@ public class CacheServiceImpl implements CacheService {
         } finally {
             caches.clear();
             programmaticCaches.clear();
-            started = false;
-        }
-    }
-
-    @PreDestroy
-    public synchronized void close() {
-        closed = true;
-        stop();
-    }
-
-    private void checkOpen() {
-        if (closed) {
-            throw new IllegalStateException("Cache service is closed");
         }
     }
 

@@ -20,6 +20,7 @@ import static com.hyland.openarch.config.DummyServiceImpl.DUMMY_REPO;
 import static com.hyland.openarch.config.DummyServiceImpl.SETTINGS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -127,6 +128,23 @@ public class TestConfigurationService {
     }
 
     @Test
+    void repeatedStopClearsLazyRegistrationsAndAllowsReuse() {
+        var service = new ConfigurationServiceImpl();
+        var dummy = new DummyServiceImpl(service);
+        dummy.start();
+        service.writeConfiguration("lifecycle", "value", Map.of("state", "before"));
+        service.stop();
+        service.stop();
+        assertTrue(service.services.isEmpty());
+        assertTrue(service.configurables.isEmpty());
+        assertNull(service.readConfiguration("lifecycle", "value").config());
+        service.writeConfiguration("lifecycle", "value", Map.of("state", "after"));
+        assertEquals(Map.of("state", "after"), service.readConfiguration("lifecycle", "value").config());
+        dummy.stop();
+        service.stop();
+    }
+
+    @Test
     void failedEngineFlushRetainsPendingConfigurationAndAllowsRetry() {
         var service = new ConfigurationServiceImpl();
         try {
@@ -140,7 +158,7 @@ public class TestConfigurationService {
             service.registerConfigurationServiceIO("retry", recovered);
             assertEquals(Map.of("value", "pending"), recovered.data.get("bootstrap"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -165,7 +183,7 @@ public class TestConfigurationService {
                 dummy.stop();
             }
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -179,7 +197,7 @@ public class TestConfigurationService {
             service.writeConfiguration("owned", "value", Map.of("owner", "original"));
             assertEquals(Map.of("owner", "original"), owner.data.get("value"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -206,7 +224,7 @@ public class TestConfigurationService {
                 dummy.stop();
             }
         } finally {
-            service.close();
+            service.stop();
         }
     }
 

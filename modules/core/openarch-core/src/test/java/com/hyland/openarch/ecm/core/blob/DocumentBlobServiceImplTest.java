@@ -37,6 +37,20 @@ import com.hyland.openarch.ecm.core.repository.RepositoryService;
 class DocumentBlobServiceImplTest {
 
     @Test
+    void repeatedLifecycleCallsRestoreTheConfiguredDispatcher() {
+        var dispatcher = mock(BlobDispatcher.class);
+        var service = service(null, dispatcher);
+        service.start();
+        assertSame(dispatcher, service.getBlobDispatcher());
+        service.stop();
+        service.stop();
+        assertNull(service.getBlobDispatcher());
+        service.start();
+        assertSame(dispatcher, service.getBlobDispatcher());
+        service.stop();
+    }
+
+    @Test
     void readBlobReturnsNullWhenKeyIsNull() throws IOException {
         BlobInfo blobInfo = new BlobInfo(); // key is null
         InternalDocument doc = mock(InternalDocument.class);

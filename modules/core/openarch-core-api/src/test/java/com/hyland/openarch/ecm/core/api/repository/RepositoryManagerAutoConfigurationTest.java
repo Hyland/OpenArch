@@ -35,6 +35,21 @@ class RepositoryManagerAutoConfigurationTest {
             ;
 
     @Test
+    void repeatedStartPreservesOverridesAndRestartRestoresConfiguredRepositories() {
+        runner.withBean("repository", Repository.class, () -> repository("default")).run(context -> {
+            var service = context.getBean(RepositoryManagerImpl.class);
+            var replacement = repository("default");
+            service.addRepository(replacement);
+            service.start();
+            assertThat(service.getRepository("default")).isSameAs(replacement);
+            service.stop();
+            service.stop();
+            service.start();
+            assertThat(service.getRepository("default")).isSameAs(context.getBean("repository", Repository.class));
+        });
+    }
+
+    @Test
     void preservesOrderedFallbackAndExplicitDefaultSelection() {
         runner.withUserConfiguration(Repositories.class).run(context -> {
             var service = context.getBean(RepositoryManager.class);

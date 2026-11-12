@@ -62,6 +62,8 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  */
 public class DocumentBlobServiceImpl implements DocumentBlobService {
 
+    private boolean started;
+
     private static final Logger log = LogManager.getLogger(DocumentBlobServiceImpl.class);
 
     // public for tests
@@ -108,12 +110,22 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     }
 
     @PostConstruct
-    public void start() {
-        blobDispatcher = configuredDispatcher;
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            blobDispatcher = configuredDispatcher;
+        }, this::stop);
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         blobDispatcher = null;
     }
 

@@ -76,7 +76,7 @@ public class TaskServiceAutoConfiguration {
 
                 @Override
                 public void stop() {
-                    service.close();
+                    service.stop();
                 }
 
                 @Override

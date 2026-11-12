@@ -30,6 +30,8 @@ import io.dropwizard.metrics5.MetricRegistry;
 
 public final class RepositoryPoolMonitoring {
 
+    private boolean started;
+
     private final RepositoryService repositories;
 
     private final MetricRegistry metrics;
@@ -45,10 +47,11 @@ public final class RepositoryPoolMonitoring {
     }
 
     @PostConstruct
-    public void start() {
-        if (!monitors.isEmpty()) {
+    public synchronized void start() {
+        if (started) {
             return;
         }
+        started = true;
         ExceptionUtils.runWithCleanup(() -> {
             for (var name : repositories.getRepositoryNames()) {
                 var monitor = new ObjectPoolMonitor("repository/" + name, repositories.getPool(), name, metrics, exporter);
@@ -59,7 +62,11 @@ public final class RepositoryPoolMonitoring {
     }
 
     @PreDestroy
-    public void stop() {
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         try {
             ExceptionUtils.runAll(monitors.reversed(), ObjectPoolMonitor::uninstall);
         } finally {

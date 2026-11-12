@@ -52,8 +52,6 @@ public class TransientStoreServiceImpl implements TransientStoreService {
 
     private final Map<String, TransientStoreConfiguration> configurations;
 
-    private boolean closed;
-
     public TransientStoreServiceImpl(Collection<TransientStoreConfiguration> configurations) {
         var byName = new HashMap<String, TransientStoreConfiguration>();
         for (TransientStoreConfiguration configuration : configurations) {
@@ -73,15 +71,8 @@ public class TransientStoreServiceImpl implements TransientStoreService {
         return configurations.values().stream().map(TransientStoreConfiguration::descriptor).toList();
     }
 
-    private void checkOpen() {
-        if (closed) {
-            throw new IllegalStateException("Transient store service is closed");
-        }
-    }
-
     @Override
     public synchronized TransientStore getStore(String name) {
-        checkOpen();
         Objects.requireNonNull(name);
         TransientStore store = stores.get(name);
         if (store == null) {
@@ -161,13 +152,13 @@ public class TransientStoreServiceImpl implements TransientStoreService {
 
     @PostConstruct
     public synchronized void start() {
-        checkOpen();
         ExceptionUtils.runWithCleanup(() -> {
             getStore(DEFAULT_STORE_NAME);
             descriptors().forEach(desc -> getStore(desc.getId()));
         }, this::stop);
     }
 
+    @PreDestroy
     public synchronized void stop() {
         try {
             ExceptionUtils.runAll(stores.values(), TransientStoreProvider::shutdown,
@@ -175,12 +166,6 @@ public class TransientStoreServiceImpl implements TransientStoreService {
         } finally {
             stores.clear();
         }
-    }
-
-    @PreDestroy
-    public synchronized void close() {
-        closed = true;
-        stop();
     }
 
     private synchronized List<TransientStoreProvider> snapshotStores() {

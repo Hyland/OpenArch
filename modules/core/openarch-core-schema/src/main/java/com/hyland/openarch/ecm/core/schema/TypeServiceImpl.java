@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.schema;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
+
 import static com.hyland.openarch.ecm.core.schema.SchemaManagerConstants.SYSTEM_SCHEMAS;
 
 import java.util.Map;
@@ -49,6 +51,8 @@ import java.util.function.Supplier;
  */
 public class TypeServiceImpl implements TypeService, Configurable<SchemaManager> {
 
+    private boolean started;
+
     private static final Logger log = LogManager.getLogger(TypeServiceImpl.class);
 
     public static final String CONFIG_TYPES = "types";
@@ -78,22 +82,29 @@ public class TypeServiceImpl implements TypeService, Configurable<SchemaManager>
     }
 
     @PostConstruct
-    public void start() {
-        defaultSchemaManager = bootstrapModel.get();
-        ConfigurationService configService = getConfigurationService();
-        configService.registerConfigurable(this);
-    }
-
-    public void stop() {
-        ConfigurationService configService = getConfigurationService();
-        configService.unregisterConfigurable(this);
-        defaultSchemaManager = null;
-        schemaManagers.clear();
+    public synchronized void start() {
+        if (started) {
+            return;
+        }
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            defaultSchemaManager = bootstrapModel.get();
+            getConfigurationService().registerConfigurable(this);
+        }, this::stop);
     }
 
     @PreDestroy
-    public void close() {
-        stop();
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
+        try {
+            getConfigurationService().unregisterConfigurable(this);
+        } finally {
+            defaultSchemaManager = null;
+            schemaManagers.clear();
+        }
     }
 
     @Override

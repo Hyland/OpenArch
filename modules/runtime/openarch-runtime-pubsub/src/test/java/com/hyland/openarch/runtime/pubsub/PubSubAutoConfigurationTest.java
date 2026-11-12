@@ -48,8 +48,8 @@ class PubSubAutoConfigurationTest {
             var service = context.getBean(PubSubServiceImpl.class);
             assertThat(service).isNotInstanceOf(AutoCloseable.class);
             assertThat(provider.initializeCount).isEqualTo(1);
-            service.close();
-            service.close();
+            service.stop();
+            service.stop();
             assertThat(provider.closeCount).isEqualTo(1);
             assertThatThrownBy(() -> service.publish("topic", "message")).isInstanceOf(IllegalStateException.class);
         });
@@ -89,7 +89,7 @@ class PubSubAutoConfigurationTest {
             assertThatThrownBy(service::start).isSameAs(failure).hasSuppressedException(cleanupFailure);
             assertThat(service.getProvider()).isNull();
         } finally {
-            service.close();
+            service.stop();
         }
         verify(provider).close();
     }
@@ -146,7 +146,7 @@ class PubSubAutoConfigurationTest {
             service.publish("topic", "second");
             assertThat(received).containsExactly("first", "second");
         } finally {
-            service.close();
+            service.stop();
         }
     }
 

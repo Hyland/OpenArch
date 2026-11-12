@@ -51,6 +51,31 @@ class SchemaAutoConfigurationTest {
                     ObjectResolverAutoConfiguration.class));
 
     @Test
+    void repeatedStartPreservesSchemaManagersAndRestartRebuildsTheBootstrap() throws Exception {
+        var model = resource(directory.resolve("lifecycle.json"), """
+                {"primaryTypes":{"SysContent":{}}}
+                """, "lifecycle", false, 0);
+        runner.withBean(ContentModelResource.class, () -> model).run(context -> {
+            assertThat(context).hasNotFailed();
+            var service = context.getBean(TypeServiceImpl.class);
+            var bootstrap = service.getDefaultSchemaManager();
+            service.setSchemaManager("repository", bootstrap);
+            var configured = service.getSchemaManager("repository");
+            service.start();
+            assertThat(service.getDefaultSchemaManager()).isSameAs(bootstrap);
+            assertThat(service.getSchemaManager("repository")).isSameAs(configured);
+            service.stop();
+            service.stop();
+            assertThat(service.getDefaultSchemaManager()).isNull();
+            assertThat(service.getSchemaManager("repository")).isNull();
+            service.start();
+            assertThat(service.getDefaultSchemaManager()).isNotSameAs(bootstrap);
+            assertThat(service.getSchemaManager("repository")).isNotSameAs(configured);
+            assertThat(service.getSchemaManager("repository").toContentModel()).isEqualTo(configured.toContentModel());
+        });
+    }
+
+    @Test
     void moduleDiscoversTheSchemaOwnerAndSharedResolverCatalog() throws Exception {
         assertThat(Files.readAllLines(Path.of(
                 "src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")))

@@ -58,7 +58,7 @@ class KeyValueServiceImplTest {
             store.put("next", "usable");
             assertEquals("usable", store.getString("next"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -78,7 +78,7 @@ class KeyValueServiceImplTest {
             first.put("key", "value");
             assertNull(service.getKeyValueStore("second").getString("key"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -104,7 +104,7 @@ class KeyValueServiceImplTest {
             fallback.descriptor.properties.clear();
             assertEquals("custom", base.descriptor.properties.get("collection"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -125,7 +125,7 @@ class KeyValueServiceImplTest {
             var error = assertThrows(IllegalStateException.class, () -> service.getKeyValueStore("missing"));
             assertEquals("Missing configuration for default key/value store", error.getMessage());
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -140,13 +140,12 @@ class KeyValueServiceImplTest {
                 })));
         TrackingStore first = (TrackingStore) service.getKeyValueStore("first");
         TrackingStore second = (TrackingStore) service.getKeyValueStore("second");
-        service.close();
-        service.close();
+        service.stop();
+        service.stop();
         assertEquals(1, first.closeCount);
         assertEquals(1, second.closeCount);
         assertEquals(0, unused.get());
-        assertThrows(IllegalStateException.class, () -> service.getKeyValueStore("first"));
-        assertThrows(IllegalStateException.class, () -> service.getKeyValueStore("third"));
+        assertNotSame(first, service.getKeyValueStore("first"));
     }
 
     @Test
@@ -156,7 +155,7 @@ class KeyValueServiceImplTest {
         TrackingStore second = (TrackingStore) service.getKeyValueStore("second");
         first.closeFailure = new IllegalStateException("first close failure");
         second.closeFailure = new IllegalStateException("second close failure");
-        var error = assertThrows(IllegalStateException.class, service::close);
+        var error = assertThrows(IllegalStateException.class, service::stop);
         boolean firstFailedFirst = error.getCause() == first.closeFailure;
         assertEquals("Failed to close key/value store: " + (firstFailedFirst ? "first" : "second"), error.getMessage());
         assertSame(firstFailedFirst ? first.closeFailure : second.closeFailure, error.getCause());
@@ -167,7 +166,7 @@ class KeyValueServiceImplTest {
         assertTrue(service.getKeyValueStores().isEmpty());
         assertEquals(1, first.closeCount);
         assertEquals(1, second.closeCount);
-        service.close();
+        service.stop();
         assertEquals(1, first.closeCount);
         assertEquals(1, second.closeCount);
     }
@@ -188,7 +187,7 @@ class KeyValueServiceImplTest {
             assertNotSame(failed, service.getKeyValueStore("store"));
             assertEquals(2, attempts.get());
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -205,7 +204,7 @@ class KeyValueServiceImplTest {
             assertEquals(List.of(cleanupFailure), List.of(failure.getSuppressed()));
             assertTrue(service.getKeyValueStores().isEmpty());
         } finally {
-            service.close();
+            service.stop();
         }
         verify(provider).close();
     }
@@ -217,7 +216,7 @@ class KeyValueServiceImplTest {
         try {
             assertThrows(UnsupportedOperationException.class, () -> service.getKeyValueStore("transactional"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -244,7 +243,7 @@ class KeyValueServiceImplTest {
             }
             assertEquals(1, created.get());
         } finally {
-            service.close();
+            service.stop();
         }
     }
 
@@ -256,7 +255,7 @@ class KeyValueServiceImplTest {
         try {
             assertThrows(NullPointerException.class, () -> service.getKeyValueStore("store"));
         } finally {
-            service.close();
+            service.stop();
         }
     }
 

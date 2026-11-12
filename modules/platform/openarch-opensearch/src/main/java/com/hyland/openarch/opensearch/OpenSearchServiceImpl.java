@@ -276,6 +276,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
         if (started) {
             return;
         }
+        started = true;
         indexConfig = new LinkedHashMap<>(indexDefinitions.get());
         indexNames.clear();
         embeddingsIndexNames.clear();
@@ -290,12 +291,14 @@ public class OpenSearchServiceImpl implements OpenSearchService {
             ensureHybridSearchPipeline();
             initListenerThreadPool();
             processStackedCommands();
-            started = true;
         }, this::stop);
     }
 
     @PreDestroy
     public synchronized void stop() {
+        if (!started) {
+            return;
+        }
         started = false;
         try {
             shutdownListenerThreadPool();

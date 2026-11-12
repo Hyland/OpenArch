@@ -51,6 +51,8 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
 
     private MongoClient client;
 
+    private boolean started;
+
     private MongoDatabase database;
 
     private final MongoDBConnectionConfig configuration;
@@ -69,35 +71,31 @@ public class MongoDBConnectionServiceImpl implements MongoDBConnectionService {
 
     @PostConstruct
     public synchronized void start() {
-        if (client != null) {
-            throw new IllegalStateException("MongoDB connection service is already started");
+        if (started) {
+            return;
         }
+        started = true;
         MongoDBConnectionConfig config = configuration;
-        client = MongoDBConnectionHelper.newMongoClient(config);
-        try {
+        ExceptionUtils.runWithCleanup(() -> {
+            client = MongoDBConnectionHelper.newMongoClient(config);
             database = client.getDatabase(config.dbname);
-        } catch (RuntimeException e) {
-            ExceptionUtils.runCleanup(e, this::close);
-            throw e;
-        }
-        log.debug("Initializing MongoClient for server {}", () -> maskSecrets(config.server));
-    }
-
-    public synchronized void stop() {
-        log.debug("Closing MongoClient");
-        database = null;
-        if (client != null) {
-            try {
-                client.close();
-            } finally {
-                client = null;
-            }
-        }
+            log.debug("Initializing MongoClient for server {}", () -> maskSecrets(config.server));
+        }, this::stop);
     }
 
     @PreDestroy
-    public void close() {
-        stop();
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
+        log.debug("Closing MongoClient");
+        database = null;
+        var previous = client;
+        client = null;
+        if (previous != null) {
+            previous.close();
+        }
     }
 
     @Override

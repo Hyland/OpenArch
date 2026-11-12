@@ -131,6 +131,7 @@ public class UploadExternalUriClientTest {
                     .withProperty("hxpr.httpclient.timeout.socket", "3000")
                     .withProperty("hxpr.httpclient.pool.max-total", "80")
                     .withProperty("hxpr.httpclient.pool.max-per-route", "40"));
+            service.start();
 
             Mockito.verify(builder).setMaxConnTotal(80);
             Mockito.verify(builder).setMaxConnPerRoute(40);
@@ -148,7 +149,7 @@ public class UploadExternalUriClientTest {
             assertEquals(250L, ReflectionTestUtils.getField(retryHandler.getValue(), "baseDelayMs"));
             assertEquals(0.25, ReflectionTestUtils.getField(retryHandler.getValue(), "jitterFactor"));
             Mockito.verify(builder).setServiceUnavailableRetryStrategy(any(ServiceUnavailableRetryStrategy.class));
-            service.close();
+            service.stop();
         }
     }
 
@@ -160,6 +161,7 @@ public class UploadExternalUriClientTest {
         try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class)) {
             clients.when(HttpClients::custom).thenReturn(builder);
             UploadServiceImpl service = new UploadServiceImpl(new MockEnvironment());
+            service.start();
 
             Mockito.verify(builder).setMaxConnTotal(50);
             Mockito.verify(builder).setMaxConnPerRoute(50);
@@ -177,15 +179,16 @@ public class UploadExternalUriClientTest {
             Mockito.verify(builder).disableCookieManagement();
             Mockito.verify(builder).disableRedirectHandling();
 
-            service.close();
+            service.stop();
+            service.stop();
             Mockito.verify(httpClient).close();
         }
     }
 
     @Test
     void shouldRejectNonPositivePoolLimits() {
-        assertThrows(IllegalArgumentException.class, () -> new UploadServiceImpl(
-                new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0")));
+        var service = new UploadServiceImpl(new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0"));
+        assertThrows(IllegalArgumentException.class, service::start);
     }
 
     @Test

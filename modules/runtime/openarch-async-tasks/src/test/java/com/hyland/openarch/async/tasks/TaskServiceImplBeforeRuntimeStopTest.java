@@ -85,16 +85,16 @@ class TaskServiceImplBeforeRuntimeStopTest {
             var service = service(stores, factory, RUNNER_COUNT);
             try {
                 long start = System.nanoTime();
-                service.close();
+                service.stop();
                 long elapsedMs = (System.nanoTime() - start) / 1_000_000;
                 assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
                 // A serial shutdown would wait for the full latch timeout once per runner.
                 assertThat(elapsedMs).isLessThan(RUNNER_COUNT * PER_RUNNER_STOP_DELAY_MS / 2);
             } finally {
-                service.close();
+                service.stop();
             }
         } finally {
-            stores.close();
+            stores.stop();
         }
     }
 
@@ -113,13 +113,13 @@ class TaskServiceImplBeforeRuntimeStopTest {
         try {
             var service = service(stores, factory, RUNNER_COUNT + 1);
             try {
-                service.close();
+                service.stop();
                 assertThat(stoppedCount.get()).isEqualTo(RUNNER_COUNT);
             } finally {
-                service.close();
+                service.stop();
             }
         } finally {
-            stores.close();
+            stores.stop();
         }
     }
 

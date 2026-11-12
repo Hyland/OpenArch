@@ -34,8 +34,6 @@ public class KeyValueServiceImpl implements KeyValueService {
 
     private final Map<String, KeyValueStoreProvider> providers = new HashMap<>();
 
-    private boolean closed;
-
     public KeyValueServiceImpl(Collection<KeyValueStoreConfiguration> configurations) {
         Map<String, KeyValueStoreConfiguration> byName = new HashMap<>();
         for (KeyValueStoreConfiguration configuration : configurations) {
@@ -49,9 +47,6 @@ public class KeyValueServiceImpl implements KeyValueService {
     @Override
     public synchronized KeyValueStore getKeyValueStore(String name) {
         Objects.requireNonNull(name);
-        if (closed) {
-            throw new IllegalStateException("Key/value service is closed");
-        }
         KeyValueStoreProvider provider = providers.get(name);
         if (provider == null) {
             KeyValueStoreConfiguration configuration = configurations.get(name);
@@ -86,11 +81,7 @@ public class KeyValueServiceImpl implements KeyValueService {
     }
 
     @PreDestroy
-    public synchronized void close() {
-        if (closed) {
-            return;
-        }
-        closed = true;
+    public synchronized void stop() {
         try {
             ExceptionUtils.runAll(providers.entrySet(), entry -> entry.getValue().close(),
                     (entry, failure) -> new IllegalStateException("Failed to close key/value store: " + entry.getKey(),

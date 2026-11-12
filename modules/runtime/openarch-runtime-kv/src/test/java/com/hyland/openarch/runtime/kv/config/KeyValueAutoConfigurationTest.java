@@ -131,8 +131,7 @@ class KeyValueAutoConfigurationTest {
                   assertThat(store.get().closeCount).isZero();
               });
         assertThat(store.get().closeCount).isEqualTo(1);
-        assertThatExceptionOfType(IllegalStateException.class).isThrownBy(
-                () -> service.get().getKeyValueStore("store")).withMessage("Key/value service is closed");
+        assertThat(service.get().getKeyValueStores()).isEmpty();
     }
 
     @Test

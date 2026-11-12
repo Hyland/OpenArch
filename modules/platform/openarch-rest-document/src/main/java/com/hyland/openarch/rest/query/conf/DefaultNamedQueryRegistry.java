@@ -23,6 +23,7 @@ import java.util.Map;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
+import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.rest.query.spec.NamedQueryDefinition;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import org.springframework.stereotype.Component;
@@ -34,24 +35,36 @@ public class DefaultNamedQueryRegistry implements NamedQueryRegistry {
 
     Map<String, NamedQueryDefinition> registry;
 
+    private boolean started;
+
     public DefaultNamedQueryRegistry(List<NamedQueryDefinition> queries) {
         this.queries = queries;
     }
 
     @PostConstruct
-    void init() {
-        registry = new HashMap<>();
-        if (queries == null) {
+    public synchronized void start() {
+        if (started) {
             return;
         }
-        for (NamedQueryDefinition query : queries) {
-            registry.put(query.name(), query);
-            query.aliases().stream().filter(a -> !registry.containsKey(a)).forEach(a -> registry.put(a, query));
-        }
+        started = true;
+        ExceptionUtils.runWithCleanup(() -> {
+            registry = new HashMap<>();
+            if (queries == null) {
+                return;
+            }
+            for (NamedQueryDefinition query : queries) {
+                registry.put(query.name(), query);
+                query.aliases().stream().filter(a -> !registry.containsKey(a)).forEach(a -> registry.put(a, query));
+            }
+        }, this::stop);
     }
 
     @PreDestroy
-    void destroy() {
+    public synchronized void stop() {
+        if (!started) {
+            return;
+        }
+        started = false;
         registry = null;
     }
 

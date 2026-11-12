@@ -72,7 +72,7 @@ public class ConfigurationServiceImpl implements ConfigurationService {
     private static final String RESERVED_PREFIX = "_";
 
     @PreDestroy
-    public synchronized void close() {
+    public synchronized void stop() {
         services.clear();
         configurables.clear();
         configurationLocks.clear();
