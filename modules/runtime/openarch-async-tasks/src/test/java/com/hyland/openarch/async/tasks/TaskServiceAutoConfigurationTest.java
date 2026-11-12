@@ -26,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -69,6 +70,19 @@ class TaskServiceAutoConfigurationTest {
                   assertThat(context).hasNotFailed();
                   assertThat(factory.runners).extracting(candidate -> candidate.processor.getName())
                                              .containsExactly("early", "late");
+              });
+    }
+
+    @Test
+    void acceptsTasksDuringDependentBeanInitializationAndSingletonCallbacks() {
+        var factory = new RecordingFactory(false);
+        runner.withBean(TaskRunnerFactory.class, () -> factory)
+              .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(new PassiveProcessor()))
+              .withUserConfiguration(StartupProducers.class)
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(factory.runners).hasSize(1);
+                  assertThat(factory.runners.getFirst().submissions).isEqualTo(2);
               });
     }
 
@@ -195,6 +209,21 @@ class TaskServiceAutoConfigurationTest {
     }
 
     @Configuration(proxyBeanMethods = false)
+    static class StartupProducers {
+        @Bean
+        DummyTask initializationTask(TaskService tasks) {
+            var task = new DummyTask(null, 0L);
+            tasks.submitTask(task);
+            return task;
+        }
+
+        @Bean
+        SmartInitializingSingleton singletonTaskProducer(TaskService tasks) {
+            return () -> tasks.submitTask(new DummyTask(null, 0L));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
     static class OrderedProcessors {
 
         @Bean
@@ -256,6 +285,7 @@ class TaskServiceAutoConfigurationTest {
         final boolean fail;
         TaskProcessor<T> processor;
         volatile boolean stopped;
+        int submissions;
 
         RecordingRunner(TaskService service, boolean fail) {
             this.service = service;
@@ -272,6 +302,7 @@ class TaskServiceAutoConfigurationTest {
 
         @Override
         public void submitTask(String key, String message, boolean throwOnError) {
+            submissions++;
         }
 
         @Override

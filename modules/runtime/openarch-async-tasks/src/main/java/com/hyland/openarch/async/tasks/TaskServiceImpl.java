@@ -52,6 +52,7 @@ import com.hyland.openarch.runtime.cluster.ClusterService;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
 import org.slf4j.Logger;
@@ -139,6 +140,7 @@ public class TaskServiceImpl implements TaskService {
         this.clusterService = clusterService;
     }
 
+    @PostConstruct
     public synchronized void start() {
         if (running) {
             return;

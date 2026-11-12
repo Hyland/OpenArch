@@ -63,6 +63,7 @@ public class TaskServiceAutoConfiguration {
 
         @Bean
         SmartLifecycle taskServiceLifecycle(TaskServiceImpl service) {
+            // Runners initialize with the bean; retain the phase for coordinated shutdown.
             return new SmartLifecycle() {
                 @Override
                 public int getPhase() {

@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -49,7 +50,13 @@ import com.hyland.openarch.async.tasks.message.Task;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
+import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.config.SpringRepositoryTestConfiguration;
+import com.hyland.openarch.ecm.core.repository.RepositoryFactory;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
+import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
@@ -113,13 +120,14 @@ class SearchIndexingTest {
         List<String> indexes = List.of(prefix, prefix + "-vocab", prefix + "-config", prefix + "-embeddings");
         try (var admin = new OpenSearchRestClientFactory(Map.of("opensearch.addressList", endpoint)::get).create()) {
             try {
-                runner().withUserConfiguration(GuardedWorkers.class)
+                runner().withUserConfiguration(GuardedWorkers.class, StartupRepositories.class)
                         .withConfiguration(AutoConfigurations.of(OpenSearchServiceAutoConfiguration.class,
                                 DefaultOpenSearchIndexesAutoConfiguration.class, TaskServiceAutoConfiguration.class))
                         .withPropertyValues("opensearch.addressList=" + endpoint,
                                 "opensearch.indexName=" + indexes.get(0), "opensearch.vocabularies.indexName=" + indexes.get(1),
                                 "opensearch.configuration.indexName=" + indexes.get(2),
-                                "opensearch.embeddings.indexName=" + indexes.get(3), "opensearch.reindex.bucketReadSize=2")
+                                "opensearch.embeddings.indexName=" + indexes.get(3), "opensearch.reindex.bucketReadSize=2",
+                                "opensearch.reindex.onStartup=true")
                         .run(context -> {
                             assertThat(context).hasNotFailed();
                             var tasks = context.getBean(TaskService.class);
@@ -166,6 +174,29 @@ class SearchIndexingTest {
                     }
                 }
             }
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class StartupRepositories {
+        @Bean
+        Repository vocabulariesRepository(ObjectProvider<DBSRepositoryServices> services) {
+            return repository("default_vocabularies", services);
+        }
+
+        @Bean
+        Repository configurationRepository(ObjectProvider<DBSRepositoryServices> services) {
+            return repository("default_configuration", services);
+        }
+
+        private Repository repository(String name, ObjectProvider<DBSRepositoryServices> services) {
+            RepositoryFactory factory = () -> {
+                var descriptor = new DBSRepositoryConfiguration();
+                descriptor.name = name;
+                descriptor.isFulltextDisabled = true;
+                return new MemRepository(descriptor, services.getObject());
+            };
+            return new Repository(name, "Startup reindex repository", false, false, factory, new PoolConfiguration());
         }
     }
 
