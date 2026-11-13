@@ -984,15 +984,15 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
                 // no real change
                 continue;
             }
-            enrichOnUpdate(docState, principal, now);
+            enrichOnUpdate(docState, diff, principal, now);
         }
     }
 
-    private void enrichOnUpdate(DBSDocumentState docState, RepositoryPrincipal principal, Instant now) {
+    private void enrichOnUpdate(DBSDocumentState docState, StateDiff diff, RepositoryPrincipal principal, Instant now) {
         DocumentEnrichmentService service = services.enrichment();
         if (service != null) {
             var context = new DocumentEnrichmentContext(principal, now, session.getDocument(docState, false, true),
-                    docState.getStateChange().getDiff());
+                    diff.getDiff());
             service.enrichOnUpdate(context);
         }
     }
