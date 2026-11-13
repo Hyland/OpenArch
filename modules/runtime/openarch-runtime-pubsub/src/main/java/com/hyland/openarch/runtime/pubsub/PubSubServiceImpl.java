@@ -35,7 +35,7 @@ import jakarta.annotation.PreDestroy;
 public class PubSubServiceImpl implements PubSubService {
 
     /** The currently-configured provider. */
-    protected volatile PubSubProvider provider;
+    protected volatile PubSubProvider provider; // NOSONAR volatile for safe publication to unsynchronized readers
 
     private final Supplier<? extends PubSubProvider> providerFactory;
 

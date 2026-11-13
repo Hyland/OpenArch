@@ -82,7 +82,7 @@ public class PostCommitEventExecutor {
 
     private static final int MAX_POOL_SIZE = 100;
 
-    protected volatile ExecutorService executor;
+    protected volatile ExecutorService executor; // NOSONAR volatile for safe publication to unsynchronized readers
 
     public PostCommitEventExecutor(int timeoutMillis, long bulkTimeoutMillis, Supplier<CoreSessionAccess> sessions) {
         this.sessions = Objects.requireNonNull(sessions);
