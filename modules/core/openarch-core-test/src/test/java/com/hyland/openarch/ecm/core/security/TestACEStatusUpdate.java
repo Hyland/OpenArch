@@ -19,6 +19,7 @@ package com.hyland.openarch.ecm.core.security;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
@@ -29,8 +30,11 @@ import java.time.Duration;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
+import com.hyland.openarch.ecm.core.api.CoreInstance;
+import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.security.ACE;
+import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
 import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.runtime.mockito.RuntimeInject;
 import com.hyland.openarch.runtime.springboot.junit.RuntimeTestState;
@@ -140,5 +144,49 @@ public class TestACEStatusUpdate extends AbstractTestAsyncTask {
         leelaACE = getACEFor(acl, "leela");
         assertNotNull(leelaACE);
         assertTrue(leelaACE.isArchived());
+    }
+
+    @Test
+    public void shouldRemoveExpiredPrincipalFromReadACL() throws InterruptedException {
+        DocumentModel doc = session.createDocumentModel("/", "folder", SYS_FOLDER);
+        doc.create();
+
+        Instant end = Instant.now().plus(1, SECONDS);
+        ACL acl = doc.getLocalACL();
+        acl.add(ACE.builder().user("leela").permission(READ).creator(TEST_ADMIN_USER).end(end).build());
+        doc.setACL(acl, true);
+        session.save();
+
+        CoreSession leelaSession = CoreInstance.getCoreSession(session.getRepositoryName(),
+                DummyLoginFeature.getTestPrincipal("leela", false));
+        assertEquals(1, leelaSession.query("SELECT * FROM SysFolder").size());
+
+        // let the ACE expire, then run the job
+        await().atMost(Duration.ofSeconds(5L)).until(() -> Instant.now().isAfter(end));
+        runUpdateACEStatusScheduledJobAndWait();
+
+        assertEquals(0, leelaSession.query("SELECT * FROM SysFolder").size());
+    }
+
+    @Test
+    public void shouldAddPrincipalToReadACLWhenACEBecomesEffective() throws InterruptedException {
+        DocumentModel doc = session.createDocumentModel("/", "folder", SYS_FOLDER);
+        doc.create();
+
+        Instant begin = Instant.now().plus(1, SECONDS);
+        ACL acl = doc.getLocalACL();
+        acl.add(ACE.builder().user("leela").permission(READ).creator(TEST_ADMIN_USER).begin(begin).build());
+        doc.setACL(acl, true);
+        session.save();
+
+        CoreSession leelaSession = CoreInstance.getCoreSession(session.getRepositoryName(),
+                DummyLoginFeature.getTestPrincipal("leela", false));
+        assertEquals(0, leelaSession.query("SELECT * FROM SysFolder").size());
+
+        // let the ACE begin, then run the job
+        await().atMost(Duration.ofSeconds(5L)).until(() -> Instant.now().isAfter(begin));
+        runUpdateACEStatusScheduledJobAndWait();
+
+        assertEquals(1, leelaSession.query("SELECT * FROM SysFolder").size());
     }
 }

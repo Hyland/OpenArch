@@ -104,7 +104,7 @@ class UpdateACEStatusTaskProcessorTest {
         Map<String, Object> row = new HashMap<>();
         row.put("sys_id", "doc1");
         row.put("sys_acl/*1/principal", "alice");
-        row.put("sys_acl/*1/permission", "Read");
+        row.put("sys_acl/*1/perm", "Read");
         row.put("sys_acl/*1/grant", Boolean.TRUE);
         row.put("sys_acl/*1/creator", "admin");
         row.put("sys_acl/*1/begin", Instant.now());

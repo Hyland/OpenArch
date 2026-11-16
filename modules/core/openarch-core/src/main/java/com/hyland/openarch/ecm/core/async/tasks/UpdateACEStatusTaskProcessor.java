@@ -17,6 +17,14 @@ package com.hyland.openarch.ecm.core.async.tasks;
 
 import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
 import static java.util.Objects.requireNonNullElse;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_BEGIN;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_CREATOR;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_END;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_GRANT;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_PERMISSION;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_PRINCIPAL;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.KEY_ACE_STATUS;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ACL;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.SYS_CONTENT;
 
@@ -64,19 +72,22 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
 
     public static final int DEFAULT_BATCH_SIZE = 20;
 
-    protected static final String ACL_PRINCIPAL = "sys_acl/*1/principal";
+    /** The correlated wildcard item of the ACL list, used to project fields of the same ACE. */
+    protected static final String ITEM = "/*1/";
 
-    protected static final String ACL_PERMISSION = "sys_acl/*1/permission";
+    protected static final String ACL_PRINCIPAL = SYS_ACL + ITEM + KEY_ACE_PRINCIPAL;
 
-    protected static final String ACL_GRANT = "sys_acl/*1/grant";
+    protected static final String ACL_PERMISSION = SYS_ACL + ITEM + KEY_ACE_PERMISSION;
 
-    protected static final String ACL_CREATOR = "sys_acl/*1/creator";
+    protected static final String ACL_GRANT = SYS_ACL + ITEM + KEY_ACE_GRANT;
 
-    protected static final String ACL_BEGIN = "sys_acl/*1/begin";
+    protected static final String ACL_CREATOR = SYS_ACL + ITEM + KEY_ACE_CREATOR;
 
-    protected static final String ACL_END = "sys_acl/*1/end";
+    protected static final String ACL_BEGIN = SYS_ACL + ITEM + KEY_ACE_BEGIN;
 
-    protected static final String ACL_STATUS = "sys_acl/*1/status";
+    protected static final String ACL_END = SYS_ACL + ITEM + KEY_ACE_END;
+
+    protected static final String ACL_STATUS = SYS_ACL + ITEM + KEY_ACE_STATUS;
 
     /** The ACEs that have become effective, or have expired, by the given time. */
     protected static Statement query(Instant now) {
@@ -147,12 +158,12 @@ public class UpdateACEStatusTaskProcessor implements TaskProcessor<RepositoryTas
             for (Map<String, Object> map : result) {
                 String docId = (String) map.get(SYS_ID);
                 List<ACE> aces = docIdsToACEs.computeIfAbsent(docId, k -> new ArrayList<>());
-                String principal = (String) map.get("sys_acl/*1/principal");
-                String permission = (String) map.get("sys_acl/*1/permission");
-                Boolean grant = (Boolean) map.get("sys_acl/*1/grant");
-                String creator = (String) map.get("sys_acl/*1/creator");
-                Instant begin = (Instant) map.get("sys_acl/*1/begin");
-                Instant end = (Instant) map.get("sys_acl/*1/end");
+                String principal = (String) map.get(ACL_PRINCIPAL);
+                String permission = (String) map.get(ACL_PERMISSION);
+                Boolean grant = (Boolean) map.get(ACL_GRANT);
+                String creator = (String) map.get(ACL_CREATOR);
+                Instant begin = (Instant) map.get(ACL_BEGIN);
+                Instant end = (Instant) map.get(ACL_END);
                 ACE ace = ACE.builder()
                              .principal(principal)
                              .permission(permission)
