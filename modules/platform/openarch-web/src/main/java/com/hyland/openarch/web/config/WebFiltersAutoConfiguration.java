@@ -16,12 +16,15 @@
 package com.hyland.openarch.web.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
 
 @AutoConfiguration
+@ImportAutoConfiguration(ImperativeTransactionAutoConfiguration.class)
 @Import({ RepositoryLoginFilter.class, TransactionFilter.class })
 public class WebFiltersAutoConfiguration {
 }

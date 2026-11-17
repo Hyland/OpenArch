@@ -16,15 +16,24 @@
 package com.hyland.openarch.web.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.web.transaction.TransactionFilter;
+
+import jakarta.transaction.TransactionManager;
+import jakarta.transaction.UserTransaction;
 
 class WebFiltersAutoConfigurationTest {
 
@@ -34,7 +43,22 @@ class WebFiltersAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(WebFiltersAutoConfiguration.class))
                 .run(context -> assertThat(context).hasNotFailed()
                         .hasSingleBean(RepositoryLoginFilter.class)
-                        .hasSingleBean(TransactionFilter.class));
+                        .hasSingleBean(TransactionFilter.class)
+                        .hasSingleBean(ImperativeTransactionFacility.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = { TransactionManager.class, UserTransaction.class, PlatformTransactionManager.class })
+    <T> void rejectsTransactionManagersWithoutAnImperativeFacility(Class<T> managerType) {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(WebFiltersAutoConfiguration.class))
+                .withBean(managerType, () -> mock(managerType))
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                            .hasMessageContaining(ImperativeTransactionFacility.class.getName());
+                });
     }
 
     @Test

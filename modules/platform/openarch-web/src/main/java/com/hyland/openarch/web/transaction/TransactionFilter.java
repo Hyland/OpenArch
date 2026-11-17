@@ -18,7 +18,9 @@ package com.hyland.openarch.web.transaction;
 import static jakarta.servlet.http.HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
 
 import java.io.IOException;
+import java.util.Objects;
 
+import com.hyland.openarch.runtime.jtajca.ImperativeTransactionFacility;
 import com.hyland.openarch.web.auth.RepositoryLoginFilter;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
@@ -74,6 +76,10 @@ public class TransactionFilter extends OncePerRequestFilter {
     @Value("${hxpr.transaction.response.buffer.size:" + DEFAULT_RESPONSE_BUFFER_SIZE + "}")
     protected int responseBufferSize = DEFAULT_RESPONSE_BUFFER_SIZE;
 
+    public TransactionFilter(ImperativeTransactionFacility facility) {
+        Objects.requireNonNull(facility, "An imperative transaction facility is required");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -89,6 +95,10 @@ public class TransactionFilter extends OncePerRequestFilter {
                 TransactionHelper.commitOrRollbackTransaction();
             }
             txStarted = TransactionHelper.startTransaction();
+            if (!txStarted) {
+                buffered.setStatus(SC_INTERNAL_SERVER_ERROR);
+                throw new IllegalStateException("Unable to start the request transaction");
+            }
             chain.doFilter(request, buffered);
             if (request.getAttribute(DispatcherServlet.EXCEPTION_ATTRIBUTE) != null) {
                 // The dispatcher resolved an exception into an error response, so the request failed even though

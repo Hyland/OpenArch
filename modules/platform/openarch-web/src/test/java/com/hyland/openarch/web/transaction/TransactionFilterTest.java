@@ -24,6 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.http.HttpHeaders.CONTENT_LENGTH;
 import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
 import static org.springframework.http.HttpHeaders.ETAG;
@@ -33,7 +36,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import com.hyland.openarch.web.config.WebFiltersAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.transaction.TransactionRuntimeException;
@@ -44,6 +47,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.FilterChain;
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
 
@@ -53,7 +57,7 @@ import jakarta.transaction.Synchronization;
  * The filter is driven directly rather than through {@code MockMvc}, so that the response can be inspected at the
  * exact moments that matter: while the handler is still running, and once the transaction is over.
  */
-@SpringJUnitConfig({ WebFiltersAutoConfiguration.class, ImperativeTransactionAutoConfiguration.class })
+@SpringJUnitConfig(WebFiltersAutoConfiguration.class)
 class TransactionFilterTest {
 
     protected static final String BODY = "{\"id\":\"1234\"}";
@@ -79,6 +83,21 @@ class TransactionFilterTest {
         if (TransactionHelper.isTransactionActive()) {
             TransactionHelper.setTransactionRollbackOnly();
             TransactionHelper.commitOrRollbackTransaction();
+        }
+    }
+
+    @Test
+    void testMissingTransactionFacilityRejectsTheRequest() throws Exception {
+        var chain = mock(FilterChain.class);
+        var response = new MockHttpServletResponse();
+        try (var container = mockStatic(RepositoryContainer.class)) {
+            var thrown = assertThrows(IllegalStateException.class,
+                    () -> filter.doFilter(new MockHttpServletRequest("GET", "/test"), response, chain));
+
+            assertEquals("Unable to start the request transaction", thrown.getMessage());
+            assertEquals(SC_INTERNAL_SERVER_ERROR, response.getStatus());
+            assertEquals(0, response.getContentAsByteArray().length);
+            verifyNoInteractions(chain);
         }
     }
 
