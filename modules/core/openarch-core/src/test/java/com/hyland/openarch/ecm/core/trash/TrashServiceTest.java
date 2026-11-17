@@ -26,9 +26,11 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -45,6 +47,7 @@ import com.hyland.openarch.ecm.core.api.SystemPrincipal;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class TrashServiceTest {
 
@@ -52,13 +55,17 @@ class TrashServiceTest {
     void preservesPrivilegedWritesEventsAndDescendantSubmission() {
         var fixture = new Fixture();
         when(fixture.session.hasChildren(fixture.ref)).thenReturn(true);
-        try (var caller = new LoginContext(fixture.principal)) {
+        var timestamp = Instant.parse("2026-01-01T00:00:00Z");
+        try (var caller = new LoginContext(fixture.principal);
+                var transactions = mockStatic(TransactionHelper.class)) {
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(timestamp);
             fixture.service.trashDocuments(List.of(fixture.document));
             verify(fixture.systemDocument).setPropertyValue(SYS_IS_TRASHED, true);
             verify(fixture.events).fireEvent(argThat(event ->
                     event.getName().equals(DOCUMENT_TRASHED) && event.getContext().getPrincipal() == fixture.principal));
             verify(fixture.tasks).submitTask(argThat(task ->
-                    task instanceof ScrollerTask scroller && BATCH_TRASH_TASK_NAME.equals(scroller.getBulkTaskName())));
+                    task instanceof ScrollerTask scroller && BATCH_TRASH_TASK_NAME.equals(scroller.getBulkTaskName())
+                            && scroller.getTimestamp() == null));
             verify(fixture.session).save();
             assertThat(LoginContext.getCurrentPrincipal()).isSameAs(caller.getPrincipal());
         }

@@ -29,6 +29,9 @@ import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -62,6 +65,25 @@ public class ScrollerTaskProcessorTest {
         assertThat(taskBatch.getTimestamp()).isEqualTo(scrollerTask.getTimestamp());
         assertThat(taskBatch.getNodeId()).isEqualTo(scrollerTask.getNodeId());
         assertThat(taskBatch.getTaskId()).isEqualTo(scrollerTask.getTaskId() + "-1");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(longs = { 42L })
+    void batchTasksPreserveTheParentTimestampInsteadOfTheWorkerTransaction(Long timestamp) {
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(Instant.ofEpochMilli(1000));
+            var scrollerTask = new ScrollerTask.Builder("testTask", "SELECT * FROM SysContent", "test", "bob")
+                    .withTimestamp(timestamp).withNodeId("submitting-node").build();
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(Instant.ofEpochMilli(2000));
+            var processor = new BatchingScrollerTaskProcessor(
+                    new TaskProcessorServices(() -> mock(TaskService.class), mock(CoreSessionAccess.class)));
+
+            var batch = processor.getBatchTask(scrollerTask, List.of("uuid1", "uuid2"), 1);
+
+            assertThat(batch.getTimestamp()).isEqualTo(timestamp);
+            assertThat(batch.getNodeId()).isEqualTo("submitting-node");
+        }
     }
 
     @Test

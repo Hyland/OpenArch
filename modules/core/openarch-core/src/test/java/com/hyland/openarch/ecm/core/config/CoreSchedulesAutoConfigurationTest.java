@@ -21,6 +21,7 @@ import static com.hyland.openarch.ecm.core.async.tasks.RetentionExpiredBatchTask
 import static com.hyland.openarch.runtime.api.login.LoginService.SYSTEM_USERNAME;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,6 +41,7 @@ import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.scheduler.ScheduleDefinition;
 import com.hyland.openarch.ecm.core.security.RetentionExpiredFinderScheduledJob;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class CoreSchedulesAutoConfigurationTest {
 
@@ -55,7 +57,10 @@ class CoreSchedulesAutoConfigurationTest {
                     var job = context.getBean(RetentionExpiredFinderScheduledJob.class);
                     assertThat(job).isNotSameAs(context.getBean(RetentionExpiredFinderScheduledJob.class));
                     Instant before = Instant.now();
-                    job.run();
+                    try (var transactions = mockStatic(TransactionHelper.class)) {
+                        transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(before);
+                        job.run();
+                    }
                     Instant after = Instant.now();
                     var submitted = ArgumentCaptor.forClass(ScrollerTask.class);
                     verify(tasks, times(2)).submitTask(submitted.capture());

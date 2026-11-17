@@ -172,7 +172,7 @@ public class ACLDenormalizer {
             TaskService asyncTasksService = taskService.get();
             int batchSize = 250;
             ScrollerTask command = new ScrollerTask.Builder(BATCH_UPDATE_READ_ACLS_TASK_NAME, nxql,
-                    session.getRepositoryName(), SYSTEM_USERNAME).withBatchSize(batchSize).withTimestamp(null).build();
+                    session.getRepositoryName(), SYSTEM_USERNAME).withBatchSize(batchSize).build();
             asyncTasksService.submitTask(command);
         }
 

@@ -20,10 +20,10 @@ import static java.lang.Boolean.TRUE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -40,6 +40,7 @@ import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.EVERYO
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.READ;
 import static com.hyland.openarch.ecm.core.api.security.SecurityConstants.UNSUPPORTED_ACL;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -48,6 +49,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.PartialList;
@@ -56,6 +58,7 @@ import com.hyland.openarch.ecm.core.storage.State;
 import com.hyland.openarch.ecm.core.storage.State.StateDiff;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSDocumentState;
 import com.hyland.openarch.ecm.core.storage.dbs.StateAccessor;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class ACLDenormalizerTest {
 
@@ -82,7 +85,11 @@ class ACLDenormalizerTest {
             return tasks;
         });
 
-        denormalizer.updateDenormalizedPropertiesWithDescendants("root", accessor, session);
+        var timestamp = Instant.parse("2026-01-01T00:00:00Z");
+        try (var transactions = mockStatic(TransactionHelper.class)) {
+            transactions.when(TransactionHelper::getTransactionStartTime).thenReturn(timestamp);
+            denormalizer.updateDenormalizedPropertiesWithDescendants("root", accessor, session);
+        }
 
         if (descendants < 500) {
             assertThat(acquisitions.get()).isZero();
@@ -90,9 +97,12 @@ class ACLDenormalizerTest {
             verify(accessor).getStateForUpdate("child-0");
         } else {
             assertThat(acquisitions.get()).isEqualTo(1);
-            verify(tasks).submitTask(argThat(task -> task instanceof ScrollerTask command
-                    && command.getBatchSize() == 250
-                    && command.getQuery().equals("SELECT sys_id FROM SysContent WHERE sys_ancestorIds = 'root'")));
+            var submitted = ArgumentCaptor.forClass(ScrollerTask.class);
+            verify(tasks).submitTask(submitted.capture());
+            assertThat(submitted.getValue().getBatchSize()).isEqualTo(250);
+            assertThat(submitted.getValue().getQuery())
+                    .isEqualTo("SELECT sys_id FROM SysContent WHERE sys_ancestorIds = 'root'");
+            assertThat(submitted.getValue().getTimestamp()).isEqualTo(timestamp.toEpochMilli());
         }
     }
 

@@ -52,7 +52,8 @@ public final class RetentionExpiredFinderScheduledJob implements ScheduledJob {
         String nxql = String.format(QUERY, now);
 
         for (String repositoryName : repositories.getRepositoryNames()) {
-            // Force the timestamp to be null as it is not related to a cache invalidation
+            // Explicit null timestamp skips cache-readiness waiting: this time-based scan does not depend on
+            // repository writes from the scheduler transaction.
             ScrollerTask task = new ScrollerTask.Builder(BATCH_RETENTION_EXPIRED_TASK_NAME, nxql, repositoryName,
                     SecurityConstants.SYSTEM_USERNAME).withTimestamp(null).build();
             tasks.submitTask(task);

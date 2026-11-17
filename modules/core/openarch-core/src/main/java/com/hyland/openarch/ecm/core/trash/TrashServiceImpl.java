@@ -216,6 +216,8 @@ public class TrashServiceImpl implements TrashService {
         TaskService service = getTaskService();
         String nxql = "SELECT * FROM SysContent where sys_ancestorIds='%s'".formatted(model.getId());
         String user = session.getPrincipal().getId();
+        // Do not inherit the transaction timestamp: the target trash flag is supplied explicitly,
+        // so descendant updates need not wait for the parent's cache invalidation.
         service.submitTask(
                 new ScrollerTask.Builder(BATCH_TRASH_TASK_NAME, nxql, session.getRepositoryName(), user)
                         .param(PARAM_NAME,
