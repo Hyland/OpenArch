@@ -63,7 +63,7 @@ public class TaskServiceAutoConfiguration {
 
         @Bean
         SmartLifecycle taskServiceLifecycle(TaskServiceImpl service) {
-            // Runners initialize with the bean; the phase only orders shutdown.
+            // Register runners with the bean, but consume only after singleton initialization and Transform startup.
             return new SmartLifecycle() {
                 @Override
                 public int getPhase() {

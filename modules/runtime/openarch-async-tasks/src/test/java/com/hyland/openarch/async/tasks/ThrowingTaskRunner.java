@@ -44,6 +44,11 @@ public class ThrowingTaskRunner<T extends Task> implements TaskRunner<T> {
     }
 
     @Override
+    public void startRunner() {
+        // no-op
+    }
+
+    @Override
     public void submitTask(String key, String message, boolean throwOnError) {
         var failure = failures.get();
         if (failure != null) {

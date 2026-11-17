@@ -20,11 +20,19 @@ import com.hyland.openarch.common.utils.TooLargeException;
 import com.hyland.openarch.async.tasks.message.Task;
 
 /**
- * A TaskRunner is started when then BulkAction component starts.
+ * A task runner accepts submissions after initialization and consumes tasks only after startup.
  */
 public interface TaskRunner<T extends Task> {
 
+    /**
+     * Registers the processor and prepares submissions without starting consumption.
+     */
     void initTaskProcessor(TaskProcessor<T> processor);
+
+    /**
+     * Starts consuming submitted tasks.
+     */
+    void startRunner();
 
     /**
      * Submits a task.

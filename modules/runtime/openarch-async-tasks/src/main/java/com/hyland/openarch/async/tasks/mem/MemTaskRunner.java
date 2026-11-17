@@ -46,6 +46,14 @@ public class MemTaskRunner<T extends Task> implements TaskRunner<T> {
     @Override
     public void initTaskProcessor(TaskProcessor<T> processor) {
         this.queue = new MemTaskQueue<>(processor, taskService);
+    }
+
+    @Override
+    public synchronized void startRunner() {
+        if (threadQueue != null && !threadQueue.isTerminated()) {
+            return;
+        }
+        queue.stop = false;
         threadQueue = newSingleThreadExecutor();
         threadQueue.submit(queue);
         threadQueue.shutdown();

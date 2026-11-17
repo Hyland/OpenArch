@@ -71,6 +71,9 @@ class MemTaskRunnerTest {
         });
         try {
             runner.submitTask("dummyTaskId", TaskServiceImpl.MAPPER.writeValueAsString(new DummyTask("node", 0L)), false);
+            assertThat(runner.threadQueue).isNull();
+            assertThat(processing.getCount()).isEqualTo(1);
+            runner.startRunner();
             assertThat(processing.await(2, TimeUnit.SECONDS)).isTrue();
             var stopped = CompletableFuture.runAsync(runner::stopRunner);
             assertThat(stopping.await(2, TimeUnit.SECONDS)).isTrue();

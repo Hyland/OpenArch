@@ -20,10 +20,10 @@ import java.util.function.Supplier;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -78,8 +78,34 @@ public class OpenSearchServiceAutoConfiguration {
         }
 
         @Bean
-        SmartInitializingSingleton searchStartupReindex(OpenSearchServiceImpl service) {
-            return service::reindexOnStartup;
+        SmartLifecycle searchStartupReindex(OpenSearchServiceImpl service) {
+            return new SmartLifecycle() {
+                private volatile boolean running;
+
+                @Override
+                public void start() {
+                    if (!running) {
+                        service.reindexOnStartup();
+                        running = true;
+                    }
+                }
+
+                @Override
+                public void stop() {
+                    running = false;
+                }
+
+                @Override
+                public boolean isRunning() {
+                    return running;
+                }
+
+                @Override
+                public int getPhase() {
+                    // Reindex waits for task completion, so consumers must be running before it starts.
+                    return 300;
+                }
+            };
         }
     }
 }

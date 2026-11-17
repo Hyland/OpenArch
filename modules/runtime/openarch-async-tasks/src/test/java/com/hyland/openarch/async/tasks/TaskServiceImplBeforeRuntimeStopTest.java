@@ -126,6 +126,11 @@ class TaskServiceImplBeforeRuntimeStopTest {
     private static final class ThrowingTaskRunner<T extends Task> implements TaskRunner<T> {
 
         @Override
+        public void startRunner() {
+            // not used
+        }
+
+        @Override
         public void initTaskProcessor(TaskProcessor<T> processor) {
             // not used
         }
@@ -142,6 +147,11 @@ class TaskServiceImplBeforeRuntimeStopTest {
     }
 
     private static final class SlowTaskRunner<T extends Task> implements TaskRunner<T> {
+
+        @Override
+        public void startRunner() {
+            // not used
+        }
 
         private final CountDownLatch allStopsStarted;
 

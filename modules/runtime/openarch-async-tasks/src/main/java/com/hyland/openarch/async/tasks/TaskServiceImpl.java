@@ -127,6 +127,8 @@ public class TaskServiceImpl implements TaskService {
 
     private volatile boolean running;
 
+    private boolean initialized;
+
     public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
             KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService) {
         configuredProcessors = List.copyOf(processors);
@@ -144,12 +146,23 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @PostConstruct
+    public synchronized void initialize() {
+        if (initialized) {
+            return;
+        }
+        ExceptionUtils.runWithCleanup(() -> configuredProcessors.forEach(this::initTaskProcessor), this::stopRunners);
+        initialized = true;
+    }
+
     public synchronized void start() {
         if (running) {
             return;
         }
+        initialize();
         running = true;
-        ExceptionUtils.runWithCleanup(() -> configuredProcessors.forEach(this::initTaskProcessor), this::stop);
+        ExceptionUtils.runWithCleanup(
+                () -> configuredProcessors.forEach(configuration -> getRunner(configuration.name()).startRunner()),
+                this::stop);
     }
 
     public boolean isRunning() {
@@ -166,6 +179,10 @@ public class TaskServiceImpl implements TaskService {
             return;
         }
         running = false;
+        stopRunners();
+    }
+
+    private void stopRunners() {
         List<Thread> stoppers = runners.entrySet().stream().map(this::startStopperThread).toList();
         joinAllWithDeadline(stoppers, System.currentTimeMillis() + STOP_RUNNERS_TIMEOUT_MS);
     }

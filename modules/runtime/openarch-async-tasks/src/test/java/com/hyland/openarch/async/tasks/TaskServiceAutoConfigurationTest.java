@@ -83,6 +83,7 @@ class TaskServiceAutoConfigurationTest {
                   assertThat(context).hasNotFailed();
                   assertThat(factory.runners).hasSize(1);
                   assertThat(factory.runners.getFirst().submissions).isEqualTo(2);
+                  assertThat(factory.runners.getFirst().started).isTrue();
               });
     }
 
@@ -140,6 +141,19 @@ class TaskServiceAutoConfigurationTest {
               .run(context -> {
                   assertThat(context).hasFailed();
                   assertThat(context.getStartupFailure()).hasStackTraceContaining("runner initialization failed");
+                  assertThat(factory.runners).hasSize(2).allMatch(candidate -> candidate.stopped);
+              });
+    }
+
+    @Test
+    void stopsAllRunnersWhenStartingAConsumerFails() {
+        var factory = new RecordingFactory(false);
+        runner.withBean(TaskRunnerFactory.class, () -> factory)
+              .withUserConfiguration(OrderedProcessors.class)
+              .withBean(SmartInitializingSingleton.class, () -> () -> factory.runners.get(1).failStart = true)
+              .run(context -> {
+                  assertThat(context).hasFailed();
+                  assertThat(context.getStartupFailure()).hasStackTraceContaining("consumer startup failed");
                   assertThat(factory.runners).hasSize(2).allMatch(candidate -> candidate.stopped);
               });
     }
@@ -228,15 +242,21 @@ class TaskServiceAutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
     static class StartupProducers {
         @Bean
-        DummyTask initializationTask(TaskService tasks) {
+        DummyTask initializationTask(TaskServiceImpl tasks) {
+            assertThat(tasks.isRunning()).isFalse();
+            assertThat(((RecordingRunner<?>) tasks.getRunner("dummyTask")).started).isFalse();
             var task = new DummyTask(null, 0L);
             tasks.submitTask(task);
             return task;
         }
 
         @Bean
-        SmartInitializingSingleton singletonTaskProducer(TaskService tasks) {
-            return () -> tasks.submitTask(new DummyTask(null, 0L));
+        SmartInitializingSingleton singletonTaskProducer(TaskServiceImpl tasks) {
+            return () -> {
+                assertThat(tasks.isRunning()).isFalse();
+                assertThat(((RecordingRunner<?>) tasks.getRunner("dummyTask")).started).isFalse();
+                tasks.submitTask(new DummyTask(null, 0L));
+            };
         }
     }
 
@@ -302,6 +322,8 @@ class TaskServiceAutoConfigurationTest {
         final boolean fail;
         TaskProcessor<T> processor;
         volatile boolean stopped;
+        boolean started;
+        boolean failStart;
         int submissions;
 
         RecordingRunner(TaskService service, boolean fail) {
@@ -314,6 +336,14 @@ class TaskServiceAutoConfigurationTest {
             this.processor = processor;
             if (fail) {
                 throw new IllegalStateException("runner initialization failed");
+            }
+        }
+
+        @Override
+        public void startRunner() {
+            started = true;
+            if (failStart) {
+                throw new IllegalStateException("consumer startup failed");
             }
         }
 

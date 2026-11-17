@@ -18,6 +18,7 @@ package com.hyland.openarch.opensearch;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -36,10 +38,17 @@ import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.hyland.openarch.async.tasks.TaskProcessor;
+import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.async.tasks.TaskServiceImpl;
+import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
+import com.hyland.openarch.async.tasks.message.DocumentTask;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
@@ -57,12 +66,41 @@ import com.hyland.openarch.opensearch.config.DefaultOpenSearchIndexesAutoConfigu
 import com.hyland.openarch.opensearch.query.OpenSearchQueryBuilder;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 
 class OpenSearchServiceTest {
+
+    @Test
+    void startupReindexCanSubmitAndWaitForTasksToBeConsumed() throws Exception {
+        var processed = new CountDownLatch(1);
+        TaskProcessor<DocumentTask> processor = mock();
+        when(processor.getName()).thenReturn("startup");
+        when(processor.getTaskClass()).thenReturn(DocumentTask.class);
+        doAnswer(ignored -> {
+            processed.countDown();
+            return null;
+        }).when(processor).process(any());
+        var search = mock(OpenSearchServiceImpl.class);
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.register(TaskServiceAutoConfiguration.class, KeyValueAutoConfiguration.class);
+            context.registerBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(processor));
+            context.registerBean("searchStartupReindex", SmartLifecycle.class,
+                    () -> new OpenSearchServiceAutoConfiguration.SpringSearch().searchStartupReindex(search));
+            doAnswer(ignored -> {
+                var tasks = context.getBean(TaskServiceImpl.class);
+                assertThat(tasks.isRunning()).isTrue();
+                tasks.submitTask(new DocumentTask("startup", null, null, "doc", null));
+                assertThat(processed.await(2, TimeUnit.SECONDS)).isTrue();
+                return null;
+            }).when(search).reindexOnStartup();
+            context.refresh();
+            verify(search).reindexOnStartup();
+        }
+    }
 
     @Test
     @EnabledIfSystemProperty(named = "test.opensearch.endpoint", matches = ".+")
