@@ -21,7 +21,6 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,20 +39,15 @@ public class DefaultUploadHandler implements UploadHandler {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultUploadHandler.class);
 
-    private final Supplier<TransientStoreService> stores;
+    private final TransientStoreService stores;
 
     public DefaultUploadHandler(TransientStoreService stores) {
-        var service = Objects.requireNonNull(stores);
-        this.stores = () -> service;
-    }
-
-    public DefaultUploadHandler(Supplier<TransientStoreService> stores) {
         this.stores = Objects.requireNonNull(stores);
     }
 
     @Override
     public TransientStore getTransientStore() {
-        return Objects.requireNonNull(stores.get()).getStore(TRANSIENT_STORE_NAME);
+        return stores.getStore(TRANSIENT_STORE_NAME);
     }
 
     protected String getCurrentUser() {

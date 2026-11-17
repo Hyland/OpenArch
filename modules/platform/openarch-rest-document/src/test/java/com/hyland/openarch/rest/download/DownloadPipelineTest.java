@@ -35,7 +35,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -46,7 +45,6 @@ import javax.security.auth.login.LoginException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -191,10 +189,7 @@ class DownloadPipelineTest {
 
     private static DownloadManager manager(CoreSessionAccess sessions, BlobService blobs, EventService events,
             TypeService types, MockHttpServletRequest request) {
-        var factory = new StaticListableBeanFactory(Map.of("sessions", sessions, "blobs", blobs, "events", events, "types", types));
-        return new DownloadManager(request, factory.getBeanProvider(CoreSessionAccess.class),
-                factory.getBeanProvider(BlobService.class), factory.getBeanProvider(EventService.class),
-                factory.getBeanProvider(TypeService.class));
+        return new DownloadManager(request, sessions, blobs, events, types);
     }
 
     private static Path ownedTemporaryFile(StreamingResponseBody body) {

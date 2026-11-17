@@ -128,7 +128,7 @@ class CoreSessionTest {
     }
 
     @Test
-    void trashLookupUsesItsInjectedProvider() {
+    void trashLookupUsesItsInjectedService() {
         var fixture = new Fixture();
         var ref = new IdRef("doc");
         var session = new SessionImpl("repo", fixture.principal, fixture.services);
@@ -173,7 +173,7 @@ class CoreSessionTest {
         final DBSDocument document = mock(DBSDocument.class);
         final SchemaManager schema = mock(SchemaManager.class);
         final CoreSessionServices services = new CoreSessionServices(repositories, security, enrichment, events,
-                () -> trash, metrics);
+                trash, metrics);
 
         Fixture() {
             when(repositories.getSession("repo")).thenReturn(internal);

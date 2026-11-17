@@ -21,7 +21,6 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import com.hyland.openarch.rest.upload.config.UploadCleanupAutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
@@ -32,8 +31,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
  * Configuration for {@link UploadHandler} bean injection.
  */
 @Configuration
-@Import(UploadCleanupAutoConfiguration.class)
-@ImportAutoConfiguration(UploadStoreAutoConfiguration.class)
+@ImportAutoConfiguration({ UploadCleanupAutoConfiguration.class, UploadStoreAutoConfiguration.class })
 public class UploadHandlerConfig {
 
     private static final Logger log = LogManager.getLogger(UploadHandlerConfig.class);

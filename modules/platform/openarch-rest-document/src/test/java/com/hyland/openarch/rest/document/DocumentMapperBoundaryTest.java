@@ -15,40 +15,27 @@
  */
 package com.hyland.openarch.rest.document;
 
-import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_CREATOR;
-import static com.hyland.openarch.ecm.core.schema.types.FieldCharacteristics.Representation.REST;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
-
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.ecm.core.SystemPropertyValues;
-import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACLMapper;
-import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 
 class DocumentMapperBoundaryTest {
 
     @Test
     void documentMappingRequiresContextOwnedUserManager() {
-        var services = new StaticListableBeanFactory();
-        var document = mock(DocumentModel.class);
-        var mapper = new DocumentMapper(mock(UploadHandler.class), mock(ACLMapper.class),
-                services.getBeanProvider(UserManager.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(UploadHandlerCleaner.class));
-
-        try (var system = mockStatic(SystemPropertyValues.class)) {
-            system.when(() -> SystemPropertyValues.forOutput(document, REST)).thenReturn(Map.of(SYS_CREATOR, "user"));
-            assertThatThrownBy(() -> mapper.documentModelToDocumentDTO(document))
-                    .isInstanceOf(NoSuchBeanDefinitionException.class);
-        }
+        new ApplicationContextRunner()
+                .withBean(DocumentMapper.class)
+                .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
+                .withBean(ACLMapper.class, () -> mock(ACLMapper.class))
+                .withBean(EventService.class, () -> mock(EventService.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("UserManager"));
     }
 }

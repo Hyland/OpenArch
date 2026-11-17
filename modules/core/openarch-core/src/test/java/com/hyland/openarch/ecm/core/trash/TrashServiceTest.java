@@ -40,6 +40,7 @@ import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionService;
+import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -105,8 +106,9 @@ class TrashServiceTest {
         final EventService events = mock(EventService.class);
         final TaskService tasks = mock(TaskService.class);
         final IdRef ref = new IdRef("doc");
-        final TrashServiceImpl service = new TrashServiceImpl(events, () -> tasks, () -> sessions,
-                () -> new LoginServiceImpl(name -> () -> name));
+        final TrashServiceImpl service = new TrashServiceImpl(events, tasks,
+                new CoreSessionAccess(() -> sessions,
+                        () -> new LoginServiceImpl(name -> () -> name)));
 
         Fixture() {
             when(principal.getId()).thenReturn("caller");

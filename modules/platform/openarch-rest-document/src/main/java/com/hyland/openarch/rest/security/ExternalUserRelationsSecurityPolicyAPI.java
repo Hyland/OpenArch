@@ -33,7 +33,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.security.ExternalUserRelationsSecurityPolicy;
@@ -55,7 +54,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.factory.ObjectProvider;
 
 import jakarta.validation.Valid;
 
@@ -74,14 +72,13 @@ public class ExternalUserRelationsSecurityPolicyAPI {
 
     public static final String STATUS_LAST_MODIFIED_KEY = "lastModified";
 
-    private final Supplier<RepositoryManager> repositories;
+    private final RepositoryManager repositories;
 
-    private final Supplier<SecurityService> security;
+    private final SecurityService security;
 
-    public ExternalUserRelationsSecurityPolicyAPI(ObjectProvider<RepositoryManager> repositories,
-            ObjectProvider<SecurityService> security) {
-        this.repositories = repositories::getObject;
-        this.security = security::getObject;
+    public ExternalUserRelationsSecurityPolicyAPI(RepositoryManager repositories, SecurityService security) {
+        this.repositories = repositories;
+        this.security = security;
     }
 
     @GetMapping(path = "/{policyName}/externaluserrelations", consumes = ALL_VALUE)
@@ -124,13 +121,13 @@ public class ExternalUserRelationsSecurityPolicyAPI {
     }
 
     private void checkRepoExists(String repoId) {
-        if (repositories.get().getRepository(repoId) == null) {
+        if (repositories.getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.getStatusCode());
         }
     }
 
     private ExternalUserRelationsSecurityPolicy getPolicy(String repoId, String policyName) {
-        SecurityService securityService = security.get();
+        SecurityService securityService = security;
         SecurityPolicyService securityPolicyService = securityService.getSecurityPolicyService(repoId);
         SecurityPolicy policy = securityPolicyService.getSecurityPolicies()
                                                      .stream()

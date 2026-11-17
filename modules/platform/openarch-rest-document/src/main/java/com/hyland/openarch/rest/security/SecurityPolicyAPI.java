@@ -65,8 +65,6 @@ import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
 import com.hyland.openarch.rest.swagger.annotation.ParameterValidateOnly;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
-import java.util.function.Supplier;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.http.ResponseEntity;
@@ -105,19 +103,19 @@ public class SecurityPolicyAPI {
 
     private final SecurityPolicyConfigMapper configMapper;
 
-    private final Supplier<RepositoryManager> repositories;
+    private final RepositoryManager repositories;
 
     @Autowired
     public SecurityPolicyAPI(SecurityPolicyManager manager, ObjectMapper mapper, SecurityPolicyConfigMapper configMapper,
-            ObjectProvider<RepositoryManager> repositories) {
+            RepositoryManager repositories) {
         this.manager = manager;
         this.mapper = mapper;
         this.configMapper = configMapper;
-        this.repositories = repositories::getObject;
+        this.repositories = repositories;
     }
 
     public RepositoryManager getRepositoryManager() {
-        return repositories.get();
+        return repositories;
     }
 
     @Target(ElementType.METHOD)

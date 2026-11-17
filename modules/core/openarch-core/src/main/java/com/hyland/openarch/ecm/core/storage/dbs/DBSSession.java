@@ -974,7 +974,7 @@ public class DBSSession implements InternalSession {
             } else {
                 String nxql = String.format("SELECT * FROM SysContent, SysRelation WHERE sys_ancestorIds = '%s'", rootId);
                 ScrollerTask command = new ScrollerTask.Builder(BATCH_DELETE_TASK_NAME, nxql, getRepositoryName(), SYSTEM_USERNAME).build();
-                TaskService tasks = services.taskService().get();
+                TaskService tasks = services.taskService();
                 tasks.submitTask(command);
             }
         }

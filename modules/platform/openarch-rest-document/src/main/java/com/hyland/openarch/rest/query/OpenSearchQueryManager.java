@@ -43,7 +43,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
@@ -103,36 +102,35 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private static final Logger log = LoggerFactory.getLogger(OpenSearchQueryManager.class);
 
-    private final ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher;
+    private final EmbeddingChunkTextFetcher chunkTextFetcher;
 
     private final Counter omittedOnPremChunksCounter;
 
-    private final Supplier<OpenSearchService> search;
+    private final OpenSearchService search;
 
-    private final Supplier<TaskService> tasks;
+    private final TaskService tasks;
 
-    private final ObjectProvider<SecurityService> security;
+    private final SecurityService security;
 
-    private final ObjectProvider<CoreSessionAccess> sessionAccess;
+    private final CoreSessionAccess sessionAccess;
 
     @Autowired
     public OpenSearchQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
             DocumentMapper translator, ObjectProvider<EmbeddingChunkTextFetcher> chunkTextFetcher,
-            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<RepositoryManager> repositories,
-            ObjectProvider<TypeService> types, ObjectProvider<EventService> events,
-            ObjectProvider<OpenSearchService> search, ObjectProvider<TaskService> tasks,
-            MetricRegistry metrics, ObjectProvider<SecurityService> security) {
+            CoreSessionAccess sessions, RepositoryManager repositories,
+            TypeService types, EventService events, OpenSearchService search, TaskService tasks,
+            MetricRegistry metrics, SecurityService security) {
         super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
-        this.chunkTextFetcher = chunkTextFetcher;
-        this.search = search::getObject;
-        this.tasks = tasks::getObject;
+        this.chunkTextFetcher = chunkTextFetcher.getIfAvailable();
+        this.search = search;
+        this.tasks = tasks;
         this.security = security;
         sessionAccess = sessions;
         omittedOnPremChunksCounter = metrics.counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
-        return new OpenSearchQueryBuilder(session, security.getObject(), sessionAccess::getObject);
+        return new OpenSearchQueryBuilder(session, security, sessionAccess);
     }
 
     @Override
@@ -167,7 +165,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         if (limit >= 0) {
             nxQuery.limit(limit);
         }
-        OpenSearchResult ret = search.get().queryAndAggregate(nxQuery);
+        OpenSearchResult ret = search.queryAndAggregate(nxQuery);
         DocumentModelList docs = ret.getDocuments();
         long totalSize = 0;
         long docCount = 0;
@@ -246,7 +244,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private EmbeddingQueryResultDTO getEmbeddingQueryResultDTO(CoreSession session, QuerySpecification spec,
             OpenSearchQueryBuilder nxQuery, List<Double> vector) {
-        OpenSearchResult ret = search.get().queryAndAggregate(nxQuery);
+        OpenSearchResult ret = search.queryAndAggregate(nxQuery);
         HitsMetadata<com.hyland.openarch.opensearch.io.DocumentDTO> hits = ret.getOpenSearchResponse().hits();
         Long totalSize = Optional.ofNullable(hits).map(HitsMetadata::total).map(TotalHits::value).orElse(null);
         boolean totalCountTruncated = ret.isTotalCountTruncated();
@@ -315,7 +313,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         if (onPremIdsBySource.isEmpty()) {
             return Map.of();
         }
-        EmbeddingChunkTextFetcher fetcher = chunkTextFetcher == null ? null : chunkTextFetcher.getIfAvailable();
+        EmbeddingChunkTextFetcher fetcher = chunkTextFetcher;
         if (fetcher == null) {
             return Map.of();
         }
@@ -349,7 +347,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
         aggregationLimit = (int) getLimit(aggregationLimit);
 
-        OpenSearchResult ret = search.get()
+        OpenSearchResult ret = search
                                         .queryWithTermsAggregation(nxQuery, termsAggregationField, searchTerm, aggregationLimit);
 
         DocumentModelList docs = ret.getDocuments();
@@ -451,8 +449,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     public boolean waitForIndexing(String repositoryId, int timeout, boolean refresh) {
         long start = System.currentTimeMillis();
-        OpenSearchService oss = search.get();
-        TaskService asyncTasksService = tasks.get();
+        OpenSearchService oss = search;
+        TaskService asyncTasksService = tasks;
         try {
             if (!asyncTasksService.awaitCompletion(Duration.ofSeconds(timeout),
                     FULLTEXT_EXTRACTOR_TASK_NAME)) {

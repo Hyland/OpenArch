@@ -15,15 +15,13 @@
  */
 package com.hyland.openarch.rest.model;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.rest.model.validation.ModelValidator;
 
@@ -32,16 +30,17 @@ import tools.jackson.databind.ObjectMapper;
 class ModelApiBoundaryTest {
 
     @Test
-    void lServicesRequireContextOwnedTypeAndRepositoryManagers() {
-        var services = new StaticListableBeanFactory();
-        var modelManager = new ModelManager(services.getBeanProvider(TypeService.class),
-                services.getBeanProvider(ObjectResolverService.class));
-        var api = new ModelAPI(mock(ModelManager.class), mock(ModelValidator.class), new ObjectMapper(),
-                services.getBeanProvider(RepositoryManager.class));
-
-        assertThatThrownBy(() -> modelManager.getContentModel("repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
-        assertThatThrownBy(() -> api.doGet("repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+    void servicesRequireContextOwnedTypeAndRepositoryManagersAtStartup() {
+        new ApplicationContextRunner().withBean(ModelManager.class)
+                .withBean(ObjectResolverService.class, () -> mock(ObjectResolverService.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("TypeService"));
+        new ApplicationContextRunner().withBean(ModelAPI.class)
+                .withBean(ModelManager.class, () -> mock(ModelManager.class))
+                .withBean(ModelValidator.class, () -> mock(ModelValidator.class))
+                .withBean(ObjectMapper.class, ObjectMapper::new)
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("RepositoryManager"));
     }
 }

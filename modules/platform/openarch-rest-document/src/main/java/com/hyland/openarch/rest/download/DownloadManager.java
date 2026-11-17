@@ -43,7 +43,6 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.apache.commons.codec.DecoderException;
 import org.apache.commons.codec.binary.Base64;
@@ -85,7 +84,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.annotation.PreDestroy;
 import org.springframework.web.context.annotation.RequestScope;
@@ -118,24 +116,18 @@ public class DownloadManager {
 
     private final Function<String, CoreSession> sessions;
 
-    private final Supplier<BlobService> blobs;
+    private final BlobService blobs;
 
-    private final Supplier<EventService> events;
+    private final EventService events;
 
-    private final Supplier<TypeService> types;
+    private final TypeService types;
 
     private final Set<Path> ownedTemporaryDownloads = ConcurrentHashMap.newKeySet();
 
     @Autowired
-    public DownloadManager(HttpServletRequest request, ObjectProvider<CoreSessionAccess> sessions,
-            ObjectProvider<BlobService> blobs, ObjectProvider<EventService> events, ObjectProvider<TypeService> types) {
-        this(request, repository -> sessions.getObject().getSession(repository), blobs::getObject, events::getObject,
-                types::getObject);
-    }
-
-    private DownloadManager(HttpServletRequest request, Function<String, CoreSession> sessions,
-            Supplier<BlobService> blobs, Supplier<EventService> events, Supplier<TypeService> types) {
-        this.sessions = sessions;
+    public DownloadManager(HttpServletRequest request, CoreSessionAccess sessions,
+            BlobService blobs, EventService events, TypeService types) {
+        this.sessions = sessions::getSession;
         this.blobs = blobs;
         this.events = events;
         this.types = types;
@@ -317,7 +309,7 @@ public class DownloadManager {
             if (!isHead()) {
                 // Only try to get the blob URL when the request is a GET method
                 if (isGet()) {
-                    URI uri = blobs.get().getURI(blob, BlobService.UsageHint.DOWNLOAD, -1, null);
+                    URI uri = blobs.getURI(blob, BlobService.UsageHint.DOWNLOAD, -1, null);
                     if (uri != null) {
                         // check Blob Manager external download link (servlet request is not used)
                         try (InputStream is = uri.toURL().openStream()) {
@@ -384,7 +376,7 @@ public class DownloadManager {
             log.info("Inline pre-signed URL refused for content type '{}' on document with id '{}',"
                     + " property='{}': issued as an attachment", blob.getMimeType(), docId, xpath);
         }
-        URI uri = blobs.get().getURI(blob, BlobService.UsageHint.DOWNLOAD, expirationSeconds, renderInline, null);
+        URI uri = blobs.getURI(blob, BlobService.UsageHint.DOWNLOAD, expirationSeconds, renderInline, null);
         if (uri == null) {
             throw new RepositoryException("Pre-signed URL not available for this blob provider",
                     HttpStatus.NOT_IMPLEMENTED.value());
@@ -481,7 +473,7 @@ public class DownloadManager {
             // don't log HEAD requests
             return;
         }
-        EventService eventService = events.get();
+        EventService eventService = events;
         if (eventService == null) {
             return;
         }
@@ -517,7 +509,7 @@ public class DownloadManager {
     protected void fireDownloadUsageEvent(Blob blob, boolean isPresignedUrl) {
         DownloadEvent downloadEvent = new DownloadEvent(blob.getLength(), blob.getMimeType(),
                 isPresignedUrl);
-        downloadEvent.fire(events.get());
+        downloadEvent.fire(events);
     }
 
     public class BlobStreamingOutput implements StreamingResponseBody {
@@ -586,7 +578,7 @@ public class DownloadManager {
     }
 
     public Result resolveXPathAndFilename(String propertyXPathAndFilename, String repoId) {
-        return getXPathAndFilenameForSchema(propertyXPathAndFilename, types.get().getSchemaManager(repoId));
+        return getXPathAndFilenameForSchema(propertyXPathAndFilename, types.getSchemaManager(repoId));
     }
 
     private static Result getXPathAndFilenameForSchema(String propertyXPathAndFilename, SchemaManager schemaManager) {

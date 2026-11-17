@@ -51,13 +51,14 @@ public class DBSRepositoryServicesAutoConfiguration {
     @ConditionalOnMissingBean(DBSRepositoryServices.class)
     public DBSRepositoryServices dbsRepositoryServices(TypeService types, SecurityService security,
             DocumentBlobService blobs, DocumentEnrichmentService enrichment, DocumentValidationService validation,
-            RepositoryManager repositories, ClusterService cluster, EventService events, ObjectProvider<TaskService> tasks,
-            ObjectProvider<CoreSessionService> sessions, ObjectProvider<DocumentEventRaiserService> raisers,
-            ObjectProvider<DocumentEventSenderService> documentEvents, ObjectProvider<PubSubService> pubSub,
+            RepositoryManager repositories, ClusterService cluster, EventService events, TaskService tasks,
+            ObjectProvider<CoreSessionService> sessions, DocumentEventRaiserService raisers,
+            DocumentEventSenderService documentEvents, PubSubService pubSub,
             MetricRegistry metrics, DBSQueryProperties query, RetentionAccessPolicy retention,
             @Value("${com.hyland.openarch.core.delta.disabled:false}") boolean deltasDisabled) {
+        // CoreSessionService -> RepositoryService -> DBS repositories -> CoreSessionService.
         return new DBSRepositoryServices(types, security, blobs, enrichment, validation, repositories, cluster, events,
-                tasks::getObject, sessions::getObject, raisers::getObject, documentEvents::getObject, pubSub::getObject,
+                tasks, sessions::getObject, raisers, documentEvents, pubSub,
                 metrics, deltasDisabled, query.logMinDurationNanos(), retention, new DBSRepositoryServices.TaskBuffer());
     }
 }

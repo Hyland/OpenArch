@@ -16,16 +16,13 @@
 package com.hyland.openarch.rest.query;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -33,8 +30,10 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
+import com.hyland.openarch.ecm.core.security.SecurityService;
+import com.hyland.openarch.async.tasks.TaskService;
+import com.hyland.openarch.opensearch.api.OpenSearchService;
 import com.hyland.openarch.rest.document.DocumentMapper;
-import com.hyland.openarch.rest.query.io.DocumentQueryDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 
 import io.dropwizard.metrics5.MetricRegistry;
@@ -51,6 +50,12 @@ class QueryManagerBoundaryTest {
                 .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
                 .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
                 .withBean(MetricRegistry.class, MetricRegistry::new)
+                .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class))
+                .withBean(TypeService.class, () -> mock(TypeService.class))
+                .withBean(EventService.class, () -> mock(EventService.class))
+                .withBean(OpenSearchService.class, () -> mock(OpenSearchService.class))
+                .withBean(TaskService.class, () -> mock(TaskService.class))
+                .withBean(SecurityService.class, () -> mock(SecurityService.class))
                 .withBean(CoreSessionAccess.class, () -> {
                     var access = mock(CoreSessionAccess.class);
                     when(access.getSession("repository")).thenReturn(mock(CoreSession.class));
@@ -84,26 +89,27 @@ class QueryManagerBoundaryTest {
 
     @Test
     void queryManagerRequiresContextOwnedSessionAccess() {
-        var services = new StaticListableBeanFactory();
-        var manager = new RepositoryQueryManager(new QueryConfig(null, null, null, null, null),
-                mock(NamedQueryRegistry.class), mock(DocumentMapper.class),
-                services.getBeanProvider(CoreSessionAccess.class),
-                services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(TypeService.class),
-                services.getBeanProvider(EventService.class));
-
-        assertThatThrownBy(() -> manager.getResults(
-                new DocumentQueryDTO("repository", "SELECT * FROM SysFolder", 10L, 0, List.of())))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        new ApplicationContextRunner().withBean(RepositoryQueryManager.class)
+                .withBean(QueryConfig.class, () -> new QueryConfig(null, null, null, null, null))
+                .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
+                .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
+                .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class))
+                .withBean(TypeService.class, () -> mock(TypeService.class))
+                .withBean(EventService.class, () -> mock(EventService.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("CoreSessionAccess"));
     }
 
     @Test
     void queryApiRequiresContextOwnedSessionAccess() {
-        var services = new StaticListableBeanFactory();
-        var api = new QueryAPI(mock(OpenSearchQueryManager.class), mock(RepositoryQueryManager.class),
-                mock(NamedQueryRegistry.class), services.getBeanProvider(CoreSessionAccess.class));
-
-        assertThatThrownBy(() -> api.getCoreSession("repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        new ApplicationContextRunner().withBean(QueryAPI.class)
+                .withBean(OpenSearchQueryManager.class, () -> mock(OpenSearchQueryManager.class))
+                .withBean(RepositoryQueryManager.class, () -> mock(RepositoryQueryManager.class))
+                .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("CoreSessionAccess"));
     }
 
     @Test
@@ -113,6 +119,13 @@ class QueryManagerBoundaryTest {
                     .withBean(QueryConfig.class, () -> new QueryConfig(null, null, null, null, null))
                     .withBean(NamedQueryRegistry.class, () -> mock(NamedQueryRegistry.class))
                     .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
+                    .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                    .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class))
+                    .withBean(TypeService.class, () -> mock(TypeService.class))
+                    .withBean(EventService.class, () -> mock(EventService.class))
+                    .withBean(OpenSearchService.class, () -> mock(OpenSearchService.class))
+                    .withBean(TaskService.class, () -> mock(TaskService.class))
+                    .withBean(SecurityService.class, () -> mock(SecurityService.class))
                     .withBean(OpenSearchQueryManager.class)
                     .run(context -> assertThat(context).hasFailed()
                             .getFailure().hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)

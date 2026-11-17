@@ -1415,7 +1415,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
         // do async fulltext indexing only if high-level sessions are available
         RepositoryManager repositoryManager = services.repositories();
         if (repositoryManager != null && !tasks.isEmpty()) {
-            TaskService asyncTasksService = services.taskService().get();
+            TaskService asyncTasksService = services.taskService();
             tasks.forEach(task -> asyncTasksService.submitTask(task));
         }
     }
@@ -1444,7 +1444,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyProps,
                                             Map<String, Map<String, Serializable>> contextForDocsWithDirtyBlobs, RepositoryPrincipal principal,
                                             Map<String, Object> diff, Map<String, Object> originalDocument, Map<String, Object> currentDocument) {
-        DocumentEventRaiserService raiserService = services.eventRaisers().get();
+        DocumentEventRaiserService raiserService = services.eventRaisers();
         CoreSession coreSession = session.getSystemSession();
         if (raiserService != null) {
             DocumentEventRaiserContext context = new DocumentEventRaiserContext(coreSession, principal,
@@ -1462,7 +1462,7 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     private void sendDocumentEvents(String eventName, Set<String> ids, RepositoryPrincipal principal,
                                     Map<String, Map<String, Serializable>> contextPropertiesById) {
-        DocumentEventSenderService documentEventSender = services.documentEvents().get();
+        DocumentEventSenderService documentEventSender = services.documentEvents();
         documentEventSender.sendDocumentEvents(repository.getName(), eventName, ids, principal, contextPropertiesById);
     }
 }

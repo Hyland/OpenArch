@@ -15,18 +15,15 @@
  */
 package com.hyland.openarch.rest.model;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
-import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
@@ -41,24 +38,25 @@ class DocumentPermissionsBoundaryTest {
 
     @Test
     void permissionApiRequiresSpringRepositoryManager() {
-        var services = new StaticListableBeanFactory();
-        var api = new DocumentPermissionsAPI(mock(DocumentManager.class), mock(PermissionsManager.class),
-                mock(ACLMapper.class), mock(PermissionsMapper.class),
-                services.getBeanProvider(SecurityService.class), services.getBeanProvider(RepositoryService.class),
-                services.getBeanProvider(UserManager.class), services.getBeanProvider(RepositoryManager.class),
-                services.getBeanProvider(CoreSessionAccess.class));
-
-        assertThatThrownBy(() -> api.getDocumentFullEffectiveACL("document", List.of(), "repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        new ApplicationContextRunner()
+                .withBean(DocumentPermissionsAPI.class)
+                .withBean(DocumentManager.class, () -> mock(DocumentManager.class))
+                .withBean(PermissionsManager.class, () -> mock(PermissionsManager.class))
+                .withBean(ACLMapper.class, () -> mock(ACLMapper.class))
+                .withBean(PermissionsMapper.class, () -> mock(PermissionsMapper.class))
+                .withBean(SecurityService.class, () -> mock(SecurityService.class))
+                .withBean(RepositoryService.class, () -> mock(RepositoryService.class))
+                .withBean(UserManager.class, () -> mock(UserManager.class))
+                .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("RepositoryManager"));
     }
 
     @Test
     void aceMappingRequiresSpringUserManager() {
-        var services = new StaticListableBeanFactory();
-        var mapper = new ACEMapper(services.getBeanProvider(UserManager.class));
-        var ace = ACE.builder().user("user").permission("Read").isGranted(true).build();
-
-        assertThatThrownBy(() -> mapper.acesToAceDTOs(List.of(ace)))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        new ApplicationContextRunner().withBean(ACEMapper.class)
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("UserManager"));
     }
 }

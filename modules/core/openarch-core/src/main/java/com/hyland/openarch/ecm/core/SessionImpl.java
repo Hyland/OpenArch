@@ -886,7 +886,7 @@ public class SessionImpl implements CoreSession {
 
     @Override
     public boolean isTrashed(DocumentRef docRef) {
-        TrashService trashService = services.trash().get();
+        TrashService trashService = services.trash();
         return trashService.isTrashed(this, docRef);
     }
 

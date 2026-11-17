@@ -34,9 +34,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.logging.log4j.LogManager;
@@ -108,7 +106,7 @@ public class OpenSearchQueryBuilder {
 
     private final SchemaManager schemaManager;
 
-    private final Supplier<CoreSessionAccess> sessions;
+    private final CoreSessionAccess sessions;
 
     private int limit = DEFAULT_LIMIT;
 
@@ -149,17 +147,17 @@ public class OpenSearchQueryBuilder {
     /** Restricted single-repository queries reuse the supplied session without acquiring additional owners. */
     public OpenSearchQueryBuilder(CoreSession coreSession,
             SecurityService security) {
-        this(coreSession, security, OpenSearchQueryBuilder::missingSessionOwner);
+        this(coreSession, security, null);
     }
 
     public OpenSearchQueryBuilder(CoreSession coreSession,
             SecurityService security,
-            Supplier<CoreSessionAccess> sessions) {
+            CoreSessionAccess sessions) {
         session = coreSession;
         repository = session.getRepositoryName();
         schemaManager = session.getSchemaManager();
         hxqlQueryConverter = new HXQLQueryConverter(schemaManager, security::getSecurityPolicyService);
-        this.sessions = Objects.requireNonNull(sessions);
+        this.sessions = sessions;
     }
 
     /** Used by tests. */
@@ -169,7 +167,7 @@ public class OpenSearchQueryBuilder {
         repository = repositoryName;
         this.hxqlQueryConverter = hxqlQueryConverter;
         this.schemaManager = schemaManager;
-        sessions = OpenSearchQueryBuilder::missingSessionOwner;
+        sessions = null;
     }
 
     /**
@@ -578,10 +576,6 @@ public class OpenSearchQueryBuilder {
 
     protected Fetcher getFetcher(CoreSession session, SearchResponse<DocumentDTO> response, Map<String, String> repoNames) {
         return new VcsFetcher(session, response, repoNames, hitDocConsumer, sessions, useUnrestrictedSession);
-    }
-
-    private static CoreSessionAccess missingSessionOwner() {
-        throw new IllegalStateException("CoreSessionAccess is required for cross-repository or unrestricted fetching");
     }
 
     /**

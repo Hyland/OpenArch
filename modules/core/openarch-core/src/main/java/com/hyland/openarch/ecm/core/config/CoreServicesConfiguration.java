@@ -19,6 +19,7 @@ import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.config.spring.ConfigurationPersistenceAutoConfiguration;
+import com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.validation.config.DocumentValidationAutoConfiguration;
@@ -36,10 +37,12 @@ import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfig
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfiguration;
 import com.hyland.openarch.runtime.metrics.config.MetricsServiceAutoConfiguration;
+import com.hyland.openarch.runtime.pubsub.config.PubSubAutoConfiguration;
 
 /** Explicit application/test core bundle; callers supply repository/blob definitions and their login service. */
 @Configuration(proxyBeanMethods = false)
 @ImportAutoConfiguration({ ImperativeTransactionAutoConfiguration.class, KeyValueAutoConfiguration.class,
+        TaskServiceAutoConfiguration.class, PubSubAutoConfiguration.class,
         ConfigurationPersistenceAutoConfiguration.class, CoreContentModelAutoConfiguration.class,
         SchemaAutoConfiguration.class, RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
         SecurityServiceAutoConfiguration.class, DocumentEnrichmentAutoConfiguration.class,

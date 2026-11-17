@@ -114,9 +114,9 @@ class DBSConstructionTest {
         final DBSRepositoryServices services = new DBSRepositoryServices(mock(TypeService.class),
                 mock(SecurityService.class), mock(DocumentBlobService.class), mock(DocumentEnrichmentService.class),
                 mock(DocumentValidationService.class), mock(RepositoryManager.class), mock(ClusterService.class),
-                mock(EventService.class), () -> tasks, () -> mock(CoreSessionService.class),
-                () -> mock(DocumentEventRaiserService.class), () -> mock(DocumentEventSenderService.class),
-                () -> pubSub, new MetricRegistry(), false, -1, RetentionAccessPolicy.DEFAULT,
+                mock(EventService.class), tasks, () -> mock(CoreSessionService.class),
+                mock(DocumentEventRaiserService.class), mock(DocumentEventSenderService.class),
+                pubSub, new MetricRegistry(), false, -1, RetentionAccessPolicy.DEFAULT,
                 new DBSRepositoryServices.TaskBuffer());
 
         Fixture() {

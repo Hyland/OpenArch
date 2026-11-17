@@ -36,7 +36,6 @@ import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.user.GroupDTO;
 import com.hyland.openarch.rest.user.UserDTO;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * Helper methods to translate {@link ACE} from/to {@link ACEDTO}.
@@ -44,14 +43,14 @@ import org.springframework.beans.factory.ObjectProvider;
 @Component
 public class ACEMapper {
 
-    private final ObjectProvider<UserManager> users;
+    private final UserManager users;
 
-    public ACEMapper(ObjectProvider<UserManager> users) {
+    public ACEMapper(UserManager users) {
         this.users = Objects.requireNonNull(users);
     }
 
     private UserManager getUserManager() {
-        return users.getObject();
+        return users;
     }
 
     /**

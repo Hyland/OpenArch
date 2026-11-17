@@ -21,7 +21,6 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -32,7 +31,6 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.expr.ExprPredicates;
-import org.springframework.beans.factory.ObjectProvider;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.event.CoreEventConstants;
@@ -65,29 +63,28 @@ public abstract class AbstractQueryManager implements QueryManager {
 
     private final DocumentMapper translator;
 
-    private final Supplier<EventService> events;
+    private final EventService events;
 
-    private final Supplier<TypeService> types;
+    private final TypeService types;
 
-    private final Supplier<RepositoryManager> repositories;
+    private final RepositoryManager repositories;
 
     private final Function<String, CoreSession> sessions;
 
     protected AbstractQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
-            DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
-            ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
-            ObjectProvider<EventService> events) {
+            DocumentMapper translator, CoreSessionAccess sessions,
+            RepositoryManager repositories, TypeService types, EventService events) {
         this.queryConfig = queryConfig;
         this.namedQueryRegistry = namedQueryRegistry;
         this.translator = translator;
-        this.events = events::getObject;
-        this.types = types::getObject;
-        this.repositories = repositories::getObject;
-        this.sessions = repository -> sessions.getObject().getSession(repository);
+        this.events = events;
+        this.types = types;
+        this.repositories = repositories;
+        this.sessions = sessions::getSession;
     }
 
     protected String findRepositoryId(String repositoryId) {
-        return StringUtils.isBlank(repositoryId) ? repositories.get().getDefaultRepositoryName() : repositoryId;
+        return StringUtils.isBlank(repositoryId) ? repositories.getDefaultRepositoryName() : repositoryId;
     }
 
     protected CoreSession getSession(String repositoryId) {
@@ -140,7 +137,7 @@ public abstract class AbstractQueryManager implements QueryManager {
         }
         AssembledQuery assembled = QueryAssembler.assemble(query, DocumentQueryDTO.getSortInfos(query.sort()),
                 expr -> ExprPredicates.toPredicate(expr, RepositoryPrincipal.getCurrent(),
-                        types.get().getSchemaManager(query.repositoryId())));
+                        types.getSchemaManager(query.repositoryId())));
         long countUpTo = getCountUpTo();
         int trackTotalCountUpTo = getTrackTotalCountUpTo(query.trackTotalCountUpTo());
         boolean trackTotalCount = getTrackTotalCount(query.trackTotalCount());
@@ -229,7 +226,7 @@ public abstract class AbstractQueryManager implements QueryManager {
     }
 
     protected void fireQueryUsageEvent(QueryEvent event) {
-        event.fire(events.get());
+        event.fire(events);
     }
 
     protected void fireDocumentQueriedEvent(CoreSession session, DocumentModel documentModel, String queryId) {
@@ -239,7 +236,7 @@ public abstract class AbstractQueryManager implements QueryManager {
         ctx.setProperty(CoreEventConstants.REPOSITORY_NAME, session.getRepositoryName());
         ctx.setProperty(CoreEventConstants.RELATED_OBJECT, queryId);
         Event event = ctx.newEvent(DOCUMENT_QUERIED);
-        EventService eventService = events.get();
+        EventService eventService = events;
         eventService.fireEvent(event);
     }
 }

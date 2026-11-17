@@ -15,14 +15,13 @@
  */
 package com.hyland.openarch.rest.security;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 
 import tools.jackson.databind.ObjectMapper;
@@ -31,18 +30,21 @@ class SecurityPolicyBoundaryTest {
 
     @Test
     void policyApisRequireContextOwnedRepositoryAndSecurityServices() {
-        var services = new StaticListableBeanFactory();
-        var manager = new SecurityPolicyManager(services.getBeanProvider(SecurityService.class));
-        var policyApi = new SecurityPolicyAPI(mock(SecurityPolicyManager.class), new ObjectMapper(),
-                mock(SecurityPolicyConfigMapper.class), services.getBeanProvider(RepositoryManager.class));
-        var relationsApi = new ExternalUserRelationsSecurityPolicyAPI(
-                services.getBeanProvider(RepositoryManager.class), services.getBeanProvider(SecurityService.class));
-
-        assertThatThrownBy(manager::getSecurityService)
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
-        assertThatThrownBy(policyApi::getRepositoryManager)
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
-        assertThatThrownBy(() -> relationsApi.doGet("repository", "policy"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        new ApplicationContextRunner().withBean(SecurityPolicyManager.class)
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("SecurityService"));
+        new ApplicationContextRunner().withBean(SecurityPolicyAPI.class)
+                .withBean(SecurityPolicyManager.class, () -> mock(SecurityPolicyManager.class))
+                .withBean(ObjectMapper.class, ObjectMapper::new)
+                .withBean(SecurityPolicyConfigMapper.class, () -> mock(SecurityPolicyConfigMapper.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("RepositoryManager"));
+        new ApplicationContextRunner().withBean(ExternalUserRelationsSecurityPolicyAPI.class)
+                .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class))
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                        .hasMessageContaining("SecurityService"));
     }
 }

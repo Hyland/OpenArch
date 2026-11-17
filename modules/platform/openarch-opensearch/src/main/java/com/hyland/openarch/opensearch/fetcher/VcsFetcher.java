@@ -25,8 +25,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -51,22 +49,29 @@ public class VcsFetcher extends Fetcher {
 
     protected final HitDocConsumer hitDocConsumer;
 
-    private final Supplier<CoreSessionAccess> sessions;
+    private final CoreSessionAccess sessions;
 
     private final boolean unrestricted;
 
     public VcsFetcher(CoreSession session, SearchResponse<DocumentDTO> response, Map<String, String> repoNames,
-            HitDocConsumer hitDocConsumer, Supplier<CoreSessionAccess> sessions, boolean unrestricted) {
+            HitDocConsumer hitDocConsumer, CoreSessionAccess sessions, boolean unrestricted) {
         super(session, response, repoNames);
         this.hitDocConsumer = hitDocConsumer;
-        this.sessions = Objects.requireNonNull(sessions);
+        this.sessions = sessions;
         this.unrestricted = unrestricted;
     }
 
     @Override
     public DocumentModelListImpl fetchDocuments() {
-        return unrestricted ? sessions.get().doPrivilegedResult(getSession(), this::fetchDocuments)
+        return unrestricted ? sessionAccess().doPrivilegedResult(getSession(), this::fetchDocuments)
                 : fetchDocuments(getSession());
+    }
+
+    private CoreSessionAccess sessionAccess() {
+        if (sessions == null) {
+            throw new IllegalStateException("CoreSessionAccess is required for cross-repository or unrestricted fetching");
+        }
+        return sessions;
     }
 
     private DocumentModelListImpl fetchDocuments(CoreSession currentSession) {
@@ -89,7 +94,7 @@ public class VcsFetcher extends Fetcher {
             if (openSessionRepository.equals(repo)) {
                 session = currentSession;
             } else {
-                session = sessions.get().getSession(repo);
+                session = sessionAccess().getSession(repo);
             }
             docs.addAll(fetchFromVcs(hits, session));
         });

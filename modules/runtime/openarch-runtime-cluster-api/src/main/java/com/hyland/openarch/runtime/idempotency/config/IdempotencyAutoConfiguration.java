@@ -18,7 +18,6 @@ package com.hyland.openarch.runtime.idempotency.config;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Lazy;
 
 import com.hyland.openarch.runtime.idempotency.IdempotencyHandler;
 import com.hyland.openarch.runtime.idempotency.KeyValueStoreIdempotencyHandler;
@@ -29,7 +28,6 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 public class IdempotencyAutoConfiguration {
 
     @Bean
-    @Lazy
     @ConditionalOnMissingBean(IdempotencyHandler.class)
     public IdempotencyHandler idempotencyHandler(KeyValueService keys) {
         return new KeyValueStoreIdempotencyHandler(keys, IdempotencyHandler.DEFAULT_STORE_NAME,

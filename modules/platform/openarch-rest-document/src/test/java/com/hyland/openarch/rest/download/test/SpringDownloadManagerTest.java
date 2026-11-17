@@ -25,7 +25,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -51,16 +50,16 @@ public abstract class SpringDownloadManagerTest extends SpringRepositoryTest {
     protected LoginService loginService;
 
     @Autowired
-    private ObjectProvider<CoreSessionAccess> sessionAccess;
+    private CoreSessionAccess sessionAccess;
 
     @Autowired
-    private ObjectProvider<BlobService> blobs;
+    private BlobService blobs;
 
     @Autowired
-    protected ObjectProvider<EventService> events;
+    protected EventService events;
 
     @Autowired
-    private ObjectProvider<TypeService> types;
+    private TypeService types;
 
     private final List<DownloadManager> managers = new ArrayList<>();
 

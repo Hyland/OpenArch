@@ -62,7 +62,7 @@ class OpenSearchFetcherOwnershipTest {
         var second = session("second", "same");
         var access = mock(CoreSessionAccess.class);
         when(access.getSession("second")).thenReturn(second);
-        var builder = new OpenSearchQueryBuilder(first, mock(SecurityService.class), () -> access);
+        var builder = new OpenSearchQueryBuilder(first, mock(SecurityService.class), access);
         var result = builder.getFetcher(response(hit("second-index", "same"), hit("first-index", "same")),
                 Map.of("first-index", "first", "second-index", "second")).fetchDocuments();
         assertThat(result).extracting(DocumentModel::getRepositoryName).containsExactly("second", "first");
@@ -112,7 +112,7 @@ class OpenSearchFetcherOwnershipTest {
         });
         var access = new CoreSessionAccess(() -> factories, () -> logins);
         var consumed = new AtomicBoolean();
-        var builder = new OpenSearchQueryBuilder(caller, mock(SecurityService.class), () -> access)
+        var builder = new OpenSearchQueryBuilder(caller, mock(SecurityService.class), access)
                 .useUnrestrictedSession(true).hitDocConsumer((hit, document) -> {
                     assertThat(active).isTrue();
                     consumed.set(true);
@@ -141,7 +141,7 @@ class OpenSearchFetcherOwnershipTest {
         var failure = new IllegalStateException("query failed");
         when(scoped.query(any(Statement.class), eq(0L), eq(0L), eq(0L))).thenThrow(failure);
         var access = new CoreSessionAccess(() -> factories, () -> logins);
-        var fetcher = new OpenSearchQueryBuilder(caller, mock(SecurityService.class), () -> access)
+        var fetcher = new OpenSearchQueryBuilder(caller, mock(SecurityService.class), access)
                 .useUnrestrictedSession(true).getFetcher(response(hit("index", "doc")), Map.of("index", "repo"));
         assertThatThrownBy(fetcher::fetchDocuments).isSameAs(failure);
         verify(login).close();

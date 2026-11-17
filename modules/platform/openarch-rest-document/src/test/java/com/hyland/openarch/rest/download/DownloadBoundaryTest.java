@@ -15,30 +15,44 @@
  */
 package com.hyland.openarch.rest.download;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-import java.nio.file.Path;
+import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.aop.scope.ScopedObject;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.event.EventService;
-import com.hyland.openarch.ecm.core.schema.TypeService;
 
 class DownloadBoundaryTest {
 
     @Test
-    void downloadManagerRequiresContextOwnedTypeService() {
-        var services = new StaticListableBeanFactory();
-        var manager = new DownloadManager(new MockHttpServletRequest(), services.getBeanProvider(CoreSessionAccess.class),
-                services.getBeanProvider(BlobService.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(TypeService.class));
-
-        assertThatThrownBy(() -> manager.resolveXPathAndFilename("file:content", "repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+    void downloadManagerRequiresContextOwnedTypeServiceWhenTheRequestBeanIsCreated() {
+        new WebApplicationContextRunner()
+                .withBean(CoreSessionAccess.class, () -> mock(CoreSessionAccess.class))
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withBean(EventService.class, () -> mock(EventService.class))
+                .withBean(DownloadManager.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var request = new ServletRequestAttributes(new MockHttpServletRequest());
+                    RequestContextHolder.setRequestAttributes(request);
+                    try {
+                        var manager = (ScopedObject) context.getBean(DownloadManager.class);
+                        assertThatThrownBy(manager::getTargetObject)
+                                .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class)
+                                .hasStackTraceContaining("TypeService");
+                    } finally {
+                        RequestContextHolder.resetRequestAttributes();
+                        request.requestCompleted();
+                    }
+                });
     }
 }

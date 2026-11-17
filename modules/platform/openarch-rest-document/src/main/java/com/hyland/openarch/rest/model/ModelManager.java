@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
@@ -34,7 +33,6 @@ import com.hyland.openarch.ecm.core.schema.validation.SchemaValidationUtils;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -47,13 +45,13 @@ public class ModelManager {
 
     private static final ObjectMapper mapper = new ObjectMapper();
 
-    private final Supplier<TypeService> types;
+    private final TypeService types;
 
-    private final Supplier<ObjectResolverService> objectResolvers;
+    private final ObjectResolverService objectResolvers;
 
-    public ModelManager(ObjectProvider<TypeService> types, ObjectProvider<ObjectResolverService> objectResolvers) {
-        this.types = types::getObject;
-        this.objectResolvers = objectResolvers::getObject;
+    public ModelManager(TypeService types, ObjectResolverService objectResolvers) {
+        this.types = types;
+        this.objectResolvers = objectResolvers;
     }
 
     /** Maximum attempts for the atomic patch read-modify-write before surfacing the conflict. */
@@ -170,7 +168,7 @@ public class ModelManager {
     }
 
     private TypeService getTypeService() {
-        return types.get();
+        return types;
     }
 
     /**
@@ -204,7 +202,7 @@ public class ModelManager {
      * than against the node-local model. Lenient about the model itself: it is existing content, not a proposed update.
      */
     SchemaManager asSchemaManager(ContentModelDTO model) {
-        return new SchemaManagerDTO(model, new ArrayList<>(), true, objectResolvers.get());
+        return new SchemaManagerDTO(model, new ArrayList<>(), true, objectResolvers);
     }
 
     /**
@@ -219,6 +217,6 @@ public class ModelManager {
     private SchemaManager createSchemaManager(ContentModelDTO base, ContentModelDTO model,
             Map<String, Object> requestedMap, List<ValidationViolation> violations, boolean validateOnly) {
         SchemaValidationUtils.validateDTODiff(ModelMapCodec.write(base), requestedMap, violations);
-        return new SchemaManagerDTO(model, violations, validateOnly, objectResolvers.get());
+        return new SchemaManagerDTO(model, violations, validateOnly, objectResolvers);
     }
 }

@@ -288,7 +288,7 @@ public class DownloadManagerTest extends SpringDownloadManagerTest {
         HttpHeaders headers = mockHeaders("Range", range == null ? null : "bytes=" + range);
         createDownloadManager(head, headers);
 
-        try (CapturingEventListener listener = new CapturingEventListener(events.getObject(), DownloadManager.EVENT_NAME)) {
+        try (CapturingEventListener listener = new CapturingEventListener(events, DownloadManager.EVENT_NAME)) {
             ResponseEntity<StreamingResponseBody> resp = download(doc.getId());
             checkResponseBlob(expectedResult, resp);
             assertEquals(expectedSize, listener.getCapturedEventCount(DownloadManager.EVENT_NAME));

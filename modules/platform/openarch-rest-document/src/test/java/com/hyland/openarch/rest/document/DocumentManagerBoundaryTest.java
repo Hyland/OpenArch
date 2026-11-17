@@ -15,14 +15,13 @@
  */
 package com.hyland.openarch.rest.document;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -37,17 +36,22 @@ class DocumentManagerBoundaryTest {
 
     @Test
     void documentManagerRequiresContextOwnedSessionAccess() {
-        var services = new StaticListableBeanFactory();
-        var manager = new DocumentManager(mock(DocumentMapper.class), mock(ACLChangesHandler.class),
-                mock(UploadHandler.class), new ObjectMapper(), mock(UploadService.class),
-                services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(EventService.class));
-
-        assertThatThrownBy(() -> manager.getSession("repository"))
-                .isInstanceOf(NoSuchBeanDefinitionException.class);
+        var runner = new ApplicationContextRunner()
+                .withBean(DocumentManager.class)
+                .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
+                .withBean(ACLChangesHandler.class, () -> mock(ACLChangesHandler.class))
+                .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
+                .withBean(ObjectMapper.class, ObjectMapper::new)
+                .withBean(UploadService.class, () -> mock(UploadService.class))
+                .withBean(EventService.class, () -> mock(EventService.class));
+        runner.run(context -> assertThat(context).hasFailed().getFailure()
+                .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("CoreSessionAccess"));
         var supplied = mock(CoreSessionAccess.class);
         var session = mock(CoreSession.class);
         when(supplied.getSession("repository")).thenReturn(session);
-        services.addBean("sessions", supplied);
-        assertThat(manager.getSession("repository")).isSameAs(session);
+        runner.withBean(CoreSessionAccess.class, () -> supplied).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(DocumentManager.class).getSession("repository")).isSameAs(session);
+        });
     }
 }

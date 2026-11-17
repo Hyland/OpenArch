@@ -233,7 +233,7 @@ public class DBSCachingRepository implements DBSRepository {
         }
         var services = getServices();
         if (klass == DBSPubSubInvalidator.class) {
-            return new DBSPubSubInvalidator(services.pubSub().get());
+            return new DBSPubSubInvalidator(services.pubSub());
         }
         throw new RepositoryException("Cluster invalidators require an injected factory: " + klass.getName());
     }

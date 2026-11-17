@@ -15,12 +15,10 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Lazy;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
@@ -42,12 +40,11 @@ public class CoreSessionServiceAutoConfiguration {
     static class DefaultCoreSessionConfiguration {
 
         @Bean
-        @Lazy
         @ConditionalOnMissingBean(CoreSessionServices.class)
         CoreSessionServices coreSessionServices(RepositoryService repositories, SecurityService security,
-                DocumentEnrichmentService enrichment, EventService events, ObjectProvider<TrashService> trash,
+                DocumentEnrichmentService enrichment, EventService events, TrashService trash,
                 MetricRegistry metrics) {
-            return new CoreSessionServices(repositories, security, enrichment, events, trash::getObject, metrics);
+            return new CoreSessionServices(repositories, security, enrichment, events, trash, metrics);
         }
 
         @Bean

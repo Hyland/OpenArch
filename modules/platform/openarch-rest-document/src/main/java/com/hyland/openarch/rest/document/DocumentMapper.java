@@ -126,10 +126,11 @@ public class DocumentMapper {
 
     private final ACLMapper aclMapper;
 
-    private final ObjectProvider<UserManager> users;
+    private final UserManager users;
 
-    private final ObjectProvider<EventService> events;
+    private final EventService events;
 
+    // The cleaner is prototype-scoped; each operation obtains a fresh instance.
     private final ObjectProvider<UploadHandlerCleaner> cleaners;
 
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
@@ -139,8 +140,8 @@ public class DocumentMapper {
     public static volatile CyclicBarrier _testAttachStatusBarrier;
 
     @Autowired
-    public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, ObjectProvider<UserManager> users,
-            ObjectProvider<EventService> events, ObjectProvider<UploadHandlerCleaner> cleaners) {
+    public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, UserManager users,
+            EventService events, ObjectProvider<UploadHandlerCleaner> cleaners) {
         this.handler = handler;
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
@@ -242,7 +243,7 @@ public class DocumentMapper {
         if (SYSTEM_USERNAME.equals(principalId)) {
             principal = new RepositoryPrincipalImpl(SYSTEM_USERNAME);
         } else {
-            UserManager manager = users.getObject();
+            UserManager manager = users;
             principal = manager.getPrincipal(principalId);
             if (principal == null) {
                 log.debug("No such principal: {}", principalId);
@@ -632,7 +633,7 @@ public class DocumentMapper {
 
     private void fireEventforUploadUsage(Blob blob) {
         UploadEvent uploadEvent = new UploadEvent(blob.getLength(), blob.getMimeType());
-        uploadEvent.fire(events.getObject());
+        uploadEvent.fire(events);
     }
 
     private void updateBlobFileName(Blob blob, Map<String, Object> metadata) {

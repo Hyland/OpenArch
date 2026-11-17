@@ -59,14 +59,13 @@ class IdempotencyAutoConfigurationTest {
     }
 
     @Test
-    void theDefaultStoreIsAcquiredLazilyFromTheReceivingService() {
+    void theDefaultStoreIsAcquiredFromTheReceivingServiceAtStartup() {
         var keys = mock(KeyValueService.class);
         when(keys.getKeyValueStore(IdempotencyHandler.DEFAULT_STORE_NAME)).thenReturn(mock(KeyValueStore.class));
         runner.withBean(KeyValueService.class, () -> keys).run(context -> {
             assertThat(context).hasNotFailed();
-            verify(keys, never()).getKeyValueStore(IdempotencyHandler.DEFAULT_STORE_NAME);
-            assertThat(context.getBean(IdempotencyHandler.class)).isInstanceOf(KeyValueStoreIdempotencyHandler.class);
             verify(keys).getKeyValueStore(IdempotencyHandler.DEFAULT_STORE_NAME);
+            assertThat(context.getBean(IdempotencyHandler.class)).isInstanceOf(KeyValueStoreIdempotencyHandler.class);
         });
     }
 

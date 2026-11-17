@@ -15,7 +15,6 @@
  */
 package com.hyland.openarch.ecm.core.config;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -32,8 +31,8 @@ public class TrashServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(TrashService.class)
-    public TrashServiceImpl trashService(EventService events, ObjectProvider<TaskService> tasks, CoreSessionAccess sessions) {
-        return new TrashServiceImpl(events, tasks::getObject, sessions);
+    public TrashServiceImpl trashService(EventService events, TaskService tasks, CoreSessionAccess sessions) {
+        return new TrashServiceImpl(events, tasks, sessions);
     }
 
 }

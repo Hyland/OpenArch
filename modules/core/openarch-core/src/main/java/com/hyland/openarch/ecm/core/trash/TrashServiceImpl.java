@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
@@ -44,7 +43,6 @@ import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.common.utils.Path;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import com.hyland.openarch.ecm.core.api.CoreSessionService;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
@@ -67,7 +65,6 @@ import com.hyland.openarch.ecm.core.query.sql.model.Predicates;
 import com.hyland.openarch.ecm.core.query.sql.model.SelectClause;
 import com.hyland.openarch.ecm.core.query.sql.model.Statement;
 import com.hyland.openarch.ecm.core.query.sql.model.WhereClause;
-import com.hyland.openarch.runtime.api.login.LoginService;
 
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.message.ScrollerTask;
@@ -76,25 +73,13 @@ public class TrashServiceImpl implements TrashService {
 
     private static final Logger log = LogManager.getLogger(TrashServiceImpl.class);
 
-    private final Supplier<EventService> events;
+    private final EventService events;
 
-    private final Supplier<TaskService> tasks;
+    private final TaskService tasks;
 
     private final CoreSessionAccess sessions;
 
-    public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, Supplier<CoreSessionService> sessions,
-            Supplier<LoginService> logins) {
-        this(events, tasks, new CoreSessionAccess(sessions, logins));
-    }
-
-    public TrashServiceImpl(EventService events, Supplier<TaskService> tasks, CoreSessionAccess sessions) {
-        Objects.requireNonNull(events);
-        this.events = () -> events;
-        this.tasks = Objects.requireNonNull(tasks);
-        this.sessions = Objects.requireNonNull(sessions);
-    }
-
-    public TrashServiceImpl(Supplier<EventService> events, Supplier<TaskService> tasks, CoreSessionAccess sessions) {
+    public TrashServiceImpl(EventService events, TaskService tasks, CoreSessionAccess sessions) {
         this.events = Objects.requireNonNull(events);
         this.tasks = Objects.requireNonNull(tasks);
         this.sessions = Objects.requireNonNull(sessions);
@@ -246,11 +231,11 @@ public class TrashServiceImpl implements TrashService {
     }
 
     protected TaskService getTaskService() {
-        return Objects.requireNonNull(tasks.get());
+        return tasks;
     }
 
     protected EventService getEventService() {
-        return Objects.requireNonNull(events.get());
+        return events;
     }
 
     private static class TrashInfo {

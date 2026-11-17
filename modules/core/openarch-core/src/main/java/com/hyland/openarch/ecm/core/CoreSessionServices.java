@@ -16,7 +16,6 @@
 package com.hyland.openarch.ecm.core;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import io.dropwizard.metrics5.MetricRegistry;
 
@@ -28,7 +27,7 @@ import com.hyland.openarch.ecm.core.security.SecurityService;
 
 /** Context affinity shared by lightweight session and document facades; collaborators remain container-owned. */
 public record CoreSessionServices(RepositoryService repositories, SecurityService security,
-        DocumentEnrichmentService enrichment, EventService events, Supplier<TrashService> trash, MetricRegistry metrics) {
+        DocumentEnrichmentService enrichment, EventService events, TrashService trash, MetricRegistry metrics) {
 
     public CoreSessionServices {
         Objects.requireNonNull(repositories);

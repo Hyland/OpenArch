@@ -33,7 +33,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
@@ -65,7 +64,6 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.core.JacksonException;
@@ -100,25 +98,18 @@ public class DocumentManager {
 
     private final Function<String, CoreSession> sessions;
 
-    private final Supplier<EventService> events;
+    private final EventService events;
 
     @Autowired
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
-            ObjectProvider<CoreSessionAccess> sessions, ObjectProvider<EventService> events) {
-        this(documentMapper, aclChangesHandler, uploadHandler, objectMapper, uploadService,
-                repository -> sessions.getObject().getSession(repository), events::getObject);
-    }
-
-    private DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
-            UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
-            Function<String, CoreSession> sessions, Supplier<EventService> events) {
+            CoreSessionAccess sessions, EventService events) {
         this.documentMapper = documentMapper;
         this.aclChangesHandler = aclChangesHandler;
         this.uploadHandler = uploadHandler;
         this.objectMapper = objectMapper;
         this.uploadService = uploadService;
-        this.sessions = sessions;
+        this.sessions = sessions::getSession;
         this.events = events;
     }
 
@@ -544,7 +535,7 @@ public class DocumentManager {
         DocumentEventContext ctx = new DocumentEventContext(session, principal, source);
         ctx.setProperty(CoreEventConstants.REPOSITORY_NAME, session.getRepositoryName());
         Event event = ctx.newEvent(DOCUMENT_VIEWED);
-        EventService eventService = events.get();
+        EventService eventService = events;
         eventService.fireEvent(event);
     }
 

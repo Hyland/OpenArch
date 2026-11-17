@@ -40,9 +40,9 @@ import com.hyland.openarch.runtime.pubsub.PubSubService;
 /** Explicit context affinity for storage objects constructed outside the Spring singleton lifecycle. */
 public record DBSRepositoryServices(TypeService types, SecurityService security, DocumentBlobService blobs,
         DocumentEnrichmentService enrichment, DocumentValidationService validation, RepositoryManager repositories,
-        ClusterService cluster, EventService events, Supplier<TaskService> taskService,
-        Supplier<CoreSessionService> coreSessions, Supplier<DocumentEventRaiserService> eventRaisers,
-        Supplier<DocumentEventSenderService> documentEvents, Supplier<PubSubService> pubSub, MetricRegistry metrics,
+        ClusterService cluster, EventService events, TaskService taskService,
+        Supplier<CoreSessionService> coreSessions, DocumentEventRaiserService eventRaisers,
+        DocumentEventSenderService documentEvents, PubSubService pubSub, MetricRegistry metrics,
         boolean deltasDisabled, long queryLogMinDurationNanos, RetentionAccessPolicy retention, TaskBuffer bufferedTasks) {
 
     public DBSRepositoryServices {

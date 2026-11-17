@@ -55,8 +55,6 @@ import org.jspecify.annotations.NonNull;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
-import java.util.function.Supplier;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.ecm.core.schema.TypeService.ModelWithVersion;
 import com.hyland.openarch.ecm.core.schema.dto.ContentModelDTO;
@@ -124,15 +122,15 @@ public class ModelAPI {
 
     private final ModelValidator modelValidator;
 
-    private final Supplier<RepositoryManager> repositories;
+    private final RepositoryManager repositories;
 
     @Autowired
     public ModelAPI(ModelManager modelManager, ModelValidator modelValidator, ObjectMapper mapper,
-            ObjectProvider<RepositoryManager> repositories) {
+            RepositoryManager repositories) {
         this.modelManager = modelManager;
         this.modelValidator = modelValidator;
         this.mapper = mapper;
-        this.repositories = repositories::getObject;
+        this.repositories = repositories;
     }
 
     @Target(ElementType.METHOD)
@@ -416,7 +414,7 @@ public class ModelAPI {
     // ------------------------------------------------------------------------
 
     private void checkRepoExists(String repoId) {
-        RepositoryManager repositoryManager = repositories.get();
+        RepositoryManager repositoryManager = repositories;
         if (repositoryManager.getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.value());
         }

@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.function.Function;
 
 import org.apache.commons.lang3.StringUtils;
@@ -60,7 +59,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -83,30 +81,30 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
 
     PermissionsMapper permissionsMapper;
 
-    private final Supplier<SecurityService> security;
+    private final SecurityService security;
 
-    private final Supplier<RepositoryService> repositoryServices;
+    private final RepositoryService repositoryServices;
 
-    private final Supplier<UserManager> users;
+    private final UserManager users;
 
-    private final Supplier<RepositoryManager> repositories;
+    private final RepositoryManager repositories;
 
     private final Function<String, CoreSession> sessions;
 
     @Autowired
     public DocumentPermissionsAPI(DocumentManager documentManager, PermissionsManager permissionsManager,
-            ACLMapper aclMapper, PermissionsMapper permissionsMapper, ObjectProvider<SecurityService> security,
-            ObjectProvider<RepositoryService> repositoryServices, ObjectProvider<UserManager> users,
-            ObjectProvider<RepositoryManager> repositories, ObjectProvider<CoreSessionAccess> sessions) {
+            ACLMapper aclMapper, PermissionsMapper permissionsMapper, SecurityService security,
+            RepositoryService repositoryServices, UserManager users,
+            RepositoryManager repositories, CoreSessionAccess sessions) {
         super(documentManager);
         this.permissionsManager = permissionsManager;
         this.aclMapper = aclMapper;
         this.permissionsMapper = permissionsMapper;
-        this.security = security::getObject;
-        this.repositoryServices = repositoryServices::getObject;
-        this.users = users::getObject;
-        this.repositories = repositories::getObject;
-        this.sessions = repository -> sessions.getObject().getSession(repository);
+        this.security = security;
+        this.repositoryServices = repositoryServices;
+        this.users = users;
+        this.repositories = repositories;
+        this.sessions = sessions::getSession;
     }
 
     @Target(ElementType.PARAMETER)
@@ -173,9 +171,9 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
         checkDocumentExists(session, docRef);
 
         var users = getUsersPrincipals(userIds);
-        var securityPolicyService = security.get()
+        var securityPolicyService = security
                                              .getSecurityPolicyService(session.getRepositoryName());
-        var repositoryService = repositoryServices.get();
+        var repositoryService = repositoryServices;
         var internalSession = repositoryService.getSession(repoId);
         var mapPermissions = new HashMap<String, Set<String>>();
         users.forEach(principal -> {
@@ -197,7 +195,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
             }
         });
         // Fetch the updated list of users with their groups from IDP
-        UserManager userManager = users.get();
+        UserManager userManager = users;
         return userManager.getPrincipals(sanitizedUsernames);
     }
 
@@ -213,7 +211,7 @@ public class DocumentPermissionsAPI extends AbstractDocumentAPI {
     }
 
     private void checkRepoExists(String repoId) {
-        RepositoryManager repositoryManager = repositories.get();
+        RepositoryManager repositoryManager = repositories;
         if (repositoryManager.getRepository(repoId) == null) {
             throw new RepositoryException(NOT_FOUND.value());
         }

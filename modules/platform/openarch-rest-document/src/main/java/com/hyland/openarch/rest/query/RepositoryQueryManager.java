@@ -36,7 +36,6 @@ import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import com.hyland.openarch.rest.query.spec.QuerySpecification;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,9 +58,8 @@ public class RepositoryQueryManager extends AbstractQueryManager {
 
     @Autowired
     public RepositoryQueryManager(QueryConfig queryConfig, NamedQueryRegistry namedQueryRegistry,
-            DocumentMapper translator, ObjectProvider<CoreSessionAccess> sessions,
-            ObjectProvider<RepositoryManager> repositories, ObjectProvider<TypeService> types,
-            ObjectProvider<EventService> events) {
+            DocumentMapper translator, CoreSessionAccess sessions,
+            RepositoryManager repositories, TypeService types, EventService events) {
         super(queryConfig, namedQueryRegistry, translator, sessions, repositories, types, events);
     }
 

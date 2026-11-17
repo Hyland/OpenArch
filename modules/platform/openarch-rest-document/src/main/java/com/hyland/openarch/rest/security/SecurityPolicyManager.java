@@ -25,7 +25,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -42,7 +41,6 @@ import com.hyland.openarch.ecm.core.security.config.SecurityPolicyConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -56,14 +54,14 @@ public class SecurityPolicyManager {
     // Allow logging only canonical project ids made of safe identifier characters.
     private static final Pattern LOGGABLE_PROJECT_ID = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
 
-    private final Supplier<SecurityService> security;
+    private final SecurityService security;
 
-    public SecurityPolicyManager(ObjectProvider<SecurityService> security) {
-        this.security = security::getObject;
+    public SecurityPolicyManager(SecurityService security) {
+        this.security = security;
     }
 
     protected SecurityService getSecurityService() {
-        return security.get();
+        return security;
     }
 
     /**

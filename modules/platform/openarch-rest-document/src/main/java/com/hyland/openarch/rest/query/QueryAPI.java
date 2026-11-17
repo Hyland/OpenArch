@@ -38,7 +38,6 @@ import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.hyland.openarch.rest.exception.RepositoryErrorResponse;
 import com.hyland.openarch.rest.query.io.DocumentAdvancedQueryDTO;
@@ -89,11 +88,11 @@ public class QueryAPI {
 
     @Autowired
     public QueryAPI(OpenSearchQueryManager osqm, RepositoryQueryManager rqm, NamedQueryRegistry namedQueryRegistry,
-            ObjectProvider<CoreSessionAccess> sessions) {
+            CoreSessionAccess sessions) {
         this.osqm = osqm;
         this.rqm = rqm;
         this.namedQueryRegistry = namedQueryRegistry;
-        this.sessions = repository -> sessions.getObject().getSession(repository);
+        this.sessions = sessions::getSession;
     }
 
     protected CoreSession getCoreSession(String repoId) {

@@ -259,9 +259,9 @@ class TestOpenSearchQueryManager {
         services.addBean("metricRegistry", new MetricRegistry());
         var chunkTextFetchers = fetchers == null ? services.getBeanProvider(EmbeddingChunkTextFetcher.class) : fetchers;
         return new OpenSearchQueryManager(null, mock(NamedQueryRegistry.class), null, chunkTextFetchers,
-                services.getBeanProvider(CoreSessionAccess.class), services.getBeanProvider(RepositoryManager.class),
-                services.getBeanProvider(TypeService.class), services.getBeanProvider(EventService.class),
-                services.getBeanProvider(OpenSearchService.class), services.getBeanProvider(TaskService.class),
-                services.getBean(MetricRegistry.class), services.getBeanProvider(SecurityService.class));
+                mock(CoreSessionAccess.class), mock(RepositoryManager.class),
+                mock(TypeService.class), mock(EventService.class),
+                mock(OpenSearchService.class), mock(TaskService.class),
+                services.getBean(MetricRegistry.class), mock(SecurityService.class));
     }
 }
