@@ -18,23 +18,31 @@ package com.hyland.openarch.ecm.core;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_FULLTEXT_BINARY;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 
 import com.hyland.openarch.ecm.core.api.Blobs;
+import com.hyland.openarch.ecm.core.event.config.EventExecutionProperties;
 import com.hyland.openarch.ecm.core.query.QueryParseException;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
 @ContextConfiguration(classes = FulltextModelTestConfiguration.class)
-@TestPropertySource(properties = "test.repository.fulltext.enabled=false")
+@TestPropertySource(properties = { "test.repository.fulltext.enabled=false",
+        "com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=42" })
 public class TestFulltextDisabledNoQuery extends SpringRepositoryTest {
+
+    @Autowired
+    EventExecutionProperties eventPolicy;
 
     @Test
     void testBinaryText() {
+        assertEquals(42, eventPolicy.tx().postCommitExecutor().timeoutMs());
         var doc = session.createDocumentModel("/", "doc", "FileFullText");
         doc.setPropertyValue(SYSFILE_BLOB, Blobs.createBlob("hello world"));
         doc.create();

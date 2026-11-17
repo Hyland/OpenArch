@@ -15,6 +15,9 @@
  */
 package com.hyland.openarch.ecm.core.test;
 
+import static com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor.DEFAULT_TIMEOUT_TEST_MS;
+import static com.hyland.openarch.ecm.core.event.impl.PostCommitEventExecutor.TIMEOUT_MS_PROP;
+
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
 
 import java.io.IOException;
@@ -29,6 +32,7 @@ import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -86,6 +90,11 @@ public class SpringRepositoryTestConfiguration {
             properties.add("nuxeo.test.core", () -> selected);
             properties.add("nuxeo.mongodb.dbname", storage::database);
             properties.add("nuxeo.binarystores.root", () -> storage.directory().toString());
+            if (!Binder.get(environment)
+                    .bind("com.hyland.openarch.ecm.core.event.tx.post-commit-executor.timeout-ms", Integer.class)
+                    .isBound()) {
+                properties.add(TIMEOUT_MS_PROP, () -> DEFAULT_TIMEOUT_TEST_MS);
+            }
         };
     }
 
@@ -163,7 +172,7 @@ public class SpringRepositoryTestConfiguration {
             var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = name;
             descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
-                    Boolean.class, false);
+                    Boolean.class, true);
             descriptor.fulltextStoredInBlob = environment.getProperty("test.repository.fulltext.stored-in-blob",
                     Boolean.class, false);
             return new MongoDBRepository(descriptor, services.getObject(), mongo, configurations,
@@ -178,7 +187,7 @@ public class SpringRepositoryTestConfiguration {
             var descriptor = new DBSRepositoryConfiguration();
             descriptor.name = name;
             descriptor.isFulltextDisabled = !environment.getProperty("test.repository.fulltext.enabled",
-                    Boolean.class, false);
+                    Boolean.class, true);
             descriptor.fulltextStoredInBlob = environment.getProperty("test.repository.fulltext.stored-in-blob",
                     Boolean.class, false);
             return new MemRepository(descriptor, services.getObject());

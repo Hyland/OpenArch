@@ -26,7 +26,6 @@ import java.util.ArrayList;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.test.context.TestPropertySource;
 import com.hyland.openarch.ecm.core.schema.FulltextConfiguration;
 import com.hyland.openarch.ecm.core.schema.SchemaManager;
 import com.hyland.openarch.ecm.core.schema.SchemaManagerDTO;
@@ -39,7 +38,6 @@ import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViola
 import tools.jackson.databind.ObjectMapper;
 import com.flipkart.zjsonpatch.Jackson3JsonPatch;
 
-@TestPropertySource(properties = "test.repository.fulltext.enabled=true")
 public class TestFulltextConfiguration extends SpringRepositoryTest {
 
     private static final String TEST_REPO = "test";

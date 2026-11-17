@@ -54,6 +54,7 @@ import com.hyland.openarch.ecm.core.model.DocumentModelResolver.MODE;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.core.schema.ContentModelResource;
 import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import java.util.Objects;
 
 @ContextConfiguration(classes = TestDocumentModelResolver.ResolverModel.class)
@@ -502,6 +503,7 @@ public class TestDocumentModelResolver extends SpringRepositoryTest {
         assertNull(doc.getObjectResolver(REPO_AND_PATH_XPATH).fetch());
         assertFalse(doc.getObjectResolver(REPO_AND_PATH_XPATH).validate());
         assertEquals(2, validator.validate(doc).numberOfViolations());
+        TransactionHelper.setTransactionRollbackOnly();
     }
 
     @Test
@@ -524,6 +526,7 @@ public class TestDocumentModelResolver extends SpringRepositoryTest {
     public void testIdRefDoesntSupportPath() {
         doTestIdRefDoesntSupportPath(repoAndPathRef);
         doTestIdRefDoesntSupportPath(pathOnlyRef);
+        TransactionHelper.setTransactionRollbackOnly();
     }
 
     protected void doTestIdRefDoesntSupportPath(String ref) {
@@ -557,6 +560,7 @@ public class TestDocumentModelResolver extends SpringRepositoryTest {
     public void testPathRefFieldDoesntSupportId() {
         doTestPathRefFieldDoesntSupportId(repoAndIdRef);
         doTestPathRefFieldDoesntSupportId(idOnlyRef);
+        TransactionHelper.setTransactionRollbackOnly();
     }
 
     protected void doTestPathRefFieldDoesntSupportId(String ref) {

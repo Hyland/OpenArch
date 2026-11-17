@@ -58,7 +58,8 @@ import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 
 /**
- * Reuses the Spring context while removing committed documents and clearing test-owned storage after each test.
+ * Saves and commits each test's active transaction, waits for tasks, then removes committed documents and clears
+ * test-owned storage while reusing the Spring context. Explicit rollback-only transactions are rolled back instead.
  * Root ACLs are restored and repository initializers run again before the next test. Tests requiring fresh beans, or
  * class-scoped repository fixtures, can retain explicit {@link DirtiesContext}.
  */
@@ -113,25 +114,34 @@ public abstract class SpringRepositoryTest {
     @AfterEach
     void finishRepositorySession(TestInfo testInfo) {
         try {
-            if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
-                TransactionHelper.setTransactionRollbackOnly();
-                TransactionHelper.commitOrRollbackTransaction();
-            }
-            awaitTasks();
-            DirtiesContext classIsolation = TestContextAnnotationUtils.findMergedAnnotation(getClass(),
-                    DirtiesContext.class);
-            DirtiesContext methodIsolation = AnnotatedElementUtils.findMergedAnnotation(
-                    testInfo.getTestMethod().orElseThrow(), DirtiesContext.class);
-            boolean classScoped = classIsolation != null
-                    && (classIsolation.classMode() == DirtiesContext.ClassMode.AFTER_CLASS
-                            || classIsolation.classMode() == DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD);
-            boolean contextClosed = methodIsolation != null
-                    && methodIsolation.methodMode() == DirtiesContext.MethodMode.AFTER_METHOD;
-            if (!classScoped && !contextClosed) {
-                cleanupRepositories();
-                cleanupTransientStores();
-                cleanupBlobStores();
-                cleanupKeyValueStores();
+            try {
+                if (session != null && TransactionHelper.isTransactionActive()) {
+                    session.save();
+                }
+                if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+                    TransactionHelper.commitOrRollbackTransaction();
+                }
+            } finally {
+                if (TransactionHelper.isTransactionActiveOrMarkedRollback()) {
+                    TransactionHelper.setTransactionRollbackOnly();
+                    TransactionHelper.commitOrRollbackTransaction();
+                }
+                awaitTasks();
+                DirtiesContext classIsolation = TestContextAnnotationUtils.findMergedAnnotation(getClass(),
+                        DirtiesContext.class);
+                DirtiesContext methodIsolation = AnnotatedElementUtils.findMergedAnnotation(
+                        testInfo.getTestMethod().orElseThrow(), DirtiesContext.class);
+                boolean classScoped = classIsolation != null
+                        && (classIsolation.classMode() == DirtiesContext.ClassMode.AFTER_CLASS
+                                || classIsolation.classMode() == DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD);
+                boolean contextClosed = methodIsolation != null
+                        && methodIsolation.methodMode() == DirtiesContext.MethodMode.AFTER_METHOD;
+                if (!classScoped && !contextClosed) {
+                    cleanupRepositories();
+                    cleanupTransientStores();
+                    cleanupBlobStores();
+                    cleanupKeyValueStores();
+                }
             }
         } finally {
             session = null;

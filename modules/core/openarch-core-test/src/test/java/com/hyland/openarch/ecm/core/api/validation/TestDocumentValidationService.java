@@ -32,6 +32,7 @@ import java.util.Objects;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +48,7 @@ import com.hyland.openarch.ecm.core.schema.types.constraints.NumericIntervalCons
 import com.hyland.openarch.ecm.core.schema.types.constraints.PatternConstraint;
 import com.hyland.openarch.ecm.core.schema.validation.violations.ValidationViolation;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 @ContextConfiguration(classes = TestDocumentValidationService.ValidationModel.class)
 public class TestDocumentValidationService extends SpringRepositoryTest {
@@ -129,6 +131,13 @@ public class TestDocumentValidationService extends SpringRepositoryTest {
         complex.put("a_string", "not_null");
         doc.setPropertyValue(COMPLEX_MANDATORY, complex);
         doc.create();
+    }
+
+    @AfterEach
+    void discardInvalidDocument() {
+        if (doc != null && TransactionHelper.isTransactionActive() && validator.validate(doc).hasViolation()) {
+            TransactionHelper.setTransactionRollbackOnly();
+        }
     }
 
     @Test
