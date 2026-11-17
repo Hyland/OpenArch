@@ -19,10 +19,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -32,6 +34,9 @@ import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
+import com.hyland.openarch.ecm.core.blob.LocalBlobStoreConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
@@ -53,19 +58,38 @@ class FulltextBlobProviderConfigurationTest {
     }
 
     @Test
-    void usesSelectedDefaultFactoryAndOriginalLocalPathAndKeyProperties() {
-        var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class), Map.of());
+    void usesSelectedDefaultFactoryAndPropertiesWithSeparateNamespace() {
+        var defaults = new BlobProviderConfiguration("default", () -> mock(BlobProvider.class),
+                Map.of("path", "/tmp/integration-blobs/binaries", "key", "example-test-key",
+                        "bucket", "custom-bucket", "namespace", "default"));
         runner.withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
-                .withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=/tmp/integration-blobs",
-                        "nuxeo.core.binarymanager_key=example-test-key")
+                .withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var definition = context.getBean("fulltextBlobProvider", BlobProviderConfiguration.class);
                     assertThat(definition.factory()).isSameAs(defaults.factory());
-                    assertThat(definition.properties()).containsEntry("path", "/tmp/integration-blobs/fulltext")
-                            .containsEntry("key", "example-test-key");
+                    assertThat(definition.properties()).containsEntry("path", "/tmp/integration-blobs/binaries")
+                            .containsEntry("key", "example-test-key").containsEntry("bucket", "custom-bucket")
+                            .containsEntry("namespace", "fulltext");
+                    assertThat(defaults.properties()).containsEntry("namespace", "default");
                     assertThat(context.getBean("fulltextBlobDispatchRule", BlobDispatcherRule.class))
                             .isEqualTo(new BlobDispatcherRule("blob_xpath=sys_fulltextBinary", "fulltext", true));
+                });
+    }
+
+    @Test
+    void localFulltextStorageUsesSeparateDirectory(@TempDir Path directory) {
+        runner.withConfiguration(AutoConfigurations.of(DefaultLocalBlobProviderAutoConfiguration.class))
+                .withBean(BlobStoreServices.class, () -> mock(BlobStoreServices.class))
+                .withPropertyValues("nuxeo.dbs.fulltext.storedInBlob=true", "nuxeo.binarystores.root=" + directory)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var defaults = context.getBean("defaultBlobProvider", BlobProviderConfiguration.class);
+                    var fulltext = context.getBean("fulltextBlobProvider", BlobProviderConfiguration.class);
+                    var defaultStorage = new LocalBlobStoreConfiguration(defaults.properties(), directory);
+                    var fulltextStorage = new LocalBlobStoreConfiguration(fulltext.properties(), directory);
+                    assertThat(defaultStorage.storageDir).isEqualTo(directory.resolve("binaries/data"));
+                    assertThat(fulltextStorage.storageDir).isEqualTo(directory.resolve("binaries_fulltext/data"));
                 });
     }
 

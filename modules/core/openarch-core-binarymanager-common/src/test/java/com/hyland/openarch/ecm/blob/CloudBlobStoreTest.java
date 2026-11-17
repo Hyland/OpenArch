@@ -17,6 +17,7 @@ package com.hyland.openarch.ecm.blob;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +26,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import com.hyland.openarch.ecm.core.blob.BlobProvider;
+import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobServiceImpl;
 import com.hyland.openarch.ecm.core.blob.BlobStore;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.blob.InMemoryBlobStore;
@@ -52,6 +55,47 @@ public abstract class CloudBlobStoreTest extends BlobStoreTest {
             }
         } finally {
             super.tearDown();
+        }
+    }
+
+    @Test
+    public void testFulltextNamespaceGarbageCollectionIsIndependent() throws IOException {
+        Assumptions.assumeFalse(bp.isTransactional(), "GC not tested in transactional blob store");
+        Assumptions.assumeTrue(useDeDuplication(), "Fulltext uses digest-based keys");
+
+        var properties = new HashMap<>(providerProperties("test"));
+        properties.put("namespace", "fulltext");
+        context.getBean(BlobServiceImpl.class).registerBlobProvider(
+                new BlobProviderConfiguration("fulltext", () -> newProvider(services), properties));
+        var fulltext = ((BlobStoreBlobProvider) blobService.getBlobProvider("fulltext")).getStore();
+        try {
+            String foo = bs.writeBlob(blobContext(ID1, FOO));
+            String bar = bs.writeBlob(blobContext(ID2, BAR));
+            Assertions.assertEquals(foo, fulltext.writeBlob(blobContext(ID1, FOO)));
+            Assertions.assertEquals(bar, fulltext.writeBlob(blobContext(ID2, BAR)));
+
+            var defaultGC = bs.getBinaryGarbageCollector();
+            var fulltextGC = fulltext.getBinaryGarbageCollector();
+            Assertions.assertNotEquals(defaultGC.getStorageAddress(), fulltextGC.getStorageAddress());
+
+            defaultGC.start(true);
+            defaultGC.mark(foo);
+            defaultGC.stop(true);
+            Assertions.assertEquals(1, defaultGC.getStatus().getNumBinariesGC());
+            assertBlob(bs, foo, FOO);
+            assertNoBlob(bs, bar);
+            assertBlob(fulltext, foo, FOO);
+            assertBlob(fulltext, bar, BAR);
+
+            fulltextGC.start(true);
+            fulltextGC.mark(bar);
+            fulltextGC.stop(true);
+            Assertions.assertEquals(1, fulltextGC.getStatus().getNumBinariesGC());
+            assertNoBlob(fulltext, foo);
+            assertBlob(fulltext, bar, BAR);
+            assertBlob(bs, foo, FOO);
+        } finally {
+            fulltext.clear();
         }
     }
 

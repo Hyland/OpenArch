@@ -15,33 +15,31 @@
  */
 package com.hyland.openarch.ecm.core.storage.mongodb.config;
 
-import java.util.Map;
+import java.util.HashMap;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobProviderOptions;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
-import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration.LocalBlobProperties;
 
 @AutoConfiguration(after = DefaultLocalBlobProviderAutoConfiguration.class)
 @ConditionalOnProperty(name = "nuxeo.dbs.fulltext.storedInBlob", havingValue = "true")
-@EnableConfigurationProperties(LocalBlobProperties.class)
 public class FulltextBlobProviderAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "fulltextBlobProvider")
     BlobProviderConfiguration fulltextBlobProvider(
-            @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider, LocalBlobProperties properties) {
-        return new BlobProviderConfiguration("fulltext", defaultProvider.factory(),
-                Map.of("path", properties.binarystores().root().resolve("fulltext").toString(),
-                        "key", properties.core().binarymanagerKey()));
+            @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider) {
+        var properties = new HashMap<>(defaultProvider.properties());
+        properties.put(BlobProviderOptions.NAMESPACE, "fulltext");
+        return new BlobProviderConfiguration("fulltext", defaultProvider.factory(), properties);
     }
 
     @Bean
