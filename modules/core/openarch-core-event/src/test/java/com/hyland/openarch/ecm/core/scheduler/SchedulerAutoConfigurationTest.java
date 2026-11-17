@@ -43,6 +43,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.quartz.CronTrigger;
 import org.quartz.JobBuilder;
@@ -50,6 +53,7 @@ import org.quartz.Job;
 import org.quartz.JobDataMap;
 import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
+import org.quartz.JobExecutionException;
 import org.quartz.JobKey;
 import org.quartz.ObjectAlreadyExistsException;
 import org.quartz.Scheduler;
@@ -57,9 +61,14 @@ import org.quartz.SchedulerException;
 import org.quartz.SchedulerFactory;
 import org.quartz.Trigger;
 import org.quartz.TriggerKey;
+import org.quartz.TriggerBuilder;
+import org.quartz.SimpleScheduleBuilder;
 import org.quartz.impl.StdSchedulerFactory;
+import org.quartz.listeners.JobListenerSupport;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
@@ -128,6 +137,67 @@ class SchedulerAutoConfigurationTest {
             assertThat(factories).hasValue(1);
         });
         assertThat(owned.get().isShutdown()).isTrue();
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void failuresConstructingRegisteredJobsRemainVisible(CapturedOutput output) {
+        var failure = new IllegalStateException("job factory failed");
+        var definition = new ScheduleDefinition("broken", "0 0 0 1 1 ? 2099", () -> {
+            throw failure;
+        });
+        var service = new QuartzSchedulerService(mock(Scheduler.class), new BasicClusterService(false, "test"),
+                Duration.ofMinutes(1), List.of(definition));
+        var detail = JobBuilder.newJob(ScheduledJobRunner.class).withIdentity("broken", QuartzSchedulerService.JOB_GROUP)
+                .usingJobData(ScheduledJobRunner.SCHEDULE_ID, "broken").build();
+
+        assertThatThrownBy(() -> service.createRunner(detail, mock(CoreSessionAccess.class)))
+                .isInstanceOf(SchedulerException.class)
+                .hasMessage("Cannot construct scheduled job: broken")
+                .hasCause(failure);
+        assertThat(output).doesNotContain("Skipping Quartz job");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    @ExtendWith(OutputCaptureExtension.class)
+    void missingLocalDefinitionsAreSkippedWithoutPuttingTriggersInError(boolean legacyMetadata, CapturedOutput output) {
+        runner().run(context -> {
+            var scheduler = context.getBean(Scheduler.class);
+            var fired = new CountDownLatch(2);
+            var failure = new AtomicReference<JobExecutionException>();
+            scheduler.getListenerManager().addJobListener(new JobListenerSupport() {
+                @Override
+                public String getName() {
+                    return "missing-schedule-observer";
+                }
+
+                @Override
+                public void jobWasExecuted(JobExecutionContext execution, JobExecutionException exception) {
+                    failure.compareAndSet(null, exception);
+                    fired.countDown();
+                }
+            });
+            var data = new JobDataMap();
+            data.put(ScheduledJobRunner.SCHEDULE_ID, "not-installed");
+            if (legacyMetadata) {
+                data.put("class", "unavailable.LegacyScheduledJob");
+            }
+            var detail = JobBuilder.newJob(ScheduledJobRunner.class)
+                    .withIdentity("not-installed", QuartzSchedulerService.JOB_GROUP).usingJobData(data).build();
+            var trigger = TriggerBuilder.newTrigger().withIdentity("not-installed", QuartzSchedulerService.JOB_GROUP)
+                    .withSchedule(SimpleScheduleBuilder.simpleSchedule().withIntervalInMilliseconds(50).repeatForever())
+                    .startNow().build();
+
+            scheduler.scheduleJob(detail, trigger);
+
+            assertThat(fired.await(10, TimeUnit.SECONDS)).isTrue();
+            scheduler.pauseTrigger(trigger.getKey());
+            assertThat(failure).hasNullValue();
+            assertThat(scheduler.getTriggerState(trigger.getKey())).isNotEqualTo(Trigger.TriggerState.ERROR);
+            assertThat(scheduler.checkExists(detail.getKey())).isTrue();
+        });
+        assertThat(output).contains("Skipping Quartz job nuxeo.not-installed: no local schedule definition for not-installed");
     }
 
     @Test

@@ -27,6 +27,7 @@ import java.util.TimeZone;
 
 import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
+import org.quartz.Job;
 import org.quartz.JobDataMap;
 import org.quartz.JobDetail;
 import org.quartz.ObjectAlreadyExistsException;
@@ -124,11 +125,12 @@ public final class QuartzSchedulerService implements SchedulerService {
         }
     }
 
-    public ScheduledJobRunner createRunner(JobDetail detail, CoreSessionAccess sessions) throws SchedulerException {
+    public Job createRunner(JobDetail detail, CoreSessionAccess sessions) throws SchedulerException {
         String id = detail.getJobDataMap().getString(ScheduledJobRunner.SCHEDULE_ID);
         ScheduleDefinition definition = definitions.get(id);
         if (definition == null) {
-            throw new SchedulerException("No schedule definition for " + id);
+            return context -> log.warn("Skipping Quartz job {}: no local schedule definition for {}",
+                    detail.getKey(), id);
         }
         try {
             return new ScheduledJobRunner(() -> this,
