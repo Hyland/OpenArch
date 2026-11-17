@@ -21,12 +21,26 @@ import static org.mockito.Mockito.mock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 
 import com.hyland.openarch.ecm.core.api.config.CoreSessionAccessAutoConfiguration;
 
 class CoreSessionAccessAutoConfigurationTest {
+
+    @Test
+    void bootDiscoversSessionAccessWithoutACoreBundleImport() {
+        String exclusions = String.join(",", ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader())
+                .getCandidates().stream().filter(name -> !name.equals(CoreSessionAccessAutoConfiguration.class.getName()))
+                .toList());
+        new ApplicationContextRunner().withUserConfiguration(Discovery.class)
+                .withPropertyValues("spring.autoconfigure.exclude=" + exclusions)
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(CoreSessionAccess.class));
+    }
 
     @Test
     void accessRequiresSuppliedServices() {
@@ -42,5 +56,10 @@ class CoreSessionAccessAutoConfigurationTest {
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(CoreSessionAccessAutoConfiguration.class));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class Discovery {
     }
 }

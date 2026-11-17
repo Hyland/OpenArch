@@ -41,7 +41,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
 import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
@@ -51,6 +55,8 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.model.InternalSession;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.repository.config.RepositoryStartupProperties;
+import com.hyland.openarch.ecm.core.storage.config.DBSRepositoryServicesAutoConfiguration;
+import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryServices;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
@@ -59,6 +65,27 @@ import com.hyland.openarch.runtime.cluster.config.ClusterNodeAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class RepositoryServiceAutoConfigurationTest {
+
+    @Test
+    void bootDiscoversDbsServicesAndPreservesApplicationOverridesWithoutACoreBundleImport() {
+        String exclusions = String.join(",", ImportCandidates.load(AutoConfiguration.class, getClass().getClassLoader())
+                .getCandidates().stream().filter(name -> !name.equals(DBSRepositoryServicesAutoConfiguration.class.getName()))
+                .toList());
+        var supplied = mock(DBSRepositoryServices.class);
+        new ApplicationContextRunner().withUserConfiguration(Discovery.class)
+                .withBean(DBSRepositoryServices.class, () -> supplied)
+                .withPropertyValues("spring.autoconfigure.exclude=" + exclusions)
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(DBSRepositoryServicesAutoConfiguration.class)
+                            .hasSingleBean(DBSRepositoryServices.class);
+                    assertThat(context.getBean(DBSRepositoryServices.class)).isSameAs(supplied);
+                });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class Discovery {
+    }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, ClusterNodeAutoConfiguration.class,
