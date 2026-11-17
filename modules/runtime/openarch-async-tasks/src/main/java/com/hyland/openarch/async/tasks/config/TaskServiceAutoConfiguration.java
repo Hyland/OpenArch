@@ -63,11 +63,13 @@ public class TaskServiceAutoConfiguration {
 
         @Bean
         SmartLifecycle taskServiceLifecycle(TaskServiceImpl service) {
-            // Runners initialize with the bean; retain the phase for coordinated shutdown.
+            // Runners initialize with the bean; the phase only orders shutdown.
             return new SmartLifecycle() {
                 @Override
                 public int getPhase() {
-                    return Integer.MAX_VALUE - 50;
+                    // Stop after the web server has drained, so in-flight requests can still submit tasks,
+                    // and before Transform and the event service, which running tasks use.
+                    return 200;
                 }
 
                 @Override

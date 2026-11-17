@@ -113,6 +113,23 @@ class TaskServiceAutoConfigurationTest {
     }
 
     @Test
+    void submitsToStoppedRunnersInsteadOfRejectingTheTaskName() {
+        var factory = new RecordingFactory(false);
+        runner.withBean(TaskRunnerFactory.class, () -> factory)
+              .withBean(TaskProcessorConfiguration.class, () -> new TaskProcessorConfiguration<>(new PassiveProcessor()))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  var service = context.getBean(TaskServiceImpl.class);
+                  service.stop();
+                  assertThat(factory.runners.getFirst().stopped).isTrue();
+                  var task = new DummyTask(null, 0L);
+                  assertThat(service.isTaskAvailable(task.getTaskName())).isTrue();
+                  service.submitTask(task);
+                  assertThat(factory.runners.getFirst().submissions).isEqualTo(1);
+              });
+    }
+
+    @Test
     void stopsTheFailedRunnerAndAlreadyStartedRunnersOnInitializationFailure() {
         var factory = new RecordingFactory(true);
         runner.withBean(TaskRunnerFactory.class, () -> factory)

@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -109,9 +110,10 @@ public class TaskServiceImpl implements TaskService {
             .configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, false)
             .build();
 
-    private final Map<String, TaskRunner<?>> runners = new HashMap<>();
+    // Runners stay registered after stop() so that late submissions reach the runner instead of being rejected.
+    private final Map<String, TaskRunner<?>> runners = new ConcurrentHashMap<>();
 
-    private final Map<String, Integer> batchSizes = new HashMap<>();
+    private final Map<String, Integer> batchSizes;
 
     private final List<TaskProcessorConfiguration<?>> configuredProcessors;
 
@@ -128,12 +130,13 @@ public class TaskServiceImpl implements TaskService {
     public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
             KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService) {
         configuredProcessors = List.copyOf(processors);
-        Set<String> names = new HashSet<>();
+        Map<String, Integer> sizes = new HashMap<>();
         for (TaskProcessorConfiguration<?> processor : configuredProcessors) {
-            if (!names.add(processor.name())) {
+            if (sizes.put(processor.name(), processor.batchSize()) != null) {
                 throw new IllegalArgumentException("Duplicate async task: " + processor.name());
             }
         }
+        batchSizes = Map.copyOf(sizes);
         this.runnerFactory = Objects.requireNonNull(runnerFactory);
         this.keyValueService = Objects.requireNonNull(keyValueService);
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
@@ -165,8 +168,6 @@ public class TaskServiceImpl implements TaskService {
         running = false;
         List<Thread> stoppers = runners.entrySet().stream().map(this::startStopperThread).toList();
         joinAllWithDeadline(stoppers, System.currentTimeMillis() + STOP_RUNNERS_TIMEOUT_MS);
-        runners.clear();
-        batchSizes.clear();
     }
 
     /**
@@ -297,7 +298,6 @@ public class TaskServiceImpl implements TaskService {
         TaskRunner<T> runner = Objects.requireNonNull(runnerFactory.createRunner(this));
         runners.put(configuration.name(), runner);
         runner.initTaskProcessor(configuration.processor());
-        batchSizes.put(configuration.name(), configuration.batchSize());
     }
 
     // public for tests
