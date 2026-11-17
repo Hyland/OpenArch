@@ -17,6 +17,8 @@ package com.hyland.openarch.ecm.core.management.jtajca.config;
 
 import jakarta.transaction.TransactionManager;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -35,20 +37,29 @@ import com.hyland.openarch.ecm.core.repository.RepositoryService;
 import io.dropwizard.metrics5.MetricRegistry;
 
 @AutoConfiguration(after = JmxAutoConfiguration.class)
-@ConditionalOnProperty(name = "spring.jmx.enabled", havingValue = "true")
 @ImportAutoConfiguration(JmxAutoConfiguration.class)
 public class CoreManagementAutoConfiguration {
+
+    private final boolean jmxEnabled;
+
+    public CoreManagementAutoConfiguration(@Value("${spring.jmx.enabled:false}") boolean jmxEnabled) {
+        this.jmxEnabled = jmxEnabled;
+    }
 
     @Bean
     @ConditionalOnMissingBean(CoreSessionMonitor.class)
     DefaultCoreSessionMonitor coreSessionMonitor(CoreSessionService sessions, MetricRegistry metrics,
-            MBeanExporter exporter) {
-        exporter.addExcludedBean("coreSessionMonitor");
+            ObjectProvider<MBeanExporter> exporters) {
+        var exporter = jmxEnabled ? exporters.getObject() : null;
+        if (exporter != null) {
+            exporter.addExcludedBean("coreSessionMonitor");
+        }
         return new DefaultCoreSessionMonitor(sessions, metrics, exporter);
     }
 
     @Bean
     @ConditionalOnMissingBean(TransactionMonitor.class)
+    @ConditionalOnProperty(name = "spring.jmx.enabled", havingValue = "true")
     DefaultTransactionMonitor transactionMonitor(TransactionManager manager, MBeanExporter exporter) {
         exporter.addExcludedBean("transactionMonitor");
         return new DefaultTransactionMonitor(manager, exporter);
@@ -57,7 +68,8 @@ public class CoreManagementAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     RepositoryPoolMonitoring repositoryPoolMonitoring(RepositoryService repositories, MetricRegistry metrics,
-            MBeanExporter exporter) {
+            ObjectProvider<MBeanExporter> exporters) {
+        var exporter = jmxEnabled ? exporters.getObject() : null;
         return new RepositoryPoolMonitoring(repositories, metrics, exporter);
     }
 }

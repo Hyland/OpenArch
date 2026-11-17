@@ -51,7 +51,7 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
     public DefaultCoreSessionMonitor(CoreSessionService sessions, MetricRegistry registry, MBeanExporter exporter) {
         this.sessions = Objects.requireNonNull(sessions);
         this.registry = Objects.requireNonNull(registry);
-        this.exporter = Objects.requireNonNull(exporter);
+        this.exporter = exporter;
     }
 
     @Override
@@ -76,7 +76,9 @@ public class DefaultCoreSessionMonitor implements CoreSessionMonitor {
         }
         started = true;
         ExceptionUtils.runWithCleanup(() -> {
-            registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
+            if (exporter != null) {
+                registration = new SpringJmxRegistration(exporter, CoreSessionMonitor.class, this, "default");
+            }
             sessionGauge = MetricRegistry.name("nuxeo.repositories.sessions");
             ownedGauge = (Gauge<Integer>) this::getCount;
             registry.register(sessionGauge, ownedGauge);

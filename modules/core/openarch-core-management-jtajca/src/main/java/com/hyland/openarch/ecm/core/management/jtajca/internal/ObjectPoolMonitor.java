@@ -61,12 +61,14 @@ public class ObjectPoolMonitor implements ConnectionPoolMonitor {
         this.pool = Objects.requireNonNull(pool);
         this.key = Objects.requireNonNull(key);
         this.metrics = Objects.requireNonNull(metrics);
-        this.exporter = Objects.requireNonNull(exporter);
+        this.exporter = exporter;
     }
 
     @Override
     public void install() {
-        registration = new SpringJmxRegistration(exporter, ConnectionPoolMonitor.class, this, monitorName);
+        if (exporter != null) {
+            registration = new SpringJmxRegistration(exporter, ConnectionPoolMonitor.class, this, monitorName);
+        }
         countGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "count")
                                .tagged("repository", monitorName);
         idleGauge = MetricName.build("nuxeo", "repositories", "repository", "connection", "idle")
