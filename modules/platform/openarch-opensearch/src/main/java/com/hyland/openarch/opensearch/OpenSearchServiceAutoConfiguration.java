@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.opensearch;
 
+import static com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration.TASK_SERVICE_PHASE;
+
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -104,7 +106,7 @@ public class OpenSearchServiceAutoConfiguration {
                 @Override
                 public int getPhase() {
                     // Reindex waits for task completion, so consumers must be running before it starts.
-                    return 300;
+                    return TASK_SERVICE_PHASE + 100;
                 }
             };
         }

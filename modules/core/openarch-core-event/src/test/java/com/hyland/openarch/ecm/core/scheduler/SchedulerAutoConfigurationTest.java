@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.ecm.core.scheduler;
 
+import static com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration.TASK_SERVICE_PHASE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -144,12 +145,15 @@ class SchedulerAutoConfigurationTest {
                     .usingJobData(new JobDataMap(Map.of("fired", fired))).build();
             firstScheduler.addJob(foreign, false);
             var service = first.getBean(QuartzSchedulerService.class);
+            var lifecycle = first.getBean("schedulerServiceLifecycle", SmartLifecycle.class);
             service.stop();
             assertThat(service.hasApplicationStarted()).isFalse();
+            assertThat(lifecycle.isRunning()).isFalse();
             assertThat(firstScheduler.isInStandbyMode()).isTrue();
             assertThat(secondScheduler.isInStandbyMode()).isFalse();
             service.start();
             assertThat(service.hasApplicationStarted()).isTrue();
+            assertThat(lifecycle.isRunning()).isTrue();
             assertThat(firstScheduler.checkExists(foreign.getKey())).isTrue();
             assertThat(secondScheduler.checkExists(foreign.getKey())).isFalse();
             firstScheduler.triggerJob(foreign.getKey());
@@ -225,7 +229,7 @@ class SchedulerAutoConfigurationTest {
 
             @Override
             public int getPhase() {
-                return Integer.MAX_VALUE - 50;
+                return TASK_SERVICE_PHASE;
             }
         };
         runner(cluster).withBean("consumer", SmartLifecycle.class, () -> consumer)
@@ -251,6 +255,7 @@ class SchedulerAutoConfigurationTest {
                     assertThat(context).hasNotFailed().hasSingleBean(SchedulerService.class);
                     assertThat(context).doesNotHaveBean(SchedulerFactoryBean.class);
                     assertThat(context).doesNotHaveBean(QuartzSchedulerService.class);
+                    assertThat(context).doesNotHaveBean("schedulerServiceLifecycle");
                 });
     }
 
@@ -259,10 +264,14 @@ class SchedulerAutoConfigurationTest {
         runner().withPropertyValues("spring.quartz.auto-startup=false").run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(QuartzSchedulerService.class);
+            var lifecycle = context.getBean("schedulerServiceLifecycle", SmartLifecycle.class);
             var scheduler = context.getBean(Scheduler.class);
+            assertThat(lifecycle.isAutoStartup()).isFalse();
+            assertThat(lifecycle.isRunning()).isFalse();
             assertThat(service.hasApplicationStarted()).isFalse();
             assertThat(scheduler.isInStandbyMode()).isTrue();
-            service.start();
+            lifecycle.start();
+            assertThat(lifecycle.isRunning()).isTrue();
             assertThat(service.hasApplicationStarted()).isTrue();
             assertThat(scheduler.isInStandbyMode()).isFalse();
         });
@@ -307,11 +316,11 @@ class SchedulerAutoConfigurationTest {
                 .when(scheduler).scheduleJob(any(JobDetail.class), any(Trigger.class));
         var definition = new ScheduleDefinition("duplicate", "0 0 0 1 1 ? 2099", () -> () -> { });
         var service = new QuartzSchedulerService(scheduler, new BasicClusterService(false, "test"),
-                Duration.ofMinutes(1), List.of(definition), true);
+                Duration.ofMinutes(1), List.of(definition));
 
         service.start();
 
-        assertThat(service.isRunning()).isTrue();
+        assertThat(service.isStarted()).isTrue();
         var ordered = inOrder(scheduler);
         var job = ArgumentCaptor.forClass(JobDetail.class);
         var trigger = ArgumentCaptor.forClass(Trigger.class);
@@ -332,10 +341,10 @@ class SchedulerAutoConfigurationTest {
                 .when(scheduler).scheduleJob(any(JobDetail.class), any(Trigger.class));
         var definition = new ScheduleDefinition("duplicate", "0 0 0 1 1 ? 2099", () -> () -> { });
         var service = new QuartzSchedulerService(scheduler, new BasicClusterService(false, "test"),
-                Duration.ofMinutes(1), List.of(definition), true);
+                Duration.ofMinutes(1), List.of(definition));
 
         assertThatThrownBy(service::start).isInstanceOf(RepositoryException.class).hasCause(failure);
-        assertThat(service.isRunning()).isFalse();
+        assertThat(service.isStarted()).isFalse();
         verify(scheduler, never()).start();
         verify(scheduler).standby();
     }
@@ -349,7 +358,7 @@ class SchedulerAutoConfigurationTest {
         doThrow(failure).when(cluster)
                 .runAtomically(anyString(), any(Duration.class), any(Duration.class), any(Runnable.class));
         doThrow(cleanupFailure).when(scheduler).standby();
-        var service = new QuartzSchedulerService(scheduler, cluster, Duration.ofMinutes(1), List.of(), true);
+        var service = new QuartzSchedulerService(scheduler, cluster, Duration.ofMinutes(1), List.of());
         assertThatThrownBy(service::start).isSameAs(failure)
                 .satisfies(error -> assertThat(error.getSuppressed()).containsExactly(cleanupFailure));
         assertThat(service.hasApplicationStarted()).isFalse();

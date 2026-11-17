@@ -36,14 +36,13 @@ import org.quartz.TriggerBuilder;
 import org.quartz.impl.matchers.GroupMatcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.SmartLifecycle;
 
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.runtime.cluster.ClusterService;
 
 /** Typed schedule reconciliation and producer lifecycle; Spring owns the Quartz resource. */
-public final class QuartzSchedulerService implements SchedulerService, SmartLifecycle {
+public final class QuartzSchedulerService implements SchedulerService {
 
     private static final Logger log = LoggerFactory.getLogger(QuartzSchedulerService.class);
 
@@ -57,19 +56,16 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     private final Map<String, ScheduleDefinition> definitions;
 
-    private final boolean autoStartup;
-
     private volatile boolean started;
 
     public QuartzSchedulerService(Scheduler scheduler, ClusterService cluster, Duration clusterStartDuration,
-            List<ScheduleDefinition> definitions, boolean autoStartup) {
+            List<ScheduleDefinition> definitions) {
         this.scheduler = Objects.requireNonNull(scheduler);
         this.cluster = Objects.requireNonNull(cluster);
         this.clusterStartDuration = Objects.requireNonNull(clusterStartDuration);
         if (clusterStartDuration.isZero() || clusterStartDuration.isNegative()) {
             throw new IllegalArgumentException("Scheduler cluster start duration must be positive");
         }
-        this.autoStartup = autoStartup;
         var byId = new LinkedHashMap<String, ScheduleDefinition>();
         for (var definition : definitions) {
             if (byId.putIfAbsent(definition.id(), definition) != null) {
@@ -79,7 +75,6 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         this.definitions = Collections.unmodifiableMap(byId);
     }
 
-    @Override
     public void start() {
         if (started) {
             return;
@@ -143,7 +138,6 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         }
     }
 
-    @Override
     public void stop() {
         started = false;
         try {
@@ -155,23 +149,12 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
         }
     }
 
-    @Override
-    public boolean isRunning() {
+    public boolean isStarted() {
         return started;
-    }
-
-    @Override
-    public boolean isAutoStartup() {
-        return autoStartup;
     }
 
     @Override
     public boolean hasApplicationStarted() {
         return started;
-    }
-
-    @Override
-    public int getPhase() {
-        return Integer.MAX_VALUE;
     }
 }

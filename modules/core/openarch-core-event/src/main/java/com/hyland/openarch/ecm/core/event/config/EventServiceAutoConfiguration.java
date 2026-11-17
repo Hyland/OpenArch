@@ -15,6 +15,8 @@
  */
 package com.hyland.openarch.ecm.core.event.config;
 
+import static com.hyland.openarch.async.tasks.config.TaskServiceAutoConfiguration.TASK_SERVICE_PHASE;
+
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -70,7 +72,7 @@ public class EventServiceAutoConfiguration {
                 @Override
                 public int getPhase() {
                     // Stop after late-phase task consumers, but before dependent beans are destroyed.
-                    return 0;
+                    return TASK_SERVICE_PHASE - 200;
                 }
             };
         }

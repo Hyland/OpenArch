@@ -38,6 +38,8 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 @AutoConfiguration
 public class TaskServiceAutoConfiguration {
 
+    public static final int TASK_SERVICE_PHASE = 200;
+
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(TaskService.class)
     static class DefaultTaskServiceConfiguration {
@@ -69,7 +71,7 @@ public class TaskServiceAutoConfiguration {
                 public int getPhase() {
                     // Stop after the web server has drained, so in-flight requests can still submit tasks,
                     // and before Transform and the event service, which running tasks use.
-                    return 200;
+                    return TASK_SERVICE_PHASE;
                 }
 
                 @Override

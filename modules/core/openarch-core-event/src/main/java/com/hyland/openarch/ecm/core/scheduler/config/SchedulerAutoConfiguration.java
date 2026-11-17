@@ -28,6 +28,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.quartz.SchedulerFactoryBean;
@@ -100,8 +101,37 @@ public class SchedulerAutoConfiguration {
                 SchedulerService.CLUSTER_START_DURATION_DEFAULT);
         jobs.setSchedulerContext(factory.getScheduler().getContext());
         factory.getScheduler().setJobFactory(jobs);
-        return new QuartzSchedulerService(factory.getScheduler(), cluster, duration,
-                definitions,
-                environment.getProperty("spring.quartz.auto-startup", Boolean.class, true));
+        return new QuartzSchedulerService(factory.getScheduler(), cluster, duration, definitions);
+    }
+
+    @Bean
+    public SmartLifecycle schedulerServiceLifecycle(QuartzSchedulerService service, Environment environment) {
+        boolean autoStartup = environment.getProperty("spring.quartz.auto-startup", Boolean.class, true);
+        return new SmartLifecycle() {
+            @Override
+            public void start() {
+                service.start();
+            }
+
+            @Override
+            public void stop() {
+                service.stop();
+            }
+
+            @Override
+            public boolean isRunning() {
+                return service.isStarted();
+            }
+
+            @Override
+            public boolean isAutoStartup() {
+                return autoStartup;
+            }
+
+            @Override
+            public int getPhase() {
+                return DEFAULT_PHASE;
+            }
+        };
     }
 }
