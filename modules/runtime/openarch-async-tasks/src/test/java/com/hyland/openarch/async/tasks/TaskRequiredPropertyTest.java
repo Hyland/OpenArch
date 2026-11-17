@@ -24,8 +24,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.StringUtils;
 
 /**
- * Verifies that a task declaring a {@code requiredProperty} is only activated when that property resolves to a non-blank
- * value, so a task can ship disabled by default and be turned on purely by configuration.
+ * Verifies that a task is only activated when its required configuration property resolves to a non-blank value, so a task
+ * can ship disabled by default and be turned on purely by configuration.
  */
 public class TaskRequiredPropertyTest {
 
@@ -51,7 +51,7 @@ public class TaskRequiredPropertyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "", " ", "false", "topic-arn" })
+    @ValueSource(strings = { "", " ", "\t", "false", "topic-arn", "queue'with-quotes" })
     void retainsNonblankPropertySemanticsRatherThanBooleanFlagSemantics(String value) {
         runner.withPropertyValues(RequiredPropertyTasksTestConfiguration.PRESENT_PROPERTY + "=" + value)
                 .run(context -> {

@@ -15,11 +15,11 @@
  */
 package com.hyland.openarch.async.tasks;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
+import com.hyland.openarch.async.tasks.config.ConditionalOnNonBlankProperty;
 import com.hyland.openarch.async.tasks.message.BatchTask;
 
 @Configuration(proxyBeanMethods = false)
@@ -29,13 +29,13 @@ public class RequiredPropertyTasksTestConfiguration {
     public static final String PRESENT_PROPERTY = "test.async.tasks.required.present";
 
     @Bean
-    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText(@environment.getProperty('test.async.tasks.required.present'))")
+    @ConditionalOnNonBlankProperty(PRESENT_PROPERTY)
     TaskProcessorConfiguration<BatchTask> gatedPresentTask(TaskProcessorServices services) {
         return task("gatedPresentTask", services);
     }
 
     @Bean
-    @ConditionalOnExpression("T(org.springframework.util.StringUtils).hasText(@environment.getProperty('test.async.tasks.required.absent'))")
+    @ConditionalOnNonBlankProperty("test.async.tasks.required.absent")
     TaskProcessorConfiguration<BatchTask> gatedAbsentTask(TaskProcessorServices services) {
         return task("gatedAbsentTask", services);
     }
