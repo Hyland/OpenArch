@@ -29,7 +29,7 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime</artifactId>
+      <artifactId>openarch-common</artifactId>
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>

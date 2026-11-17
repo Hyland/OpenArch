@@ -203,11 +203,6 @@
       </dependency>
       <dependency>
         <groupId>com.hyland.openarch</groupId>
-        <artifactId>openarch-runtime</artifactId>
-        <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.hyland.openarch</groupId>
         <artifactId>openarch-runtime-cluster-api</artifactId>
         <version>${project.version}</version>
       </dependency>

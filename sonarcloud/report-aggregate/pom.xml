@@ -32,7 +32,7 @@
     </dependency>
     <dependency>
       <groupId>com.hyland.openarch</groupId>
-      <artifactId>openarch-runtime</artifactId>
+      <artifactId>openarch-httpclient</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

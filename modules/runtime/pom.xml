@@ -15,7 +15,6 @@
     <module>openarch-common</module>
     <module>openarch-config</module>
     <module>openarch-httpclient</module>
-    <module>openarch-runtime</module>
     <module>openarch-runtime-cluster-api</module>
     <module>openarch-runtime-jtajca</module>
     <module>openarch-runtime-kv</module>
