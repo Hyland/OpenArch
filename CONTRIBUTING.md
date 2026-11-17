@@ -77,7 +77,7 @@ docker compose -f server/openarch-app/docker-compose.yml up -d mongodb
 Then run:
 
 ```shell
-mvn test -Dnuxeo.test.core=mongodb -Dnuxeo.mongodb.server=localhost:27017 -Dnuxeo.mongodb.dbname=unittests
+mvn test -Dnuxeo.test.core=mongodb -Dnuxeo.mongodb.server="mongodb://localhost:27017/?directConnection=true" -Dnuxeo.mongodb.dbname=unittests
 ```
 
 ### Start Local Development Instance

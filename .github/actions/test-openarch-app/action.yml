@@ -37,9 +37,8 @@ runs:
         # Maven runs the parent POM so both openarch-app and openarch-server-common are tested.
         mvn --no-transfer-progress -nsu verify \
         -f "$MODULE_PATH/.." \
-        -Dnuxeo.mongodb.server=$MONGODB_HOST:$MONGODB_PORT \
+        -Dnuxeo.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
         -Dnuxeo.mongodb.dbname=unittests \
-        -Dtest.community.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
         -Pcoverage \
         -Dcoverage.reporting.outputDirectory=${COVERAGE_OUTPUT_DIRECTORY} \
         ${SKIP_ENFORCER}

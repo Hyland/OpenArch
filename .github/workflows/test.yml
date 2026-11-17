@@ -203,13 +203,15 @@ jobs:
 
           # Keep profile-free
           echo "Testing common modules: $MODULE_LIST"
+          # Opt native integration fixtures into the already-running Compose services.
           mvn --no-transfer-progress test -pl $MODULE_LIST \
           -Dintegration-test-suite \
           -Dopenarch.skip.enforcer=true \
           -Dopenarch.skip.enforcer.convergence=true \
           -Dnuxeo.test.core=mongodb \
-          -Dnuxeo.mongodb.server=$MONGODB_HOST:$MONGODB_PORT \
+          -Dnuxeo.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
           -Dnuxeo.mongodb.dbname=$MONGODB_DBNAME \
+          -Dtest.opensearch.endpoint=http://localhost:9200 \
           -Pcoverage \
           -Dcoverage.reporting.outputDirectory=${COVERAGE_OUTPUT_DIRECTORY}/common-shard-${{ matrix.shard }}
       - name: Dump docker logs on failure

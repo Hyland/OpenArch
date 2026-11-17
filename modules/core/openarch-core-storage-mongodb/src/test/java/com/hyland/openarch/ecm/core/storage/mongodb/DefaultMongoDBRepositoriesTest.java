@@ -44,8 +44,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import com.mongodb.client.MongoClients;
-
 import com.hyland.openarch.config.ConfigurationService;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.Blob;
@@ -64,6 +62,8 @@ import com.hyland.openarch.ecm.core.storage.mongodb.config.DefaultMongoDBReposit
 import com.hyland.openarch.ecm.core.storage.mongodb.config.MongoDBRepositoriesProperties;
 import com.hyland.openarch.runtime.api.login.LoginServiceImpl;
 import com.hyland.openarch.runtime.api.login.PrincipalFactory;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
@@ -212,9 +212,9 @@ class DefaultMongoDBRepositoriesTest {
 
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
-    @EnabledIfSystemProperty(named = "test.mongodb.server", matches = ".+")
+    @EnabledIfSystemProperty(named = "nuxeo.mongodb.server", matches = ".+")
     void productionDefaultsBootAllThreeCachedRepositoriesAndRetainCommitRollbackAndClustering(boolean transactions) {
-        String server = System.getProperty("test.mongodb.server");
+        String server = System.getProperty("nuxeo.mongodb.server");
         String database = "integration_defaults_" + UUID.randomUUID().toString().replace("-", "");
         try {
             new ApplicationContextRunner()
@@ -268,7 +268,9 @@ class DefaultMongoDBRepositoriesTest {
                                 }
                             });
         } finally {
-            try (var client = MongoClients.create(server)) {
+            var config = new MongoDBConnectionConfig();
+            config.server = server;
+            try (var client = MongoDBConnectionHelper.newMongoClient(config)) {
                 client.getDatabase(database).drop();
             }
         }

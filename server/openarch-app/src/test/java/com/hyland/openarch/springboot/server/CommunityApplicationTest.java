@@ -50,7 +50,6 @@ import org.quartz.SchedulerFactory;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 
-import com.mongodb.client.MongoClients;
 import com.novemberain.quartz.mongodb.MongoDBJobStore;
 import com.hyland.openarch.ecm.core.cache.CacheService;
 import com.hyland.openarch.ecm.core.management.jtajca.CoreSessionMonitor;
@@ -58,6 +57,8 @@ import com.hyland.openarch.ecm.core.management.jtajca.TransactionMonitor;
 import com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolverService;
 import com.hyland.openarch.opensearch.client.OpenSearchRestClientFactory;
 import com.hyland.openarch.runtime.api.login.LoginService;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
+import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -84,9 +85,9 @@ class CommunityApplicationTest {
             assertThat(jar.stream().map(JarEntry::getName))
                     .anyMatch(name -> name.startsWith("BOOT-INF/lib/commons-io-"));
         }
-        String mongo = System.getProperty("test.community.mongodb.server");
+        String mongo = System.getProperty("nuxeo.mongodb.server");
         Assumptions.assumeTrue(mongo != null && !mongo.isBlank(),
-                "Set test.community.mongodb.server to run the packaged application test");
+                "Set nuxeo.mongodb.server to run the packaged application test");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "integration_community_packaged_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "integration-community-packaged-" + UUID.randomUUID();
@@ -183,17 +184,19 @@ class CommunityApplicationTest {
                     }
                 }
             }
-            try (var client = MongoClients.create(mongo)) {
+            var config = new MongoDBConnectionConfig();
+            config.server = mongo;
+            try (var client = MongoDBConnectionHelper.newMongoClient(config)) {
                 client.getDatabase(database).drop();
             }
         }
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "test.community.mongodb.server", matches = ".+")
+    @EnabledIfSystemProperty(named = "nuxeo.mongodb.server", matches = ".+")
     void realCommunityApplicationBootsServesAuthenticatedDocumentsAndShutsDown(@TempDir Path directory)
             throws Exception {
-        String mongo = System.getProperty("test.community.mongodb.server");
+        String mongo = System.getProperty("nuxeo.mongodb.server");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "integration_community_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "integration-community-" + UUID.randomUUID();
@@ -330,7 +333,9 @@ class CommunityApplicationTest {
                         admin.deleteIndex(index, 30);
                     }
                 }
-                try (var client = MongoClients.create(mongo)) {
+                var config = new MongoDBConnectionConfig();
+                config.server = mongo;
+                try (var client = MongoDBConnectionHelper.newMongoClient(config)) {
                     client.getDatabase(database).drop();
                 }
             }
@@ -339,10 +344,10 @@ class CommunityApplicationTest {
     }
 
     @Test
-    @EnabledIfSystemProperty(named = "test.community.mongodb.server", matches = ".+")
+    @EnabledIfSystemProperty(named = "nuxeo.mongodb.server", matches = ".+")
     void communityContextStartsAndServes(@TempDir Path directory)
             throws Exception {
-        String mongo = System.getProperty("test.community.mongodb.server");
+        String mongo = System.getProperty("nuxeo.mongodb.server");
         String search = System.getProperty("test.opensearch.endpoint", "http://localhost:9200");
         String database = "integration_community_filtered_" + UUID.randomUUID().toString().replace("-", "");
         String prefix = "integration-community-filtered-" + UUID.randomUUID();
@@ -375,7 +380,9 @@ class CommunityApplicationTest {
                         admin.deleteIndex(index, 30);
                     }
                 }
-                try (var client = MongoClients.create(mongo)) {
+                var config = new MongoDBConnectionConfig();
+                config.server = mongo;
+                try (var client = MongoDBConnectionHelper.newMongoClient(config)) {
                     client.getDatabase(database).drop();
                 }
             }

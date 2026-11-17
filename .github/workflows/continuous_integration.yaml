@@ -94,7 +94,7 @@ jobs:
           # Skip enforcer on PRs to allow SNAPSHOT dependencies from in-flight upstream PRs.
           mvn --no-transfer-progress -nsu verify \
           -f server/openarch-app -Plicense-check \
-          -Dnuxeo.mongodb.server=$MONGODB_HOST:$MONGODB_PORT \
+          -Dnuxeo.mongodb.server="mongodb://$MONGODB_HOST:$MONGODB_PORT/?directConnection=true" \
           -Dnuxeo.mongodb.dbname=unittests \
           ${{ github.event_name == 'pull_request' && '-Dopenarch.skip.enforcer=true' || '' }}
         env:
