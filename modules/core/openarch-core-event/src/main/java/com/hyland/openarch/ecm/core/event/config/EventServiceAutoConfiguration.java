@@ -64,7 +64,7 @@ public class EventServiceAutoConfiguration {
 
                 @Override
                 public boolean isRunning() {
-                    return service.isRunning();
+                    return service.isStarted();
                 }
 
                 @Override

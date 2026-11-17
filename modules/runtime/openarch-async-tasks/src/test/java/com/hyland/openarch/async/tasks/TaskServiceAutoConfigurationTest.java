@@ -55,7 +55,7 @@ class TaskServiceAutoConfigurationTest {
         runner.withBean(TaskRunnerFactory.class, () -> factory).run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(TaskService.class);
             var service = context.getBean(TaskServiceImpl.class);
-            assertThat(service.isRunning()).isTrue();
+            assertThat(service.isStarted()).isTrue();
             assertThat(factory.runners).isEmpty();
             assertThat(service.awaitCompletion(Duration.ZERO)).isTrue();
         });
@@ -101,7 +101,7 @@ class TaskServiceAutoConfigurationTest {
                   assertThat(context).hasNotFailed();
                   var service = context.getBean(TaskServiceImpl.class);
                   assertThat(service).isNotInstanceOf(AutoCloseable.class);
-                  assertThat(service.isRunning()).isTrue();
+                  assertThat(service.isStarted()).isTrue();
                   assertThat(factory.runners).hasSize(1);
                   assertThat(factory.runners.getFirst().processor).isSameAs(processor);
                   var task = new DummyTask(null, 0L);
@@ -243,7 +243,7 @@ class TaskServiceAutoConfigurationTest {
     static class StartupProducers {
         @Bean
         DummyTask initializationTask(TaskServiceImpl tasks) {
-            assertThat(tasks.isRunning()).isFalse();
+            assertThat(tasks.isStarted()).isFalse();
             assertThat(((RecordingRunner<?>) tasks.getRunner("dummyTask")).started).isFalse();
             var task = new DummyTask(null, 0L);
             tasks.submitTask(task);
@@ -253,7 +253,7 @@ class TaskServiceAutoConfigurationTest {
         @Bean
         SmartInitializingSingleton singletonTaskProducer(TaskServiceImpl tasks) {
             return () -> {
-                assertThat(tasks.isRunning()).isFalse();
+                assertThat(tasks.isStarted()).isFalse();
                 assertThat(((RecordingRunner<?>) tasks.getRunner("dummyTask")).started).isFalse();
                 tasks.submitTask(new DummyTask(null, 0L));
             };

@@ -78,7 +78,7 @@ class EventServiceAutoConfigurationTest {
                   owner.set(service);
                   for (int attempt = 0; attempt < 2; attempt++) {
                       context.getSourceApplicationContext().pause();
-                      assertThat(service.isRunning()).isFalse();
+                      assertThat(service.isStarted()).isFalse();
                       context.getSourceApplicationContext().restart();
                       assertThat(context.getBean(EventServiceImpl.class)).isSameAs(service);
                       service.fireEvent(inlineEvent("restarted-" + attempt));
@@ -87,15 +87,15 @@ class EventServiceAutoConfigurationTest {
                   service.addEventListener(new EventListenerRegistration("added", 1, Set.of("explicit-restart"),
                           event -> observed.add("added")));
                   context.getSourceApplicationContext().stop();
-                  assertThat(service.isRunning()).isFalse();
+                  assertThat(service.isStarted()).isFalse();
                   context.getSourceApplicationContext().start();
-                  assertThat(service.isRunning()).isTrue();
+                  assertThat(service.isStarted()).isTrue();
                   service.fireEvent(inlineEvent("explicit-restart"));
                   assertThat(observed).containsExactly("restarted-0", "restarted-1", "explicit-restart", "added");
               });
-        assertThat(owner.get().isRunning()).isFalse();
+        assertThat(owner.get().isStarted()).isFalse();
         owner.get().start();
-        assertThat(owner.get().isRunning()).isTrue();
+        assertThat(owner.get().isStarted()).isTrue();
         owner.get().stop();
     }
 
@@ -111,9 +111,9 @@ class EventServiceAutoConfigurationTest {
                     owner.set(service);
                     assertThat(service).isNotInstanceOf(AutoCloseable.class);
                     service.fireEvent(inlineEvent("runtime-api-free"));
-                    assertThat(service.isRunning()).isTrue();
+                    assertThat(service.isStarted()).isTrue();
                 });
-        assertThat(owner.get().isRunning()).isFalse();
+        assertThat(owner.get().isStarted()).isFalse();
     }
 
     @Test
@@ -129,7 +129,7 @@ class EventServiceAutoConfigurationTest {
                   assertThat(observed).isEmpty();
                   service.fireEvent(inlineEvent("accepted"));
                   assertThat(observed).containsExactly("earlier", "later");
-                  assertThat(service.isRunning()).isTrue();
+                  assertThat(service.isStarted()).isTrue();
               });
     }
 
@@ -191,7 +191,7 @@ class EventServiceAutoConfigurationTest {
 
             @PreDestroy
             public void close() {
-                sawShutdown.set(!service.get().isRunning());
+                sawShutdown.set(!service.get().isStarted());
             }
         }
         var listener = new CloseAwareListener();
@@ -204,12 +204,16 @@ class EventServiceAutoConfigurationTest {
                     }
 
                     @Override
+                    public void startRunner() {
+                    }
+
+                    @Override
                     public void submitTask(String key, String message, boolean throwOnError) {
                     }
 
                     @Override
                     public void stopRunner() {
-                        taskStoppedBeforeEvents.set(service.get().isRunning());
+                        taskStoppedBeforeEvents.set(service.get().isStarted());
                     }
                 };
             }

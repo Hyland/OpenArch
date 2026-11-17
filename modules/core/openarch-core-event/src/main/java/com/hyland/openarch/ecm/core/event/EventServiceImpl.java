@@ -134,7 +134,7 @@ public class EventServiceImpl implements EventService, Synchronization {
         return shutdownTimeoutMillis;
     }
 
-    public boolean isRunning() {
+    public boolean isStarted() {
         return started;
     }
 

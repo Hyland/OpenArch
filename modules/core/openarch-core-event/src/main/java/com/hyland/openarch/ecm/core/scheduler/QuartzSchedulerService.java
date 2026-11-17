@@ -59,7 +59,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     private final boolean autoStartup;
 
-    private volatile boolean running;
+    private volatile boolean started;
 
     public QuartzSchedulerService(Scheduler scheduler, ClusterService cluster, Duration clusterStartDuration,
             List<ScheduleDefinition> definitions, boolean autoStartup) {
@@ -81,20 +81,20 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     @Override
     public void start() {
-        if (running) {
+        if (started) {
             return;
         }
         ExceptionUtils.runWithCleanup(() ->
             cluster.runAtomically("start-scheduler", clusterStartDuration, Duration.ofSeconds(1), () -> {
                 try {
                     reconcileSchedules();
-                    running = true;
+                    started = true;
                     scheduler.start();
                 } catch (SchedulerException e) {
                     throw new RepositoryException("Cannot start scheduler", e);
                 }
             }), () -> {
-            running = false;
+            started = false;
             scheduler.standby();
         });
     }
@@ -145,7 +145,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     @Override
     public void stop() {
-        running = false;
+        started = false;
         try {
             if (!scheduler.isShutdown()) {
                 scheduler.standby();
@@ -157,7 +157,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     @Override
     public boolean isRunning() {
-        return running;
+        return started;
     }
 
     @Override
@@ -167,7 +167,7 @@ public final class QuartzSchedulerService implements SchedulerService, SmartLife
 
     @Override
     public boolean hasApplicationStarted() {
-        return running;
+        return started;
     }
 
     @Override

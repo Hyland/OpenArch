@@ -84,7 +84,7 @@ public class TaskServiceAutoConfiguration {
 
                 @Override
                 public boolean isRunning() {
-                    return service.isRunning();
+                    return service.isStarted();
                 }
             };
         }

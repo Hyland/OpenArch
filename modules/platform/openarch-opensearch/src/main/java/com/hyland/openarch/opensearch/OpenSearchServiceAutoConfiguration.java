@@ -80,24 +80,25 @@ public class OpenSearchServiceAutoConfiguration {
         @Bean
         SmartLifecycle searchStartupReindex(OpenSearchServiceImpl service) {
             return new SmartLifecycle() {
-                private volatile boolean running;
+                // Tracks the reindex callback, not the search client initialized by @PostConstruct.
+                private volatile boolean started;
 
                 @Override
                 public void start() {
-                    if (!running) {
+                    if (!started) {
                         service.reindexOnStartup();
-                        running = true;
+                        started = true;
                     }
                 }
 
                 @Override
                 public void stop() {
-                    running = false;
+                    started = false;
                 }
 
                 @Override
                 public boolean isRunning() {
-                    return running;
+                    return started;
                 }
 
                 @Override

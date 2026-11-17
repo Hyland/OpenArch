@@ -92,7 +92,7 @@ class OpenSearchServiceTest {
                     () -> new OpenSearchServiceAutoConfiguration.SpringSearch().searchStartupReindex(search));
             doAnswer(ignored -> {
                 var tasks = context.getBean(TaskServiceImpl.class);
-                assertThat(tasks.isRunning()).isTrue();
+                assertThat(tasks.isStarted()).isTrue();
                 tasks.submitTask(new DocumentTask("startup", null, null, "doc", null));
                 assertThat(processed.await(2, TimeUnit.SECONDS)).isTrue();
                 return null;

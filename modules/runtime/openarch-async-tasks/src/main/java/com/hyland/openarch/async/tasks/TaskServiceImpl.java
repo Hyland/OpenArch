@@ -125,7 +125,7 @@ public class TaskServiceImpl implements TaskService {
 
     private final ClusterService clusterService;
 
-    private volatile boolean running;
+    private volatile boolean started;
 
     private boolean initialized;
 
@@ -155,18 +155,18 @@ public class TaskServiceImpl implements TaskService {
     }
 
     public synchronized void start() {
-        if (running) {
+        if (started) {
             return;
         }
         initialize();
-        running = true;
+        started = true;
         ExceptionUtils.runWithCleanup(
                 () -> configuredProcessors.forEach(configuration -> getRunner(configuration.name()).startRunner()),
                 this::stop);
     }
 
-    public boolean isRunning() {
-        return running;
+    public boolean isStarted() {
+        return started;
     }
 
     /**
@@ -175,10 +175,10 @@ public class TaskServiceImpl implements TaskService {
      */
     @PreDestroy
     public synchronized void stop() {
-        if (!running) {
+        if (!started) {
             return;
         }
-        running = false;
+        started = false;
         stopRunners();
     }
 
