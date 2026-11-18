@@ -24,10 +24,7 @@ import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.transaction.Status;
 import jakarta.transaction.Synchronization;
@@ -41,27 +38,16 @@ import jakarta.transaction.Synchronization;
  * the underlying transient store.
  */
 @Component
-@Scope("prototype")
 public class UploadHandlerCleaner {
 
     private static final Logger log = LoggerFactory.getLogger(UploadHandlerCleaner.class);
 
-    static ThreadLocal<TrackedUploads> trackedUploads = ThreadLocal.withInitial(TrackedUploads::new);
-
     private final UploadHandler handler;
 
-    private final ThreadLocal<TrackedUploads> tracking;
+    private final ThreadLocal<TrackedUploads> tracking = ThreadLocal.withInitial(TrackedUploads::new);
 
     public UploadHandlerCleaner(UploadHandler handler) {
         this.handler = handler;
-        tracking = trackedUploads;
-    }
-
-    @Autowired
-    public UploadHandlerCleaner(UploadHandler handler, ObjectProvider<UploadCleanupTracker> trackers) {
-        this.handler = handler;
-        var tracker = trackers.getIfAvailable();
-        tracking = tracker == null ? trackedUploads : tracker.uploads;
     }
 
     public void add(String id) {

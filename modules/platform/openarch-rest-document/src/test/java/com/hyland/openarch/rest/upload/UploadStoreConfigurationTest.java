@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -83,7 +84,7 @@ class UploadStoreConfigurationTest {
             assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).factory())
                     .isSameAs(context.getBean("defaultBlobProvider", BlobProviderConfiguration.class).factory());
             assertThat(context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class).properties())
-                    .containsEntry("custom-setting", "preserved");
+                    .doesNotContainKey("custom-setting");
             var provider = blobs.getBlobProvider("uploadTransientBlobProvider");
             assertThat(provider).isInstanceOf(LocalBlobProvider.class);
             assertThat(provider.isTransient()).isTrue();
@@ -99,6 +100,35 @@ class UploadStoreConfigurationTest {
             }
             store.remove("item");
         });
+    }
+
+    @Test
+    void uploadProviderInheritsOnlyStorageConnectionSettings(@TempDir Path directory) {
+        var connectionSettings = Map.of("bucket", "storage-bucket", "roleArn", "storage-role",
+                "pathstyleaccess", "true", "account.name", "storage-account", "account.key", "test-storage-key",
+                "container", "storage-container", "endpoint", "http://localhost:10000", "createContainer", "true");
+        var properties = new HashMap<>(connectionSettings);
+        properties.putAll(Map.of("record", "true", "key", "repository-key", "namespace", "repository",
+                "bucket.prefix", "repository/", "path", "repository", "keyStrategy", "digest",
+                "custom-setting", "repository-only"));
+        var defaults = new BlobProviderConfiguration("default", () -> mock(LocalBlobProvider.class), properties);
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(UploadStoreAutoConfiguration.class))
+                .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
+                .withBean(KeyValueService.class, () -> mock(KeyValueService.class))
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withPropertyValues("nuxeo.binarystores.root=" + directory)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var uploads = context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class);
+                    assertThat(uploads.factory()).isSameAs(defaults.factory());
+                    assertThat(uploads.properties()).hasSize(connectionSettings.size() + 4)
+                            .containsAllEntriesOf(connectionSettings)
+                            .containsEntry("path", directory.resolve("binaries/uploadTransient").toString())
+                            .containsEntry("bucket.prefix", "uploadTransient/")
+                            .containsEntry("transient", "true")
+                            .containsEntry("keyStrategy", "managed")
+                            .doesNotContainKeys("record", "key", "namespace", "custom-setting");
+                });
     }
 
     @Test

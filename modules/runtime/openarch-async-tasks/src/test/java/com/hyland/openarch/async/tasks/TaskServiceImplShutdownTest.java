@@ -32,10 +32,10 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 
 /**
- * Plain unit test (no OpenArch runtime bootstrap) for the runner-shutdown fan-out in
- * {@link TaskServiceImpl#close}.
+ * Plain unit test (without an application context) for the runner-shutdown fan-out in
+ * {@link TaskServiceImpl#stop}.
  */
-class TaskServiceImplBeforeRuntimeStopTest {
+class TaskServiceImplShutdownTest {
 
     private static final int RUNNER_COUNT = 10;
 

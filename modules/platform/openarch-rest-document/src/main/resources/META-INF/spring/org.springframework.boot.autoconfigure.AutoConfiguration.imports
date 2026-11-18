@@ -1,3 +1,2 @@
 com.hyland.openarch.autoconfiguration.RestDocumentAutoConfiguration
 com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration
-com.hyland.openarch.rest.upload.config.UploadCleanupAutoConfiguration

@@ -105,7 +105,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -130,8 +129,8 @@ public class DocumentMapper {
 
     private final EventService events;
 
-    // The cleaner is prototype-scoped; each operation obtains a fresh instance.
-    private final ObjectProvider<UploadHandlerCleaner> cleaners;
+    // The context-owned cleaner tracks consumed uploads until the transaction completes.
+    private final UploadHandlerCleaner cleaner;
 
     @Value("${" + ALLOW_SET_ID_ON_CREATION + ":false}")
     boolean allowSetIdOnCreation;
@@ -141,16 +140,12 @@ public class DocumentMapper {
 
     @Autowired
     public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, UserManager users,
-            EventService events, ObjectProvider<UploadHandlerCleaner> cleaners) {
+            EventService events, UploadHandlerCleaner cleaner) {
         this.handler = handler;
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
         this.events = Objects.requireNonNull(events);
-        this.cleaners = Objects.requireNonNull(cleaners);
-    }
-
-    UploadHandlerCleaner getCleaner() {
-        return cleaners.getObject();
+        this.cleaner = Objects.requireNonNull(cleaner);
     }
 
     public DocumentDTO documentModelToDocumentDTO(DocumentModel doc) {
@@ -383,7 +378,7 @@ public class DocumentMapper {
             if (upload == null) {
                 throw new DocumentValidationException("No blob found for upload id '%s'".formatted(uploadId));
             }
-            getCleaner().add(uploadId);
+            cleaner.add(uploadId);
             blobsContext.uploads().add(upload);
             blob = upload.getBlob();
             if (blob == null) {

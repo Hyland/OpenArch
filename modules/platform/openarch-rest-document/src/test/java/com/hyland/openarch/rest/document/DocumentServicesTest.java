@@ -51,6 +51,7 @@ import com.hyland.openarch.ecm.core.storage.mem.MemRepository;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
+import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -74,7 +75,7 @@ class DocumentServicesTest {
         };
         var runner = new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                 SpringRepositoryTestConfiguration.class,
-                Assembly.class, DocumentMapper.class, DocumentManager.class)
+                Assembly.class, DocumentMapper.class, DocumentManager.class, UploadHandlerCleaner.class)
                 .withBean(UserManager.class, () -> users)
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
                 .withBean(UploadService.class, () -> mock(UploadService.class))

@@ -20,10 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-
-import com.hyland.openarch.common.utils.ExceptionUtils;
 import com.hyland.openarch.rest.query.spec.NamedQueryDefinition;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
 import org.springframework.stereotype.Component;
@@ -31,46 +27,22 @@ import org.springframework.stereotype.Component;
 @Component
 public class DefaultNamedQueryRegistry implements NamedQueryRegistry {
 
-    List<NamedQueryDefinition> queries;
-
-    Map<String, NamedQueryDefinition> registry;
-
-    private boolean started;
+    private final Map<String, NamedQueryDefinition> registry;
 
     public DefaultNamedQueryRegistry(List<NamedQueryDefinition> queries) {
-        this.queries = queries;
-    }
-
-    @PostConstruct
-    public synchronized void start() {
-        if (started) {
-            return;
-        }
-        started = true;
-        ExceptionUtils.runWithCleanup(() -> {
-            registry = new HashMap<>();
-            if (queries == null) {
-                return;
-            }
+        Map<String, NamedQueryDefinition> definitions = new HashMap<>();
+        if (queries != null) {
             for (NamedQueryDefinition query : queries) {
-                registry.put(query.name(), query);
-                query.aliases().stream().filter(a -> !registry.containsKey(a)).forEach(a -> registry.put(a, query));
+                definitions.put(query.name(), query);
+                query.aliases().forEach(alias -> definitions.putIfAbsent(alias, query));
             }
-        }, this::stop);
-    }
-
-    @PreDestroy
-    public synchronized void stop() {
-        if (!started) {
-            return;
         }
-        started = false;
-        registry = null;
+        registry = Collections.unmodifiableMap(definitions);
     }
 
     @Override
     public Map<String, NamedQueryDefinition> getNamedQueries() {
-        return Collections.unmodifiableMap(registry);
+        return registry;
     }
 
     @Override

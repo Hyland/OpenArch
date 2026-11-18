@@ -28,11 +28,12 @@ import com.hyland.openarch.rest.document.DocumentManager;
 import com.hyland.openarch.rest.document.DocumentMapper;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
+import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 
 @Import({ DocumentAPI.class, DocumentManager.class, DocumentMapper.class, ACLMapper.class, ACEMapper.class,
-        ACLChangesHandler.class, QueryDocumentModelConfiguration.class,
+        ACLChangesHandler.class, UploadHandlerCleaner.class, QueryDocumentModelConfiguration.class,
         DocumentAPITest.VersionableModel.class })
 @MockitoBean(types = { UploadService.class, UploadHandler.class })
 public abstract class DocumentAPITest extends APITest {

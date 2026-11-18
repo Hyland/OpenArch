@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,42 +88,15 @@ public class QueryConfigBeanMethodsUnitTest {
     }
 
     @Test
-    void namedQueryRegistryLifecycle() {
-        var query = new NamedQueryDefinition("query", List.of("alias"), null, null, null);
-        var queries = new ArrayList<>(List.of(query));
-        var registry = new DefaultNamedQueryRegistry(queries);
-        registry.stop();
-        registry.start();
-        try {
-            assertSame(query, registry.getNamedQuery("alias"));
-            queries.clear();
-            registry.start();
-            assertSame(query, registry.getNamedQuery("query"));
-            registry.stop();
-            registry.stop();
-            registry.start();
-            assertTrue(registry.getNamedQueries().isEmpty());
-        } finally {
-            registry.stop();
-        }
-    }
-
-    @Test
-    void namedQueryRegistryCanRestartAfterFailedStart() {
-        var query = new NamedQueryDefinition("query", null, null, null, null);
-        var queries = new ArrayList<>(List.of(query));
-        queries.add(null);
-        var registry = new DefaultNamedQueryRegistry(queries);
-        assertThrows(NullPointerException.class, registry::start);
-        var repairedQuery = new NamedQueryDefinition("repaired", null, null, null, null);
-        queries.clear();
-        queries.add(repairedQuery);
-        registry.start();
-        try {
-            assertEquals(Map.of("repaired", repairedQuery), registry.getNamedQueries());
-        } finally {
-            registry.stop();
-        }
+    void namedQueryRegistryResolvesNamesAndAliasesWithoutLifecycleCallbacks() {
+        var query = new NamedQueryDefinition("query", List.of("alias", "second"), null, null, null);
+        var second = new NamedQueryDefinition("second", List.of("alias"), null, null, null);
+        var registry = new DefaultNamedQueryRegistry(List.of(query, second));
+        assertSame(query, registry.getNamedQuery("query"));
+        assertSame(query, registry.getNamedQuery("alias"));
+        assertSame(second, registry.getNamedQuery("second"));
+        assertEquals(Map.of("query", query, "alias", query, "second", second), registry.getNamedQueries());
+        assertThrows(UnsupportedOperationException.class, () -> registry.getNamedQueries().clear());
     }
 
     private BindResult<QueryConfig> getQueryConfigBindResult(Map<String, String> properties) {

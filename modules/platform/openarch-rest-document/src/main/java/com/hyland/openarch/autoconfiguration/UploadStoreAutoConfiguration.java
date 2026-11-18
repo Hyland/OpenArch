@@ -16,8 +16,9 @@
 package com.hyland.openarch.autoconfiguration;
 
 import java.nio.file.Path;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -45,6 +46,12 @@ public class UploadStoreAutoConfiguration {
 
     public static final String KEY_VALUE_STORE_NAME = "uploadTransientKV";
 
+    // Do not inherit repository-specific record, key, or namespace settings, or arbitrary provider properties.
+    // Upload-specific path, transient, keyStrategy, and bucket.prefix are set explicitly below.
+    private static final List<String> INHERITED_STORAGE_PROPERTIES = List.of(
+            "bucket", "roleArn", "pathstyleaccess",
+            "account.name", "account.key", "container", "endpoint", "createContainer");
+
     @Bean
     @ConditionalOnMissingBean(name = "uploadTransientStoreDefinition")
     TransientStoreConfiguration uploadTransientStoreDefinition(UploadStoreProperties properties,
@@ -58,8 +65,13 @@ public class UploadStoreAutoConfiguration {
     BlobProviderConfiguration uploadTransientBlobProvider(
             @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider,
             @Value("${nuxeo.binarystores.root:/tmp}") Path directory) {
-        var properties = new HashMap<>(defaultProvider.properties());
-        properties.remove("key");
+        var properties = new HashMap<String, String>();
+        for (String name : INHERITED_STORAGE_PROPERTIES) {
+            String value = defaultProvider.properties().get(name);
+            if (value != null) {
+                properties.put(name, value);
+            }
+        }
         properties.putAll(Map.of("path", directory.resolve("binaries/uploadTransient").toString(),
                 "transient", "true", "keyStrategy", "managed", "bucket.prefix", "uploadTransient/"));
         return new BlobProviderConfiguration(BLOB_PROVIDER_NAME, defaultProvider.factory(), properties);
