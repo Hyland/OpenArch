@@ -5,7 +5,7 @@ Bootstrap and test models use the same JSON representation as the content-model 
 any subset of those sections. Do not include the API's optimistic-locking `version`.
 The complete core bootstrap model is in `openarch-core/src/main/resources/model/bootstrap-model.json`.
 
-In native Spring assemblies, contribute resources as typed `ContentModelResource` beans.
+Contribute resources as typed `ContentModelResource` Spring beans.
 Use a stable, unique contribution id and an order that places patches after the fragments
 they change:
 
@@ -39,8 +39,7 @@ class ExampleModelAutoConfiguration {
 Make the auto-configuration discoverable through
 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`, or import it
 explicitly from the owning application. The same bean-contribution pattern works in test
-configuration. The legacy XML extension remains a compatibility path for runtime-managed
-assemblies until those assemblies are retired.
+configuration.
 
 For example, `model/example.json` can contribute an independent schema and document type:
 
@@ -102,22 +101,20 @@ implicitly. Every composed bootstrap model, including schema-only test models, m
 contribute `SysContent`; patches cannot remove it.
 
 Managed field characteristics are supported in the JSON `managed` object and remain
-reserved for core system schemas. As with the former XSD bootstrap, an optional resolver
-whose bundle is not deployed is logged and omitted during bootstrap. REST model validation
+reserved for core system schemas. An optional resolver that is not registered is
+logged and omitted during bootstrap. REST model validation
 continues to reject unresolved resolvers.
 
 ## Tests and existing repositories
 
-Native tests contribute model resources through Spring test configuration or explicit context
+Tests contribute model resources through Spring test configuration or explicit context
 beans. Each context composes a fresh model, so patches do not mutate another test's model and
-do not need inverse patches. Legacy runtime tests can continue to exercise XML registration
-through their deployment mechanism while that compatibility path remains.
+do not need inverse patches.
 
 Bootstrap composition does not call the REST update API or apply its persisted-model diff
 restrictions. Repository initialization still loads an existing persisted model, or persists
 the composed bootstrap model for a new repository. Bootstrap patches are not migrations for
 existing repositories. The existing protected system-schema refresh policy is unchanged.
 
-The former `schema` and `doctype` extension points, XSD resources, and XSD loader have been
-removed. Native contributions use Spring beans; the legacy XML `model` extension remains only
-for compatibility assemblies and is not the native contribution API.
+The former `schema`, `doctype`, and `model` XML extension points, XSD resources, and XSD loader
+have been removed. Bootstrap models are contributed through `ContentModelResource` Spring beans.

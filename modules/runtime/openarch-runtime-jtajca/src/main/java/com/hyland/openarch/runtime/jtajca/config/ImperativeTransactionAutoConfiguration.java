@@ -33,7 +33,7 @@ import com.hyland.openarch.runtime.metrics.config.MetricsRegistryAutoConfigurati
 import io.dropwizard.metrics5.MetricRegistry;
 
 /** Spring ownership for existing TransactionHelper/TransactionFilter users; no transaction policy redesign. */
-@AutoConfiguration(before = RepositoryTransactionAutoConfiguration.class)
+@AutoConfiguration
 @ConditionalOnMissingBean({ TransactionManager.class, UserTransaction.class, PlatformTransactionManager.class })
 @EnableConfigurationProperties(RepositoryTransactionProperties.class)
 @ImportAutoConfiguration(MetricsRegistryAutoConfiguration.class)

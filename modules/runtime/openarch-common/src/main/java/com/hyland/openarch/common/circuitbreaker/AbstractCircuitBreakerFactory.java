@@ -30,10 +30,9 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
  * window/failure-rate/wait-duration wiring and state-transition logging common to every call-protecting circuit
  * breaker in this codebase.
  * <p>
- * This is deliberately a plain, non-Spring hierarchy using the {@code resilience4j-circuitbreaker} core library
- * directly (as opposed to the {@code @CircuitBreaker} annotation. {@code @CircuitBreaker} only takes effect on
- * beans invoked through a Spring AOP proxy, while subclasses of this class are typically built directly with
- * {@code new} by the OpenArch OSGi runtime, so no Spring proxy is ever involved.
+ * Uses the {@code resilience4j-circuitbreaker} core library for programmatic call decoration rather than the
+ * {@code @CircuitBreaker} annotation. Protection therefore applies to directly constructed clients and does
+ * not depend on invocation through a Spring AOP proxy.
  */
 public abstract class AbstractCircuitBreakerFactory {
 

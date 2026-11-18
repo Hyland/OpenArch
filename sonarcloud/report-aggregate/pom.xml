@@ -179,6 +179,11 @@
       <artifactId>openarch-vocabularies</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.hyland.openarch</groupId>
+      <artifactId>openarch-web</artifactId>
+      <version>${project.version}</version>
+    </dependency>
 
     <!-- OpenArch Server -->
     <dependency>

@@ -366,12 +366,12 @@ class RepositoryServiceAutoConfigurationTest {
         var repository = mock(com.hyland.openarch.ecm.core.model.Repository.class);
         try (var transactions = imperativeTransactions()) {
             runner.withBean(Repository.class, () -> descriptor("default", () -> repository))
-                  .withPropertyValues(RepositoryService.CLUSTER_START_DURATION_PROP + "=1m30s").run(context -> {
+                  .withPropertyValues("com.hyland.openarch.repository.cluster.start.duration=1m30s").run(context -> {
                       assertThat(context.getBean(RepositoryStartupProperties.class).getDuration())
                               .isEqualTo(Duration.ofSeconds(90));
                   });
             runner.withBean(Repository.class, () -> descriptor("default", () -> repository))
-                  .withPropertyValues(RepositoryService.CLUSTER_START_DURATION_PROP + "=0s").run(context -> {
+                  .withPropertyValues("com.hyland.openarch.repository.cluster.start.duration=0s").run(context -> {
                       assertThat(context).hasFailed();
                       assertThat(context.getStartupFailure()).hasStackTraceContaining(
                               "Repository cluster startup duration must be positive");

@@ -20,18 +20,15 @@ package com.hyland.openarch.ecm.core.event.raiser;
  * {@code DOCUMENT_UPDATED} or {@code DOCUMENT_BLOB_MODIFIED}) through pluggable
  * {@link DocumentEventRaiser} contributions.
  * <p>
- * The service acts as an extension point: each contributed raiser is bound to an event name and the
- * service dispatches a call to the raiser bound to the requested event.
+ * Spring supplies an ordered list of raiser beans. The service passes the document changes to each raiser.
  *
  */
 public interface DocumentEventRaiserService {
 
     /**
-     * Raises the document event described by the given context, using the {@link DocumentEventRaiser}
-     * bound to the context's event name.
+     * Raises document events for the given changes by invoking each configured {@link DocumentEventRaiser}.
      *
-     * @param context the context carrying the event name, document, principal and additional event
-     *            context properties
+     * @param context the session, principal, changed documents and additional event context properties
      */
     void raiseEvent(DocumentEventRaiserContext context);
 }

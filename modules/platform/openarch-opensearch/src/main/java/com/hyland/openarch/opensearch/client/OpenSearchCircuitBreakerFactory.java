@@ -25,9 +25,9 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
  * Builds programmatic Resilience4j {@link CircuitBreaker} instances used to protect calls to the OpenSearch REST
  * API from {@link OpenSearchRestClient}.
  * <p>
- * {@link OpenSearchRestClient} is built directly with {@code new} by {@link OpenSearchRestClientFactory} (itself
- * created by the OpenArch OSGi runtime) and by unit tests, so no Spring AOP proxy is ever involved; see
- * {@link AbstractCircuitBreakerFactory} for why this rules out the {@code @CircuitBreaker} annotation.
+ * {@link OpenSearchRestClientFactory} constructs clients directly and supplies their circuit breaker.
+ * Calls are protected programmatically without requiring a Spring AOP proxy; see
+ * {@link AbstractCircuitBreakerFactory}.
  */
 public final class OpenSearchCircuitBreakerFactory extends AbstractCircuitBreakerFactory {
 

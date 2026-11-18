@@ -20,10 +20,8 @@ package com.hyland.openarch.ecm.core.event.raiser;
  * Pluggable hook that knows how to raise a single kind of document event (for example
  * {@code DOCUMENT_UPDATED} or {@code DOCUMENT_BLOB_MODIFIED}).
  * <p>
- * Implementations are contributed to the {@code raisers} extension point of the
- * {@code com.hyland.openarch.ecm.core.event.raise.DocumentEventRaiserService} component, each one bound to an
- * event name. The {@link DocumentEventRaiserService} looks up the raiser bound to the requested
- * event name and delegates to {@link #raise}.
+ * Implementations are contributed as Spring beans. The {@link DocumentEventRaiserService} receives the ordered
+ * list of raisers and invokes {@link #raise} on each one with the document changes.
  *
  */
 public interface DocumentEventRaiser {
@@ -31,8 +29,7 @@ public interface DocumentEventRaiser {
     /**
      * Raises the document event described by the given context.
      *
-     * @param context the context carrying the event name, document, principal and additional event
-     *            context properties
+     * @param context the session, principal, changed documents and additional event context properties
      */
     void raise(DocumentEventRaiserContext context);
 }

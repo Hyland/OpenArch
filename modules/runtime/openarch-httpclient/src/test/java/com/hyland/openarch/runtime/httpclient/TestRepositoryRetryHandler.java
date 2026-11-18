@@ -75,7 +75,7 @@ import org.mockito.Mockito;
 
 public class TestRepositoryRetryHandler {
 
-    protected final RepositoryRetryHandler handler = RepositoryRetryHandler.withDefaults();
+    protected final RepositoryRetryHandler handler = RepositoryRetryHandler.withProperties(key -> null);
 
     @Test
     public void additionalResponsePredicateRespectsBudgetOptOutAndBackoff() {
@@ -101,8 +101,8 @@ public class TestRepositoryRetryHandler {
     @Test
     public void factoriesSelectNonIdempotentResponseRetryPolicy() {
         HttpResponseException error = new HttpResponseException(503, "Service Unavailable");
-        assertFalse(RepositoryRetryHandler.withDefaults().retryRequest(error, 1, contextFor("POST")));
-        assertTrue(RepositoryRetryHandler.withRetryNonIdempotentResponses()
+        assertFalse(RepositoryRetryHandler.withProperties(key -> null).retryRequest(error, 1, contextFor("POST")));
+        assertTrue(RepositoryRetryHandler.withRetryNonIdempotentResponses(key -> null)
                 .retryRequest(error, 1, contextFor("POST")));
     }
 
@@ -128,7 +128,7 @@ public class TestRepositoryRetryHandler {
             HttpClientBuilder builder = mock(HttpClientBuilder.class);
             try (MockedStatic<HttpClients> clients = mockStatic(HttpClients.class)) {
                 clients.when(HttpClients::custom).thenReturn(builder);
-                assertEquals(builder, retryResponses ? HttpClientBuilderFactory.custom()
+                assertEquals(builder, retryResponses ? HttpClientBuilderFactory.custom(key -> null)
                         : HttpClientBuilderFactory.customWithoutRetryResponses(null));
                 verify(builder).setRetryHandler(any(RepositoryRetryHandler.class));
                 verify(builder).setDefaultRequestConfig(any(RequestConfig.class));

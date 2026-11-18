@@ -56,7 +56,8 @@ import org.apache.http.protocol.HttpContext;
  * for each retry, with a random adjustment of up to the configured jitter fraction. Instances may be shared
  * between concurrent requests.
  * <p>
- * The factory methods accept an explicit property lookup for {@code hxpr.httpclient.*} configuration.
+ * The factory methods require an explicit property lookup for {@code hxpr.httpclient.*} configuration;
+ * {@code null} explicitly selects built-in defaults.
  * Client-specific timeout and pool settings may be applied to the builder after {@code configure}.
  */
 public class RepositoryRetryHandler implements HttpRequestRetryHandler {
@@ -102,13 +103,6 @@ public class RepositoryRetryHandler implements HttpRequestRetryHandler {
     private final Function<String, String> properties;
 
     /**
-     * Uses built-in retry settings. Use {@link #withProperties(Function)} to supply a property source.
-     */
-    public static RepositoryRetryHandler withDefaults() {
-        return new RepositoryRetryHandler(false);
-    }
-
-    /**
      * Reads shared retry settings from the supplied property source.
      */
     public static RepositoryRetryHandler withProperties(Function<String, String> properties) {
@@ -116,22 +110,11 @@ public class RepositoryRetryHandler implements HttpRequestRetryHandler {
     }
 
     /**
-     * Creates a handler with built-in defaults and applies the idempotent status policy to all methods.
-     * Enable only when duplicate effects of non-idempotent requests are acceptable, such as token issuance.
-     */
-    public static RepositoryRetryHandler withRetryNonIdempotentResponses() {
-        return new RepositoryRetryHandler(true);
-    }
-
-    /**
      * Reads shared retry settings from the supplied property source and retries responses for all methods.
+     * Enable only when duplicate effects of non-idempotent requests are acceptable, such as token issuance.
      */
     public static RepositoryRetryHandler withRetryNonIdempotentResponses(Function<String, String> properties) {
         return new RepositoryRetryHandler(true, properties);
-    }
-
-    protected RepositoryRetryHandler(boolean retryNonIdempotentResponses) {
-        this(retryNonIdempotentResponses, null);
     }
 
     protected RepositoryRetryHandler(boolean retryNonIdempotentResponses, Function<String, String> properties) {

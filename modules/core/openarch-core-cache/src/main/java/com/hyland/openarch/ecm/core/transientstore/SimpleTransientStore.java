@@ -50,9 +50,6 @@ public class SimpleTransientStore extends AbstractTransientStore {
 
     protected AtomicLong storageSize = new AtomicLong(0);
 
-    public SimpleTransientStore() { // default implementation ignored
-    }
-
     public SimpleTransientStore(Path dataRoot) {
         super(dataRoot);
     }

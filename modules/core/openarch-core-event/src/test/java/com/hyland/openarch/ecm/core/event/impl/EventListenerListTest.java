@@ -36,14 +36,13 @@ class EventListenerListTest {
         var later = new EventListenerRegistration("later", 20, null, inline);
         var earlier = new EventListenerRegistration("earlier", 10, null, inline);
         var tied = new EventListenerRegistration("tied", 10, null, inline);
-        var post = new EventListenerRegistration("post", 0, null, postCommit, 2, 60, true);
+        var post = new EventListenerRegistration("post", 0, null, postCommit, 2, 60);
         var listeners = new EventListenerList(List.of(later, earlier, tied, post));
         assertThat(listeners.getInlineListenersDescriptors()).containsExactly(earlier, tied, later);
         assertThat(listeners.getSyncPostCommitListenersDescriptors()).containsExactly(post);
         assertThat(post.asPostCommitListener()).isSameAs(postCommit);
         assertThat(post.getRetryCount()).isEqualTo(2);
         assertThat(post.getTransactionTimeout()).isEqualTo(60);
-        assertThat(post.isSingleThreaded()).isTrue();
     }
 
     @Test

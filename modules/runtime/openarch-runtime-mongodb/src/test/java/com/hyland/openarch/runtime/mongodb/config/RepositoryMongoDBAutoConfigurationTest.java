@@ -34,7 +34,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
-import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionConfig;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionHelper;
@@ -46,7 +46,7 @@ import com.mongodb.client.MongoDatabase;
 class RepositoryMongoDBAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(RepositoryTransactionAutoConfiguration.class, RepositoryMongoDBAutoConfiguration.class));
+            AutoConfigurations.of(ImperativeTransactionAutoConfiguration.class, RepositoryMongoDBAutoConfiguration.class));
 
     @Test
     void ownsOneClientAndClosesItWithTheContext() {

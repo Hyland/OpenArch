@@ -33,12 +33,9 @@ import io.github.resilience4j.retry.RetryConfig;
  * Builds programmatic Resilience4j {@link Retry} instances used to retry calls to the OpenSearch REST API from
  * {@link OpenSearchRestClient}.
  * <p>
- * This is deliberately a plain, non-Spring class using the {@code resilience4j-retry} core library directly
- * (as opposed to the {@code @Retry} annotation, e.g. as used by
- * {@code com.hyland.openarch.runtime.pubsub.idp.APITokenExchangeClient}): {@code @Retry} only takes effect on
- * beans invoked through a Spring AOP proxy, while {@link OpenSearchRestClient} is built directly with
- * {@code new} by {@link OpenSearchRestClientFactory} (itself created by the OpenArch OSGi runtime) and by unit
- * tests, so no Spring proxy is ever involved.
+ * Uses the {@code resilience4j-retry} core library for programmatic call decoration rather than the
+ * {@code @Retry} annotation. {@link OpenSearchRestClientFactory} constructs clients directly and supplies
+ * their retry policy, so retries do not depend on a Spring AOP proxy.
  *
  * @since 12.0
  */

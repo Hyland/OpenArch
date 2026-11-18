@@ -39,7 +39,7 @@ import com.hyland.openarch.ecm.core.schema.TypeConstants;
  * a document (like security) is expressed using schemas (and implicitly data models).
  * <p>
  * Data models are lazily loaded as they are needed. At document model creation only data models corresponding to the
- * default schemas are loaded. The default schemas are configured in the type manager through extension points.
+ * default schemas are loaded. Schema assignments come from the repository's composed content model.
  *
  * @see CoreSession
  */

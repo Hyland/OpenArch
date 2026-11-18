@@ -306,7 +306,7 @@ class EventServiceAutoConfigurationTest {
 
     private static EventServiceImpl service(PostCommitEventExecutor executor) {
         var descriptor = new EventListenerRegistration("post", 0, null, (PostCommitEventListener) bundle -> { },
-                null, null, false);
+                null, null);
         return new EventServiceImpl(new EventListenerList(List.of(descriptor)), executor, 5000);
     }
 }

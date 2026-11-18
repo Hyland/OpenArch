@@ -23,7 +23,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
-import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 
@@ -31,7 +30,7 @@ import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
  * MongoDB infrastructure. The connection service is the single client owner and uses the
  * application's JTA manager, not an independent MongoDB transaction manager.
  */
-@AutoConfiguration(after = { RepositoryTransactionAutoConfiguration.class, ImperativeTransactionAutoConfiguration.class })
+@AutoConfiguration(after = ImperativeTransactionAutoConfiguration.class)
 @ConditionalOnMissingBean(MongoDBConnectionService.class)
 @EnableConfigurationProperties(RepositoryMongoDBProperties.class)
 public class RepositoryMongoDBAutoConfiguration {

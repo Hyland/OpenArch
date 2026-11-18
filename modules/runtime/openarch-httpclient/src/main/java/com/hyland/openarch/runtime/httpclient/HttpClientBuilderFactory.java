@@ -20,14 +20,13 @@ import java.util.function.Function;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.impl.client.HttpClients;
 
-/** Creates HTTP client builders with the shared retry, timeout and connection-pool policies. */
+/**
+ * Creates HTTP client builders with the shared retry, timeout and connection-pool policies.
+ * Supply the receiving owner's property lookup; {@code null} explicitly selects built-in defaults.
+ */
 public final class HttpClientBuilderFactory {
 
     private HttpClientBuilderFactory() {
-    }
-
-    public static HttpClientBuilder custom() {
-        return custom(null);
     }
 
     public static HttpClientBuilder custom(Function<String, String> properties) {

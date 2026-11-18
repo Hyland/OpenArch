@@ -22,10 +22,7 @@ import javax.security.auth.login.LoginException;
 
 public class LoginServiceImpl implements LoginService {
 
-    private PrincipalFactory principalFactory;
-
-    public LoginServiceImpl() {
-    }
+    private final PrincipalFactory principalFactory;
 
     public LoginServiceImpl(PrincipalFactory principalFactory) {
         this.principalFactory = Objects.requireNonNull(principalFactory);

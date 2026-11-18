@@ -37,7 +37,6 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import com.hyland.openarch.common.Environment;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
@@ -61,10 +60,6 @@ public abstract class AbstractTransientStore implements TransientStoreProvider {
 
     private final Path dataRoot;
 
-    protected AbstractTransientStore() {
-        dataRoot = null;
-    }
-
     protected AbstractTransientStore(Path dataRoot) {
         this.dataRoot = Objects.requireNonNull(dataRoot).toAbsolutePath().normalize();
     }
@@ -80,26 +75,22 @@ public abstract class AbstractTransientStore implements TransientStoreProvider {
     private File getDataDir(TransientStoreConfig config) {
         String dataDirPath = config.getDataDir();
         if (StringUtils.isBlank(dataDirPath)) {
-            if (dataRoot != null) {
-                try {
-                    Path name = Path.of(config.getName());
-                    if (name.isAbsolute() || name.getNameCount() != 1 || name.toString().isEmpty()
-                            || ".".equals(name.toString()) || "..".equals(name.toString())) {
-                        throw new RepositoryException("Invalid transient store name: " + config.getName());
-                    }
-                    Path home = dataRoot.resolve("transientstores").toFile().getCanonicalFile().toPath();
-                    Path expected = home.resolve(name);
-                    Path store = expected.toFile().getCanonicalFile().toPath();
-                    if (!store.equals(expected)) {
-                        throw new RepositoryException("Invalid transient store name: " + config.getName());
-                    }
-                    return store.toFile();
-                } catch (IOException e) {
-                    throw new RepositoryException("Cannot resolve transient store directory: " + config.getName(), e);
+            try {
+                Path name = Path.of(config.getName());
+                if (name.isAbsolute() || name.getNameCount() != 1 || name.toString().isEmpty()
+                        || ".".equals(name.toString()) || "..".equals(name.toString())) {
+                    throw new RepositoryException("Invalid transient store name: " + config.getName());
                 }
+                Path home = dataRoot.resolve("transientstores").toFile().getCanonicalFile().toPath();
+                Path expected = home.resolve(name);
+                Path store = expected.toFile().getCanonicalFile().toPath();
+                if (!store.equals(expected)) {
+                    throw new RepositoryException("Invalid transient store name: " + config.getName());
+                }
+                return store.toFile();
+            } catch (IOException e) {
+                throw new RepositoryException("Cannot resolve transient store directory: " + config.getName(), e);
             }
-            File transienStoreHome = new File(Environment.getDefault().getData(), "transientstores");
-            return new File(transienStoreHome, config.getName());
         } else {
             return new File(dataDirPath);
         }

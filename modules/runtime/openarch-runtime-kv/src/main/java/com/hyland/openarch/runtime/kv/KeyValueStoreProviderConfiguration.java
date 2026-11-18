@@ -28,8 +28,6 @@ public class KeyValueStoreProviderConfiguration {
 
     public String name;
 
-    public Class<? extends KeyValueStoreProvider> klass;
-
     /**
      * An optional namespace that may be used to disambiguate otherwise similar descriptors (in particular, copies).
      *
@@ -59,7 +57,6 @@ public class KeyValueStoreProviderConfiguration {
      */
     public KeyValueStoreProviderConfiguration(KeyValueStoreProviderConfiguration other) {
         name = other.name;
-        klass = other.klass;
         namespace = other.namespace;
         properties.putAll(other.properties);
         transactional = other.transactional;

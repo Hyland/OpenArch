@@ -50,7 +50,7 @@ public class EventTestConfiguration {
     static class Async {
         @Bean
         EventListenerRegistration postCommit(DummyPostCommitEventListener probe) {
-            return new EventListenerRegistration("testPostCommit", 0, Set.of("testasync"), probe, null, null, false);
+            return new EventListenerRegistration("testPostCommit", 0, Set.of("testasync"), probe, null, null);
         }
 
         @Bean
@@ -65,13 +65,13 @@ public class EventTestConfiguration {
         @Bean
         EventListenerRegistration first(DummyPostCommitEventListener probe) {
             return new EventListenerRegistration("testPostCommit1", 0, Set.of("testsyncpostcommit"),
-                    probe, null, null, false);
+                    probe, null, null);
         }
 
         @Bean
         EventListenerRegistration second(DummyPostCommitEventListener probe) {
             return new EventListenerRegistration("testPostCommit2", 1, Set.of("testsyncpostcommit"),
-                    probe, null, null, false);
+                    probe, null, null);
         }
     }
 

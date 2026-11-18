@@ -307,7 +307,7 @@ class MemoryRepositoryIntegrationTest {
             };
             runner.withPropertyValues("com.hyland.openarch.ecm.core.event.tx.PostCommitExecutor.timeoutMs=5000")
                   .withBean(EventListenerRegistration.class, () -> new EventListenerRegistration("integration-post", 0,
-                          Set.of(DOCUMENT_CREATED), listener, null, null, false))
+                          Set.of(DOCUMENT_CREATED), listener, null, null))
                   .run(context -> {
                       context.getBean(EventServiceImpl.class).setBulkModeEnabled(bulk);
                       var session = context.getBean(CoreSessionService.class)

@@ -35,7 +35,7 @@ public class TestEventListenerContrib {
         assertThatThrownBy(() -> new EventListenerRegistration("inline", 0, null, (EventListener) null))
                 .isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new EventListenerRegistration("postcommit", 0, null,
-                (PostCommitEventListener) null, null, null, false))
+                (PostCommitEventListener) null, null, null))
                 .isInstanceOf(NullPointerException.class);
     }
 

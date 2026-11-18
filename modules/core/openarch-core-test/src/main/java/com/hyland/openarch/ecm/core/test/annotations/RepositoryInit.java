@@ -18,7 +18,7 @@ package com.hyland.openarch.ecm.core.test.annotations;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 
 /**
- * Implement this class to provide an initializer for the {@link RepositoryConfig} annotation in tests.
+ * Populates a test repository with its initial documents.
  */
 public interface RepositoryInit {
 

@@ -67,7 +67,6 @@ public class KeyValueServiceImpl implements KeyValueService {
         // Keep the existing provider SPI while configuration and ownership move out of the XML runtime.
         KeyValueStoreProviderConfiguration descriptor = new KeyValueStoreProviderConfiguration();
         descriptor.name = name;
-        descriptor.klass = provider.getClass();
         descriptor.namespace = configuration.name().equals(name) ? configuration.namespace() : name;
         descriptor.properties.putAll(configuration.properties());
         descriptor.transactional = configuration.transactional();

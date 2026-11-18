@@ -48,8 +48,6 @@ public class EventListenerRegistration {
 
     protected Integer retryCount;
 
-    protected boolean singleThreaded = false;
-
     protected Set<String> events;
 
     protected EventListener inLineListener;
@@ -62,12 +60,11 @@ public class EventListenerRegistration {
     }
 
     public EventListenerRegistration(String name, int priority, Set<String> events, PostCommitEventListener listener,
-            Integer retryCount, Integer transactionTimeout, boolean singleThreaded) {
+            Integer retryCount, Integer transactionTimeout) {
         this(name, priority, events);
         postCommitEventListener = Objects.requireNonNull(listener);
         this.retryCount = retryCount;
         transactionTimeOut = transactionTimeout;
-        this.singleThreaded = singleThreaded;
     }
 
     protected EventListenerRegistration(String name, int priority, Set<String> events) {
@@ -113,10 +110,6 @@ public class EventListenerRegistration {
 
     public final boolean acceptEvent(String eventName) {
         return events == null || events.contains(eventName);
-    }
-
-    public boolean isSingleThreaded() {
-        return singleThreaded;
     }
 
     /**

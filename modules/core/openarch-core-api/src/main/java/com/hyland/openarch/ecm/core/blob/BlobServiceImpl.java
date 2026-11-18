@@ -69,10 +69,6 @@ public class BlobServiceImpl implements BlobService {
 
     protected static final String BLOB_DELETION_KV = "blobToDelete";
 
-    public static final String BLOB_DELETION_DELAY_PROP = "nuxeo.blobmanager.delete.delay";
-
-    protected static final Duration BLOB_DELETION_DELAY_DEFAULT = Duration.ofHours(1);
-
     protected boolean blobProvidersInitialized;
 
     protected Map<String, BlobProvider> blobProviders = new ConcurrentHashMap<>();

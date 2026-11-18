@@ -26,23 +26,22 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
-import com.hyland.openarch.runtime.jtajca.config.RepositoryTransactionAutoConfiguration;
+import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionServiceImpl;
 import com.hyland.openarch.runtime.mongodb.MongoDBConnectionService;
 import com.hyland.openarch.runtime.mongodb.config.RepositoryMongoDBAutoConfiguration;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 
 class MongoDBKeyValueIntegrationTest {
 
     @Test
     void commitsAndRollsBackSharedMongoDBSessionsWithoutTheLegacyRuntime() {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(
-                RepositoryTransactionAutoConfiguration.class, RepositoryMongoDBAutoConfiguration.class,
+                ImperativeTransactionAutoConfiguration.class, RepositoryMongoDBAutoConfiguration.class,
                 KeyValueAutoConfiguration.class))
                                       .withUserConfiguration(Stores.class)
                                       .withPropertyValues("nuxeo.mongodb.server=" + System.getProperty(
@@ -59,26 +58,24 @@ class MongoDBKeyValueIntegrationTest {
                                               var first = service.getKeyValueStore("transactional");
                                               var second = service.getKeyValueStore("transactional-other");
                                               var independent = service.getKeyValueStore("independent");
-                                              var template = new TransactionTemplate(
-                                                      context.getBean(PlatformTransactionManager.class));
                                               assertThatThrownBy(() -> first.put("key", "outside"))
                                                       .isInstanceOf(IllegalStateException.class);
-                                              template.executeWithoutResult(status -> {
+                                              TransactionHelper.runInTransaction(() -> {
                                                   first.put("key", "committed");
                                                   var session = connection.getCurrentSession();
                                                   second.put("key", "committed");
                                                   assertThat(connection.getCurrentSession()).isSameAs(session);
                                               });
                                               assertThat(connection.getCurrentSession()).isNull();
-                                              template.executeWithoutResult(status -> {
+                                              TransactionHelper.runInTransaction(() -> {
                                                   assertThat(first.getString("key")).isEqualTo("committed");
                                                   assertThat(second.getString("key")).isEqualTo("committed");
                                                   first.put("key", "rolled-back");
                                                   independent.put("key", "survives-rollback");
-                                                  status.setRollbackOnly();
+                                                  TransactionHelper.setTransactionRollbackOnly();
                                               });
                                               assertThat(connection.getCurrentSession()).isNull();
-                                              template.executeWithoutResult(status ->
+                                              TransactionHelper.runInTransaction(() ->
                                                       assertThat(first.getString("key")).isEqualTo("committed"));
                                               assertThat(independent.getString("key")).isEqualTo("survives-rollback");
                                           } finally {

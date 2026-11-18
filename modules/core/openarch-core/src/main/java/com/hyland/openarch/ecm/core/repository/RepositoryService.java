@@ -56,15 +56,7 @@ import com.hyland.openarch.runtime.transaction.TransactionHelper;
  */
 public class RepositoryService {
 
-    /** @since 11.1 */
-    public static final String CLUSTER_START_DURATION_PROP = "com.hyland.openarch.repository.cluster.start.duration";
-
-    /** @since 11.1 */
-    public static final Duration CLUSTER_START_DURATION_DEFAULT = Duration.ofMinutes(1);
-
     private static final Logger log = LogManager.getLogger(RepositoryService.class);
-
-    public static final String XP_REPOSITORY = "repository";
 
     private final Map<String, com.hyland.openarch.ecm.core.model.Repository> repositories = new ConcurrentHashMap<>();
 
