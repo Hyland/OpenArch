@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -88,8 +89,8 @@ class UploadPipelineTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "key-value-blob", "file" })
-    void concurrentChunksKeepTheLatestSnapshotAndFullPartialSize(String backend,
+    @CsvSource({ "key-value-blob,true", "key-value-blob,false", "file,true", "file,false" })
+    void concurrentChunksKeepTheLatestSnapshotAndFullPartialSize(String backend, boolean sharedInstance,
             @TempDir Path temporary, @TempDir Path data) {
         runner(backend, temporary, data).run(context -> {
             assertThat(context).hasNotFailed();
@@ -101,9 +102,10 @@ class UploadPipelineTest {
                     var chunks = new ArrayList<Future<?>>();
                     for (int index = 0; index < 5; index++) {
                         int chunkIndex = index;
+                        var requestUpload = sharedInstance ? upload : handler.getUpload(upload.getId());
                         chunks.add(workers.submit(() -> {
                             ready.await(10, TimeUnit.SECONDS);
-                            upload.addChunk(Blobs.createBlob("chunk-" + chunkIndex), "chunks.txt",
+                            requestUpload.addChunk(Blobs.createBlob("chunk-" + chunkIndex), "chunks.txt",
                                     "text/plain", "UTF-8", 5, chunkIndex);
                             return null;
                         }));
@@ -111,10 +113,11 @@ class UploadPipelineTest {
                     for (var chunk : chunks) {
                         chunk.get(10, TimeUnit.SECONDS);
                     }
-                    assertThat(upload.getChunkIndexes()).containsExactly(0, 1, 2, 3, 4);
-                    assertThat(upload.getPartialFileSize()).isEqualTo(35);
-                    assertThat(upload.getBlob().getString()).isEqualTo("chunk-0chunk-1chunk-2chunk-3chunk-4");
-                    upload.clean();
+                    var completed = sharedInstance ? upload : handler.getUpload(upload.getId());
+                    assertThat(completed.getChunkIndexes()).containsExactly(0, 1, 2, 3, 4);
+                    assertThat(completed.getPartialFileSize()).isEqualTo(35);
+                    assertThat(completed.getBlob().getString()).isEqualTo("chunk-0chunk-1chunk-2chunk-3chunk-4");
+                    completed.clean();
                 }
             }
         });
