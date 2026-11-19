@@ -52,6 +52,8 @@ public class TaskStatus {
 
     private boolean publishedToTopic;
 
+    private boolean awaitingCallback;
+
     public TaskStatus() {
 
     }
@@ -126,6 +128,10 @@ public class TaskStatus {
         } else {
             this.processed += processed;
         }
+    }
+
+    public void setProcessed(long processed) {
+        this.processed = processed;
     }
 
     /**
@@ -210,6 +216,18 @@ public class TaskStatus {
 
     public void setPublishedToTopic(boolean publishedToTopic) {
         this.publishedToTopic = publishedToTopic;
+    }
+
+    /**
+     * Returns {@code true} if the task handed work off to an external service and is completed later by a callback
+     * (e.g. a Transform Service reply), so it may legitimately still be running once its processor returns.
+     */
+    public boolean isAwaitingCallback() {
+        return awaitingCallback;
+    }
+
+    public void setAwaitingCallback(boolean awaitingCallback) {
+        this.awaitingCallback = awaitingCallback;
     }
 
     /**
