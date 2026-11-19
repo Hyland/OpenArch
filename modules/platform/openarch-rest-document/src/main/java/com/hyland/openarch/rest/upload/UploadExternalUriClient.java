@@ -76,6 +76,7 @@ public class UploadExternalUriClient {
         try {
             HttpGet request = new HttpGet(uri);
             headers.forEach(request::setHeader);
+            log.info("Downloading resource from {}", uri.getHost());
             CloseableHttpResponse response = httpClient.execute(request);
             if (response == null) {
                 throw new RepositoryException("Error during stream downloading of URI: %s".formatted(uri), BAD_REQUEST.getStatusCode());
