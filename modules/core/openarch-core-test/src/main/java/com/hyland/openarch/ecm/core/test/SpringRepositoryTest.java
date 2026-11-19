@@ -50,6 +50,8 @@ import com.hyland.openarch.ecm.core.api.security.ACL;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
+import com.hyland.openarch.ecm.core.schema.SchemaManager;
+import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.runtime.api.login.LoginContext;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -60,8 +62,8 @@ import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
 /**
  * Saves and commits each test's active transaction, waits for tasks, then removes committed documents and clears
  * test-owned storage while reusing the Spring context. Explicit rollback-only transactions are rolled back instead.
- * Root ACLs are restored and repository initializers run again before the next test. Tests requiring fresh beans, or
- * class-scoped repository fixtures, can retain explicit {@link DirtiesContext}.
+ * Root ACLs and content models are restored and repository initializers run again before the next test. Tests requiring
+ * fresh beans, or class-scoped repository fixtures, can retain explicit {@link DirtiesContext}.
  */
 @SpringJUnitConfig(SpringRepositoryTestConfiguration.class)
 public abstract class SpringRepositoryTest {
@@ -87,6 +89,9 @@ public abstract class SpringRepositoryTest {
     private BlobService blobs;
 
     @Autowired
+    private TypeService types;
+
+    @Autowired
     private ObjectProvider<KeyValueServiceImpl> keyValues;
 
     @Autowired
@@ -98,6 +103,8 @@ public abstract class SpringRepositoryTest {
 
     private final Map<String, ACL> rootAcls = new HashMap<>();
 
+    private final Map<String, SchemaManager> schemaManagers = new HashMap<>();
+
     @BeforeEach
     void startRepositorySession() throws Exception {
         login = logins.loginUser(ADMIN_USER);
@@ -105,7 +112,10 @@ public abstract class SpringRepositoryTest {
         awaitTasks();
         assertTrue(TransactionHelper.startTransaction());
         rootAcls.clear();
+        schemaManagers.clear();
         for (String repository : repositoryService.getRepositoryNames()) {
+            // Save original model.
+            schemaManagers.put(repository, types.getSchemaManager(repository));
             rootAcls.put(repository, sessions.getSystemSession(repository).getRootDocument().getLocalACL().clone());
         }
         session = sessions.getSession("test");
@@ -185,6 +195,12 @@ public abstract class SpringRepositoryTest {
                             admin.getRootDocument().getId())).size(),
                     "Repository cleanup left documents in " + repository));
         }
+        // Restore the original models.
+        schemaManagers.forEach((repository, schemaManager) -> {
+            if (types.getSchemaManager(repository) != schemaManager) {
+                types.setSchemaManager(repository, schemaManager);
+            }
+        });
         repositoryService.resetPool();
     }
 
