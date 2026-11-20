@@ -18,18 +18,18 @@ package com.hyland.openarch.async.tasks;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.reflect.Field;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import com.hyland.openarch.async.tasks.message.AbstractTask;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
-import com.hyland.openarch.runtime.api.Framework;
-import com.hyland.openarch.runtime.test.runner.Deploy;
-import com.hyland.openarch.runtime.test.runner.Features;
-import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
+import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
+import com.hyland.openarch.runtime.kv.MemKeyValueStore;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.core.format.EventFormat;
 import io.cloudevents.core.provider.EventFormatProvider;
@@ -37,31 +37,27 @@ import io.cloudevents.jackson.JsonFormat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Tests the CloudEvent built by {@link TaskServiceImpl#submitTask} before the message is handed over to the runner.
- * <p>
- * A {@link CapturingTaskRunner} is injected in {@link TaskServiceImpl}'s internal runner registry (via reflection) to
- * capture the serialized message, which is then parsed back with the CloudEvents JSON format.
  */
-@ExtendWith(FeaturesExtension.class)
-@Features(AsyncTasksFeature.class)
-@Deploy("com.hyland.openarch.async.tasks.tests:OSGI-INF/test-async-tasks-contrib.xml")
 class TaskServiceImplCloudEventTest {
+
+    private static final String TASK_NAME = "cloud-event-test";
 
     private static final class TestTask extends AbstractTask {
 
         TestTask(String repository) {
             // null taskId lets AbstractTask generate one in the "<taskName>:<uuid>" format used in production
-            super(null, DummyBatchTaskProcessor.DUMMY_TASK_NAME, repository, "Administrator", "node1", null);
+            super(null, TASK_NAME, repository, "Administrator", "node1", null);
         }
     }
 
     private static final class UnserializableTask extends AbstractTask {
 
         UnserializableTask() {
-            super(null, DummyBatchTaskProcessor.DUMMY_TASK_NAME, null, "Administrator", "node1", null);
+            super(null, TASK_NAME, null, "Administrator", "node1", null);
         }
 
         // picked up by Jackson as a property, and fails when serializing the task
@@ -70,32 +66,52 @@ class TaskServiceImplCloudEventTest {
         }
     }
 
-    private String initialEnvironmentId;
+    private final Map<String, String> properties = new HashMap<>();
+
+    private KeyValueServiceImpl keyValueService;
+
+    private TaskServiceImpl taskService;
 
     @BeforeEach
-    void injectCapturingRunner() throws ReflectiveOperationException {
-        var service = (TaskServiceImpl) Framework.getService(TaskService.class);
-        Field runnersField = TaskServiceImpl.class.getDeclaredField("runners");
-        runnersField.setAccessible(true);
-        @SuppressWarnings("unchecked")
-        var runners = (Map<String, TaskRunner<?>>) runnersField.get(service);
-        runners.put(DummyBatchTaskProcessor.DUMMY_TASK_NAME, new CapturingTaskRunner<>());
+    void setUp() {
         CapturingTaskRunner.reset();
-        initialEnvironmentId = Framework.getProperties().getProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
+        TaskProcessor<TestTask> processor = new TaskProcessor<>() {
+            @Override
+            public String getName() {
+                return TASK_NAME;
+            }
+
+            @Override
+            public Class<TestTask> getTaskClass() {
+                return TestTask.class;
+            }
+
+            @Override
+            public void process(TestTask task) {
+            }
+        };
+        keyValueService = new KeyValueServiceImpl(
+                List.of(new KeyValueStoreConfiguration("default", MemKeyValueStore::new)));
+        TaskRunnerFactory runnerFactory = new TaskRunnerFactory() {
+            @Override
+            public <T extends com.hyland.openarch.async.tasks.message.Task> TaskRunner<T> createRunner(
+                    TaskService service) {
+                return new CapturingTaskRunner<>();
+            }
+        };
+        taskService = new TaskServiceImpl(List.of(new TaskProcessorConfiguration<>(processor)), runnerFactory,
+                keyValueService, () -> null, null, properties::get);
+        taskService.start();
     }
 
     @AfterEach
-    void restoreEnvironmentId() {
-        if (initialEnvironmentId == null) {
-            Framework.getProperties().remove(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
-        } else {
-            Framework.getProperties().setProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, initialEnvironmentId);
-        }
+    void closeService() {
+        taskService.stop();
+        keyValueService.stop();
         CapturingTaskRunner.reset();
     }
 
     private CloudEvent submitAndCaptureEvent(TestTask task) {
-        TaskService taskService = Framework.getService(TaskService.class);
         taskService.submitTask(task, true);
         assertThat(CapturingTaskRunner.MESSAGES).hasSize(1);
         EventFormat format = EventFormatProvider.getInstance().resolveFormat(JsonFormat.CONTENT_TYPE);
@@ -144,14 +160,14 @@ class TaskServiceImplCloudEventTest {
         assertThat(event.getData()).isNotNull();
         String data = new String(event.getData().toBytes(), StandardCharsets.UTF_8);
         assertThat(data).contains(task.getTaskId())
-                        .contains(DummyBatchTaskProcessor.DUMMY_TASK_NAME)
+                        .contains(TASK_NAME)
                         .contains("Administrator");
     }
 
     @Test
     void shouldBuildTheSourceFromTheEnvironmentIdAndTheRepository() {
         // given a configured environment identifier and a task without repository
-        Framework.getProperties().setProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, "env-42");
+        properties.put(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, "env-42");
 
         // when
         CloudEvent event = submitAndCaptureEvent(new TestTask(null));
@@ -165,8 +181,6 @@ class TaskServiceImplCloudEventTest {
     void shouldAbortTheTaskAndPublishNothingWhenTheTaskCannotBeSerialized() {
         // given a task that cannot be serialized
         var task = new UnserializableTask();
-        TaskService taskService = Framework.getService(TaskService.class);
-
         // when / then the submission fails and no message reaches the runner
         assertThatThrownBy(() -> taskService.submitTask(task, true)).isInstanceOf(RepositoryException.class);
         assertThat(CapturingTaskRunner.MESSAGES).isEmpty();
@@ -176,7 +190,7 @@ class TaskServiceImplCloudEventTest {
     @Test
     void shouldFallBackToUnknownEnvironmentWhenNoEnvironmentIdIsConfigured() {
         // given no environment identifier
-        Framework.getProperties().remove(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
+        properties.remove(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
 
         // when
         CloudEvent event = submitAndCaptureEvent(new TestTask(null));
@@ -190,7 +204,7 @@ class TaskServiceImplCloudEventTest {
     @Test
     void shouldFallBackToUnknownEnvironmentWhenEnvironmentIdIsBlank() {
         // given a blank environment identifier
-        Framework.getProperties().setProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, "  ");
+        properties.put(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, "  ");
 
         // when
         CloudEvent event = submitAndCaptureEvent(new TestTask(null));

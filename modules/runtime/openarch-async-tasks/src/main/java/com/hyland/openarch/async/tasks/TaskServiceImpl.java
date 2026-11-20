@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -125,12 +126,20 @@ public class TaskServiceImpl implements TaskService {
 
     private final ClusterService clusterService;
 
+    private final Function<String, String> properties;
+
     private volatile boolean started;
 
     private boolean initialized;
 
     public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
             KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService) {
+        this(processors, runnerFactory, keyValueService, repositoryManager, clusterService, System::getProperty);
+    }
+
+    public TaskServiceImpl(Collection<TaskProcessorConfiguration<?>> processors, TaskRunnerFactory runnerFactory,
+            KeyValueService keyValueService, Supplier<RepositoryManager> repositoryManager, ClusterService clusterService,
+            Function<String, String> properties) {
         configuredProcessors = List.copyOf(processors);
         Map<String, Integer> sizes = new HashMap<>();
         for (TaskProcessorConfiguration<?> processor : configuredProcessors) {
@@ -143,6 +152,7 @@ public class TaskServiceImpl implements TaskService {
         this.keyValueService = Objects.requireNonNull(keyValueService);
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
         this.clusterService = clusterService;
+        this.properties = Objects.requireNonNull(properties);
     }
 
     @PostConstruct
@@ -421,7 +431,7 @@ public class TaskServiceImpl implements TaskService {
     private String serializeTask(Task task) {
         try {
             String taskString = MAPPER.writeValueAsString(task);
-            String environmentId = Framework.getProperty(HXP_ENVIRONMENT_ID_KEY, UNKNOWN_ENVIRONMENT);
+            String environmentId = properties.apply(HXP_ENVIRONMENT_ID_KEY);
             CloudEventBuilder builder = CloudEventBuilder.v1()
                     .withId(UUID.randomUUID().toString())
                     .withType(TASK_TYPE)

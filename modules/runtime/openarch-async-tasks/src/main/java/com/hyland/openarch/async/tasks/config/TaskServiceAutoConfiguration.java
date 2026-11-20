@@ -23,6 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 import com.hyland.openarch.async.tasks.TaskProcessorConfiguration;
 import com.hyland.openarch.async.tasks.TaskRunner;
@@ -58,9 +59,10 @@ public class TaskServiceAutoConfiguration {
         @Bean
         TaskServiceImpl taskService(List<TaskProcessorConfiguration<?>> processors,
                 TaskRunnerFactory runnerFactory, KeyValueService keyValueService,
-                ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> clusterService) {
+                ObjectProvider<RepositoryManager> repositories, ObjectProvider<ClusterService> clusterService,
+                Environment environment) {
             return new TaskServiceImpl(processors, runnerFactory, keyValueService,
-                    repositories::getIfAvailable, clusterService.getIfAvailable());
+                    repositories::getIfAvailable, clusterService.getIfAvailable(), environment::getProperty);
         }
 
         @Bean

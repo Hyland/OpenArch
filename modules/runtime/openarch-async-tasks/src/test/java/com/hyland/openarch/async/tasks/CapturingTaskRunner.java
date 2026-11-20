@@ -24,7 +24,6 @@ import com.hyland.openarch.async.tasks.message.Task;
  * Fake {@link TaskRunner} recording the messages handed over by {@link TaskServiceImpl#submitTask}, so tests can
  * inspect the serialized CloudEvent without any broker.
  * <p>
- * Injected directly into {@link TaskServiceImpl}'s internal runner registry by tests (via reflection).
  */
 public class CapturingTaskRunner<T extends Task> implements TaskRunner<T> {
 
@@ -36,6 +35,11 @@ public class CapturingTaskRunner<T extends Task> implements TaskRunner<T> {
 
     @Override
     public void initTaskProcessor(TaskProcessor<T> processor) {
+        // no-op: this fake runner never dispatches to a real processor
+    }
+
+    @Override
+    public void startRunner() {
         // no-op: this fake runner never dispatches to a real processor
     }
 

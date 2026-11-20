@@ -17,7 +17,6 @@ package com.hyland.openarch.async.tasks.mem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,14 +25,11 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
-
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.TaskService;
 import com.hyland.openarch.async.tasks.TaskServiceImpl;
 import com.hyland.openarch.async.tasks.TaskStatus;
 import com.hyland.openarch.async.tasks.message.AbstractTask;
-import com.hyland.openarch.runtime.api.Framework;
 
 class MemTaskQueueTest {
 
@@ -92,7 +88,7 @@ class MemTaskQueueTest {
     }
 
     private static MemTaskQueue<RetryTask> queueFor(RecordingProcessor processor) {
-        var queue = new MemTaskQueue<>(processor);
+        var queue = new MemTaskQueue<>(processor, mock(TaskService.class));
         processor.queue.set(queue);
         return queue;
     }
@@ -168,16 +164,14 @@ class MemTaskQueueTest {
     @Test
     void marksStatusCompletedWithErrorWhenRetriesExhausted() {
         var processor = new RecordingProcessor(10, 2);
-        var queue = queueFor(processor);
-        queue.publishMessageToQueue("k", taskJson(1));
         var taskService = mock(TaskService.class);
         var status = new TaskStatus("retryId");
         when(taskService.getStatus("retryId")).thenReturn(status);
 
-        try (MockedStatic<Framework> framework = mockStatic(Framework.class)) {
-            framework.when(() -> Framework.getService(TaskService.class)).thenReturn(taskService);
-            queue.run();
-        }
+        var queue = new MemTaskQueue<>(processor, taskService);
+        processor.queue.set(queue);
+        queue.publishMessageToQueue("k", taskJson(1));
+        queue.run();
 
         assertThat(processor.calls).isEqualTo(2);
         assertThat(status.getState()).isEqualTo(TaskStatus.State.COMPLETED);
@@ -218,8 +212,9 @@ class MemTaskQueueTest {
     @Test
     void equalsHashCodeAndToString() {
         var processor = new RecordingProcessor(0, 1);
-        var first = new MemTaskQueue<>(processor);
-        var second = new MemTaskQueue<>(processor);
+        var taskService = mock(TaskService.class);
+        var first = new MemTaskQueue<>(processor, taskService);
+        var second = new MemTaskQueue<>(processor, taskService);
 
         // the partition is a ConcurrentLinkedQueue, which uses identity equality
         assertThat(first).isEqualTo(first).isNotEqualTo(second).isNotEqualTo(null).isNotEqualTo("x")
@@ -229,6 +224,6 @@ class MemTaskQueueTest {
         assertThat(first.hashCode()).isNotEqualTo(second.hashCode());
         assertThat(first.toString()).startsWith("MemTaskQueue{").contains("key=k").contains("message=m");
 
-        assertThat(first).isNotEqualTo(new MemTaskQueue<>(new RecordingProcessor(0, 1)));
+        assertThat(first).isNotEqualTo(new MemTaskQueue<>(new RecordingProcessor(0, 1), taskService));
     }
 }
