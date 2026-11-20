@@ -24,7 +24,7 @@
   <logger level="warn" name="com.hyland.transform.clients.sqs.SqsHelperImpl" />
 
   <logger level="warn" name="com.hyland.openarch.config.ConfigurationServiceImpl" />
-  <logger level="warn" name="com.hyland.hxpr.runtime.insight.event.InsightEventServiceImpl" />
+  <logger level="warn" name="com.hyland.hxpr.runtime.insight.event.InsightEventListener" />
   <logger level="warn" name="com.hyland.hxpr.transform.TransformComponent" />
   <logger level="warn" name="org.nuxeo.ecm.blob.s3.S3BlobStore" />
   <logger level="warn" name="com.hyland.openarch.ecm.core.cache.CacheServiceImpl" />

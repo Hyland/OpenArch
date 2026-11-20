@@ -20,6 +20,8 @@ import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.SCHEDULED;
 import static com.hyland.openarch.async.tasks.TaskStatus.State.UNKNOWN;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,11 +30,18 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import io.cloudevents.core.builder.CloudEventBuilder;
+import io.cloudevents.core.format.EventFormat;
+import io.cloudevents.core.format.EventSerializationException;
+import io.cloudevents.core.provider.EventFormatProvider;
+import io.cloudevents.jackson.JsonFormat;
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.common.utils.TooLargeException;
 import com.hyland.openarch.common.xmap.registry.MapRegistry;
@@ -70,6 +79,26 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     private static final String ASYNC_TASKS_KV_STORE_NAME = "asyncTasks";
 
     private static final String ASYNC_STATUS_PREFIX = "asyncStatus:";
+
+    public static final String HXP_ENVIRONMENT_ID_KEY = "environment.identifier";
+
+    /** Repository name used in the {@code source} when none is given. */
+    public static final String DEFAULT_REPOSITORY = "default";
+
+    /** Environment name used in the {@code source} when none is given. */
+    public static final String UNKNOWN_ENVIRONMENT = "unknown";
+
+    /** CloudEvents type of the graph-ready event. */
+    public static final String TASK_TYPE = "hxp.repository.content.task.v1";
+
+    /**
+     * Property enabling the publication of the task messages as CloudEvents. It is disabled by default, the tasks are
+     * then published in the legacy format (the JSON of the task). The consumers accept both formats, so to roll out the
+     * CloudEvent format without losing messages, first deploy the version on all the nodes and only then enable it:
+     * a node running a previous version cannot read a CloudEvent.
+     */
+    public static final String CLOUD_EVENT_ENABLED_KEY = "hxp.async.tasks.cloudevent.enabled";
+
 
     // How long we keep the command and its status in the kv store once completed
     private static final long COMPLETED_TTL_SECONDS = 3_600;
@@ -396,11 +425,31 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
 
     private String serializeTask(Task task) {
         try {
-            return MAPPER.writeValueAsString(task);
-        } catch (JacksonException e) {
-            log.error("Error when serializing task: {}", task, e);
+            String taskString = MAPPER.writeValueAsString(task);
+            if (!Framework.isBooleanPropertyTrue(CLOUD_EVENT_ENABLED_KEY)) {
+                return taskString;
+            }
+            // TODO The build of the CloudEvent will be moved in the new Abstraction Message Bus module when it will be available.
+            String environmentId = Framework.getProperty(HXP_ENVIRONMENT_ID_KEY, UNKNOWN_ENVIRONMENT);
+            CloudEventBuilder builder = CloudEventBuilder.v1()
+                    .withId(UUID.randomUUID().toString())
+                    .withType(TASK_TYPE)
+                    .withSource(getSource(environmentId, task.getRepository()))
+                    .withDataContentType("application/json")
+                    .withData(taskString.getBytes(StandardCharsets.UTF_8));
+            EventFormat format = Objects.requireNonNull(EventFormatProvider.getInstance()
+                    .resolveFormat(JsonFormat.CONTENT_TYPE));
+            return new String(format.serialize(builder.build()), StandardCharsets.UTF_8);
+        } catch (JacksonException | IllegalArgumentException | EventSerializationException e) {
+            // only identify the task: its content may hold business data that must not end up in the logs
+            log.debug("Error when serializing task {} ({})", task.getTaskId(), task.getTaskName(), e);
             throw new RuntimeException(e);
         }
+    }
+
+    private URI getSource(String environmentId, String repository) {
+        return URI.create("/hxp/repository/" + StringUtils.defaultIfBlank(environmentId, UNKNOWN_ENVIRONMENT) + "/"
+                + StringUtils.defaultIfBlank(repository, DEFAULT_REPOSITORY) + "/");
     }
 
     @Override

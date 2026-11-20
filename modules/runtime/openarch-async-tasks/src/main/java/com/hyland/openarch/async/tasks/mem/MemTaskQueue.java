@@ -16,9 +16,16 @@
 package com.hyland.openarch.async.tasks.mem;
 
 import static com.hyland.openarch.async.tasks.TaskStatus.State.COMPLETED;
+import static io.cloudevents.core.v1.CloudEventV1.DATACONTENTTYPE;
+import static io.cloudevents.core.v1.CloudEventV1.ID;
+import static io.cloudevents.core.v1.CloudEventV1.SOURCE;
+import static io.cloudevents.core.v1.CloudEventV1.SPECVERSION;
+import static io.cloudevents.core.v1.CloudEventV1.TYPE;
 import static jakarta.servlet.http.HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
+import static java.util.Locale.ROOT;
 
 import tools.jackson.core.JacksonException;
+
 import java.util.Objects;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -30,7 +37,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.hyland.openarch.async.tasks.TaskProcessor;
 import com.hyland.openarch.async.tasks.message.Task;
@@ -107,12 +114,8 @@ public class MemTaskQueue<T extends Task> implements Runnable {
         Message message;
         if (!partition.isEmpty()) {
             message = partition.peek();
-            String json = message.message();
-            T task;
-            try {
-                task = MAPPER.readValue(json, processor.getTaskClass());
-            } catch (JacksonException e) {
-                log.error("Error deserializing message: {}", json, e);
+            T task = deserializeMessage(message, processor.getTaskClass());
+            if (task == null) {
                 return true;
             }
             // Call the taskName compute method
@@ -121,6 +124,60 @@ public class MemTaskQueue<T extends Task> implements Runnable {
             return true;
         }
         return false;
+    }
+
+    private T deserializeMessage(Message message, Class<T> klass) {
+        log.debug("Received message from In Memory queue: {}", message);
+        String json = message.message();
+        try {
+            // CloudEvents are unwrapped to their data, legacy messages are left untouched
+            json = unwrap(json);
+            if (json == null) {
+                log.error("Message has no payload: {}", message.key);
+                return null;
+            }
+            return MAPPER.readValue(json, klass);
+        } catch (JacksonException | ClassCastException | NullPointerException | IllegalArgumentException e) {
+            log.error("Error deserializing: {}", json, e);
+        }
+        return null;
+    }
+
+    private static String unwrap(String message) {
+        JsonNode event = parseCloudEvent(message);
+        if (event == null) {
+            return message;
+        }
+        JsonNode data = event.get("data");
+        if (data == null) {
+            return null;
+        }
+        JsonNode contentType = event.get(DATACONTENTTYPE);
+        if (contentType != null && contentType.isString()) {
+            String mediaType = contentType.asString().split(";", 2)[0].trim().toLowerCase(ROOT);
+            if ("application/json".equals(mediaType) || mediaType.endsWith("+json")) {
+                return data.toString();
+            }
+        }
+        return data.isNull() ? null : data.isString() ? data.asString() : data.toString();
+    }
+
+    private static JsonNode parseCloudEvent(String message) {
+        if (message == null || !message.contains(SPECVERSION)) { // cheap check before parsing
+            return null;
+        }
+        try {
+            JsonNode node = MAPPER.readTree(message);
+            if (node.isObject() && node.hasNonNull(SPECVERSION)
+                    && node.hasNonNull(ID) && node.hasNonNull(SOURCE)
+                    && node.hasNonNull(TYPE)) {
+                return node;
+            }
+        } catch (JacksonException e) {
+            // not JSON, so not a CloudEvent
+            log.error("Error parsing CloudEvent message", e);
+        }
+        return null;
     }
 
     private void processTask(T task) {

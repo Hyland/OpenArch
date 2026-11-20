@@ -102,6 +102,7 @@
     <jupiter-pioneer.version>2.3.0</jupiter-pioneer.version>
     <woodstox.version>7.3.0</woodstox.version>
     <hadoop.version>3.5.0</hadoop.version>
+    <cloudevents.version>5.1.0</cloudevents.version>
     <!-- Temporary hadoop-shaded-guava version lock for security vulnerabilities. To be removed in HXCS-9303. -->
     <hadoop-shaded-guava.version>1.6.0</hadoop-shaded-guava.version>
     <snappy.version>1.1.10.12</snappy.version>
@@ -1157,6 +1158,16 @@
         <groupId>org.slf4j</groupId>
         <artifactId>jcl-over-slf4j</artifactId>
         <version>${org.slf4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.cloudevents</groupId>
+        <artifactId>cloudevents-core</artifactId>
+        <version>${cloudevents.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.cloudevents</groupId>
+        <artifactId>cloudevents-json-jackson</artifactId>
+        <version>${cloudevents.version}</version>
       </dependency>
 
       <!-- Test Scope -->
