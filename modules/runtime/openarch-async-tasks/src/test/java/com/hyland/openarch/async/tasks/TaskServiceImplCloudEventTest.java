@@ -38,7 +38,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import tools.jackson.databind.JsonNode;
 
 /**
  * Tests the CloudEvent built by {@link TaskServiceImpl#submitTask} before the message is handed over to the runner.
@@ -73,8 +72,6 @@ class TaskServiceImplCloudEventTest {
 
     private String initialEnvironmentId;
 
-    private String initialCloudEventEnabled;
-
     @BeforeEach
     void injectCapturingRunner() throws ReflectiveOperationException {
         var service = (TaskServiceImpl) Framework.getService(TaskService.class);
@@ -85,9 +82,6 @@ class TaskServiceImplCloudEventTest {
         runners.put(DummyBatchTaskProcessor.DUMMY_TASK_NAME, new CapturingTaskRunner<>());
         CapturingTaskRunner.reset();
         initialEnvironmentId = Framework.getProperties().getProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
-        initialCloudEventEnabled = Framework.getProperties().getProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY);
-        // CloudEvent publication is disabled by default, the tests of this class are about the CloudEvent format
-        Framework.getProperties().setProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY, "true");
     }
 
     @AfterEach
@@ -96,11 +90,6 @@ class TaskServiceImplCloudEventTest {
             Framework.getProperties().remove(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY);
         } else {
             Framework.getProperties().setProperty(TaskServiceImpl.HXP_ENVIRONMENT_ID_KEY, initialEnvironmentId);
-        }
-        if (initialCloudEventEnabled == null) {
-            Framework.getProperties().remove(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY);
-        } else {
-            Framework.getProperties().setProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY, initialCloudEventEnabled);
         }
         CapturingTaskRunner.reset();
     }
@@ -112,74 +101,6 @@ class TaskServiceImplCloudEventTest {
         EventFormat format = EventFormatProvider.getInstance().resolveFormat(JsonFormat.CONTENT_TYPE);
         assertThat(format).isNotNull();
         return format.deserialize(CapturingTaskRunner.MESSAGES.get(0).getBytes(StandardCharsets.UTF_8));
-    }
-
-    @Test
-    void shouldPublishTheLegacyFormatWhenCloudEventIsNotConfigured() throws Exception {
-        // given the property is not set: the default during a rollout, nodes of a previous version cannot read CloudEvents
-        Framework.getProperties().remove(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY);
-        var task = new TestTask(null);
-
-        // when
-        TaskService taskService = Framework.getService(TaskService.class);
-        taskService.submitTask(task, true);
-
-        // then the message is the JSON of the task, not wrapped in a CloudEvent
-        assertThat(CapturingTaskRunner.MESSAGES).hasSize(1);
-        JsonNode message = TaskServiceImpl.MAPPER.readTree(CapturingTaskRunner.MESSAGES.get(0));
-        assertThat(message.has("specversion")).isFalse();
-        assertThat(message.get("taskId").asString()).isEqualTo(task.getTaskId());
-        assertThat(message.get("taskName").asString()).isEqualTo(DummyBatchTaskProcessor.DUMMY_TASK_NAME);
-        assertThat(CapturingTaskRunner.KEYS).containsExactly(task.getTaskId());
-    }
-
-    @Test
-    void shouldPublishTheLegacyFormatWhenCloudEventIsDisabled() throws Exception {
-        // given the property is explicitly set to false
-        Framework.getProperties().setProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY, "false");
-
-        // when
-        TaskService taskService = Framework.getService(TaskService.class);
-        taskService.submitTask(new TestTask(null), true);
-
-        // then
-        assertThat(CapturingTaskRunner.MESSAGES).hasSize(1);
-        assertThat(TaskServiceImpl.MAPPER.readTree(CapturingTaskRunner.MESSAGES.get(0)).has("specversion")).isFalse();
-    }
-
-    @Test
-    void shouldCarryTheSameTaskInBothFormats() throws Exception {
-        // given the same task published once in each format
-        var task = new TestTask(null);
-        TaskService taskService = Framework.getService(TaskService.class);
-        Framework.getProperties().setProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY, "false");
-        taskService.submitTask(task, true);
-        Framework.getProperties().setProperty(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY, "true");
-        taskService.submitTask(task, true);
-
-        // then the data of the CloudEvent is the legacy message
-        assertThat(CapturingTaskRunner.MESSAGES).hasSize(2);
-        String legacyMessage = CapturingTaskRunner.MESSAGES.get(0);
-        EventFormat format = EventFormatProvider.getInstance().resolveFormat(JsonFormat.CONTENT_TYPE);
-        CloudEvent event = format.deserialize(CapturingTaskRunner.MESSAGES.get(1).getBytes(StandardCharsets.UTF_8));
-        assertThat(event.getData()).isNotNull();
-        JsonNode legacy = TaskServiceImpl.MAPPER.readTree(legacyMessage);
-        JsonNode wrapped = TaskServiceImpl.MAPPER.readTree(new String(event.getData().toBytes(), StandardCharsets.UTF_8));
-        assertThat(wrapped.get("taskId")).isEqualTo(legacy.get("taskId"));
-        assertThat(wrapped.get("taskName")).isEqualTo(legacy.get("taskName"));
-    }
-
-    @Test
-    void shouldAbortTheTaskWhenItCannotBeSerializedInLegacyFormat() {
-        // given the legacy format and a task that cannot be serialized
-        Framework.getProperties().remove(TaskServiceImpl.CLOUD_EVENT_ENABLED_KEY);
-        var task = new UnserializableTask();
-        TaskService taskService = Framework.getService(TaskService.class);
-
-        // when / then
-        assertThatThrownBy(() -> taskService.submitTask(task, true)).isInstanceOf(RepositoryException.class);
-        assertThat(CapturingTaskRunner.MESSAGES).isEmpty();
-        assertThat(taskService.getStatus(task.getTaskId()).getState()).isEqualTo(TaskStatus.State.ABORTED);
     }
 
     @Test

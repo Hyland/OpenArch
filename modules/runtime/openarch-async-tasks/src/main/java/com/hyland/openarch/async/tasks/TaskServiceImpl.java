@@ -91,14 +91,6 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     /** CloudEvents type of the graph-ready event. */
     public static final String TASK_TYPE = "hxp.repository.content.task.v1";
 
-    /**
-     * Property enabling the publication of the task messages as CloudEvents. It is disabled by default, the tasks are
-     * then published in the legacy format (the JSON of the task). The consumers accept both formats, so to roll out the
-     * CloudEvent format without losing messages, first deploy the version on all the nodes and only then enable it:
-     * a node running a previous version cannot read a CloudEvent.
-     */
-    public static final String CLOUD_EVENT_ENABLED_KEY = "hxp.async.tasks.cloudevent.enabled";
-
 
     // How long we keep the command and its status in the kv store once completed
     private static final long COMPLETED_TTL_SECONDS = 3_600;
@@ -426,10 +418,6 @@ public class TaskServiceImpl extends DefaultComponent implements TaskService, Co
     private String serializeTask(Task task) {
         try {
             String taskString = MAPPER.writeValueAsString(task);
-            if (!Framework.isBooleanPropertyTrue(CLOUD_EVENT_ENABLED_KEY)) {
-                return taskString;
-            }
-            // TODO The build of the CloudEvent will be moved in the new Abstraction Message Bus module when it will be available.
             String environmentId = Framework.getProperty(HXP_ENVIRONMENT_ID_KEY, UNKNOWN_ENVIRONMENT);
             CloudEventBuilder builder = CloudEventBuilder.v1()
                     .withId(UUID.randomUUID().toString())
