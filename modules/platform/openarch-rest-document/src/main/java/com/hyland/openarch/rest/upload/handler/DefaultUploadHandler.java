@@ -15,12 +15,14 @@
  */
 package com.hyland.openarch.rest.upload.handler;
 
-import static org.apache.commons.lang3.StringUtils.isBlank;
 import static com.hyland.openarch.rest.upload.handler.UploadHandlerConfig.TRANSIENT_STORE_NAME;
+import static org.apache.commons.lang3.StringUtils.isBlank;
 
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
@@ -29,8 +31,6 @@ import com.hyland.openarch.rest.upload.ChunkInfo;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadStatus;
 import com.hyland.openarch.runtime.api.Framework;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Default upload handler: common code.
@@ -117,7 +117,7 @@ public class DefaultUploadHandler implements UploadHandler {
         if (!Boolean.TRUE.equals(params.get(ChunkInfo.CHUNKED_PARAM_NAME))) {
             return null;
         }
-        return new ChunkInfo(params);
+        return new ChunkInfo(id, params);
     }
 
 }

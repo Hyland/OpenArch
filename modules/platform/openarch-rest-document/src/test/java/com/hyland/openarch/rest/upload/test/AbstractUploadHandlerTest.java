@@ -15,32 +15,48 @@
  */
 package com.hyland.openarch.rest.upload.test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
 import static com.hyland.openarch.ecm.core.api.local.DummyLoginFeature.TEST_ADMIN_USER;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.beans.factory.annotation.Autowired;
+
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.api.local.DummyLoginFeature;
@@ -48,7 +64,9 @@ import com.hyland.openarch.ecm.core.transientstore.TransientStorageComponent;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreProvider;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
+import com.hyland.openarch.rest.upload.ChunkInfo;
 import com.hyland.openarch.rest.upload.Upload;
+import com.hyland.openarch.rest.upload.UploadStatus;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.api.login.LoginService;
@@ -56,7 +74,6 @@ import com.hyland.openarch.runtime.mockito.RuntimeInject;
 import com.hyland.openarch.runtime.springboot.junit.RuntimeSpringBootTest;
 import com.hyland.openarch.runtime.test.runner.Deploy;
 import com.hyland.openarch.runtime.test.runner.Features;
-import org.springframework.beans.factory.annotation.Autowired;
 
 @Features(UploadFeature.class)
 @Deploy("com.hyland.openarch.springboot.rest.document.test:OSGI-INF/test-store-contrib.xml")
@@ -186,7 +203,8 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         assertEquals(blob1.getLength() + blob3.getLength(), upload.getPartialFileSize());
         upload.addChunk(blob2, "Mon doc.txt", TEXT_PLAIN, UTF_8, 3, 1);
         assertEquals(blob1.getLength() + blob2.getLength() + blob3.getLength(), upload.getPartialFileSize());
-        assertEquals(upload.getPartialFileSize(), upload.getFileSize());
+        // reading the size does not concatenate the chunks, only completing the upload in UploadServiceImpl does
+        assertEquals(-1, upload.getFileSize());
 
         assertTrue(upload.isChunked());
         assertTrue(upload.hasContent());
@@ -197,6 +215,7 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         assertEquals("Mon doc.txt", blob.getFilename());
         assertEquals(TEXT_PLAIN, blob.getMimeType());
         assertEquals(fileContent, blob.getString());
+        assertEquals(upload.getPartialFileSize(), upload.getFileSize());
 
         // retrieve upload again to check store
         upload = handler.getUpload(uploadId);
@@ -223,19 +242,19 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
         assertEquals(76, tsm.getStorageSize());
 
-        String chunkEntryKey1 = uploadId + "_0";
+        String chunkEntryKey1 = upload.getChunks().get(0);
         blob1 = ts.getBlob(chunkEntryKey1);
         assertNotNull(blob1);
         assertEquals(chunk1, blob1.getString());
         assertEquals(15, blob1.getLength());
 
-        String chunkEntryKey2 = uploadId + "_1";
+        String chunkEntryKey2 = upload.getChunks().get(1);
         blob2 = ts.getBlob(chunkEntryKey2);
         assertNotNull(blob2);
         assertEquals(chunk2, blob2.getString());
         assertEquals(15, blob2.getLength());
 
-        String chunkEntryKey3 = uploadId + "_2";
+        String chunkEntryKey3 = upload.getChunks().get(2);
         blob3 = ts.getBlob(chunkEntryKey3);
         assertNotNull(blob3);
         assertEquals(chunk3, blob3.getString());
@@ -295,9 +314,11 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         // Upload data
         TransientStore ts = handler.getTransientStore();
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
+        String chunkEntryKey0 = upload.getChunks().get(0);
+        String chunkEntryKey1 = upload.getChunks().get(1);
         assertTrue(ts.exists(uploadId));
-        assertTrue(ts.exists(uploadId + "_0"));
-        assertTrue(ts.exists(uploadId + "_1"));
+        assertTrue(ts.exists(chunkEntryKey0));
+        assertTrue(ts.exists(chunkEntryKey1));
 
         // Upload chunked file
         assertTrue(blob instanceof FileBlob);
@@ -310,8 +331,8 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
 
         // Upload data has been removed from cache as well as temporary chunked file
         assertFalse(ts.exists(uploadId));
-        assertFalse(ts.exists(uploadId + "_0"));
-        assertFalse(ts.exists(uploadId + "_1"));
+        assertFalse(ts.exists(chunkEntryKey0));
+        assertFalse(ts.exists(chunkEntryKey1));
         assertFalse(tmpChunkedFile.exists());
         assertEquals(0, tsm.getStorageSize());
     }
@@ -356,9 +377,11 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         assertNotNull(upload.getBlob());
         TransientStore ts = handler.getTransientStore();
         TransientStoreProvider tsm = (TransientStoreProvider) ts;
+        String chunkEntryKey0 = upload.getChunks().get(0);
+        String chunkEntryKey1 = upload.getChunks().get(1);
         assertTrue(ts.exists(uploadId));
-        assertTrue(ts.exists(uploadId + "_0"));
-        assertTrue(ts.exists(uploadId + "_1"));
+        assertTrue(ts.exists(chunkEntryKey0));
+        assertTrue(ts.exists(chunkEntryKey1));
         assertFalse(upload.isReleased());
 
         upload.releaseBlobs();
@@ -369,8 +392,8 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         // ...but the chunk entries are gone (including their on-disk files) and the size
         // accounting goes back to 0 (the assembled blob's file is reclaimed by the blob
         // provider's GC in production, or by the next remove(id))
-        assertFalse(ts.exists(uploadId + "_0"));
-        assertFalse(ts.exists(uploadId + "_1"));
+        assertFalse(ts.exists(chunkEntryKey0));
+        assertFalse(ts.exists(chunkEntryKey1));
         assertEquals(0, tsm.getStorageSize());
         // getBlob() must short-circuit; in particular it must NOT rebuild and re-store an empty
         // assembled blob from the (now missing) chunks
@@ -451,33 +474,13 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         String uploadId = upload.getId();
         assertNotNull(uploadId);
 
-        // Add chunks concurrently
+        // Add chunks concurrently, on the very same Upload instance
         int nbChunks = 5;
-        ThreadPoolExecutor tpe = new ThreadPoolExecutor(5, 5, 500L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(nbChunks + 1));
-
-        for (int i = 0; i < nbChunks; i++) {
-            final int chunkIndex = i;
-            tpe.submit(() -> {
-                upload.addChunk(Blobs.createBlob("SomeChunkContent_" + chunkIndex + " "), "MyChunkedFile.txt",
-                        TEXT_PLAIN, UTF_8, nbChunks, chunkIndex);
-            });
-        }
-        tpe.shutdown();
-        boolean finish = tpe.awaitTermination(20, TimeUnit.SECONDS);
-        assertTrue(finish, "timeout");
+        long expectedSize = addChunksConcurrently(nbChunks, chunkIndex -> upload);
 
         // Check chunked file
         assertTrue(upload.isChunked());
-        Blob blob = upload.getBlob();
-        assertNotNull(blob);
-        int nbOccurrences = 0;
-        Pattern p = Pattern.compile("SomeChunkContent_");
-        Matcher m = p.matcher(blob.getString());
-        while (m.find()) {
-            nbOccurrences++;
-        }
-        assertEquals(nbChunks, nbOccurrences);
+        assertChunksAssembled(upload, nbChunks, expectedSize);
 
         // Check storage size
         TransientStore ts = handler.getTransientStore();
@@ -487,6 +490,439 @@ public abstract class AbstractUploadHandlerTest extends RuntimeSpringBootTest {
         // Clean upload
         upload.clean();
         assertEquals(0, tsm.getStorageSize());
+    }
+
+    /**
+     * Same as {@link #testChunkConcurrency()} but with one {@link Upload} instance per chunk, which is how concurrent
+     * chunk uploads reach the store in production: every HTTP request builds its own {@code Upload}. Only the store
+     * can serialise the parameter updates here, the instance monitor cannot.
+     */
+    @Test
+    public void testChunkConcurrencyDistinctUploadInstances() throws Exception {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        assertNotNull(uploadId);
+
+        RepositoryPrincipal testUser = RepositoryPrincipal.getCurrent();
+        int nbChunks = 5;
+        // getUpload performs a principal check, hence the login in each task
+        long expectedSize = addChunksConcurrently(nbChunks, chunkIndex -> {
+            try (var _ = loginService.loginPrincipal(testUser)) {
+                return handler.getUpload(uploadId);
+            }
+        });
+
+        // re-read the upload from the store: it must see every chunk
+        Upload reloaded = handler.getUpload(uploadId);
+        assertNotNull(reloaded);
+        assertTrue(reloaded.isChunked());
+        assertChunksAssembled(reloaded, nbChunks, expectedSize);
+
+        TransientStore ts = handler.getTransientStore();
+        TransientStoreProvider tsm = (TransientStoreProvider) ts;
+        assertTrue(tsm.getStorageSize() > 17 * nbChunks);
+
+        reloaded.clean();
+        assertEquals(0, tsm.getStorageSize());
+    }
+
+    /**
+     * Adds {@code nbChunks} chunks concurrently to the uploads returned by {@code uploadSupplier}, checks that exactly
+     * one {@code addChunk} call reported the upload as completed, and returns the total size of the chunks added.
+     */
+    protected long addChunksConcurrently(int nbChunks, IntFunction<Upload> uploadSupplier) throws Exception {
+        ThreadPoolExecutor tpe = new ThreadPoolExecutor(5, 5, 500L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(nbChunks + 1));
+
+        List<Future<Boolean>> completions = new ArrayList<>(nbChunks);
+        long expectedSize = 0;
+        for (int i = 0; i < nbChunks; i++) {
+            final int chunkIndex = i;
+            String content = "SomeChunkContent_" + chunkIndex + " ";
+            expectedSize += content.getBytes(StandardCharsets.UTF_8).length;
+            completions.add(tpe.submit(() -> uploadSupplier.apply(chunkIndex)
+                                                           .addChunk(Blobs.createBlob(content), "MyChunkedFile.txt",
+                                                                   TEXT_PLAIN, UTF_8, nbChunks, chunkIndex)));
+        }
+        tpe.shutdown();
+        boolean finish = tpe.awaitTermination(20, TimeUnit.SECONDS);
+        assertTrue(finish, "timeout");
+
+        // surface any exception thrown by a task instead of letting it vanish, and check the completion flag
+        int nbCompleted = 0;
+        for (Future<Boolean> completion : completions) {
+            if (Boolean.TRUE.equals(completion.get(20, TimeUnit.SECONDS))) {
+                nbCompleted++;
+            }
+        }
+        assertEquals(1, nbCompleted, "exactly one addChunk call must report the upload as completed");
+        return expectedSize;
+    }
+
+    /** Checks that the given upload sees all of its chunks and assembles them into the expected blob. */
+    protected void assertChunksAssembled(Upload upload, int nbChunks, long expectedSize) throws IOException {
+        assertEquals((Integer) nbChunks, upload.getChunkCount());
+        assertEquals(IntStream.range(0, nbChunks).boxed().toList(), upload.getChunkIndexes());
+        assertEquals(Boolean.TRUE, upload.isChunksCompleted());
+        assertEquals(expectedSize, upload.getPartialFileSize());
+
+        Blob blob = upload.getBlob();
+        assertNotNull(blob);
+        assertEquals(expectedSize, blob.getLength());
+        assertEquals(expectedSize, upload.getFileSize());
+        int nbOccurrences = 0;
+        Matcher m = Pattern.compile("SomeChunkContent_").matcher(blob.getString());
+        while (m.find()) {
+            nbOccurrences++;
+        }
+        assertEquals(nbChunks, nbOccurrences);
+    }
+
+    @Test
+    public void testAddChunkTwiceSameIndex() throws IOException {
+        Upload upload = handler.newUpload();
+
+        // re-uploading a chunk index replaces it instead of counting it twice
+        assertFalse(upload.addChunk(Blobs.createBlob("0123456789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+        assertEquals(10, upload.getPartialFileSize());
+        String firstEntryKey = upload.getChunks().get(0);
+        assertFalse(upload.addChunk(Blobs.createBlob("01234567890123456789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+        assertEquals(20, upload.getPartialFileSize());
+        assertEquals(List.of(0), upload.getChunkIndexes());
+        // ...by writing a new version of it rather than overwriting the blob of the previous one
+        String secondEntryKey = upload.getChunks().get(0);
+        assertNotEquals(firstEntryKey, secondEntryKey);
+        TransientStore ts = handler.getTransientStore();
+        assertEquals("0123456789", ts.getBlob(firstEntryKey).getString());
+        assertEquals("01234567890123456789", ts.getBlob(secondEntryKey).getString());
+        assertEquals(Boolean.FALSE, upload.isChunksCompleted());
+
+        // only the chunk that completes the upload reports completion
+        assertTrue(upload.addChunk(Blobs.createBlob("abcde"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(25, upload.getPartialFileSize());
+        assertEquals("01234567890123456789abcde", upload.getBlob().getString());
+        assertEquals(upload.getPartialFileSize(), upload.getFileSize());
+        assertEquals(Boolean.TRUE, upload.isChunksCompleted());
+    }
+
+    @Test
+    public void testChunkCostsOneParameter() {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        upload.addChunk(Blobs.createBlob("0123456789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0);
+
+        // the whole parameter document is re-serialized on every chunk upload, so a chunk must cost a single
+        // parameter: its index holds its entry key, which ends with its version and size
+        TransientStore ts = handler.getTransientStore();
+        Map<String, Object> params = ts.getParameters(uploadId);
+        String value = (String) params.get("0");
+        assertTrue(value.matches(Pattern.quote(uploadId) + "_0_-?\\d+_10"), "unexpected chunk parameter: " + value);
+        assertTrue(params.keySet().stream().noneMatch(name -> name.startsWith("chunkSize.")),
+                "a chunk must not add a separate size parameter");
+        assertEquals(value, upload.getChunks().get(0));
+    }
+
+    /**
+     * Nodes predating HXCS-8946 take the value of a chunk parameter as the chunk's entry key. During a rolling
+     * deployment such a node may concatenate an upload a newer node wrote chunks to, so that must keep working.
+     */
+    @Test
+    public void testChunkParametersAreEntryKeysForOlderNodes() throws IOException {
+        Upload upload = handler.newUpload();
+        upload.addChunk(Blobs.createBlob("01234"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0);
+        upload.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1);
+
+        // what the pre-HXCS-8946 ChunkInfo did: (String) value is the entry key
+        TransientStore ts = handler.getTransientStore();
+        Map<String, Object> params = ts.getParameters(upload.getId());
+        assertEquals("01234", ts.getBlob((String) params.get("0")).getString());
+        assertEquals("56789", ts.getBlob((String) params.get("1")).getString());
+    }
+
+    @Test
+    public void testUnknownChunkEntryKeyCountsNoSize() {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        Map<String, Object> params = new HashMap<>();
+        params.put("chunked", true);
+        params.put("chunkCount", 4L);
+        // legacy: no size in the key; another index's or upload's key, or no version: not this chunk's size
+        params.put("0", uploadId + "_0");
+        params.put("1", uploadId + "_2_abc_7");
+        params.put("2", "otherUpload_2_abc_7");
+        params.put("3", uploadId + "_3_7");
+        ChunkInfo chunkInfo = new ChunkInfo(uploadId, params);
+        assertEquals(List.of(0, 1, 2, 3), chunkInfo.getChunks().keySet().stream().sorted().toList());
+        assertEquals(0, chunkInfo.getPartialFileSize());
+    }
+
+    /**
+     * Two uploads of the same chunk index interleave as: A stores its blob, B stores its blob, B records its chunk, A
+     * records its chunk. With one blob entry per chunk index, that left the content of B next to the size of A. Every
+     * upload of a chunk now writes a version of its own, so the recorded chunk always matches its content.
+     */
+    @Test
+    public void testConcurrentUploadsOfSameIndexStayConsistent() throws Throwable {
+        // The upload expects three chunks. Chunk 0 is already present; chunks 1 and 2 are still missing.
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        assertFalse(upload.addChunk(Blobs.createBlob("first-"), "f.txt", TEXT_PLAIN, UTF_8, 3, 0));
+
+        // Upload A stores its blob and is paused before recording it. While A is paused, upload B stores and records
+        // another blob for the same chunk index. A then records its blob last, so A is the value that remains recorded
+        // for index 1. Neither upload completes the file yet because chunk 2 is still missing.
+        assertFalse(addChunkRecordingLast(uploadId, 3, Blobs.createBlob("AAAAAAAAAA"), () -> assertFalse(
+                handler.getUpload(uploadId).addChunk(Blobs.createBlob("BBBBB"), "f.txt", TEXT_PLAIN, UTF_8, 3, 1))));
+        Upload reloaded = handler.getUpload(uploadId);
+
+        // The recorded entry key must identify the same blob whose size is encoded in that key. This catches the old
+        // race where B's content could be paired with A's recorded size.
+        assertChunksMatchRecordedSizes(reloaded);
+        assertEquals("AAAAAAAAAA", handler.getTransientStore().getBlob(reloaded.getChunks().get(1)).getString());
+
+        // Adding the final chunk completes the upload and concatenates the chunks in index order.
+        assertTrue(reloaded.addChunk(Blobs.createBlob("-last"), "f.txt", TEXT_PLAIN, UTF_8, 3, 2));
+        assertEquals("first-AAAAAAAAAA-last", reloaded.getBlob().getString());
+    }
+
+    /**
+     * Same interleaving as {@link #testConcurrentUploadsOfSameIndexStayConsistent()}, but B completes the upload and
+     * concatenates it before A records its chunk. The chunks of a complete upload can no longer change, so A is ignored
+     * and cannot make the recorded chunks differ from the concatenated content.
+     */
+    @Test
+    public void testUploadOfSameIndexAfterCompletionIsIgnored() throws Throwable {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        assertFalse(upload.addChunk(Blobs.createBlob("first-"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+
+        // B completes and concatenates the upload, as UploadServiceImpl does, while A is still in flight
+        assertFalse(addChunkRecordingLast(uploadId, 2, Blobs.createBlob("AAAAAAAAAA"), () -> {
+            Upload uploadB = handler.getUpload(uploadId);
+            assertTrue(uploadB.addChunk(Blobs.createBlob("BBBBB"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+            assertEquals("first-BBBBB", uploadB.getBlob().getString());
+        }));
+
+        Upload reloaded = handler.getUpload(uploadId);
+        assertChunksMatchRecordedSizes(reloaded);
+        assertEquals("BBBBB", handler.getTransientStore().getBlob(reloaded.getChunks().get(1)).getString());
+        assertEquals("first-BBBBB", reloaded.getBlob().getString());
+        assertTrue(((TransientStoreProvider) handler.getTransientStore()).getStorageSize() > 0);
+        // the ignored chunk's blob was removed, as nothing references it
+        reloaded.clean();
+        assertEquals(0, ((TransientStoreProvider) handler.getTransientStore()).getStorageSize());
+    }
+
+    /**
+     * Adds {@code blobA} as chunk 1 of the given upload, stalling it between storing its blob and recording its chunk
+     * until {@code meanwhile} has run, and returns whether A completed the upload.
+     */
+    protected boolean addChunkRecordingLast(String uploadId, int chunkCount, Blob blobA, Executable meanwhile)
+            throws Throwable {
+        CountDownLatch aStored = new CountDownLatch(1);
+        CountDownLatch meanwhileDone = new CountDownLatch(1);
+        Upload.TEST_BEFORE_CHUNK_COMMIT.set(blob -> {
+            if (blob == blobA) {
+                aStored.countDown();
+                awaitLatch(meanwhileDone);
+            }
+        });
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            RepositoryPrincipal testUser = RepositoryPrincipal.getCurrent();
+            Future<Boolean> completedByA = executor.submit(() -> {
+                try (var _ = loginService.loginPrincipal(testUser)) {
+                    return handler.getUpload(uploadId).addChunk(blobA, "f.txt", TEXT_PLAIN, UTF_8, chunkCount, 1);
+                }
+            });
+            assertTrue(aStored.await(10, TimeUnit.SECONDS), "A did not store its blob");
+            meanwhile.execute();
+            meanwhileDone.countDown();
+            return completedByA.get(10, TimeUnit.SECONDS);
+        } finally {
+            Upload.TEST_BEFORE_CHUNK_COMMIT.set(null);
+            meanwhileDone.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    /**
+     * Many concurrent uploads, with different content, of the chunk index completing an upload: exactly one completes
+     * it, the others are ignored, and the upload holds the chunk of the one that completed it.
+     */
+    @Test
+    public void testConcurrentUploadsOfSameIndexDistinctContent() throws Exception {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        assertFalse(upload.addChunk(Blobs.createBlob("first-"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+
+        int nbUploads = 20;
+        RepositoryPrincipal testUser = RepositoryPrincipal.getCurrent();
+        ExecutorService executor = Executors.newFixedThreadPool(5);
+        List<Future<Boolean>> completions = new ArrayList<>(nbUploads);
+        String completingContent = null;
+        try {
+            for (int i = 0; i < nbUploads; i++) {
+                // a distinct length per upload, so that a size recorded next to another upload's content shows
+                String content = "x".repeat(i + 1);
+                completions.add(executor.submit(() -> {
+                    try (var _ = loginService.loginPrincipal(testUser)) {
+                        return handler.getUpload(uploadId)
+                                      .addChunk(Blobs.createBlob(content), "f.txt", TEXT_PLAIN, UTF_8, 2, 1);
+                    }
+                }));
+            }
+            int nbCompleted = 0;
+            for (int i = 0; i < nbUploads; i++) {
+                if (Boolean.TRUE.equals(completions.get(i).get(20, TimeUnit.SECONDS))) {
+                    nbCompleted++;
+                    completingContent = "x".repeat(i + 1);
+                }
+            }
+            assertEquals(1, nbCompleted, "exactly one addChunk call must report the upload as completed");
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Upload reloaded = handler.getUpload(uploadId);
+        assertChunksMatchRecordedSizes(reloaded);
+        assertEquals("first-" + completingContent, reloaded.getBlob().getString());
+        assertTrue(((TransientStoreProvider) handler.getTransientStore()).getStorageSize() > 0);
+        // the ignored chunks' blobs were removed, as nothing references them
+        reloaded.clean();
+        assertEquals(0, ((TransientStoreProvider) handler.getTransientStore()).getStorageSize());
+    }
+
+    @Test
+    public void testUploadOfChunkAfterCompletionIsIgnored() throws IOException {
+        Upload upload = handler.newUpload();
+        upload.addChunk(Blobs.createBlob("01234"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0);
+        assertTrue(upload.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals("0123456789", upload.getBlob().getString());
+        Map<String, Object> params = handler.getTransientStore().getParameters(upload.getId());
+
+        // a late retry, e.g. after a lost response, leaves the complete upload as it is
+        assertFalse(upload.addChunk(Blobs.createBlob("abcdefghij"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(params, handler.getTransientStore().getParameters(upload.getId()));
+        Upload reloaded = handler.getUpload(upload.getId());
+        assertChunksMatchRecordedSizes(reloaded);
+        assertEquals("0123456789", reloaded.getBlob().getString());
+        assertEquals(10, reloaded.getPartialFileSize());
+        assertTrue(((TransientStoreProvider) handler.getTransientStore()).getStorageSize() > 0);
+        reloaded.clean();
+        assertEquals(0, ((TransientStoreProvider) handler.getTransientStore()).getStorageSize());
+    }
+
+    @Test
+    public void testChunkOnNonChunkedUploadIsRejected() {
+        Upload upload = handler.newUpload();
+        upload.addBlob(Blobs.createBlob("whole file"));
+        long storageSize = ((TransientStoreProvider) handler.getTransientStore()).getStorageSize();
+        Map<String, Object> params = handler.getTransientStore().getParameters(upload.getId());
+
+        Blob chunk = Blobs.createBlob("chunk");
+        assertThrows(RepositoryException.class, () -> upload.addChunk(chunk, "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+        assertEquals(params, handler.getTransientStore().getParameters(upload.getId()), "nothing recorded");
+        assertEquals(storageSize, ((TransientStoreProvider) handler.getTransientStore()).getStorageSize(),
+                "the rejected chunk's blob is removed");
+    }
+
+    /**
+     * The response of every chunk upload is serialized, which reads the file size: that must not concatenate the
+     * chunks, or requests that did not complete the upload would concatenate it again, concurrently.
+     */
+    @Test
+    public void testFileSizeDoesNotConcatenateChunks() throws IOException {
+        Upload upload = handler.newUpload();
+        upload.addChunk(Blobs.createBlob("01234"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0);
+        assertEquals(5, upload.getPartialFileSize());
+        assertTrue(upload.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(10, upload.getPartialFileSize());
+
+        Upload other = handler.getUpload(upload.getId());
+        assertEquals(-1, other.getFileSize());
+        assertEquals(10, other.getPartialFileSize());
+        assertNull(handler.getTransientStore().getBlob(upload.getId()), "nothing concatenated");
+
+        // once the completing request concatenated the chunks, every request sees the size
+        assertEquals("0123456789", upload.getBlob().getString());
+        assertNotNull(handler.getTransientStore().getBlob(upload.getId()), "concatenated");
+        assertEquals(10, other.getFileSize());
+        assertEquals(10, other.getPartialFileSize());
+        assertEquals(10, handler.getUpload(upload.getId()).getFileSize());
+    }
+
+    @Test
+    public void testMissingChunkFailsConcatenation() {
+        Upload upload = handler.newUpload();
+        upload.addChunk(Blobs.createBlob("01234"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0);
+        assertTrue(upload.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        handler.getTransientStore().remove(upload.getChunks().get(0));
+
+        // skipping the missing chunk would yield a blob with missing bytes
+        assertThrows(RepositoryException.class, upload::getBlob);
+        assertEquals(UploadStatus.ERROR, upload.getStatus());
+    }
+
+    /** Checks that the size recorded for each chunk of the upload is the length of the blob recorded for it. */
+    protected void assertChunksMatchRecordedSizes(Upload upload) {
+        TransientStore ts = handler.getTransientStore();
+        Map<String, Object> params = ts.getParameters(upload.getId());
+        long contentLength = 0;
+        for (Map.Entry<Integer, String> chunk : upload.getChunks().entrySet()) {
+            long length = ts.getBlob(chunk.getValue()).getLength();
+            String recorded = (String) params.get(String.valueOf(chunk.getKey()));
+            assertEquals(chunk.getValue(), recorded);
+            assertEquals(length, Long.parseLong(recorded.substring(recorded.lastIndexOf('_') + 1)),
+                    "size recorded for chunk " + chunk.getKey());
+            contentLength += length;
+        }
+        assertEquals(contentLength, new ChunkInfo(upload.getId(), params).getPartialFileSize());
+    }
+
+    private static void awaitLatch(CountDownLatch latch) {
+        try {
+            if (!latch.await(10, TimeUnit.SECONDS)) {
+                fail("timeout");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    public void testLegacyChunkParametersStayReadable() throws IOException {
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        TransientStore ts = handler.getTransientStore();
+
+        // an upload left in flight by pre-HXCS-8946 code: a chunk index holds its entry key, the sizes a shared
+        // counter. Such an entry lives for a whole firstLevelTTL window, so it outlives any rolling deploy.
+        ts.putBlob(uploadId + "_0", Blobs.createBlob("legacyZero"));
+        ts.putBlob(uploadId + "_1", Blobs.createBlob("legacyOne!"));
+        Map<String, Object> legacyParams = new HashMap<>();
+        legacyParams.put("chunked", true);
+        legacyParams.put("chunkCount", 3L);
+        legacyParams.put("fileName", "f.txt");
+        legacyParams.put("mimeType", TEXT_PLAIN);
+        legacyParams.put("encoding", UTF_8);
+        legacyParams.put("0", uploadId + "_0");
+        legacyParams.put("1", uploadId + "_1");
+        legacyParams.put("partialFileSize", 20L);
+        ts.putParameters(uploadId, legacyParams);
+
+        Upload legacy = handler.getUpload(uploadId);
+        assertEquals(20, legacy.getPartialFileSize());
+        assertEquals(List.of(0, 1), legacy.getChunkIndexes());
+        assertEquals(uploadId + "_0", legacy.getChunks().get(0));
+        assertEquals(uploadId + "_1", legacy.getChunks().get(1));
+
+        // the chunk completing the upload is written in the current shape; each shape is counted exactly once
+        assertTrue(legacy.addChunk(Blobs.createBlob("abcde"), "f.txt", TEXT_PLAIN, UTF_8, 3, 2));
+        assertEquals(25, legacy.getPartialFileSize());
+        assertEquals("legacyZerolegacyOne!abcde", legacy.getBlob().getString());
+        assertEquals(25, legacy.getFileSize());
     }
 
 }

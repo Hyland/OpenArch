@@ -15,31 +15,32 @@
  */
 package com.hyland.openarch.ecm.core.transientstore.keyvalueblob;
 
-import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
-import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_KEY;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_DIGEST;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_ENCODING;
+import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_FILENAME;
+import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_KEY;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_LENGTH;
 import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_MIME_TYPE;
-import static com.hyland.openarch.ecm.core.schema.TypeConstants.KEY_BLOB_FILENAME;
+import static org.apache.commons.lang3.StringUtils.defaultIfBlank;
 
 import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.blob.BlobInfo;
+import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobServiceImpl;
-import com.hyland.openarch.ecm.core.blob.BlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.transientstore.api.MaximumTransientSpaceExceeded;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
@@ -49,7 +50,6 @@ import com.hyland.openarch.runtime.api.Framework;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
-
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -77,7 +77,7 @@ import tools.jackson.databind.node.ObjectNode;
  *
  *   entryKey.completed: "true" if completed, "false" if not; presence of this key marks entry existence
  *
- *   entryKey.params:    {"foo": "bar", "chunked": true, "partialFileSize": 1048576}
+ *   entryKey.params:    {"foo": "bar", "chunked": true, "size": 1048576}
  *                       single JSON object holding all parameters as native JSON
  *                       values. Supported value types are String, Boolean, Integer,
  *                       and Long; see {@link #setNodeValue} for the contract.
@@ -500,17 +500,43 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
         // N entries pays one CAS round-trip, not N. Callers that update multiple
         // params in one logical step (Upload.addChunk, DefaultUploadHandler.newUpload)
         // batch through here to avoid serialising on the per-upload params doc.
-        atomicUpdate(key + DOT_PARAMS, json -> {
-            ObjectNode params = readParamsTree(json);
-            if (params == null) {
-                params = mapper.createObjectNode();
-            }
-            for (Map.Entry<String, Object> e : parameters.entrySet()) {
-                setNodeValue(params, e.getKey(), e.getValue());
-            }
-            return toJson(params);
-        }, ttl, kvs);
+        atomicUpdate(key + DOT_PARAMS, json -> mergeParams(json, parameters), ttl, kvs);
         markEntryExists(key, kvs);
+    }
+
+    @Override
+    public Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
+            Predicate<Map<String, Object>> condition) {
+        KeyValueStore kvs = getKeyValueStore();
+        String paramsKey = key + DOT_PARAMS;
+        // same CAS loop as atomicUpdate, but the condition is tested on the very state the CAS compares against, and
+        // nothing is written when it fails; the json is parsed once per attempt, as mergeParams would anyway
+        for (; ; ) {
+            String json = kvs.getString(paramsKey);
+            ObjectNode params = readParamsTree(json);
+            Map<String, Object> previous = paramsToMap(params);
+            if (parameters.isEmpty() || !condition.test(previous)) {
+                return previous;
+            }
+            if (kvs.compareAndSet(paramsKey, json, toJson(mergeInto(params, parameters)), ttl)) {
+                markEntryExists(key, kvs);
+                return previous;
+            }
+        }
+    }
+
+    /** Merges {@code parameters} into the given params JSON and returns the resulting JSON. */
+    protected String mergeParams(String json, Map<String, Object> parameters) {
+        return toJson(mergeInto(readParamsTree(json), parameters));
+    }
+
+    /** Merges {@code parameters} into the given params tree, or into a new one if {@code null}, and returns it. */
+    protected ObjectNode mergeInto(ObjectNode params, Map<String, Object> parameters) {
+        ObjectNode merged = params == null ? mapper.createObjectNode() : params;
+        for (Map.Entry<String, Object> e : parameters.entrySet()) {
+            setNodeValue(merged, e.getKey(), e.getValue());
+        }
+        return merged;
     }
 
     @Override
@@ -528,17 +554,25 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
         KeyValueStore kvs = getKeyValueStore();
         ObjectNode params = readParamsTree(kvs.getString(key + DOT_PARAMS));
         if (params != null) {
-            Map<String, Object> map = new HashMap<>(params.size());
-            for (Map.Entry<String, JsonNode> e : params.properties()) {
-                Object v = nodeToObject(e.getValue());
-                if (v != null) {
-                    map.put(e.getKey(), v);
-                }
-            }
-            return map;
+            return paramsToMap(params);
         }
         // Entry doesn't exist at all -> null; entry exists but has no params -> empty map.
         return kvs.getString(key + DOT_COMPLETED) == null ? null : Collections.emptyMap();
+    }
+
+    /** Converts a params tree to a map, dropping JSON nulls; returns an empty map for a {@code null} tree. */
+    protected Map<String, Object> paramsToMap(ObjectNode params) {
+        if (params == null) {
+            return new HashMap<>();
+        }
+        Map<String, Object> map = new HashMap<>(params.size());
+        for (Map.Entry<String, JsonNode> e : params.properties()) {
+            Object v = nodeToObject(e.getValue());
+            if (v != null) {
+                map.put(e.getKey(), v);
+            }
+        }
+        return map;
     }
 
     protected void removeParameters(String key, KeyValueStore kvs) {

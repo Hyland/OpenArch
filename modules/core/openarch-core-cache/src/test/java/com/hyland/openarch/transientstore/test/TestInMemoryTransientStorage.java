@@ -20,17 +20,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
-import com.hyland.openarch.async.tasks.AsyncTasksFeature;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import com.hyland.openarch.async.tasks.AsyncTasksFeature;
 import com.hyland.openarch.common.Environment;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
@@ -340,6 +347,108 @@ public class TestInMemoryTransientStorage {
         String sep = File.separator;
         assertEquals(Framework.expandVars("${nuxeo.data.dir}" + sep + "test"), ts.getCacheDir().getAbsolutePath());
 
+    }
+
+    /**
+     * {@link TransientStore#getAndPutParameters} merges like {@link TransientStore#putParameters} and returns the
+     * parameters as they were before the merge.
+     */
+    @Test
+    public void verifyGetAndPutParametersReturnsPreviousParameters() {
+        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        String key = "getAndPut";
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, Map.of("a", "1"));
+        assertTrue(previous.isEmpty(), "absent entry is seen as empty");
+        assertTrue(ts.exists(key));
+
+        previous = ts.getAndPutParameters(key, Map.of("b", 2L));
+        assertEquals(Map.of("a", "1"), previous);
+        assertEquals(Map.of("a", "1", "b", 2L), ts.getParameters(key), "merged, not replaced");
+    }
+
+    /**
+     * {@link TransientStore#getAndPutParameters} reads the previous parameters atomically with the merge: when N
+     * writers each add their own parameter concurrently, exactly one of them sees the N - 1 others.
+     */
+    @Test
+    public void verifyGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
+        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        String key = "getAndPutConcurrent";
+        int writers = 50;
+        AtomicInteger sawAllOthers = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                String param = String.valueOf(i);
+                futures.add(pool.submit(() -> {
+                    if (ts.getAndPutParameters(key, Map.of(param, param)).size() == writers - 1) {
+                        sawAllOthers.incrementAndGet();
+                    }
+                }));
+            }
+            for (Future<?> future : futures) {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(writers, ts.getParameters(key).size(), "no parameter may be lost");
+        assertEquals(1, sawAllOthers.get(), "exactly one writer sees all the others");
+    }
+
+    /**
+     * The conditional {@link TransientStore#getAndPutParameters} merges only while the condition holds, and writes
+     * nothing otherwise.
+     */
+    @Test
+    public void verifyConditionalGetAndPutParametersSkipsWhenConditionFails() {
+        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        String key = "getAndPutIf";
+        ts.putParameters(key, Map.of("a", "1"));
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, Map.of("b", 2L), current -> false);
+        assertEquals(Map.of("a", "1"), previous);
+        assertEquals(Map.of("a", "1"), ts.getParameters(key), "nothing merged");
+
+        previous = ts.getAndPutParameters(key, Map.of("b", 2L), current -> current.containsKey("a"));
+        assertEquals(Map.of("a", "1"), previous);
+        assertEquals(Map.of("a", "1", "b", 2L), ts.getParameters(key));
+    }
+
+    /**
+     * The condition of {@link TransientStore#getAndPutParameters} is evaluated atomically with the merge: when N
+     * writers each add their own parameter only while fewer than {@code limit} are present, exactly {@code limit} are
+     * added.
+     */
+    @Test
+    public void verifyConditionalGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
+        TransientStore ts = Framework.getService(TransientStoreService.class).getStore("testStore");
+        String key = "getAndPutIfConcurrent";
+        int writers = 50;
+        int limit = 10;
+        AtomicInteger merged = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                String param = String.valueOf(i);
+                futures.add(pool.submit(() -> {
+                    if (ts.getAndPutParameters(key, Map.of(param, param), current -> current.size() < limit)
+                          .size() < limit) {
+                        merged.incrementAndGet();
+                    }
+                }));
+            }
+            for (Future<?> future : futures) {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(limit, ts.getParameters(key).size(), "the condition must see every concurrent merge");
+        assertEquals(limit, merged.get(), "the returned state tells whether the merge happened");
     }
 
 }

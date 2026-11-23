@@ -22,16 +22,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
-
-import com.google.common.cache.Cache;
-import com.google.common.cache.CacheBuilder;
 
 /**
  * Default implementation (i.e., not cluster aware) of the {@link TransientStore}. Uses {@link StorageEntry} as a
@@ -125,6 +125,20 @@ public class SimpleTransientStore extends AbstractTransientStore {
                 log.debug(String.format("Setting parameters %s in StorageEntry stored at key %s", parameters, key));
             }
             putStorageEntry(key, entry);
+        }
+    }
+
+    @Override
+    public Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
+            Predicate<Map<String, Object>> condition) {
+        // same monitor as putParameters (reentrant), so no other writer can slip in between the read and the merge
+        synchronized (this) {
+            StorageEntry entry = getStorageEntry(key);
+            Map<String, Object> previous = entry == null ? new HashMap<>() : new HashMap<>(entry.getParams());
+            if (!parameters.isEmpty() && condition.test(previous)) {
+                putParameters(key, parameters);
+            }
+            return previous;
         }
     }
 

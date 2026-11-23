@@ -23,13 +23,12 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
-import java.util.Map;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeoutException;
 
 import jakarta.annotation.PreDestroy;
 
-import com.hyland.openarch.runtime.httpclient.HttpClientHelper;
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.codec.CodecPolicy;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.binary.Base64InputStream;
@@ -41,16 +40,18 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.apache.http.message.BasicHeaderValueParser;
-import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.rest.blob.ContentTypes;
-import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.Blobs;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.rest.blob.ContentTypes;
+import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.runtime.httpclient.HttpClientHelper;
 
 @Component
 public class UploadServiceImpl implements UploadService {
@@ -95,7 +96,6 @@ public class UploadServiceImpl implements UploadService {
     @Override
     public Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input) throws IOException, RepositoryException {
         Upload upload = getUploadFromId(handler, uploadDTO.id());
-        boolean isLastChunkBeingUploaded = lastChunkIsBeingUploaded(upload, uploadDTO);
 
         String mimeType;
         String encoding;
@@ -171,23 +171,6 @@ public class UploadServiceImpl implements UploadService {
             throw new RepositoryException("Invalid encoding", BAD_REQUEST.getStatusCode());
         }
 
-        // only now is the request going to change the upload. Publishing PROCESSING before this point would have
-        // to be undone when a request is refused, and a refused request cannot tell whether the state it would be
-        // undoing is still its own: a concurrent retry of the same final chunk may already have finished.
-        if (isLastChunkBeingUploaded) {
-            upload.setStatus(UploadStatus.PROCESSING);
-            if (_testProcessingStatusBarrier != null) {
-                try {
-                    // inform test thread that processing status is set
-                    _testProcessingStatusBarrier.await(10, SECONDS);
-                    // wait for test thread to have observed status
-                    _testProcessingStatusBarrier.await(10, SECONDS);
-                } catch (Exception e) {
-                    throw new RepositoryException(e);
-                }
-            }
-        }
-
         long uploadedSize = blob.getLength();
         String fileName = uploadDTO.fileName();
         boolean chunked = uploadDTO.chunked();
@@ -203,8 +186,11 @@ public class UploadServiceImpl implements UploadService {
                 }
                 log.debug("Uploading chunk [index={} / total={}] ({}) for file {}", chunkIndex,
                         chunkCount, uploadedSize, filenameSanitized);
-                upload.addChunk(blob, fileName, mimeType, encoding, chunkCount, chunkIndex);
-                if (isLastChunkBeingUploaded) {
+                // addChunk tells us whether this request stored the last missing chunk; asking it after the fact
+                // rather than predicting beforehand is what makes concurrent chunk uploads concatenate exactly once
+                if (upload.addChunk(blob, fileName, mimeType, encoding, chunkCount, chunkIndex)) {
+                    upload.setStatus(UploadStatus.PROCESSING);
+                    awaitProcessingStatusBarrier();
                     upload.getBlob(); // trigger chunks concatenation, which takes some time
                     upload.setStatus(UploadStatus.READY);
                 }
@@ -223,12 +209,23 @@ public class UploadServiceImpl implements UploadService {
         return upload;
     }
 
-    private boolean lastChunkIsBeingUploaded(Upload upload, UploadDTO uploadDTO) {
-        if (!uploadDTO.chunked() || uploadDTO.chunkIndex() == null || uploadDTO.chunkCount() == null) {
-            return false;
+    /** Lets tests observe the {@link UploadStatus#PROCESSING} status while the chunks are being concatenated. */
+    private void awaitProcessingStatusBarrier() {
+        if (_testProcessingStatusBarrier == null) {
+            return;
         }
-        Map<Integer, String> chunks = upload.getChunks();
-        return chunks.size() + 1 == uploadDTO.chunkCount() && !chunks.containsKey(uploadDTO.chunkIndex());
+        try {
+            // inform test thread that processing status is set
+            _testProcessingStatusBarrier.await(10, SECONDS);
+            // wait for test thread to have observed status
+            _testProcessingStatusBarrier.await(10, SECONDS);
+        } catch (InterruptedException e) {
+            // await clears the interrupt status, so restore it for whoever runs this thread next
+            Thread.currentThread().interrupt();
+            throw new RepositoryException(e);
+        } catch (BrokenBarrierException | TimeoutException e) {
+            throw new RepositoryException(e);
+        }
     }
 
     private Upload getUploadFromId(UploadHandler handler, String uploadId) {

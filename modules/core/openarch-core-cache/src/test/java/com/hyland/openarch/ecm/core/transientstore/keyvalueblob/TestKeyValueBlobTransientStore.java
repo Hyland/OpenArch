@@ -15,6 +15,12 @@
  */
 package com.hyland.openarch.ecm.core.transientstore.keyvalueblob;
 
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.BLOBKEY_PREFIX;
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOB;
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOBINFO;
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOB_DOT;
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_COMPLETED;
+import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_PARAMS;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -29,26 +35,24 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.BLOBKEY_PREFIX;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOB;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOB_DOT;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_BLOBINFO;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_COMPLETED;
-import static com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore.DOT_PARAMS;
 
 import java.io.InputStream;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-
-import jakarta.inject.Inject;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
@@ -77,6 +81,7 @@ import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.test.runner.Features;
 import com.hyland.openarch.runtime.test.runner.FeaturesExtension;
+import jakarta.inject.Inject;
 
 /**
  * @since 9.3
@@ -1022,5 +1027,103 @@ public class TestKeyValueBlobTransientStore {
         assertThat(ts.exists(key)).as("entry must not exist after remove").isFalse();
         assertThat(kvs.getString(key + DOT_BLOB_DOT + "0")).as(".blob.0 legacy key must be deleted").isNull();
         assertThat(tsp.getStorageSize()).as("storage size must decrease by blob length").isEqualTo(sizeBeforeRemove - contentBytes);
+    }
+
+    /**
+     * {@link TransientStore#getAndPutParameters} merges like {@link TransientStore#putParameters} and returns the
+     * parameters as they were before the merge.
+     */
+    @Test
+    public void verifyGetAndPutParametersReturnsPreviousParameters() {
+        String key = "getAndPut";
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, Map.of("a", "1"));
+        assertThat(previous).as("absent entry is seen as empty").isEmpty();
+        assertThat(ts.exists(key)).isTrue();
+
+        previous = ts.getAndPutParameters(key, Map.of("b", 2L));
+        assertThat(previous).isEqualTo(Map.of("a", "1"));
+        assertThat(ts.getParameters(key)).as("merged, not replaced").isEqualTo(Map.of("a", "1", "b", 2L));
+    }
+
+    /**
+     * {@link TransientStore#getAndPutParameters} reads the previous parameters atomically with the merge: when N
+     * writers each add their own parameter concurrently, exactly one of them sees the N - 1 others.
+     */
+    @Test
+    public void verifyGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
+        String key = "getAndPutConcurrent";
+        int writers = 50;
+        AtomicInteger sawAllOthers = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                String param = String.valueOf(i);
+                futures.add(pool.submit(() -> {
+                    if (ts.getAndPutParameters(key, Map.of(param, param)).size() == writers - 1) {
+                        sawAllOthers.incrementAndGet();
+                    }
+                }));
+            }
+            for (Future<?> future : futures) {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(ts.getParameters(key)).as("no parameter may be lost").hasSize(writers);
+        assertThat(sawAllOthers.get()).as("exactly one writer sees all the others").isEqualTo(1);
+    }
+
+    /**
+     * The conditional {@link TransientStore#getAndPutParameters} merges only while the condition holds, and writes
+     * nothing otherwise.
+     */
+    @Test
+    public void verifyConditionalGetAndPutParametersSkipsWhenConditionFails() {
+        String key = "getAndPutIf";
+        ts.putParameters(key, Map.of("a", "1"));
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, Map.of("b", 2L), current -> false);
+        assertThat(previous).isEqualTo(Map.of("a", "1"));
+        assertThat(ts.getParameters(key)).as("nothing merged").isEqualTo(Map.of("a", "1"));
+
+        previous = ts.getAndPutParameters(key, Map.of("b", 2L), current -> current.containsKey("a"));
+        assertThat(previous).isEqualTo(Map.of("a", "1"));
+        assertThat(ts.getParameters(key)).isEqualTo(Map.of("a", "1", "b", 2L));
+    }
+
+    /**
+     * The condition of {@link TransientStore#getAndPutParameters} is evaluated atomically with the merge: when N
+     * writers each add their own parameter only while fewer than {@code limit} are present, exactly {@code limit} are
+     * added.
+     */
+    @Test
+    public void verifyConditionalGetAndPutParametersIsAtomicUnderConcurrency() throws Exception {
+        String key = "getAndPutIfConcurrent";
+        int writers = 50;
+        int limit = 10;
+        AtomicInteger merged = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                String param = String.valueOf(i);
+                futures.add(pool.submit(() -> {
+                    if (ts.getAndPutParameters(key, Map.of(param, param), current -> current.size() < limit)
+                          .size() < limit) {
+                        merged.incrementAndGet();
+                    }
+                }));
+            }
+            for (Future<?> future : futures) {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(ts.getParameters(key)).as("the condition must see every concurrent merge").hasSize(limit);
+        assertThat(merged.get()).as("the returned state tells whether the merge happened").isEqualTo(limit);
     }
 }

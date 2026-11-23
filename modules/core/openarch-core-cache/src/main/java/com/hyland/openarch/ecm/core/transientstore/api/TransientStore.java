@@ -17,6 +17,8 @@
 package com.hyland.openarch.ecm.core.transientstore.api;
 
 import java.util.Map;
+import java.util.function.Predicate;
+
 import com.hyland.openarch.ecm.core.api.Blob;
 
 /**
@@ -62,6 +64,38 @@ public interface TransientStore {
      * @since 7.10
      */
     void putParameters(String key, Map<String, Object> parameters);
+
+    /**
+     * Same as {@link #putParameters}, but also returns the parameters as they were right before the merge, read
+     * atomically with it: no concurrent write to the entry can happen in between.
+     * <p>
+     * This lets concurrent writers find out which one of them took the entry to a given state, e.g. which one added the
+     * last missing item.
+     *
+     * @return a mutable copy of the parameters before the merge, empty if the entry did not exist or had no
+     *         parameter, never {@code null}
+     */
+    default Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters) {
+        return getAndPutParameters(key, parameters, current -> true);
+    }
+
+    /**
+     * Same as {@link #getAndPutParameters(String, Map)}, but merges only if {@code condition} holds for the current
+     * parameters, evaluated atomically with the merge: no concurrent write to the entry can happen in between.
+     * <p>
+     * This lets a writer refuse to change an entry once it reached a given state, e.g. once it is complete. The
+     * {@code condition} may be evaluated several times, so it must be free of side effects. Since the parameters before
+     * the merge are returned, testing {@code condition} on them tells whether the merge happened.
+     *
+     * @param key        the entry key
+     * @param parameters the parameters to merge when {@code condition} returns {@code true}
+     * @param condition  a predicate evaluated against the current parameters; {@code true} permits the merge
+     * @return a mutable copy of the parameters before the merge (or the current parameters if the merge did not
+     *         happen), empty if the entry did not exist or had no parameter, never {@code null}
+     * @since HXCS-8946
+     */
+    Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
+            Predicate<Map<String, Object>> condition);
 
     /**
      * Gets values of the parameters in the entry with the given {@code key}.

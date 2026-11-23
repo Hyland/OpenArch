@@ -15,13 +15,8 @@
  */
 package com.hyland.openarch.rest.upload;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonInclude.Include;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
-import com.hyland.openarch.ecm.core.api.RepositoryException;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.File;
@@ -34,12 +29,20 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import com.hyland.openarch.ecm.core.api.Blob;
-import com.hyland.openarch.ecm.core.api.Blobs;
-import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
-import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.Blobs;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
+import com.hyland.openarch.ecm.core.transientstore.api.TransientStore;
+import com.hyland.openarch.rest.upload.handler.UploadHandler;
 
 /**
  * Upload Object to encapsulate all data related to an upload, especially the temporary files used for Blobs.
@@ -70,7 +73,7 @@ public class Upload {
     private final TransientStore transientStore;
 
     @JsonIgnore
-    private ChunkInfo chunkInfo;
+    private volatile ChunkInfo chunkInfo; // NOSONAR (ChunkInfo is immutable, so volatile is enough to publish it)
 
     private final Map<String, Object> properties;
 
@@ -88,6 +91,9 @@ public class Upload {
     // only used for testing
     @JsonIgnore
     public static volatile boolean _testTriggerUploadError;
+
+    /** Only used for testing: called with the chunk blob once it is stored, before the chunk is recorded. */
+    public static final AtomicReference<Consumer<Blob>> TEST_BEFORE_CHUNK_COMMIT = new AtomicReference<>();
 
     /**
      * Constructs an upload.
@@ -184,8 +190,16 @@ public class Upload {
 
     @Schema(name = "fileSize", description = "File size in bytes; -1 is returned if the size in unknown.", nullable = true)
     public long getFileSize() {
-        if (isChunked() && !isChunksCompleted()) { // NOSONAR (never null)
-            return -1;
+        if (isChunked()) {
+            if (!isChunksCompleted()) { // NOSONAR (never null)
+                return -1;
+            }
+            // reading the size must not concatenate the chunks, as e.g. serializing the response of any chunk upload
+            // does: only the request that completed the upload concatenates them, see addChunk
+            if (blob == null && !isReleased()) {
+                blob = getBlobFromStore(id);
+            }
+            return blob == null ? -1 : blob.getLength();
         }
         Blob localBlob = getBlob();
         return localBlob == null ? -1 : localBlob.getLength();
@@ -210,12 +224,17 @@ public class Upload {
         this.blob = getBlobFromStore(id);
     }
 
-    public void addChunk(Blob blob, String fileName, String mimeType, String encoding, int chunkCount, int chunkIndex) {
-        // sanity check
-        Object chunkBoolean = transientStore.getParameter(id, ChunkInfo.CHUNKED_PARAM_NAME);
-        if (Boolean.FALSE.equals(chunkBoolean)) {
-            throw new RepositoryException("Cannot add a chunk to a non chunked file entry.", BAD_REQUEST.value());
-        }
+    /**
+     * Adds a chunk to this upload.
+     *
+     * @return {@code true} if this call stored the last missing chunk, i.e. the caller completed the upload and is
+     *         responsible for concatenating the chunks. At most one call returns {@code true} for a given upload, even
+     *         under concurrency or when a chunk is uploaded twice. Once the upload is complete, its chunks can no longer
+     *         change: a chunk uploaded then, typically a retry whose first attempt succeeded, is ignored.
+     */
+    public boolean addChunk(Blob blob, String fileName, String mimeType, String encoding, int chunkCount,
+            int chunkIndex) {
+        // sanity check; that the entry is not a non-chunked one is checked atomically with the merge below
         if (chunkIndex < 0) {
             throw new RepositoryException(String.format("Cannot add chunk with negative index %d.", chunkIndex),
                     BAD_REQUEST.value());
@@ -226,18 +245,20 @@ public class Upload {
                             id, chunkCount), BAD_REQUEST.value());
         }
         hasContent = true;
-        // The chunk's blob entry lives at its own KV key (no conflict with the
-        // params doc), so stage it first and then merge every param update into a
-        // single putParameters call to avoid serialising on the per-upload params
-        // doc CAS. The PARTIAL_FILESIZE read-modify-write must stay sequential.
-        String chunkEntryKey = id + "_" + chunkIndex;
+        // every upload of a chunk gets an entry of its own, written once and never overwritten: which upload of an
+        // index wins is decided only by the param merge below, which records the entry key, ending with its size
+        String chunkEntryKey = ChunkInfo.chunkEntryKey(id, chunkIndex, ChunkInfo.newChunkVersion(), blob.getLength());
+        // the blob has its own KV key, so staging it first leaves a single param merge below instead of
+        // several writes serialising on the per-upload params doc CAS
         transientStore.putBlob(chunkEntryKey, blob);
+        Consumer<Blob> beforeChunkCommit = TEST_BEFORE_CHUNK_COMMIT.get();
+        if (beforeChunkCommit != null) {
+            beforeChunkCommit.accept(blob);
+        }
 
         Map<String, Object> params = new HashMap<>();
-        // mark entry as chunked on first chunk
-        if (chunkBoolean == null) {
-            params.put(ChunkInfo.CHUNKED_PARAM_NAME, true);
-        }
+        // mark entry as chunked (idempotent, so no need to read it first)
+        params.put(ChunkInfo.CHUNKED_PARAM_NAME, true);
         if (fileName != null) {
             params.put(ChunkInfo.FILE_NAME_PARAM_NAME, fileName);
         }
@@ -248,20 +269,41 @@ public class Upload {
             params.put(ChunkInfo.ENCODING_PARAM_NAME, encoding);
         }
         params.put(ChunkInfo.CHUNK_COUNT_PARAM_NAME, (long) chunkCount);
-        if (blob.getLength() >= 0) {
-            long partialSize = 0;
-            Long sizeObj = (Long) transientStore.getParameter(id, ChunkInfo.PARTIAL_FILESIZE);
-            if (sizeObj != null) {
-                partialSize = sizeObj;
-            }
-            partialSize += blob.getLength();
-            params.put(ChunkInfo.PARTIAL_FILESIZE, partialSize);
-        }
+        // one parameter per chunk, holding its entry key (with its size) and no shared counter: a retry overwrites
+        // its own parameter instead of adding to it, and the superseded version is left to expire with the transient
+        // store TTL
         params.put(String.valueOf(chunkIndex), chunkEntryKey);
-        transientStore.putParameters(id, params);
+        // the state before the merge is read atomically with it, so only one request can see its own chunk as the
+        // last missing one; and the merge only happens while the upload is incomplete, so the chunks the completing
+        // request concatenates cannot change anymore, not even in the window before the status turns PROCESSING
+        Map<String, Object> previous = transientStore.getAndPutParameters(id, params,
+                current -> !isNonChunked(current) && !ChunkInfo.isComplete(current));
+        boolean completedUpload;
+        if (isNonChunked(previous)) {
+            // this chunk was never recorded, so nothing else can reference its blob
+            transientStore.remove(chunkEntryKey);
+            throw new RepositoryException("Cannot add a chunk to a non chunked file entry.", BAD_REQUEST.value());
+        } else if (ChunkInfo.isComplete(previous)) {
+            // this chunk was never recorded, so nothing else can reference its blob
+            transientStore.remove(chunkEntryKey);
+            log.debug("Ignoring chunk {} of upload {}: the upload is already complete", chunkIndex, id);
+            completedUpload = false;
+        } else {
+            // new index and the completion status are determined based on the previous chunks
+            Map<Integer, String> previousChunks = new ChunkInfo(id, previous).getChunks();
+            completedUpload = !previousChunks.containsKey(chunkIndex) && previousChunks.size() + 1 == chunkCount;
+        }
 
-        // sync local chunk info
-        chunkInfo = new ChunkInfo(transientStore.getParameters(id));
+        // the re-read and the assignment are atomic together, so for callers sharing this instance the thread that
+        // assigns last is also the one that read last, i.e. the one that saw every committed chunk
+        synchronized (this) {
+            chunkInfo = new ChunkInfo(id, transientStore.getParameters(id));
+        }
+        return completedUpload;
+    }
+
+    private static boolean isNonChunked(Map<String, Object> parameters) {
+        return Boolean.FALSE.equals(parameters.get(ChunkInfo.CHUNKED_PARAM_NAME));
     }
 
     @JsonIgnore
@@ -305,9 +347,11 @@ public class Upload {
             List<Integer> sortedChunkIndexes = getChunkIndexes();
             for (int index : sortedChunkIndexes) {
                 Blob chunk = getBlobFromStore(chunks.get(index));
-                if (chunk != null) {
-                    appendTo(chunk, tmpChunkedFile);
+                if (chunk == null) {
+                    // skipping it would silently produce a READY upload with missing bytes
+                    throw new IOException("Missing chunk %d of upload %s".formatted(index, id));
                 }
+                appendTo(chunk, tmpChunkedFile);
             }
             localBlob.setMimeType(getMimeType());
             localBlob.setFilename(getFileName());
