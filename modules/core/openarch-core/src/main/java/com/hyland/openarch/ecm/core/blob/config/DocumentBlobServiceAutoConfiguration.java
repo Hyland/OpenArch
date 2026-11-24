@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -55,9 +56,11 @@ public class DocumentBlobServiceAutoConfiguration {
         }
 
         @Bean
-        DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
-                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention) {
-            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention);
+        static DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
+                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention,
+                @Value("${hxpr.blob.gc.slot.prefix.length:" + DocumentBlobServiceImpl.DEFAULT_GC_SLOT_PREFIX_LENGTH
+                        + "}") int gcSlotPrefixLength) {
+            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention, gcSlotPrefixLength);
         }
     }
 

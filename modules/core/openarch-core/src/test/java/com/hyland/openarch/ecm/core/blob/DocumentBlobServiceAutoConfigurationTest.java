@@ -126,6 +126,34 @@ class DocumentBlobServiceAutoConfigurationTest {
     }
 
     @Test
+    void configuresGarbageCollectionSlotPrefixLength() {
+        runner.withPropertyValues("hxpr.blob.gc.slot.prefix.length=2")
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcSlotPrefixLength()).isEqualTo(2);
+              });
+    }
+
+    @Test
+    void defaultsGarbageCollectionSlotPrefixLength() {
+        runner.withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcSlotPrefixLength())
+                    .isEqualTo(DocumentBlobServiceImpl.DEFAULT_GC_SLOT_PREFIX_LENGTH);
+        });
+    }
+
+    @Test
+    void rejectsInvalidGarbageCollectionSlotPrefixLength() {
+        runner.withPropertyValues("hxpr.blob.gc.slot.prefix.length=3")
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasFailed();
+                  assertThat(context.getStartupFailure()).hasStackTraceContaining(
+                          "Invalid blob key slot prefix length: 3");
+              });
+    }
+
+    @Test
     void backsOffWithoutCreatingDispatcherDependenciesForAnApplicationService() {
         var supplied = mock(DocumentBlobService.class);
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))

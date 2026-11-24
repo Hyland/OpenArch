@@ -72,12 +72,9 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     protected static final int BINARY_GC_TX_TIMEOUT_SEC = 86_400; // 1 day
 
     /**
-     * Length of the blob key prefix used to partition the key space for blob GC: 0 for no partitioning, 1 for 16
-     * slots, 2 for 256 slots (plus in each case the slot for keys not starting with a hexadecimal prefix).
-     * <p>
-     * Hardcoded for now, not final so that tests can change it.
+     * Default length of the blob key prefix used to partition the key space for blob GC.
      */
-    public static int GC_SLOT_PREFIX_LENGTH = 1; // NOSONAR
+    public static final int DEFAULT_GC_SLOT_PREFIX_LENGTH = 1;
 
     private final Supplier<BlobService> blobService;
 
@@ -87,21 +84,44 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     private final RetentionAccessPolicy retention;
 
+    /**
+     * Length of the blob key prefix used to partition the key space for blob GC.
+     */
+    private final int gcSlotPrefixLength;
+
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
+        this(blobService, dispatcher, repositories, retention, DEFAULT_GC_SLOT_PREFIX_LENGTH);
+    }
+
+    public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, int gcSlotPrefixLength) {
         Objects.requireNonNull(blobService);
         this.blobService = () -> blobService;
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
         this.retention = Objects.requireNonNull(retention);
+        BlobKeySlot.partition(gcSlotPrefixLength);
+        this.gcSlotPrefixLength = gcSlotPrefixLength;
     }
 
     public DocumentBlobServiceImpl(Supplier<BlobService> blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
+        this(blobService, dispatcher, repositories, retention, DEFAULT_GC_SLOT_PREFIX_LENGTH);
+    }
+
+    public DocumentBlobServiceImpl(Supplier<BlobService> blobService, BlobDispatcher dispatcher,
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, int gcSlotPrefixLength) {
         this.blobService = Objects.requireNonNull(blobService);
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
         this.retention = Objects.requireNonNull(retention);
+        BlobKeySlot.partition(gcSlotPrefixLength);
+        this.gcSlotPrefixLength = gcSlotPrefixLength;
+    }
+
+    protected int getGcSlotPrefixLength() {
+        return gcSlotPrefixLength;
     }
 
     @PostConstruct
@@ -415,7 +435,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     @Override
     public BinaryManagerStatus garbageCollectBinaries(boolean delete) {
-        int prefixLength = GC_SLOT_PREFIX_LENGTH;
+        int prefixLength = gcSlotPrefixLength;
         if (prefixLength == 0) {
             return garbageCollectBinaries(delete, BlobKeySlot.ALL);
         }

@@ -45,7 +45,6 @@ import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.blob.AbstractBlobGarbageCollector;
-import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
 import com.hyland.openarch.ecm.core.blob.ManagedBlob;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcherRule;
@@ -88,29 +87,30 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
 
     private static final int NUM_DOCS = 20;
 
-    private int previousPrefixLength;
-
     private long previousWriteTTL;
 
     @Inject
-    private DocumentBlobService documentBlobService;
+    private BlobService blobService;
+
+    @Inject
+    private BlobDispatcher blobDispatcher;
+
+    @Inject
+    private RepositoryService repositoryService;
 
     @BeforeEach
     public void setUp() {
         previousWriteTTL = AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS;
         AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = 0;
-        previousPrefixLength = DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH;
     }
 
     @AfterEach
     public void tearDown() {
         AbstractBlobGarbageCollector.GC_WRITE_TTL_SECONDS = previousWriteTTL;
-        DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH = previousPrefixLength;
     }
 
     @Test
     public void testGCDefaultPartitioning() {
-        assertEquals(1, DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH);
         List<BlobKeySlot> slots = new ArrayList<>();
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
                 () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT) {
@@ -138,9 +138,11 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
     @ParameterizedTest
     @ValueSource(ints = { 0, 1, 2 })
     public void testGCFullCycle(int prefixLength) throws IOException {
-        DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH = prefixLength;
+        DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(blobService, blobDispatcher,
+                () -> repositoryService, RetentionAccessPolicy.DEFAULT, prefixLength);
+        service.start();
         // GC blobs from previous tests
-        documentBlobService.garbageCollectBinaries(true);
+        service.garbageCollectBinaries(true);
 
         // blobs in the default provider (no prefix in the stored key) and in another one (prefixed key)
         List<DocumentModel> docs = new ArrayList<>();
@@ -170,17 +172,17 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         nextTransaction();
 
         // dry run
-        BinaryManagerStatus status = documentBlobService.garbageCollectBinaries(false);
+        BinaryManagerStatus status = service.garbageCollectBinaries(false);
         assertEquals(NUM_DOCS - kept.size(), status.getNumBinariesGC());
         assertEquals(kept.size(), status.getNumBinaries());
 
         // real GC
-        status = documentBlobService.garbageCollectBinaries(true);
+        status = service.garbageCollectBinaries(true);
         assertEquals(NUM_DOCS - kept.size(), status.getNumBinariesGC());
         assertEquals(kept.size(), status.getNumBinaries());
 
         // nothing left to collect, and the kept blobs are still there
-        status = documentBlobService.garbageCollectBinaries(true);
+        status = service.garbageCollectBinaries(true);
         assertEquals(0, status.getNumBinariesGC());
         assertEquals(kept.size(), status.getNumBinaries());
         for (DocumentModel doc : kept) {
@@ -195,7 +197,7 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         RuntimeException failure2 = new RuntimeException("slot Z");
         List<BlobKeySlot> slots = new ArrayList<>();
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
-                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT) {
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT, 1) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);
@@ -210,7 +212,6 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
                 return status;
             }
         };
-        DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH = 1;
         RuntimeException e = assertThrows(RuntimeException.class,
                 () -> service.garbageCollectBinaries(true));
         assertSame(failure1, e);
@@ -223,12 +224,23 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         assertEquals(1, status.getNumBinaries());
         assertEquals(List.of(new BlobKeySlot("a")), slots);
 
-        // with 256 slots, only the other slot fails
         slots.clear();
-        DocumentBlobServiceImpl.GC_SLOT_PREFIX_LENGTH = 2;
-        e = assertThrows(RuntimeException.class, () -> service.garbageCollectBinaries(false));
+        DocumentBlobServiceImpl serviceWithTwoPrefixSlots = new DocumentBlobServiceImpl(mock(BlobService.class),
+                mock(BlobDispatcher.class),
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT, 2) {
+            @Override
+            public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
+                slots.add(slot);
+                if (slot.isOther()) {
+                    throw failure2;
+                }
+                return new BinaryManagerStatus();
+            }
+        };
+        e = assertThrows(RuntimeException.class, () -> serviceWithTwoPrefixSlots.garbageCollectBinaries(false));
         assertSame(failure2, e);
         assertEquals(257, slots.size());
+
     }
 
 }
