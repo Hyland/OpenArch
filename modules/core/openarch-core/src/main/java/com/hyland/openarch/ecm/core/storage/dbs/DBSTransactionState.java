@@ -1242,8 +1242,8 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
         // diff paths = foo and rdiff paths = foo/*/bar
         Set<String> paths = new HashSet<>();
         DirtyPathsFinder dirtyPathsFinder = new DirtyPathsFinder(paths);
-        dirtyPathsFinder.findDirtyPaths(diff);
-        dirtyPathsFinder.findDirtyPaths(reversedDiff);
+        dirtyPathsFinder.findDirtyPaths(diff, originalState);
+        dirtyPathsFinder.findDirtyPaths(reversedDiff, state);
 
         // return sorted list for consistency and ease testing
         return paths.stream().sorted().toList();
@@ -1355,6 +1355,9 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
 
     /**
      * Iterates on a state diff to find the paths corresponding to dirty values.
+     * <p>
+     * The diff is resolved against the state it applies to, so that elements appended to a list are reported with
+     * their real index (after the existing elements), and elements that are unchanged are not reported.
      *
      * @since 7.10-HF04, 8.1
      */
@@ -1366,47 +1369,74 @@ public class DBSTransactionState implements LockManager, AutoCloseable, Synchron
             this.paths = paths;
         }
 
-        public void findDirtyPaths(StateDiff value) {
-            findDirtyPaths(value, null);
+        /**
+         * @param value the diff
+         * @param base the state the diff applies to
+         */
+        public void findDirtyPaths(StateDiff value, State base) {
+            findDirtyPaths(value, null, base);
         }
 
-        protected void findDirtyPaths(Object value, String path) {
+        protected void findDirtyPaths(Object value, String path, Object base) {
+            if (value == State.NOP) {
+                return;
+            }
             if (value instanceof List) {
-                findDirtyPaths((List<?>) value, path);
+                findDirtyPaths((List<?>) value, path, base);
             } else if (value instanceof ListDiff listDiff) {
-                findDirtyPaths(listDiff, path);
+                findDirtyPaths(listDiff, path, base);
             } else if (value instanceof State state) {
-                findDirtyPaths(state, path);
+                findDirtyPaths(state, path, base);
             } else {
                 paths.add(path);
             }
         }
 
-        protected void findDirtyPaths(List<?> value, String path) {
+        protected void findDirtyPaths(List<?> value, String path, Object base) {
+            List<?> baseList = base instanceof List<?> list ? list : List.of();
             for (int i = 0; i < value.size(); i++) {
-                findDirtyPaths(value.get(i), path + "/" + i);
+                Object element = value.get(i);
+                Object baseElement = i < baseList.size() ? baseList.get(i) : null;
+                if (i < baseList.size() && StateHelper.equalsStrict(element, baseElement)) {
+                    continue;
+                }
+                // only report what differs from the base element
+                findDirtyPaths(StateHelper.diff(baseElement, element), path + "/" + i, baseElement);
             }
         }
 
-        protected void findDirtyPaths(ListDiff value, String path) {
-            String newPath = path;
+        protected void findDirtyPaths(ListDiff value, String path, Object base) {
+            List<?> baseList = base instanceof List<?> list ? list : List.of();
             if (value.diff != null) {
-                findDirtyPaths(value.diff, newPath);
+                // elements of the diff are aligned with the elements of the base list
+                for (int i = 0; i < value.diff.size(); i++) {
+                    findDirtyPaths(value.diff.get(i), path + "/" + i, i < baseList.size() ? baseList.get(i) : null);
+                }
             }
             if (value.rpush != null) {
-                findDirtyPaths(value.rpush, newPath);
+                // appended elements come after the existing ones
+                int offset = baseList.size();
+                for (int i = 0; i < value.rpush.size(); i++) {
+                    findDirtyPaths(value.rpush.get(i), path + "/" + (offset + i), null);
+                }
             }
             if (value.pull != null) {
-                findDirtyPaths(value.pull, newPath);
+                // pulled values are removed from the base list, report the index they had there
+                for (int i = 0; i < baseList.size(); i++) {
+                    if (value.pull.contains(baseList.get(i))) {
+                        paths.add(path + "/" + i);
+                    }
+                }
             }
         }
 
-        protected void findDirtyPaths(State value, String path) {
+        protected void findDirtyPaths(State value, String path, Object base) {
+            State baseState = base instanceof State state ? state : null;
             for (Entry<String, Object> es : value.entrySet()) {
                 String key = es.getKey();
                 Object v = es.getValue();
                 String newPath = path == null ? key : path + "/" + key;
-                findDirtyPaths(v, newPath);
+                findDirtyPaths(v, newPath, baseState == null ? null : baseState.get(key));
             }
         }
     }

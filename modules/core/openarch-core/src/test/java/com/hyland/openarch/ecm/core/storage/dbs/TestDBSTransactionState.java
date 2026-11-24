@@ -292,6 +292,57 @@ public class TestDBSTransactionState {
     }
 
     @Test
+    public void getDirtyPathsOnlyReportsAppendedBlobWhenAppendingToPopulatedList() {
+        State base = new State();
+        base.put("cin_blobs", new ArrayList<Object>(List.of(blobElement("key0"))));
+        DBSDocumentState doc = new DBSDocumentState(base);
+
+        @SuppressWarnings("unchecked")
+        List<Object> blobs = (List<Object>) doc.getState().get("cin_blobs");
+        doc.markDirty();
+        blobs.add(blobElement("key1"));
+
+        assertThat(state.getDirtyPaths(doc)).containsExactly("cin_blobs/1/blob/key");
+    }
+
+    @Test
+    public void getDirtyPathsOnlyReportsChangedListElement() {
+        State base = new State();
+        base.put("tags", new ArrayList<Object>(List.of("a", "b", "c")));
+        DBSDocumentState doc = new DBSDocumentState(base);
+
+        @SuppressWarnings("unchecked")
+        List<Object> tags = (List<Object>) doc.getState().get("tags");
+        doc.markDirty();
+        tags.set(1, "changed");
+
+        assertThat(state.getDirtyPaths(doc)).containsExactly("tags/1");
+    }
+
+    @Test
+    public void getDirtyPathsReportsRealIndexesOfPulledScalars() {
+        State base = new State();
+        base.put("tags", new ArrayList<Object>(List.of("a", "b", "c")));
+        DBSDocumentState doc = new DBSDocumentState(base);
+
+        @SuppressWarnings("unchecked")
+        List<Object> tags = (List<Object>) doc.getState().get("tags");
+        doc.markDirty();
+        tags.remove("b");
+
+        // "b" was removed from index 1 and "c" shifted from index 2, the untouched index 0 is not reported
+        assertThat(state.getDirtyPaths(doc)).containsExactly("tags/1", "tags/2");
+    }
+
+    private static State blobElement(String key) {
+        State blob = new State();
+        blob.put("key", key);
+        State element = new State();
+        element.put("blob", blob);
+        return element;
+    }
+
+    @Test
     public void getKeyValuedStatesCombinesTransientAndRepositoryMatches() {
         DBSDocumentState match = mock(DBSDocumentState.class);
         doReturn("t1").when(match).getId();
