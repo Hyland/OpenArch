@@ -43,7 +43,7 @@ public abstract class AbstractPathBlobStore extends AbstractBlobStore {
                 return;
             }
             status.add(1, size);
-            toDelete.add(key);
+            addCandidate(key);
         }
     }
 }

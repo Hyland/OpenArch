@@ -274,7 +274,7 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
         gc.start(true);
         // if a concurrent user of the key/value store adds new keys after this point,
         // it's ok because the GC doesn't delete keys created after GC start
-        boolean blobStoreNotEmpty = !gc.isToDeleteEmpty();
+        boolean blobStoreNotEmpty = !gc.isCandidatesEmpty();
         try {
             if (blobStoreNotEmpty) {
                 // Mark live blobs via the __blobkey__ prefix index (one scan for the whole store).

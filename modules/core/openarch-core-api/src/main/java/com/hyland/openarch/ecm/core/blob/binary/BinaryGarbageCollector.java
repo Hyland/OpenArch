@@ -41,6 +41,15 @@ public interface BinaryGarbageCollector {
     String getStorageAddress();
 
     /**
+     * Sets the options used by the following runs. By default there are none to set.
+     *
+     * @param options the options
+     */
+    default void setOptions(BlobGCOptions options) {
+        // nothing
+    }
+
+    /**
      * Starts the garbage collection process.
      * <p>
      * After this, all active binaries must be fed to the {@link #mark} method.
@@ -66,7 +75,7 @@ public interface BinaryGarbageCollector {
      * Returns {@code true} if the blob store (or slot) is empty after {@link #start(boolean, BlobKeySlot)}, meaning
      * the mark phase can be skipped. Only meaningful to call just after {@link #start(boolean, BlobKeySlot)}.
      */
-    default boolean isToDeleteEmpty() {
+    default boolean isCandidatesEmpty() {
         return false;
     }
 
@@ -78,6 +87,18 @@ public interface BinaryGarbageCollector {
      *         garbage collection deleted it instead and the caller must write it again
      */
     boolean mark(String key);
+
+    /**
+     * Records a binary referenced by a repository, during the scan of the references that follows {@code start}.
+     * <p>
+     * Unlike {@link #mark}, this is not for binaries being written, and it cannot lose a race against a deletion.
+     * By default this is the same as {@link #mark}.
+     *
+     * @param key the binary's key
+     */
+    default void markReferenced(String key) {
+        mark(key);
+    }
 
     /**
      * Protects a binary being written or reused, including before a GC starts. The reference must become committed

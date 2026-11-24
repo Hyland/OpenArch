@@ -661,7 +661,7 @@ public class TestKeyValueBlobTransientStore {
         verify(spyKvs, never()).put(eq(KeyValueBlobTransientStore.STORAGE_SIZE), anyString());
     }
 
-    static Stream<Arguments> isToDeleteEmptyCases() {
+    static Stream<Arguments> isCandidatesEmptyCases() {
         return Stream.of(
                 Arguments.of(true, "empty toDelete → true (mark scan can be skipped)"),
                 Arguments.of(false, "non-empty toDelete → false (mark scan required)")
@@ -669,14 +669,14 @@ public class TestKeyValueBlobTransientStore {
     }
 
     /**
-     * {@link AbstractBlobGarbageCollector#isToDeleteEmpty()} must return {@code true} when
+     * {@link AbstractBlobGarbageCollector#isCandidatesEmpty()} must return {@code true} when
      * {@code toDelete} is empty after {@link AbstractBlobGarbageCollector#start()}, {@code false}
      * when it is non-empty, and {@code false} for old-style GCs that use {@code marked} instead
      * of {@code toDelete} (conservative: cannot skip the mark phase).
      */
     @ParameterizedTest(name = "{1}")
-    @MethodSource("isToDeleteEmptyCases")
-    public void verifyIsToDeleteEmptyReflectsBlobStoreContents(
+    @MethodSource("isCandidatesEmptyCases")
+    public void verifyIsCandidatesEmptyReflectsBlobStoreContents(
             boolean expectedResult, String description) {
         AbstractBlobGarbageCollector garbageCollector = new AbstractBlobGarbageCollector() {
             @Override
@@ -697,7 +697,7 @@ public class TestKeyValueBlobTransientStore {
             @Override
             public void computeToDelete() {
                 if (!expectedResult) {
-                    toDelete.add("key");
+                    addCandidate("key");
                 }
             }
 
@@ -708,7 +708,7 @@ public class TestKeyValueBlobTransientStore {
         };
         garbageCollector.start(false);
         try {
-            assertThat(garbageCollector.isToDeleteEmpty()).as(description).isEqualTo(expectedResult);
+            assertThat(garbageCollector.isCandidatesEmpty()).as(description).isEqualTo(expectedResult);
         } finally {
             garbageCollector.stop(false);
         }

@@ -55,6 +55,7 @@ import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 
@@ -139,7 +140,8 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
     @ValueSource(ints = { 0, 1, 2 })
     public void testGCFullCycle(int prefixLength) throws IOException {
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(blobService, blobDispatcher,
-                () -> repositoryService, RetentionAccessPolicy.DEFAULT, prefixLength);
+                () -> repositoryService, RetentionAccessPolicy.DEFAULT,
+                BlobGCOptions.DEFAULT.withSlotPrefixLength(prefixLength));
         service.start();
         // GC blobs from previous tests
         service.garbageCollectBinaries(true);
@@ -197,7 +199,8 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         RuntimeException failure2 = new RuntimeException("slot Z");
         List<BlobKeySlot> slots = new ArrayList<>();
         DocumentBlobServiceImpl service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
-                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT, 1) {
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT,
+                BlobGCOptions.DEFAULT.withSlotPrefixLength(1)) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);
@@ -227,7 +230,8 @@ public class TestBlobGCSlots extends SpringRepositoryTest {
         slots.clear();
         DocumentBlobServiceImpl serviceWithTwoPrefixSlots = new DocumentBlobServiceImpl(mock(BlobService.class),
                 mock(BlobDispatcher.class),
-                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT, 2) {
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT,
+                BlobGCOptions.DEFAULT.withSlotPrefixLength(2)) {
             @Override
             public BinaryManagerStatus garbageCollectBinaries(boolean delete, BlobKeySlot slot) {
                 slots.add(slot);

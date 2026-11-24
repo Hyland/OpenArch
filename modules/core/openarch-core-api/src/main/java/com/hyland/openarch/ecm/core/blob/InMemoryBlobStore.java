@@ -276,7 +276,7 @@ public class InMemoryBlobStore extends AbstractBlobStore {
                 }
                 byte[] bytes = es.getValue();
                 status.add(1, bytes.length);
-                toDelete.add(key);
+                addCandidate(key);
             }
         }
 

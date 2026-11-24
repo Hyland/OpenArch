@@ -74,6 +74,10 @@
       <artifactId>swagger-annotations-jakarta</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.google.code.externalsortinginjava</groupId>
+      <artifactId>externalsortinginjava</artifactId>
+    </dependency>
+    <dependency>
       <groupId>tools.jackson.core</groupId>
       <artifactId>jackson-core</artifactId>
     </dependency>

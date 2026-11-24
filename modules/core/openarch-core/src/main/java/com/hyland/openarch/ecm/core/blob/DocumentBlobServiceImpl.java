@@ -48,6 +48,7 @@ import com.hyland.openarch.ecm.core.api.model.PropertyNotFoundException;
 import com.hyland.openarch.ecm.core.blob.BlobDispatcher.BlobDispatch;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.model.InternalDocument.BlobAccessor;
@@ -71,11 +72,6 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     protected static final int BINARY_GC_TX_TIMEOUT_SEC = 86_400; // 1 day
 
-    /**
-     * Default length of the blob key prefix used to partition the key space for blob GC.
-     */
-    public static final int DEFAULT_GC_SLOT_PREFIX_LENGTH = 1;
-
     private final Supplier<BlobService> blobService;
 
     private final BlobDispatcher configuredDispatcher;
@@ -84,44 +80,43 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     private final RetentionAccessPolicy retention;
 
-    /**
-     * Length of the blob key prefix used to partition the key space for blob GC.
-     */
-    private final int gcSlotPrefixLength;
+    private final BlobGCOptions gcOptions;
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
-        this(blobService, dispatcher, repositories, retention, DEFAULT_GC_SLOT_PREFIX_LENGTH);
+        this(blobService, dispatcher, repositories, retention, BlobGCOptions.DEFAULT);
     }
 
     public DocumentBlobServiceImpl(BlobService blobService, BlobDispatcher dispatcher,
-            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, int gcSlotPrefixLength) {
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, BlobGCOptions gcOptions) {
         Objects.requireNonNull(blobService);
         this.blobService = () -> blobService;
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
         this.retention = Objects.requireNonNull(retention);
-        BlobKeySlot.partition(gcSlotPrefixLength);
-        this.gcSlotPrefixLength = gcSlotPrefixLength;
+        this.gcOptions = Objects.requireNonNull(gcOptions);
     }
 
     public DocumentBlobServiceImpl(Supplier<BlobService> blobService, BlobDispatcher dispatcher,
             Supplier<RepositoryService> repositories, RetentionAccessPolicy retention) {
-        this(blobService, dispatcher, repositories, retention, DEFAULT_GC_SLOT_PREFIX_LENGTH);
+        this(blobService, dispatcher, repositories, retention, BlobGCOptions.DEFAULT);
     }
 
     public DocumentBlobServiceImpl(Supplier<BlobService> blobService, BlobDispatcher dispatcher,
-            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, int gcSlotPrefixLength) {
+            Supplier<RepositoryService> repositories, RetentionAccessPolicy retention, BlobGCOptions gcOptions) {
         this.blobService = Objects.requireNonNull(blobService);
         configuredDispatcher = Objects.requireNonNull(dispatcher);
         this.repositories = Objects.requireNonNull(repositories);
         this.retention = Objects.requireNonNull(retention);
-        BlobKeySlot.partition(gcSlotPrefixLength);
-        this.gcSlotPrefixLength = gcSlotPrefixLength;
+        this.gcOptions = Objects.requireNonNull(gcOptions);
     }
 
     protected int getGcSlotPrefixLength() {
-        return gcSlotPrefixLength;
+        return gcOptions.slotPrefixLength();
+    }
+
+    protected BlobGCOptions getGcOptions() {
+        return gcOptions;
     }
 
     @PostConstruct
@@ -435,8 +430,9 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
 
     @Override
     public BinaryManagerStatus garbageCollectBinaries(boolean delete) {
-        int prefixLength = gcSlotPrefixLength;
-        if (prefixLength == 0) {
+        int prefixLength = gcOptions.slotPrefixLength();
+        // disk sorting bounds the memory used by a run, so partitioning the key space is not needed
+        if (prefixLength == 0 || gcOptions.disk()) {
             return garbageCollectBinaries(delete, BlobKeySlot.ALL);
         }
         // full cycle over all the slots, a failing slot doesn't prevent the following ones from running
@@ -505,6 +501,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
             Set<BinaryGarbageCollector> stopAttempted = new HashSet<>();
             try {
                 for (BinaryGarbageCollector gc : gcs) {
+                    gc.setOptions(gcOptions);
                     gc.start(delete, slot);
                     started.add(gc);
                 }
@@ -513,7 +510,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
                     BinaryGarbageCollector gc = blobProvider.getBinaryGarbageCollector();
                     if (gc != null) {
                         String skey = stripBlobKeyPrefix(key);
-                        gc.mark(skey);
+                        gc.markReferenced(skey);
                     } else {
                         log.error("Unknown binary manager for key: {}", key);
                     }

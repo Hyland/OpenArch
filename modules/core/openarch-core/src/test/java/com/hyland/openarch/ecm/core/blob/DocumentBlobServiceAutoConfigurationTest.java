@@ -34,6 +34,7 @@ import com.hyland.openarch.ecm.core.api.repository.PoolConfiguration;
 import com.hyland.openarch.ecm.core.api.repository.Repository;
 import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 
@@ -139,7 +140,7 @@ class DocumentBlobServiceAutoConfigurationTest {
         runner.withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcSlotPrefixLength())
-                    .isEqualTo(DocumentBlobServiceImpl.DEFAULT_GC_SLOT_PREFIX_LENGTH);
+                    .isEqualTo(BlobGCOptions.DEFAULT_SLOT_PREFIX_LENGTH);
         });
     }
 
@@ -161,6 +162,35 @@ class DocumentBlobServiceAutoConfigurationTest {
                                          assertThat(context.getBean(DocumentBlobService.class)).isSameAs(supplied);
                                          assertThat(context).doesNotHaveBean(BlobDispatcher.class);
                                      });
+    }
+
+    @Test
+    void configuresGarbageCollectionDiskOptions() {
+        runner.withPropertyValues("hxpr.blob.gc.disk=true", "hxpr.blob.gc.disk.max.memory=1234",
+                "hxpr.blob.gc.disk.max.tmp.files=7")
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcOptions()).isEqualTo(
+                          new BlobGCOptions(1, true, 1234, 7));
+              });
+    }
+
+    @Test
+    void defaultsGarbageCollectionDiskOptions() {
+        runner.withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcOptions()).isEqualTo(BlobGCOptions.DEFAULT);
+        });
+    }
+
+    @Test
+    void rejectsInvalidGarbageCollectionDiskOptions() {
+        runner.withPropertyValues("hxpr.blob.gc.disk.max.tmp.files=0")
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasFailed();
+                  assertThat(context.getStartupFailure()).hasStackTraceContaining(
+                          "Invalid blob GC disk max temporary files: 0");
+              });
     }
 
     private static Repository repository(String name) {

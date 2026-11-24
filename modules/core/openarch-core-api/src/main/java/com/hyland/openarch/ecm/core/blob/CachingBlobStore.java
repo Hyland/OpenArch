@@ -39,6 +39,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.ecm.core.utils.BlobUtils;
@@ -455,6 +456,12 @@ public class CachingBlobStore extends AbstractBlobStore {
         }
 
         @Override
+        public void setOptions(BlobGCOptions options) {
+            delegate.setOptions(options);
+            cacheDelegate.setOptions(options);
+        }
+
+        @Override
         public void start(boolean delete, BlobKeySlot slot) {
             delegate.start(delete, slot);
             try {
@@ -468,6 +475,12 @@ public class CachingBlobStore extends AbstractBlobStore {
         @Override
         public boolean markForWrite(String key) {
             return delegate.markForWrite(key) & cacheDelegate.markForWrite(key);
+        }
+
+        @Override
+        public void markReferenced(String key) {
+            delegate.markReferenced(key);
+            cacheDelegate.markReferenced(key);
         }
 
         @Override
@@ -495,8 +508,8 @@ public class CachingBlobStore extends AbstractBlobStore {
         }
 
         @Override
-        public boolean isToDeleteEmpty() {
-            return delegate.isToDeleteEmpty();
+        public boolean isCandidatesEmpty() {
+            return delegate.isCandidatesEmpty();
         }
 
         @Override

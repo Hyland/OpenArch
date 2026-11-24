@@ -19,16 +19,21 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import com.hyland.openarch.common.utils.StreamUtils;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryManagerStatus;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
@@ -39,7 +44,7 @@ import com.hyland.openarch.runtime.kv.MemKeyValueStore;
  * the keys it has seen.
  * <p>
  * A run is framed by {@link #start} and {@link #stop}. {@link #start} snapshots the keys that are candidates for
- * deletion into {@link #toDelete}, the caller then marks every key still referenced by calling {@link #mark}, and
+ * deletion into the {@link GCStrategy}, the caller then marks every key still referenced by calling {@link #mark}, and
  * {@link #stop} deletes the candidates that were never marked.
  * <h2>Key space partitioning</h2>
  * A run may be restricted to a {@link BlobKeySlot slot} of the key space (see {@link #start(boolean, BlobKeySlot)}):
@@ -110,6 +115,8 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      * Whether garbage collection without deletion restores blobs from the recovery directory.
      */
     public static boolean RECOVER_RECOVERY = false;
+
+    private volatile BlobGCOptions options = BlobGCOptions.DEFAULT;
 
     /**
      * Prefix of the name of the key/value store holding the cluster-wide garbage collection locks and marks.
@@ -215,6 +222,15 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     // Maximum number of marks read from the key/value store in a single batch.
     protected static final int GC_MARK_BATCH_SIZE = 500;
 
+    /** Thrown from the deletion loop to abort the run early. */
+    private static class AbortGCException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        AbortGCException() {
+            super(null, null, false, false);
+        }
+    }
+
     // How long a blob write waits for this garbage collection run to finish deleting the very blob being written,
     // before giving up and failing the write. A blob usually has a single version, so deleting it is a single backend
     // call: this only has to cover one of them, plus the time for the deleting node to publish the outcome.
@@ -261,9 +277,9 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     @SuppressWarnings("java:S3077") // immutable state containing a thread-safe map
     protected volatile MarkingState markingState;
 
-    // Keys candidate for deletion, computed at start(). Confined to the GC thread (populated by computeToDelete(),
-    // consumed by stop()); mark() doesn't touch it, so it needs neither thread-safety nor volatile.
-    protected Set<String> toDelete;
+    // Candidates and referenced keys of the run, set by start() and cleared by stop(). Confined to the GC thread
+    // (populated by computeToDelete(), consumed by stop()), apart from references added while scanning.
+    protected GCStrategy gcStrategy;
 
     /**
      * Gets the id of the blob provider this garbage collector belongs to, used to pick a key/value store dedicated to
@@ -277,6 +293,11 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     @Override
     public boolean isInProgress() {
         return startTime != 0;
+    }
+
+    @Override
+    public void setOptions(BlobGCOptions options) {
+        this.options = Objects.requireNonNull(options);
     }
 
     @Override
@@ -305,11 +326,16 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
             // allocate the thread-safe marked map before computeToDelete(), so that blobs written concurrently during
             // the traversal are recorded as in use even before their key is added as a candidate
             markingState = new MarkingState(slot, new ConcurrentHashMap<>());
-            toDelete = new HashSet<>();
+            if (options.disk()) {
+                gcStrategy = new DiskGCStrategy(getId(), runCounter, slot, options);
+            } else {
+                gcStrategy = new MemGCStrategy(markingState.marked());
+            }
             // wait for the other nodes to notice that a garbage collection is in progress, so that the blobs they
             // write from now on are marked in the key/value store before we snapshot the deletion candidates
             awaitRemoteNodes();
             computeToDelete();
+            gcStrategy.finishCandidates();
             markRecentWrites();
             completedAbruptly = false;
         } finally {
@@ -317,7 +343,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
                 // don't leave the store locked if the garbage collection could not be started
                 startTime = 0;
                 markingState = null;
-                toDelete = null;
+                closeStrategy();
                 this.runCounter = null;
                 releaseLock(runCounter);
             }
@@ -325,7 +351,14 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     }
 
     /**
-     * Computes the keys candidate for deletion, adding them to {@link #toDelete}.
+     * Records a key as a candidate for deletion.
+     */
+    protected void addCandidate(String key) {
+        gcStrategy.addCandidate(key);
+    }
+
+    /**
+     * Computes the keys candidate for deletion, adding them with {@link #addCandidate}.
      * <p>
      * Only the keys belonging to the slot of the current {@link #markingState} must be added.
      */
@@ -352,59 +385,19 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
             }
             // delete the candidate blobs that were not marked as in use, and update the status
             Map<String, String> marked = markingState.marked();
-            // the keys marked locally are known, but blobs written on other nodes during this run were marked in the
-            // key/value store, so check there too before deleting anything
-            Set<String> unmarked = new HashSet<>();
-            for (String key : toDelete) {
-                if (!marked.containsKey(key)) {
-                    unmarked.add(key);
-                }
+            GCStrategy strategy = gcStrategy;
+            strategy.finishReferences();
+
+            // stream the candidates not marked as in use, locally or by another cluster node, and delete them
+            Predicate<String> notMarkedLocally = key -> !marked.containsKey(key);
+            try (Stream<String> unmarkedKeys = StreamUtils.batchFilter(strategy.unreferencedCandidates(),
+                    notMarkedLocally, this::excludeMarkedRemotely, GC_MARK_BATCH_SIZE)) {
+                unmarkedKeys.forEach(key -> deleteUnmarkedBlob(key, marked, delete));
+            } catch (AbortGCException e) {
+                // already logged; the finally block below releases the resources and the lock
+                return;
             }
-            retainNotMarkedRemotely(unmarked);
-            for (String key : unmarked) {
-                if (hasLostLock()) {
-                    // lock lost partway through the deletion loop, abort the remainder for the same reason as above
-                    log.warn("Aborting blob GC for {}: the cluster-wide lock was lost during this run", getId());
-                    return;
-                }
-                if (marksMayHaveExpired()) {
-                    // the deletion loop itself outlasted the mark TTL, abort the remainder for the same reason
-                    log.warn("Aborting blob GC for {}: the run outlasted the mark TTL", getId());
-                    return;
-                }
-                if (delete) {
-                    // the check above is a snapshot taken before this loop, which may run for a long time; claim the
-                    // key atomically instead, so that a blob write cannot start referencing it between the check and
-                    // the deletion below. A write that loses the race waits for the deletion and rewrites the blob.
-                    if (!claimForDeletion(key)) {
-                        log.debug("Keeping blob marked as in use: {}", key);
-                        continue;
-                    }
-                } else if (marked.containsKey(key)) {
-                    // marked after the snapshot above (e.g. by a concurrent blob write), don't count it
-                    continue;
-                }
-                long length;
-                try {
-                    if (delete && hasLostLock()) {
-                        log.warn("Aborting blob GC for {}: the cluster-wide lock was lost during this run", getId());
-                        return;
-                    }
-                    length = removeUnmarkedBlob(key, delete);
-                } finally {
-                    if (delete) {
-                        // always publish the outcome, so that a blob write waiting on the claim is released even if
-                        // the deletion failed
-                        releaseDeletionClaim(key);
-                    }
-                }
-                if (length < 0) {
-                    // blob not present (shouldn't happen except if concurrently removed); don't count it
-                    continue;
-                }
-                status.addGC(1, length);
-                status.add(-1, -length);
-            }
+
             if (delete && !DELETE_WITH_RECOVERY) {
                 // not restricted to the slot: the first run of a partitioned cycle removes everything, and the
                 // following ones find little or nothing left to do
@@ -417,11 +410,69 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
             throw e;
         } finally {
             markingState = null;
-            toDelete = null;
+            closeStrategy();
             startTime = 0;
             String runCounter = this.runCounter;
             this.runCounter = null;
             releaseLock(runCounter);
+        }
+    }
+
+    /**
+     * Deletes (or just counts, if not {@code delete}) a blob not marked as in use, and updates the status.
+     *
+     * @throws AbortGCException if the run must be aborted
+     */
+    private void deleteUnmarkedBlob(String key, Map<String, String> marked, boolean delete) {
+        if (hasLostLock()) {
+            // lock lost partway through the deletion loop, abort the remainder for the same reason as above
+            log.warn("Aborting blob GC for {}: the cluster-wide lock was lost during this run", getId());
+            throw new AbortGCException();
+        }
+        if (marksMayHaveExpired()) {
+            // the deletion loop itself outlasted the mark TTL, abort the remainder for the same reason
+            log.warn("Aborting blob GC for {}: the run outlasted the mark TTL", getId());
+            throw new AbortGCException();
+        }
+        if (delete) {
+            // the check above is a snapshot taken before this loop, which may run for a long time; claim the
+            // key atomically instead, so that a blob write cannot start referencing it between the check and
+            // the deletion below. A write that loses the race waits for the deletion and rewrites the blob.
+            if (!claimForDeletion(key)) {
+                log.debug("Keeping blob marked as in use: {}", key);
+                return;
+            }
+        } else if (marked.containsKey(key)) {
+            // marked after the snapshot above (e.g. by a concurrent blob write), don't count it
+            return;
+        }
+        long length;
+        try {
+            if (delete && hasLostLock()) {
+                log.warn("Aborting blob GC for {}: the cluster-wide lock was lost during this run", getId());
+                throw new AbortGCException();
+            }
+            length = removeUnmarkedBlob(key, delete);
+        } finally {
+            if (delete) {
+                // always publish the outcome, so that a blob write waiting on the claim is released even if
+                // the deletion failed
+                releaseDeletionClaim(key);
+            }
+        }
+        if (length < 0) {
+            // blob not present (shouldn't happen except if concurrently removed); don't count it
+            return;
+        }
+        status.addGC(1, length);
+        status.add(-1, -length);
+    }
+
+    private void closeStrategy() {
+        GCStrategy strategy = gcStrategy;
+        gcStrategy = null;
+        if (strategy != null) {
+            strategy.close();
         }
     }
 
@@ -571,6 +622,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
 
     @Override
     public boolean markForWrite(String key) {
+        key = referencedKey(key);
         KeyValueStore store = getKVStore();
         long ttl = GC_WRITE_TTL_SECONDS;
         // Tests set the TTL to zero to allow collecting freshly written blobs without waiting for protection to expire.
@@ -590,16 +642,15 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      */
     private void markRecentWrites() {
         KeyValueStore store = getKVStore();
-        if (toDelete.isEmpty()) {
-            return;
-        }
         Map<String, String> writeKeys = new HashMap<>();
-        for (String key : toDelete) {
-            writeKeys.put(getWriteKey(key), key);
-            if (writeKeys.size() == GC_MARK_BATCH_SIZE) {
-                markRecentWrites(store, writeKeys);
-                writeKeys.clear();
-            }
+        try (Stream<String> candidates = gcStrategy.candidates()) {
+            candidates.forEach(key -> {
+                writeKeys.put(getWriteKey(key), key);
+                if (writeKeys.size() == GC_MARK_BATCH_SIZE) {
+                    markRecentWrites(store, writeKeys);
+                    writeKeys.clear();
+                }
+            });
         }
         markRecentWrites(store, writeKeys);
     }
@@ -613,7 +664,30 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     }
 
     @Override
+    public void markReferenced(String key) {
+        GCStrategy strategy = gcStrategy;
+        if (strategy == null) {
+            mark(key);
+            return;
+        }
+        String referenced = referencedKey(key);
+        // keys outside of the slot are not candidates
+        if (markingState.slot().contains(referenced)) {
+            strategy.addReference(referenced);
+        }
+    }
+
+    /**
+     * Gets the bare key to record for a key as seen by callers, as stored by the blob provider (e.g. without a version
+     * id that the repository adds to it). Applied to every key marked or referenced; must be idempotent.
+     */
+    protected String referencedKey(String key) {
+        return key;
+    }
+
+    @Override
     public boolean mark(String key) {
+        key = referencedKey(key);
         // records the key as in use; may be called with no GC in progress (e.g. on every blob write), then a no-op
         MarkResult result = markLocally(key);
         if (result == MarkResult.NO_GC) {
@@ -760,6 +834,19 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      * Publishes the fact that this run is done deleting the key, releasing any blob write waiting on the claim.
      */
     protected void releaseDeletionClaim(String key) {
+        // The MARK_DELETED entry is kept in the in-memory map until the end of the run, even though it makes the map
+        // grow with the number of deleted keys (about 100 bytes each, also in disk mode). It cannot simply be removed:
+        // a writer marking the key after the deletion would then get MARKED instead of DELETED, and a caller that
+        // relies on the result to skip the write (e.g. the copy to self in AbstractBlobStore) would reference a blob
+        // that is gone. The same applies to writers waiting on the MARK_DELETING claim, and the window lasts as long
+        // as the run.
+        //
+        // Possible improvements:
+        // - replace the per-key entries by a Bloom filter (or a set of 64-bit key hashes) of the deleted keys:
+        // a false positive only makes a writer needlessly rewrite an existing blob, which is harmless, whereas a
+        // false negative must never happen; it needs a sizing strategy, e.g. from the candidates count of the
+        // strategy, or a scalable filter;
+        // - run with smaller slots, so that each run deletes fewer keys.
         markingState.marked().put(key, MARK_DELETED);
         getKVStore().put(getMarkKey(runCounter, key), MARK_DELETED, GC_MARK_TTL.toSeconds());
     }
@@ -799,9 +886,9 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     }
 
     /**
-     * Retains only keys with neither a remote mark for this run nor a recent write-protection mark.
+     * Removes the keys that have a remote mark for this run or a recent write-protection mark.
      */
-    protected void retainNotMarkedRemotely(Set<String> keys) {
+    protected void excludeMarkedRemotely(Set<String> keys) {
         if (keys.isEmpty()) {
             return;
         }
@@ -859,11 +946,9 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
     }
 
     @Override
-    public boolean isToDeleteEmpty() {
-        if (toDelete != null) {
-            return toDelete.isEmpty();
-        }
-        return false;
+    public boolean isCandidatesEmpty() {
+        GCStrategy strategy = gcStrategy;
+        return strategy != null && strategy.isCandidatesEmpty();
     }
 
 }

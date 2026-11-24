@@ -37,6 +37,7 @@ import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.DefaultBlobDispatcher;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobService;
 import com.hyland.openarch.ecm.core.blob.DocumentBlobServiceImpl;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
 
 @AutoConfiguration(after = { BlobServiceAutoConfiguration.class, RepositoryManagerAutoConfiguration.class })
@@ -58,9 +59,14 @@ public class DocumentBlobServiceAutoConfiguration {
         @Bean
         static DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
                 ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention,
-                @Value("${hxpr.blob.gc.slot.prefix.length:" + DocumentBlobServiceImpl.DEFAULT_GC_SLOT_PREFIX_LENGTH
-                        + "}") int gcSlotPrefixLength) {
-            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention, gcSlotPrefixLength);
+                @Value("${hxpr.blob.gc.slot.prefix.length:" + BlobGCOptions.DEFAULT_SLOT_PREFIX_LENGTH
+                        + "}") int gcSlotPrefixLength,
+                @Value("${hxpr.blob.gc.disk:" + BlobGCOptions.DEFAULT_DISK + "}") boolean gcDisk,
+                @Value("${hxpr.blob.gc.disk.max.memory:" + BlobGCOptions.DEFAULT_DISK_MAX_MEMORY + "}") long gcDiskMaxMemory,
+                @Value("${hxpr.blob.gc.disk.max.tmp.files:" + BlobGCOptions.DEFAULT_DISK_MAX_TMP_FILES
+                        + "}") int gcDiskMaxTmpFiles) {
+            var gcOptions = new BlobGCOptions(gcSlotPrefixLength, gcDisk, gcDiskMaxMemory, gcDiskMaxTmpFiles);
+            return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention, gcOptions);
         }
     }
 

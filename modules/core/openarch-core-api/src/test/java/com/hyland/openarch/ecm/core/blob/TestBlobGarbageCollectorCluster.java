@@ -50,6 +50,7 @@ import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueServiceImpl;
 import com.hyland.openarch.runtime.kv.KeyValueStoreConfiguration;
 import com.hyland.openarch.runtime.kv.MemKeyValueStore;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 
 /**
@@ -84,13 +85,14 @@ public class TestBlobGarbageCollectorCluster {
         protected final List<String> deleted = new ArrayList<>();
 
         /** Run just after the remote marks have been read in batches, to simulate a concurrent write. */
-        protected Runnable retainNotMarkedRemotelyHook;
+        protected Runnable excludeMarkedRemotelyHook;
 
         /** Run while a blob is being deleted, to simulate a concurrent write racing with that deletion. */
         protected Runnable removeUnmarkedBlobHook;
 
         public Node(Set<String> blobs) {
             this.blobs = blobs;
+            setOptions(gcOptions());
         }
 
         @Override
@@ -113,14 +115,14 @@ public class TestBlobGarbageCollectorCluster {
 
         @Override
         public void computeToDelete() {
-            blobs.stream().filter(markingState.slot()::contains).forEach(toDelete::add);
+            blobs.stream().filter(markingState.slot()::contains).forEach(this::addCandidate);
         }
 
         @Override
-        protected void retainNotMarkedRemotely(Set<String> keys) {
-            super.retainNotMarkedRemotely(keys);
-            if (retainNotMarkedRemotelyHook != null) {
-                retainNotMarkedRemotelyHook.run();
+        protected void excludeMarkedRemotely(Set<String> keys) {
+            super.excludeMarkedRemotely(keys);
+            if (excludeMarkedRemotelyHook != null) {
+                excludeMarkedRemotelyHook.run();
             }
         }
 
@@ -162,6 +164,11 @@ public class TestBlobGarbageCollectorCluster {
             AbstractBlobGarbageCollector.GC_DELETION_WAIT = previousDeletionWait;
             AbstractBlobGarbageCollector.GC_MARK_TTL = previousMarkTTL;
         }
+    }
+
+    /** The options of the simulated nodes; subclasses override them to run all the scenarios in another mode. */
+    protected BlobGCOptions gcOptions() {
+        return BlobGCOptions.DEFAULT;
     }
 
     protected Node newNode(String... blobs) {
@@ -443,8 +450,8 @@ public class TestBlobGarbageCollectorCluster {
         // deletion (e.g. a concurrent blob write on this same node) must still be honored
         Node node1 = new Node(new LinkedHashSet<>(Arrays.asList(KEY1, KEY2))) {
             @Override
-            protected void retainNotMarkedRemotely(Set<String> keys) {
-                super.retainNotMarkedRemotely(keys);
+            protected void excludeMarkedRemotely(Set<String> keys) {
+                super.excludeMarkedRemotely(keys);
                 markingState.marked().put(KEY2, MARK_IN_USE);
             }
         };
@@ -462,7 +469,7 @@ public class TestBlobGarbageCollectorCluster {
         // deletion loop, and a sweep can last for hours, so the mark is re-read just before each deletion
         Node node1 = new Node(new LinkedHashSet<>(Arrays.asList(KEY1, KEY2)));
         Node node2 = new Node(node1.blobs);
-        node1.retainNotMarkedRemotelyHook = () -> node2.mark(KEY2);
+        node1.excludeMarkedRemotelyHook = () -> node2.mark(KEY2);
 
         node1.start(true);
         node1.stop(true);
@@ -650,7 +657,7 @@ public class TestBlobGarbageCollectorCluster {
     @Test
     public void testWriteProtectionRecheckedAfterClaim() {
         Node gc = newNode(KEY1);
-        gc.retainNotMarkedRemotelyHook = () -> sharedStore.put("write:" + KEY1, "in use", 3_600);
+        gc.excludeMarkedRemotelyHook = () -> sharedStore.put("write:" + KEY1, "in use", 3_600);
         gc.start(true);
         gc.stop(true);
         assertEquals(Set.of(KEY1), gc.blobs);
