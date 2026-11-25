@@ -71,6 +71,7 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.mock.env.MockEnvironment;
 import com.hyland.openarch.rest.upload.UriWithHeaders;
+import com.hyland.openarch.rest.upload.UploadDnsResolver;
 import com.hyland.openarch.rest.upload.UploadExternalUriClient;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
@@ -178,6 +179,7 @@ public class UploadExternalUriClientTest {
             Mockito.verify(builder).setServiceUnavailableRetryStrategy(any(ServiceUnavailableRetryStrategy.class));
             Mockito.verify(builder).disableCookieManagement();
             Mockito.verify(builder).disableRedirectHandling();
+            Mockito.verify(builder).setDnsResolver(any(UploadDnsResolver.class));
 
             service.stop();
             service.stop();

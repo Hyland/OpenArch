@@ -88,6 +88,7 @@ public class UploadServiceImpl implements UploadService {
         return HttpClientBuilderFactory.custom(environment::getProperty)
                 .disableRedirectHandling() // don't bypass URI allowedHostList or risk leaking credentials
                 .disableCookieManagement() // don't share cookie state between uploaders
+                .setDnsResolver(new UploadDnsResolver())
                 .build();
     }
 
