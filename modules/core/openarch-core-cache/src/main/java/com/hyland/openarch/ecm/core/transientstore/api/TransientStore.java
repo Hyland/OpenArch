@@ -17,6 +17,7 @@
 package com.hyland.openarch.ecm.core.transientstore.api;
 
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import com.hyland.openarch.ecm.core.api.Blob;
@@ -94,8 +95,27 @@ public interface TransientStore {
      *         happen), empty if the entry did not exist or had no parameter, never {@code null}
      * @since HXCS-8946
      */
-    Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
-            Predicate<Map<String, Object>> condition);
+    default Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
+            Predicate<Map<String, Object>> condition) {
+        return getAndPutParameters(key, current -> condition.test(current) ? parameters : Map.of());
+    }
+
+    /**
+     * Same as {@link #getAndPutParameters(String, Map, Predicate)}, but the parameters to merge are computed from the
+     * current parameters, atomically with the merge: no concurrent write to the entry can happen in between.
+     * <p>
+     * This lets a writer merge extra parameters only when its write takes the entry to a given state, e.g. mark an
+     * upload as processing in the very write that adds its last missing chunk. {@code parametersUpdateFunction} may be
+     * evaluated several times, so it must be free of side effects.
+     *
+     * @param key                      the entry key
+     * @param parametersUpdateFunction computes, from the current parameters, the parameters to merge; an empty map
+     *                                 means no merge
+     * @return a mutable copy of the parameters before the merge (or the current parameters if the merge did not
+     *         happen), empty if the entry did not exist or had no parameter, never {@code null}
+     */
+    Map<String, Object> getAndPutParameters(String key,
+            Function<Map<String, Object>, Map<String, Object>> parametersUpdateFunction);
 
     /**
      * Gets values of the parameters in the entry with the given {@code key}.

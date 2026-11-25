@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -518,17 +517,19 @@ public class KeyValueBlobTransientStore implements TransientStoreProvider {
     }
 
     @Override
-    public Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
-            Predicate<Map<String, Object>> condition) {
+    public Map<String, Object> getAndPutParameters(String key,
+            Function<Map<String, Object>, Map<String, Object>> parametersUpdateFunction) {
         KeyValueStore kvs = getKeyValueStore();
         String paramsKey = key + DOT_PARAMS;
-        // same CAS loop as atomicUpdate, but the condition is tested on the very state the CAS compares against, and
-        // nothing is written when it fails; the json is parsed once per attempt, as mergeParams would anyway
+        // same CAS loop as atomicUpdate, but the parameters to merge are computed from the very state the CAS compares
+        // against, and nothing is written when there are none; the json is parsed once per attempt, as mergeParams
+        // would anyway
         for (; ; ) {
             String json = kvs.getString(paramsKey);
             ObjectNode params = readParamsTree(json);
             Map<String, Object> previous = paramsToMap(params);
-            if (parameters.isEmpty() || !condition.test(previous)) {
+            Map<String, Object> parameters = parametersUpdateFunction.apply(previous);
+            if (parameters.isEmpty()) {
                 return previous;
             }
             if (kvs.compareAndSet(paramsKey, json, toJson(mergeInto(params, parameters)), ttl)) {

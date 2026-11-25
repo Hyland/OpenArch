@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
@@ -131,13 +131,14 @@ public class SimpleTransientStore extends AbstractTransientStore {
     }
 
     @Override
-    public Map<String, Object> getAndPutParameters(String key, Map<String, Object> parameters,
-            Predicate<Map<String, Object>> condition) {
+    public Map<String, Object> getAndPutParameters(String key,
+            Function<Map<String, Object>, Map<String, Object>> parametersUpdateFunction) {
         // same monitor as putParameters (reentrant), so no other writer can slip in between the read and the merge
         synchronized (this) {
             StorageEntry entry = getStorageEntry(key);
             Map<String, Object> previous = entry == null ? new HashMap<>() : new HashMap<>(entry.getParams());
-            if (!parameters.isEmpty() && condition.test(previous)) {
+            Map<String, Object> parameters = parametersUpdateFunction.apply(previous);
+            if (!parameters.isEmpty()) {
                 putParameters(key, parameters);
             }
             return previous;

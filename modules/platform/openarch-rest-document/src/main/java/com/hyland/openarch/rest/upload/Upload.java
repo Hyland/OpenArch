@@ -201,7 +201,8 @@ public class Upload {
             if (blob == null && !isReleased()) {
                 blob = getBlobFromStore(id);
             }
-            return blob == null ? -1 : blob.getLength();
+            // not concatenated yet: the file is exactly its chunks, so their total is its size
+            return blob == null ? chunkInfo.getPartialFileSize() : blob.getLength();
         }
         Blob localBlob = getBlob();
         return localBlob == null ? -1 : localBlob.getLength();
@@ -276,10 +277,20 @@ public class Upload {
         // store TTL
         params.put(String.valueOf(chunkIndex), chunkEntryKey);
         // the state before the merge is read atomically with it, so only one request can see its own chunk as the
-        // last missing one; and the merge only happens while the upload is incomplete, so the chunks the completing
-        // request concatenates cannot change anymore, not even in the window before the status turns PROCESSING
-        Map<String, Object> previous = transientStore.getAndPutParameters(id, params,
-                current -> !isNonChunked(current) && !ChunkInfo.isComplete(current));
+        // last missing one; the merge only happens while the upload is incomplete, so the chunks the completing
+        // request concatenates cannot change anymore; and the request completing the upload marks it PROCESSING in
+        // that same merge, so no one can ever observe a complete upload as INCOMPLETE
+        Map<String, Object> previous = transientStore.getAndPutParameters(id, current -> {
+            if (isNonChunked(current) || ChunkInfo.isComplete(current)) {
+                return Map.of();
+            }
+            if (!completesUpload(current, chunkIndex, chunkCount)) {
+                return params;
+            }
+            Map<String, Object> completing = new HashMap<>(params);
+            completing.put(UPLOAD_STATUS_FIELD_NAME, UploadStatus.PROCESSING.toString());
+            return completing;
+        });
         boolean completedUpload;
         if (isNonChunked(previous)) {
             // this chunk was never recorded, so nothing else can reference its blob
@@ -291,9 +302,7 @@ public class Upload {
             log.debug("Ignoring chunk {} of upload {}: the upload is already complete", chunkIndex, id);
             completedUpload = false;
         } else {
-            // new index and the completion status are determined based on the previous chunks
-            Map<Integer, String> previousChunks = new ChunkInfo(id, previous).getChunks();
-            completedUpload = !previousChunks.containsKey(chunkIndex) && previousChunks.size() + 1 == chunkCount;
+            completedUpload = completesUpload(previous, chunkIndex, chunkCount);
         }
 
         // the re-read and the assignment are atomic together, so for callers sharing this instance the thread that
@@ -306,6 +315,12 @@ public class Upload {
 
     private static boolean isNonChunked(Map<String, Object> parameters) {
         return Boolean.FALSE.equals(parameters.get(ChunkInfo.CHUNKED_PARAM_NAME));
+    }
+
+    /** Tells whether adding the given chunk to an incomplete upload in the given state stores its last missing chunk. */
+    private boolean completesUpload(Map<String, Object> incompleteParameters, int chunkIndex, int chunkCount) {
+        Map<Integer, String> chunks = new ChunkInfo(id, incompleteParameters).getChunks();
+        return !chunks.containsKey(chunkIndex) && chunks.size() + 1 == chunkCount;
     }
 
     @JsonIgnore

@@ -436,6 +436,22 @@ public class TestInMemoryTransientStorage {
         assertEquals(Map.of("a", "1", "b", 2L), ts.getParameters(key));
     }
 
+    /** The parameters of the computing {@link TransientStore#getAndPutParameters} are derived from the current ones. */
+    @Test
+    public void verifyComputedGetAndPutParametersDerivesFromCurrentState() {
+        TransientStore ts = tss.getStore("testStore");
+        String key = "getAndPutComputed";
+        ts.putParameters(key, Map.of("a", "1"));
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, current -> Map.of());
+        assertEquals(Map.of("a", "1"), previous);
+        assertEquals(Map.of("a", "1"), ts.getParameters(key), "nothing merged");
+
+        previous = ts.getAndPutParameters(key, current -> Map.of("b", current.get("a") + "2"));
+        assertEquals(Map.of("a", "1"), previous);
+        assertEquals(Map.of("a", "1", "b", "12"), ts.getParameters(key));
+    }
+
     /**
      * The condition of {@link TransientStore#getAndPutParameters} is evaluated atomically with the merge: when N
      * writers each add their own parameter only while fewer than {@code limit} are present, exactly {@code limit} are

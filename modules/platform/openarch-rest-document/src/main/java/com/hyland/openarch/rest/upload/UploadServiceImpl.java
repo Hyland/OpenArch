@@ -229,7 +229,7 @@ public class UploadServiceImpl implements UploadService {
                 // addChunk tells us whether this request stored the last missing chunk; asking it after the fact
                 // rather than predicting beforehand is what makes concurrent chunk uploads concatenate exactly once
                 if (upload.addChunk(blob, fileName, mimeType, encoding, chunkCount, chunkIndex)) {
-                    upload.setStatus(UploadStatus.PROCESSING);
+                    // addChunk has already marked the upload PROCESSING, atomically with storing the last chunk
                     awaitProcessingStatusBarrier();
                     upload.getBlob(); // trigger chunks concatenation, which takes some time
                     upload.setStatus(UploadStatus.READY);

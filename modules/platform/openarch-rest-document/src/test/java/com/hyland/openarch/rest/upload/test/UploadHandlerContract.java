@@ -190,7 +190,7 @@ public interface UploadHandlerContract {
         upload.addChunk(blob2, "Mon doc.txt", TEXT_PLAIN, UTF_8, 3, 1);
         assertEquals(blob1.getLength() + blob2.getLength() + blob3.getLength(), upload.getPartialFileSize());
         // reading the size does not concatenate the chunks, only completing the upload in UploadServiceImpl does
-        assertEquals(-1, upload.getFileSize());
+        assertEquals(fileSize, upload.getFileSize());
 
         assertTrue(upload.isChunked());
         assertTrue(upload.hasContent());
@@ -826,7 +826,7 @@ public interface UploadHandlerContract {
         assertEquals(10, upload.getPartialFileSize());
 
         Upload other = uploadHandler().getUpload(upload.getId());
-        assertEquals(-1, other.getFileSize());
+        assertEquals(10, other.getFileSize());
         assertEquals(10, other.getPartialFileSize());
         assertNull(uploadHandler().getTransientStore().getBlob(upload.getId()), "nothing concatenated");
 
@@ -836,6 +836,40 @@ public interface UploadHandlerContract {
         assertEquals(10, other.getFileSize());
         assertEquals(10, other.getPartialFileSize());
         assertEquals(10, uploadHandler().getUpload(upload.getId()).getFileSize());
+    }
+
+    /**
+     * The request storing the last chunk marks the upload PROCESSING in the same atomic write, so that neither it nor
+     * a retry of that chunk can ever see an upload with all its chunks as INCOMPLETE.
+     */
+    @Test
+    default void testStatusOfCompletedChunkedUpload() {
+        Upload upload = uploadHandler().newUpload();
+        assertEquals(UploadStatus.INCOMPLETE, upload.getStatus());
+        assertFalse(upload.addChunk(Blobs.createBlob("01234"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+        assertEquals(UploadStatus.INCOMPLETE, upload.getStatus());
+        assertEquals(-1, upload.getFileSize());
+        assertEquals(5, upload.getPartialFileSize());
+
+        assertTrue(upload.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        // all the chunks are recorded, and the status changed with them
+        assertEquals(UploadStatus.PROCESSING, upload.getStatus());
+        assertEquals(10, upload.getFileSize());
+        assertEquals(10, upload.getPartialFileSize());
+
+        // a retry of the last chunk is ignored and does not change what the upload reports
+        Upload retry = uploadHandler().getUpload(upload.getId());
+        assertFalse(retry.addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(UploadStatus.PROCESSING, retry.getStatus());
+        assertEquals(10, retry.getFileSize());
+        assertEquals(10, retry.getPartialFileSize());
+
+        // explicit statuses are reported as is
+        upload.setStatus(UploadStatus.READY);
+        assertEquals(UploadStatus.READY, uploadHandler().getUpload(upload.getId()).getStatus());
+        assertFalse(uploadHandler().getUpload(upload.getId())
+                                   .addChunk(Blobs.createBlob("56789"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(UploadStatus.READY, uploadHandler().getUpload(upload.getId()).getStatus());
     }
 
     @Test

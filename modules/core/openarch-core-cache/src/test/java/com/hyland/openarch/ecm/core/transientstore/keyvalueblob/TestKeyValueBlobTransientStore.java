@@ -1093,6 +1093,21 @@ public class TestKeyValueBlobTransientStore {
         assertThat(ts.getParameters(key)).isEqualTo(Map.of("a", "1", "b", 2L));
     }
 
+    /** The parameters of the computing {@link TransientStore#getAndPutParameters} are derived from the current ones. */
+    @Test
+    public void verifyComputedGetAndPutParametersDerivesFromCurrentState() {
+        String key = "getAndPutComputed";
+        ts.putParameters(key, Map.of("a", "1"));
+
+        Map<String, Object> previous = ts.getAndPutParameters(key, current -> Map.of());
+        assertThat(previous).isEqualTo(Map.of("a", "1"));
+        assertThat(ts.getParameters(key)).as("nothing merged").isEqualTo(Map.of("a", "1"));
+
+        previous = ts.getAndPutParameters(key, current -> Map.of("b", current.get("a") + "2"));
+        assertThat(previous).isEqualTo(Map.of("a", "1"));
+        assertThat(ts.getParameters(key)).isEqualTo(Map.of("a", "1", "b", "12"));
+    }
+
     /**
      * The condition of {@link TransientStore#getAndPutParameters} is evaluated atomically with the merge: when N
      * writers each add their own parameter only while fewer than {@code limit} are present, exactly {@code limit} are
