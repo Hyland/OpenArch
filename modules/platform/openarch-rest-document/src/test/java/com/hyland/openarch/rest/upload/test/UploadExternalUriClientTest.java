@@ -36,10 +36,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Map;
 
+import com.sun.net.httpserver.HttpServer;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpVersion;
 import org.apache.http.client.HttpRequestRetryHandler;
@@ -61,6 +63,8 @@ import jakarta.ws.rs.core.Response.Status;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -258,6 +262,43 @@ public class UploadExternalUriClientTest {
             try (CloseableHttpResponse response = client.downloadResourceFromURI(UriWithHeaders.of(getInputStream(EXTERNAL_URI)))) {
                 assertEquals(Status.OK.getStatusCode(), response.getStatusLine().getStatusCode());
                 assertNotNull(response.getEntity().getContent());
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 300, 301, 302, 303, 307, 308 })
+    public void testRedirectPrevention(int redirectCode) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/redirect", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/target");
+            exchange.sendResponseHeaders(redirectCode, -1);
+            exchange.close();
+        });
+        server.createContext("/target", exchange -> {
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+
+        environment.withProperty(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY, "true");
+        // when blocking localhost, loopback etc. is implemented in HXCS-9332, the flag about allowing localhost should be set to true here
+        // The flag itself will also be implemented in HXCS-9332
+        UploadServiceImpl service = new UploadServiceImpl(environment);
+        try {
+            service.start();
+            CloseableHttpClient httpClient = (CloseableHttpClient) ReflectionTestUtils.getField(service, "httpClient");
+            UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
+            URI redirectUri = URI.create("http://127.0.0.1:%d/redirect".formatted(server.getAddress().getPort()));
+            RepositoryException exception = assertThrows(RepositoryException.class,
+                    () -> client.downloadResourceFromURI(new UriWithHeaders(redirectUri, Map.of())));
+            assertEquals(BAD_REQUEST.getStatusCode(), exception.getStatusCode());
+            assertEquals("Stream download response code is: %d".formatted(redirectCode),  exception.getMessage());
+        } finally {
+            try {
+                service.stop();
+            } finally {
+                server.stop(0);
             }
         }
     }
