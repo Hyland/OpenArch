@@ -1,0 +1,122 @@
+/*
+ * (C) Copyright 2026 Hyland (https://www.hyland.com/).
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.hyland.openarch.runtime.messagebus;
+
+import io.cloudevents.CloudEvent;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * In-memory Message Bus provider for local use and tests.
+ * <p>
+ * Unlike production providers, this provider needs topic-to-queue subscriptions to be declared in-process.
+ */
+public class InMemoryMessageBusProvider implements MessageBusService, AutoCloseable {
+
+    private final Map<String, Set<String>> queuesByTopic = new ConcurrentHashMap<>();
+
+    private final Map<String, List<Consumer<CloudEvent>>> consumersByQueue = new ConcurrentHashMap<>();
+
+    /**
+     * Adds an in-memory topic-to-queue subscription.
+     *
+     * @param topic the topic name
+     * @param queue the queue name
+     */
+    public void addTopicQueueSubscription(String topic, String queue) {
+        Objects.requireNonNull(topic);
+        Objects.requireNonNull(queue);
+        queuesByTopic.compute(topic, (key, queues) -> {
+            if (queues == null) {
+                queues = ConcurrentHashMap.newKeySet();
+            }
+            queues.add(queue);
+            return queues;
+        });
+    }
+
+    /**
+     * Removes an in-memory topic-to-queue subscription.
+     *
+     * @param topic the topic name
+     * @param queue the queue name
+     */
+    public void removeTopicQueueSubscription(String topic, String queue) {
+        Objects.requireNonNull(topic);
+        Objects.requireNonNull(queue);
+        queuesByTopic.computeIfPresent(topic, (key, queues) -> {
+            queues.remove(queue);
+            return queues.isEmpty() ? null : queues;
+        });
+    }
+
+    @Override
+    public void publish(String topic, CloudEvent event) {
+        Objects.requireNonNull(topic);
+        Objects.requireNonNull(event);
+        Set<String> queues = queuesByTopic.get(topic);
+        if (queues == null) {
+            return;
+        }
+        for (String queue : queues) {
+            List<Consumer<CloudEvent>> consumers = consumersByQueue.get(queue);
+            if (consumers != null) {
+                consumers.forEach(consumer -> consumer.accept(event));
+            }
+        }
+    }
+
+    @Override
+    public void publish(String topic, String message, Map<String, String> messageAttributes, String messageGroupId,
+            boolean throwOnError) {
+        throw new UnsupportedOperationException("In-memory MessageBus does not support raw String messages");
+    }
+
+    @Override
+    public void registerConsumer(String queue, Consumer<CloudEvent> consumer) {
+        Objects.requireNonNull(queue);
+        Objects.requireNonNull(consumer);
+        consumersByQueue.compute(queue, (key, consumers) -> {
+            if (consumers == null) {
+                consumers = new CopyOnWriteArrayList<>();
+            }
+            consumers.add(consumer);
+            return consumers;
+        });
+    }
+
+    @Override
+    public void unregisterConsumer(String queue, Consumer<CloudEvent> consumer) {
+        Objects.requireNonNull(queue);
+        Objects.requireNonNull(consumer);
+        consumersByQueue.computeIfPresent(queue, (key, consumers) -> {
+            consumers.remove(consumer);
+            return consumers.isEmpty() ? null : consumers;
+        });
+    }
+
+    @Override
+    public void close() {
+        queuesByTopic.clear();
+        consumersByQueue.clear();
+    }
+}

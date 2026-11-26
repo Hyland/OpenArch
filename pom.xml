@@ -66,7 +66,6 @@
     <spring-cloud.version>5.0.0</spring-cloud.version>
     <git-commit-id-plugin.version>10.0.1</git-commit-id-plugin.version>
     <springdoc.version>3.2.0</springdoc.version>
-
     <commons-io.version>2.22.0</commons-io.version>
     <commons-codec.version>1.23.0</commons-codec.version>
     <commons-collections4.version>4.6.0</commons-collections4.version>
@@ -245,6 +244,11 @@
         <artifactId>openarch-runtime-mongodb</artifactId>
         <type>test-jar</type>
         <scope>test</scope>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.hyland.openarch</groupId>
+        <artifactId>openarch-runtime-messagebus</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
