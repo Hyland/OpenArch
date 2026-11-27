@@ -27,6 +27,8 @@
   </modules>
 
   <properties>
+    <!-- Remove when spring boot bumps up its version from 11.0.27. HXCS-9391 -->
+    <tomcat.version>11.0.29</tomcat.version>
     <org.junit.version>6.1.3</org.junit.version>
 
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
