@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,7 +54,9 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
 import com.hyland.openarch.ecm.core.security.SecurityService;
 import com.hyland.openarch.ecm.core.api.CoreSession;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentModelList;
+import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.query.nxql.SortInfo;
@@ -106,6 +109,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     private final Counter omittedOnPremChunksCounter;
 
+    private final Counter omittedMissingParentChunksCounter;
+
     private final OpenSearchService search;
 
     private final TaskService tasks;
@@ -127,6 +132,8 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         this.security = security;
         sessionAccess = sessions;
         omittedOnPremChunksCounter = metrics.counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks"));
+        omittedMissingParentChunksCounter = metrics.counter(
+                MetricName.build("nuxeo.opensearch.embedding.omitted-missing-parent-chunks"));
     }
 
     private OpenSearchQueryBuilder queryBuilder(CoreSession session) {
@@ -261,13 +268,21 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
 
     List<EmbeddingRestDTO> getEmbeddingRestDTOs(HitsMetadata<com.hyland.openarch.opensearch.io.DocumentDTO> hits,
             CoreSession session) {
-        Set<String> onPremIds = new HashSet<>();
-        Map<String, List<String>> onPremIdsBySource = new HashMap<>();
         List<EmbeddingRestDTO> pending = new ArrayList<>(hits.hits().size());
+        Map<String, Map<String, Object>> propsById = new HashMap<>();
         for (var hit : hits.hits()) {
             EmbeddingRestDTO dto = embeddingFromHit(hit);
             pending.add(dto);
-            Map<String, Object> props = hit.source().getProperties();
+            propsById.put(dto.id(), hit.source().getProperties());
+        }
+        // check the parents first: the on-prem text of an orphan is not worth fetching
+        Map<String, DocumentModel> parents = resolveParents(session, pending);
+        omitChunksWithMissingParent(pending, parents.keySet());
+
+        Set<String> onPremIds = new HashSet<>();
+        Map<String, List<String>> onPremIdsBySource = new HashMap<>();
+        for (EmbeddingRestDTO dto : pending) {
+            Map<String, Object> props = propsById.get(dto.id());
             if (SYSEMB_RESIDENCY_ON_PREM.equals(props.get(SYSEMB_RESIDENCY))) {
                 onPremIds.add(dto.id());
                 String sourceId = (String) props.get(CIN_SOURCE_ID);
@@ -278,7 +293,7 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
         }
         Map<String, String> onPremText = fetchOnPremChunkText(onPremIdsBySource);
 
-        Set<String> docIds = new HashSet<>();
+        Set<String> docIds = new LinkedHashSet<>();
         List<String> omittedIds = new ArrayList<>();
         List<EmbeddingRestDTO> embeddings = new ArrayList<>(pending.size());
         for (EmbeddingRestDTO dto : pending) {
@@ -301,12 +316,52 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
             log.debug("Omitted onPrem chunk ids: {}", omittedIds);
         }
 
-        if (!docIds.isEmpty()) {
-            String queryId = UUID.randomUUID().toString();
-            DocumentModelList docs = session.getDocuments(docIds.stream().map(IdRef::new).toArray(IdRef[]::new));
-            docs.forEach(doc -> fireDocumentQueriedEvent(session, doc, queryId));
-        }
+        fireDocumentQueriedEvents(session, docIds.stream().map(parents::get).toList());
         return embeddings;
+    }
+
+    /**
+     * Resolves the distinct parent documents of the given chunks, in chunk order, by id. A parent that no longer exists
+     * is left out of the result; a parent the caller can no longer read (its ACL changed after it was indexed) fails
+     * the search with a {@code DocumentSecurityException}.
+     */
+    private Map<String, DocumentModel> resolveParents(CoreSession session, List<EmbeddingRestDTO> chunks) {
+        Map<String, DocumentModel> parents = new HashMap<>();
+        for (String docId : chunks.stream().map(EmbeddingRestDTO::docId).distinct().toList()) {
+            try {
+                parents.put(docId, session.getDocument(new IdRef(docId)));
+            } catch (DocumentNotFoundException e) {
+                // an orphan's parent: its chunks are omitted by omitChunksWithMissingParent
+            }
+        }
+        return parents;
+    }
+
+    /**
+     * Removes the chunks whose parent document no longer exists: orphans still indexed in OpenSearch.
+     */
+    private void omitChunksWithMissingParent(List<EmbeddingRestDTO> chunks, Set<String> existingParentIds) {
+        List<EmbeddingRestDTO> orphans = chunks.stream()
+                                               .filter(chunk -> !existingParentIds.contains(chunk.docId()))
+                                               .toList();
+        if (orphans.isEmpty()) {
+            return;
+        }
+        int chunkCount = chunks.size();
+        chunks.removeIf(chunk -> !existingParentIds.contains(chunk.docId()));
+        omittedMissingParentChunksCounter.inc(orphans.size());
+        log.warn("Missing parent document: {} of {} chunk(s) omitted", orphans.size(), chunkCount);
+        log.debug("Omitted chunk ids: {} of missing parent ids: {}",
+                orphans.stream().map(EmbeddingRestDTO::id).toList(),
+                orphans.stream().map(EmbeddingRestDTO::docId).distinct().toList());
+    }
+
+    /**
+     * Fires {@code documentQueried} for each of the given documents, all with the same query id.
+     */
+    private void fireDocumentQueriedEvents(CoreSession session, List<DocumentModel> documents) {
+        String queryId = UUID.randomUUID().toString();
+        documents.forEach(doc -> fireDocumentQueriedEvent(session, doc, queryId));
     }
 
     private Map<String, String> fetchOnPremChunkText(Map<String, List<String>> onPremIdsBySource) {

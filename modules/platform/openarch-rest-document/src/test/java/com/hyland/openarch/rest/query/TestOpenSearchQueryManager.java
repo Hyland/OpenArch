@@ -17,9 +17,11 @@ package com.hyland.openarch.rest.query;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.CIN_SOURCE_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY;
@@ -43,8 +45,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
+import com.hyland.openarch.ecm.core.api.DocumentModel;
+import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
+import com.hyland.openarch.ecm.core.api.DocumentRef;
+import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
+import com.hyland.openarch.ecm.core.api.IdRef;
 import com.hyland.openarch.ecm.core.api.EmbeddingChunkTextFetcher;
-import com.hyland.openarch.ecm.core.api.impl.DocumentModelListImpl;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.ecm.core.schema.TypeService;
@@ -55,6 +61,7 @@ import com.hyland.openarch.ecm.core.model.LocationModel;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.rest.embedding.EmbeddingRestDTO;
 import com.hyland.openarch.rest.query.spec.NamedQueryRegistry;
+import io.dropwizard.metrics5.MetricName;
 import io.dropwizard.metrics5.MetricRegistry;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
@@ -81,6 +88,13 @@ class TestOpenSearchQueryManager {
     CoreSession session;
 
     OpenSearchQueryManager manager;
+
+    final List<DocumentModel> queriedDocs = new ArrayList<>();
+
+    final MetricRegistry metrics = new MetricRegistry();
+
+    /** The chunk ids whose on-prem text was requested from the fetcher of {@link #managerWithFetcher}. */
+    final List<String> fetchedIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -123,19 +137,70 @@ class TestOpenSearchQueryManager {
     void cloudHitsPassThroughWithSourceText() {
         Hit<DocumentDTO> cloudHit = mockHit("cloud-1", "doc-1", "cloud from source", SYSEMB_RESIDENCY_CLOUD);
         when(hits.hits()).thenReturn(List.of(cloudHit));
-        when(session.getDocuments(any())).thenReturn(new DocumentModelListImpl());
+        Map<String, DocumentModel> parents = parentsExist("doc-1");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
         assertEquals(1, result.size());
         assertEquals("cloud-1", result.get(0).id());
         assertEquals("cloud from source", result.get(0).text());
+        assertEquals(List.of(parents.get("doc-1")), queriedDocs);
+    }
+
+    @Test
+    void hitsWithMissingParentAreOmitted() {
+        Hit<DocumentDTO> liveHit = mockHit("live-1", "doc-live", "live text", SYSEMB_RESIDENCY_CLOUD);
+        Hit<DocumentDTO> orphanHit1 = mockHit("orphan-1", "doc-gone", "orphan text", SYSEMB_RESIDENCY_CLOUD);
+        Hit<DocumentDTO> orphanHit2 = mockHit("orphan-2", "doc-gone", "orphan text", SYSEMB_RESIDENCY_CLOUD);
+        when(hits.hits()).thenReturn(List.of(liveHit, orphanHit1, orphanHit2));
+        Map<String, DocumentModel> parents = parentsExist("doc-live");
+
+        List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
+
+        assertEquals(1, result.size());
+        assertEquals("live-1", result.get(0).id());
+        assertEquals(List.of(parents.get("doc-live")), queriedDocs);
+        // both chunks of the one missing parent are counted
+        assertEquals(2, omittedMissingParentChunks());
+    }
+
+    @Test
+    void allParentsMissingYieldsEmptyResult() {
+        Hit<DocumentDTO> orphanHit = mockHit("orphan-1", "doc-gone", "orphan text", SYSEMB_RESIDENCY_CLOUD);
+        when(hits.hits()).thenReturn(List.of(orphanHit));
+        parentsExist();
+
+        List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
+
+        assertTrue(result.isEmpty());
+        assertTrue(queriedDocs.isEmpty());
+        assertEquals(1, omittedMissingParentChunks());
+    }
+
+    @Test
+    void unreadableParentPropagatesSecurityExceptionWithoutAnyEvent() {
+        Hit<DocumentDTO> readableHit = mockHit("cloud-2", "doc-2", "cloud text", SYSEMB_RESIDENCY_CLOUD);
+        Hit<DocumentDTO> unreadableHit = mockHit("cloud-1", "doc-1", "cloud text", SYSEMB_RESIDENCY_CLOUD);
+        when(hits.hits()).thenReturn(List.of(readableHit, unreadableHit));
+        DocumentModel readableParent = mock(DocumentModel.class);
+        when(session.getDocument(any())).thenAnswer(invocation -> {
+            if ("doc-1".equals(invocation.<DocumentRef> getArgument(0).reference())) {
+                throw new DocumentSecurityException("doc-1");
+            }
+            return readableParent;
+        });
+
+        assertThrows(DocumentSecurityException.class, () -> manager.getEmbeddingRestDTOs(hits, session));
+        // parents are resolved in hit order, so the readable one is resolved first, yet no event is fired for it
+        verify(session).getDocument(new IdRef("doc-2"));
+        assertTrue(queriedDocs.isEmpty());
     }
 
     @Test
     void onPremHitsAreOmittedWhenNoFetcherRegistered() {
         Hit<DocumentDTO> onPremHit = mockHit("op-1", "doc-1", null, SYSEMB_RESIDENCY_ON_PREM);
         when(hits.hits()).thenReturn(List.of(onPremHit));
+        parentsExist("doc-1");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
@@ -147,7 +212,7 @@ class TestOpenSearchQueryManager {
         manager = managerWithFetcher(Map.of("op-1", "fetched text"));
         Hit<DocumentDTO> onPremHit = mockHit("op-1", "doc-1", null, SYSEMB_RESIDENCY_ON_PREM);
         when(hits.hits()).thenReturn(List.of(onPremHit));
-        when(session.getDocuments(any())).thenReturn(new DocumentModelListImpl());
+        parentsExist("doc-1");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
@@ -156,10 +221,29 @@ class TestOpenSearchQueryManager {
     }
 
     @Test
+    void onPremTextIsNotFetchedForChunksWithMissingParent() {
+        manager = managerWithFetcher(Map.of("op-live", "live text", "op-orphan", "orphan text"));
+        Hit<DocumentDTO> liveHit = mockHit("op-live", "doc-live", null, SYSEMB_RESIDENCY_ON_PREM);
+        Hit<DocumentDTO> orphanHit = mockHit("op-orphan", "doc-gone", null, SYSEMB_RESIDENCY_ON_PREM);
+        when(hits.hits()).thenReturn(List.of(liveHit, orphanHit));
+        Map<String, DocumentModel> parents = parentsExist("doc-live");
+
+        List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
+
+        assertEquals(List.of("op-live"), result.stream().map(EmbeddingRestDTO::id).toList());
+        assertEquals(List.of("op-live"), fetchedIds);
+        assertEquals(List.of(parents.get("doc-live")), queriedDocs);
+        // the orphan is counted once, as a missing parent, not as missing on-prem text
+        assertEquals(1, omittedMissingParentChunks());
+        assertEquals(0, omittedOnPremChunks());
+    }
+
+    @Test
     void onPremHitsWithoutFetchedTextAreOmitted() {
         manager = managerWithFetcher(Map.of());
         Hit<DocumentDTO> onPremHit = mockHit("op-1", "doc-1", null, SYSEMB_RESIDENCY_ON_PREM);
         when(hits.hits()).thenReturn(List.of(onPremHit));
+        parentsExist("doc-1");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
@@ -173,7 +257,7 @@ class TestOpenSearchQueryManager {
         Hit<DocumentDTO> onPremPresent = mockHit("op-present", "doc-p", null, SYSEMB_RESIDENCY_ON_PREM);
         Hit<DocumentDTO> onPremMissing = mockHit("op-missing", "doc-m", null, SYSEMB_RESIDENCY_ON_PREM);
         when(hits.hits()).thenReturn(List.of(cloudHit, onPremPresent, onPremMissing));
-        when(session.getDocuments(any())).thenReturn(new DocumentModelListImpl());
+        parentsExist("doc-c", "doc-p", "doc-m");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
@@ -202,7 +286,7 @@ class TestOpenSearchQueryManager {
         Hit<DocumentDTO> hitA = mockHit("a-1", "doc-a", null, SYSEMB_RESIDENCY_ON_PREM, "sys-a");
         Hit<DocumentDTO> hitB = mockHit("b-1", "doc-b", null, SYSEMB_RESIDENCY_ON_PREM, "sys-b");
         when(hits.hits()).thenReturn(List.of(hitA, hitB));
-        when(session.getDocuments(any())).thenReturn(new DocumentModelListImpl());
+        parentsExist("doc-a", "doc-b");
 
         List<EmbeddingRestDTO> result = manager.getEmbeddingRestDTOs(hits, session);
 
@@ -238,8 +322,55 @@ class TestOpenSearchQueryManager {
         return h;
     }
 
-    private static OpenSearchQueryManager managerWithFetcher(Map<String, String> texts) {
+    private long omittedMissingParentChunks() {
+        return metrics.counter(MetricName.build("nuxeo.opensearch.embedding.omitted-missing-parent-chunks")).getCount();
+    }
+
+    private long omittedOnPremChunks() {
+        return metrics.counter(MetricName.build("nuxeo.opensearch.embedding.omitted-onprem-chunks")).getCount();
+    }
+
+    /**
+     * Records the documentQueried events instead of firing them, so tests can check which parents were queried.
+     */
+    private OpenSearchQueryManager newManager(ObjectProvider<EmbeddingChunkTextFetcher> fetchers) {
+        var services = new StaticListableBeanFactory();
+        services.addBean("metricRegistry", metrics);
+        var chunkTextFetchers = fetchers == null ? services.getBeanProvider(EmbeddingChunkTextFetcher.class) : fetchers;
+        return new OpenSearchQueryManager(null, mock(NamedQueryRegistry.class), null, chunkTextFetchers,
+                mock(CoreSessionAccess.class), mock(RepositoryManager.class),
+                mock(TypeService.class), mock(EventService.class),
+                mock(OpenSearchService.class), mock(TaskService.class),
+                services.getBean(MetricRegistry.class), mock(SecurityService.class)) {
+            @Override
+            protected void fireDocumentQueriedEvent(CoreSession s, DocumentModel doc, String queryId) {
+                queriedDocs.add(doc);
+            }
+        };
+    }
+
+    /**
+     * Makes the given parent ids resolvable; any other id is reported as not found.
+     */
+    private Map<String, DocumentModel> parentsExist(String... docIds) {
+        Map<String, DocumentModel> parents = new HashMap<>();
+        for (String docId : docIds) {
+            parents.put(docId, mock(DocumentModel.class));
+        }
+        when(session.getDocument(any())).thenAnswer(invocation -> {
+            String docId = (String) invocation.<DocumentRef> getArgument(0).reference();
+            DocumentModel parent = parents.get(docId);
+            if (parent == null) {
+                throw new DocumentNotFoundException(docId);
+            }
+            return parent;
+        });
+        return parents;
+    }
+
+    private OpenSearchQueryManager managerWithFetcher(Map<String, String> texts) {
         EmbeddingChunkTextFetcher fetcher = (sourceId, ids) -> {
+            fetchedIds.addAll(ids);
             Map<String, String> result = new HashMap<>();
             for (String id : ids) {
                 if (texts.containsKey(id)) {
@@ -252,16 +383,5 @@ class TestOpenSearchQueryManager {
         ObjectProvider<EmbeddingChunkTextFetcher> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(fetcher);
         return newManager(provider);
-    }
-
-    private static OpenSearchQueryManager newManager(ObjectProvider<EmbeddingChunkTextFetcher> fetchers) {
-        var services = new StaticListableBeanFactory();
-        services.addBean("metricRegistry", new MetricRegistry());
-        var chunkTextFetchers = fetchers == null ? services.getBeanProvider(EmbeddingChunkTextFetcher.class) : fetchers;
-        return new OpenSearchQueryManager(null, mock(NamedQueryRegistry.class), null, chunkTextFetchers,
-                mock(CoreSessionAccess.class), mock(RepositoryManager.class),
-                mock(TypeService.class), mock(EventService.class),
-                mock(OpenSearchService.class), mock(TaskService.class),
-                services.getBean(MetricRegistry.class), mock(SecurityService.class));
     }
 }

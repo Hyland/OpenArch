@@ -58,7 +58,8 @@ public record EmbeddingQueryResultDTO( //
                                        Boolean totalCountIsTruncated,
                                        @Schema(name = "embeddings", description = "The list of retrieved embeddings.") //
                                        List<EmbeddingRestDTO> embeddings,
-                                       @Schema(name = "totalCount", description = "The total number of embeddings that match the query: is approximated if trackTotalCount is set to false.")
+                                       @Schema(name = "totalCount", description = "An upper bound on the number of embeddings that match the query: is approximated if trackTotalCount is set to false. "
+                                               + "Matching chunks whose parent document or on-prem text is unavailable are omitted from embeddings but still counted here.")
                                        //
                                        @JsonInclude(Include.NON_NULL) //
                                        Long totalCount) {

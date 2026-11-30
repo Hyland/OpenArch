@@ -20,9 +20,14 @@ import static java.util.stream.Collectors.toList;
 import static com.hyland.openarch.ecm.core.model.EmbeddingModel.VECTOR_SIZE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_HAS_EMBEDDINGS;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_VECTOR;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,10 +51,17 @@ import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
 import com.hyland.openarch.ecm.core.model.LocationModel;
 import com.hyland.openarch.ecm.core.schema.TypeConstants;
+import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.test.util.ParquetBlobGenerator;
+import org.opensearch.client.json.JsonData;
+import org.opensearch.client.opensearch.core.GetRequest;
+import org.opensearch.client.opensearch.core.GetResponse;
+import org.opensearch.client.opensearch.core.IndexRequest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
 
 import jakarta.ws.rs.core.Response.Status;
 
@@ -279,5 +291,69 @@ public class EmbeddingQueryAPITest extends SpringQueryAPITest {
                 "This is the text found in doc 8 and page 0 and a phrase elephant bear iguana");
         var result = checkResponse(OK, POST, postBodyData);
         checkQueryResponseBody("rest/query_res_embedding_hybrid.json", result);
+    }
+
+    /** The composite id reported in CIN-15447; no document in the repository has it. */
+    static final String MISSING_PARENT_ID = "aaca2d59-e43f-47dc-a089-852245390852__7b58d9d9-f9a7-49ac-98d9-d9f9a739ac3f";
+
+    static final String ORPHAN_ID = UUID.nameUUIDFromBytes("orphan-embedding".getBytes(StandardCharsets.UTF_8))
+                                        .toString();
+
+    record IndexedEmbedding(String index, String id, Map<String, Object> source) {
+    }
+
+    /**
+     * An embedding whose parent is gone (an orphan left by an out-of-order delete) is left out of the results instead
+     * of failing the whole search with a 404 (CIN-15447). The original and its orphan are the two nearest neighbours.
+     */
+    @Test
+    public void testVectorQueryOmitsEmbeddingWithMissingParent() throws Exception {
+        IndexedEmbedding original = indexOrphanCopyOfNearestEmbedding();
+        try {
+            Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "vector",
+                    original.source().get(EMBEDDING_PROPERTY_VECTOR), "limit", 2);
+            checkResponse(OK, POST, postBodyData)
+                    .andExpect(jsonPath("embeddings[*].sysembed_id", contains(original.id())));
+        } finally {
+            deleteOrphan(original);
+        }
+    }
+
+    @Test
+    public void testHybridQueryOmitsEmbeddingWithMissingParent() throws Exception {
+        IndexedEmbedding original = indexOrphanCopyOfNearestEmbedding();
+        try {
+            Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "vector",
+                    original.source().get(EMBEDDING_PROPERTY_VECTOR), "limit", 2, "chunkFTS",
+                    original.source().get(EMBEDDING_PROPERTY_TEXT));
+            checkResponse(OK, POST, postBodyData)
+                    .andExpect(jsonPath("embeddings[*].sysembed_id", contains(original.id())));
+        } finally {
+            deleteOrphan(original);
+        }
+    }
+
+    /**
+     * Indexes a copy of the embedding nearest to {@link #VECTOR} whose {@code sys_id} points to a document the
+     * repository does not have; the copy keeps the original's vector and text, so queries for one match both.
+     */
+    private IndexedEmbedding indexOrphanCopyOfNearestEmbedding() throws Exception {
+        String content = checkResponse(OK, POST, Map.of("query", SELECT_ALL_QUERY, "vector", VECTOR, "limit", 1))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(content, "$.embeddings[0].sysembed_id");
+        var client = search.getClient();
+        GetResponse<DocumentDTO> response = client.get(
+                GetRequest.of(b -> b.index(search.getEmbeddingsIndexNameForRepository(REPO_ID)).id(id)));
+        var original = new IndexedEmbedding(response.index(), id, response.source().getProperties());
+        Map<String, Object> orphan = new HashMap<>(original.source());
+        orphan.put(SYS_ID, MISSING_PARENT_ID);
+        client.index(IndexRequest.of(b -> b.index(original.index()).id(ORPHAN_ID).document(JsonData.of(orphan))));
+        client.refresh(original.index());
+        return original;
+    }
+
+    private void deleteOrphan(IndexedEmbedding original) {
+        search.getClient().delete(original.index(), ORPHAN_ID);
+        search.getClient().refresh(original.index());
     }
 }
