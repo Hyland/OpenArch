@@ -89,14 +89,23 @@ public class TaskServiceImpl implements TaskService {
     public static final String TASK_TYPE = "hxp.repository.content.task.v1";
 
 
+    /** Property overriding how long (seconds) a completed task is kept in the kv store. */
+    public static final String COMPLETED_TTL_PROPERTY = "openarch.async.tasks.ttl.completed";
+
+    /** Property overriding how long (seconds) an aborted task is kept in the kv store. */
+    public static final String ABORTED_TTL_PROPERTY = "openarch.async.tasks.ttl.aborted";
+
+    /** Property overriding how long (seconds) a task completed with an error is kept in the kv store. */
+    public static final String COMPLETED_IN_ERROR_TTL_PROPERTY = "openarch.async.tasks.ttl.completed-in-error";
+
     // How long we keep the command and its status in the kv store once completed
-    private static final long COMPLETED_TTL_SECONDS = 3_600;
+    static final long DEFAULT_COMPLETED_TTL_SECONDS = 3_600; // 1 hour
 
     // How long we keep the command and its status in the kv store once aborted
-    private static final long ABORTED_TTL_SECONDS = 43_200;
+    static final long DEFAULT_ABORTED_TTL_SECONDS = 43_200; // 12 hours
 
     // How long we keep the command and its status in the kv store once completed with an error
-    private static final long COMPLETED_IN_ERROR_TTL_SECONDS = 86_400;
+    static final long DEFAULT_COMPLETED_IN_ERROR_TTL_SECONDS = 86_400; // 24 hours
 
     // A pod can have a couple dozen runners (one per queue); each runner's stopRunner() already bounds
     // its own wait, but stopping them one after another would still multiply that bound by the runner
@@ -128,6 +137,12 @@ public class TaskServiceImpl implements TaskService {
 
     private final Function<String, String> properties;
 
+    private final long completedTtlSeconds;
+
+    private final long abortedTtlSeconds;
+
+    private final long completedInErrorTtlSeconds;
+
     private volatile boolean started;
 
     private boolean initialized;
@@ -153,6 +168,27 @@ public class TaskServiceImpl implements TaskService {
         this.repositoryManager = Objects.requireNonNull(repositoryManager);
         this.clusterService = clusterService;
         this.properties = Objects.requireNonNull(properties);
+        this.completedTtlSeconds = ttl(COMPLETED_TTL_PROPERTY, DEFAULT_COMPLETED_TTL_SECONDS);
+        this.abortedTtlSeconds = ttl(ABORTED_TTL_PROPERTY, DEFAULT_ABORTED_TTL_SECONDS);
+        this.completedInErrorTtlSeconds = ttl(COMPLETED_IN_ERROR_TTL_PROPERTY, DEFAULT_COMPLETED_IN_ERROR_TTL_SECONDS);
+    }
+
+    private long ttl(String property, long defaultSeconds) {
+        String value = properties.apply(property);
+        if (value == null || value.isBlank()) {
+            return defaultSeconds;
+        }
+        try {
+            long seconds = Long.parseLong(value.trim());
+            if (seconds > 0) {
+                return seconds;
+            }
+        } catch (NumberFormatException e) {
+            // fall through to the default
+        }
+        log.error("Using default of {} seconds because the value of property {} is malformed: '{}'", defaultSeconds,
+                property, value);
+        return defaultSeconds;
     }
 
     @PostConstruct
@@ -354,10 +390,10 @@ public class TaskServiceImpl implements TaskService {
         var key = getAsyncStatusKey(status);
         switch (status.getState()) {
         case ABORTED:
-            kvStore.put(key, statusSerialized, ABORTED_TTL_SECONDS);
+            kvStore.put(key, statusSerialized, abortedTtlSeconds);
             break;
         case COMPLETED:
-            long ttl = status.hasError() ? COMPLETED_IN_ERROR_TTL_SECONDS : COMPLETED_TTL_SECONDS;
+            long ttl = status.hasError() ? completedInErrorTtlSeconds : completedTtlSeconds;
             kvStore.put(key, statusSerialized, ttl);
             break;
         default:
