@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY;
 import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_ALLOWED_HEADER_LIST_PROPERTY;
 import static com.hyland.openarch.rest.upload.UploadExternalUriClient.UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY;
+import static com.hyland.openarch.rest.upload.config.UploadServiceConfiguration.UPLOAD_DNS_RESOLVER_BEAN;
 import static com.hyland.openarch.rest.upload.test.UploadAPITest.EXTERNAL_URI;
 
 import java.io.ByteArrayInputStream;
@@ -49,6 +50,7 @@ import org.apache.http.client.ServiceUnavailableRetryStrategy;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.conn.DnsResolver;
 import org.apache.http.entity.InputStreamEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
@@ -117,6 +119,22 @@ public class UploadExternalUriClientTest {
             assertEquals(5, ReflectionTestUtils.getField(retry.getValue(), "maxTry"));
             assertEquals(250L, ReflectionTestUtils.getField(retry.getValue(), "baseDelayMs"));
             assertEquals(0.25, ReflectionTestUtils.getField(retry.getValue(), "jitterFactor"));
+            Mockito.verify(builder).setDnsResolver(any(UploadDnsResolver.class));
+        }
+    }
+
+    @Test
+    void springConstructionUsesUploadDnsResolverBean() {
+        HttpClientBuilder builder = Mockito.mock(HttpClientBuilder.class, Mockito.RETURNS_SELF);
+        when(builder.build()).thenReturn(Mockito.mock(CloseableHttpClient.class));
+        DnsResolver dnsResolver = Mockito.mock(DnsResolver.class);
+        try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class); AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            clients.when(HttpClients::custom).thenReturn(builder);
+            context.registerBean("otherDnsResolver", DnsResolver.class, () -> Mockito.mock(DnsResolver.class));
+            context.registerBean(UPLOAD_DNS_RESOLVER_BEAN, DnsResolver.class, () -> dnsResolver);
+            context.register(UploadServiceConfiguration.class);
+            context.refresh();
+            Mockito.verify(builder).setDnsResolver(dnsResolver);
         }
     }
 
@@ -282,11 +300,16 @@ public class UploadExternalUriClientTest {
         server.start();
 
         environment.withProperty(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY, "true");
-        // when blocking localhost, loopback etc. is implemented in HXCS-9332, the flag about allowing localhost should be set to true here
-        // The flag itself will also be implemented in HXCS-9332
         UploadServiceImpl service = new UploadServiceImpl(environment);
         try {
-            service.start();
+            // UploadDnsResolver rejects loopback (covered by UploadDnsResolverTest); skip it so the production
+            // client configuration can reach the local server and its redirect handling can be verified
+            HttpClientBuilder builder = Mockito.spy(HttpClientBuilder.create());
+            Mockito.doReturn(builder).when(builder).setDnsResolver(any());
+            try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class)) {
+                clients.when(HttpClients::custom).thenReturn(builder);
+                service.start();
+            }
             CloseableHttpClient httpClient = (CloseableHttpClient) ReflectionTestUtils.getField(service, "httpClient");
             UploadExternalUriClient client = new UploadExternalUriClient(httpClient, environment::getProperty);
             URI redirectUri = URI.create("http://127.0.0.1:%d/redirect".formatted(server.getAddress().getPort()));
@@ -327,6 +350,17 @@ public class UploadExternalUriClientTest {
     public void testUriHostInAllowedHostListProperty() throws IOException, URISyntaxException {
         environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.example.com");
         String body = "https://www.example.com/images/earth/earth-night.jpeg";
+        assertTrue(isValidUri(getInputStream(body)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "https://www.example.com/earth.jpeg",
+            "https://WWW.EXAMPLE.COM/earth.jpeg",
+            "https://WWW.HYLAND.COM/earth.jpeg"
+    })
+    void testUriHostInAllowedHostListPropertyIgnoresCase(String body) throws IOException, URISyntaxException {
+        environment.withProperty(UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY, "www.hyland.com,WWW.Example.com");
         assertTrue(isValidUri(getInputStream(body)));
     }
 

@@ -132,7 +132,7 @@ public class UploadExternalUriClient {
             log.error("Property {} is not set", UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY);
             return false;
         }
-        return uriAllowedHostList.stream().anyMatch(hostname -> hostname.equals("*") || hostname.equals(uri.getHost()));
+        return uriAllowedHostList.stream().anyMatch(hostname -> hostname.equals("*") || hostname.equalsIgnoreCase(uri.getHost()));
     }
 
     private ContentType getContentType(HttpResponse response) {

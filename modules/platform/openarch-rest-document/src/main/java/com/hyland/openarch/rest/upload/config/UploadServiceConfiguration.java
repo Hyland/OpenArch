@@ -15,8 +15,12 @@
  */
 package com.hyland.openarch.rest.upload.config;
 
+import com.hyland.openarch.rest.upload.UploadDnsResolver;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
+import org.apache.http.conn.DnsResolver;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -25,9 +29,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 @Configuration(proxyBeanMethods = false)
 public class UploadServiceConfiguration {
 
+    /**
+     * Name of an optional {@link DnsResolver} bean replacing {@link UploadDnsResolver} for external URI downloads.
+     * Selected by name so that an unrelated {@link DnsResolver} bean cannot disable the SSRF protection.
+     */
+    public static final String UPLOAD_DNS_RESOLVER_BEAN = "uploadDnsResolver";
+
     @Bean
     @ConditionalOnMissingBean(UploadService.class)
-    public UploadService uploadService(Environment environment) {
-        return new UploadServiceImpl(environment);
+    public UploadService uploadService(Environment environment,
+            @Qualifier(UPLOAD_DNS_RESOLVER_BEAN) ObjectProvider<DnsResolver> dnsResolver) {
+        return new UploadServiceImpl(environment, dnsResolver.getIfAvailable(UploadDnsResolver::new));
     }
 }

@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
+import org.apache.http.conn.DnsResolver;
 import org.apache.http.impl.conn.SystemDefaultDnsResolver;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,17 +33,75 @@ class UploadDnsResolverTest {
 
     @Test
     void shouldResolveHostUsingSystemResolver() throws UnknownHostException {
-        assertArrayEquals(SystemDefaultDnsResolver.INSTANCE.resolve("localhost"), resolver.resolve("localhost"));
+        assertArrayEquals(SystemDefaultDnsResolver.INSTANCE.resolve("1.1.1.1"), resolver.resolve("1.1.1.1"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "127.0.0.1", "169.254.169.254", "192.0.2.1", "::1", "fc00::1", "2001:db8::1" })
-    void shouldReturnIpAddressesWithoutFiltering(String host) throws UnknownHostException {
-        assertArrayEquals(new InetAddress[] { InetAddress.getByName(host) }, resolver.resolve(host));
+    @ValueSource(strings = {
+            "0.1.2.3",
+            "10.0.0.1",
+            "100.64.0.1",
+            "127.0.0.1",
+            "localhost",
+            "169.254.169.254",
+            "172.16.0.1",
+            "192.0.2.1",
+            "192.168.0.1",
+            "198.18.0.1",
+            "198.51.100.1",
+            "203.0.113.1",
+            "224.0.0.1",
+            "240.0.0.1",
+            "255.255.255.255",
+            "::",
+            "::1",
+            "::ffff:10.0.0.1",
+            "::ffff:127.0.0.1",
+            "2001::1",
+            "fc00::1",
+            "fe80::1",
+            "fec0::1",
+            "ff02::1",
+            "::2",
+            "100::1",
+            "2001:2::1",
+            "2001:db8::1",
+            "2002:0a00:0001::1",
+            "3fff::1",
+            "64:ff9b::a00:1",
+            "64:ff9b::6440:1",
+            "64:ff9b::c000:201",
+            "64:ff9b::c612:1"
+    })
+    void shouldRejectLocalAndSpecialPurposeAddresses(String host) {
+        assertThrows(UnknownHostException.class, () -> resolver.resolve(host));
     }
 
     @Test
-    void shouldPropagateResolutionFailures() {
+    void shouldAllowPublicIpv6Address() throws UnknownHostException {
+        assertArrayEquals(
+                SystemDefaultDnsResolver.INSTANCE.resolve("2001:4860:4860::8888"),
+                resolver.resolve("2001:4860:4860::8888"));
+    }
+
+    @Test
+    void shouldAllowNat64AddressForPublicIpv4() throws UnknownHostException {
+        assertArrayEquals(SystemDefaultDnsResolver.INSTANCE.resolve("64:ff9b::101:101"), resolver.resolve("64:ff9b::101:101"));
+    }
+
+    @Test
+    void shouldRejectAllAddressesWhenDnsReturnsForbiddenAddressAlongsidePublicAddress() {
+        DnsResolver delegate = host -> new InetAddress[] {
+                InetAddress.getByAddress(new byte[] { 1, 1, 1, 1 }),
+                InetAddress.getByAddress(new byte[] { 10, 0, 0, 1 })
+        };
+        UploadDnsResolver resolverWithStubDns = new UploadDnsResolver(delegate);
+
+        assertThrows(UnknownHostException.class, () -> resolverWithStubDns.resolve("example.com"));
+    }
+
+    @Test
+    void shouldFailOnInvalidAddress() {
         assertThrows(UnknownHostException.class, () -> resolver.resolve("[invalid]"));
     }
 }

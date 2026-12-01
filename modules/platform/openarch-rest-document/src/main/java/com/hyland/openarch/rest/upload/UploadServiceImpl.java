@@ -41,6 +41,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HeaderElement;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.conn.DnsResolver;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
@@ -78,17 +79,24 @@ public class UploadServiceImpl implements UploadService {
     // only used for testing
     public static volatile CyclicBarrier _testProcessingStatusBarrier;
 
+    private final DnsResolver dnsResolver;
+
     @Autowired
     public UploadServiceImpl(Environment environment) {
+        this(environment, new UploadDnsResolver());
+    }
+
+    public UploadServiceImpl(Environment environment, DnsResolver dnsResolver) {
         this.environment = environment;
+        this.dnsResolver = Objects.requireNonNull(dnsResolver);
         properties = environment::getProperty;
     }
 
-    private static CloseableHttpClient createHttpClient(Environment environment) {
+    private static CloseableHttpClient createHttpClient(Environment environment, DnsResolver dnsResolver) {
         return HttpClientBuilderFactory.custom(environment::getProperty)
                 .disableRedirectHandling() // don't bypass URI allowedHostList or risk leaking credentials
                 .disableCookieManagement() // don't share cookie state between uploaders
-                .setDnsResolver(new UploadDnsResolver())
+                .setDnsResolver(dnsResolver)
                 .build();
     }
 
@@ -97,7 +105,7 @@ public class UploadServiceImpl implements UploadService {
         if (started) {
             return;
         }
-        httpClient = createHttpClient(environment);
+        httpClient = createHttpClient(environment, dnsResolver);
         started = true;
     }
 

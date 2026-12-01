@@ -17,6 +17,7 @@ package com.hyland.openarch.rest.upload;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.hyland.openarch.rest.upload.config.UploadServiceConfiguration.UPLOAD_DNS_RESOLVER_BEAN;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -34,6 +35,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.apache.http.conn.DnsResolver;
+import org.apache.http.impl.conn.SystemDefaultDnsResolver;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,6 +63,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConfiguration;
 import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
+import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 import com.hyland.openarch.runtime.api.login.LoginContext;
@@ -217,6 +221,8 @@ class UploadPipelineTest {
         try {
             String uri = "http://127.0.0.1:" + server.getAddress().getPort() + "/content";
             runner("key-value-blob", temporary, data)
+                    // UploadDnsResolver rejects loopback (covered by UploadDnsResolverTest); allow the local server
+                    .withBean(UPLOAD_DNS_RESOLVER_BEAN, DnsResolver.class, () -> SystemDefaultDnsResolver.INSTANCE)
                     .withPropertyValues(UploadExternalUriClient.UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY + "=true",
                             UploadExternalUriClient.UPLOAD_URI_ALLOWED_HOST_LIST_PROPERTY + "=127.0.0.1")
                     .run(context -> {
@@ -251,7 +257,7 @@ class UploadPipelineTest {
         return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
                 TransientStoreAutoConfiguration.class))
-                .withUserConfiguration(UploadHandlerConfig.class, UploadServiceImpl.class, Storage.class)
+                .withUserConfiguration(UploadHandlerConfig.class, UploadServiceConfiguration.class, Storage.class)
                 .withPropertyValues("test.upload.backend=" + backend,
                         "test.upload.data=" + data);
     }
