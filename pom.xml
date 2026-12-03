@@ -46,13 +46,13 @@
     <parent-core-deploy.skip>false</parent-core-deploy.skip>
     <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
     <plexus-utils.version>4.2.0</plexus-utils.version>
-    <versions-maven-plugin.version>2.25.2</versions-maven-plugin.version>
+    <versions-maven-plugin.version>2.25.3</versions-maven-plugin.version>
 
     <maven.surefire.version>3.6.1</maven.surefire.version>
 
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <sonar-maven-plugin.version>5.5.0.6356</sonar-maven-plugin.version>
-    <license-maven-plugin.version>2.9.0</license-maven-plugin.version>
+    <license-maven-plugin.version>2.10.0</license-maven-plugin.version>
     <license-maven-plugin.mycila.version>5.1.2</license-maven-plugin.mycila.version>
     <!-- Sonar & JaCoCo (related profile: sonar)-->
     <sonar.dynamicAnalysis>reuseReports</sonar.dynamicAnalysis>
@@ -67,7 +67,7 @@
 
     <spring-cloud.version>5.0.0</spring-cloud.version>
     <git-commit-id-plugin.version>10.0.1</git-commit-id-plugin.version>
-    <springdoc.version>3.2.0</springdoc.version>
+    <springdoc.version>3.2.1</springdoc.version>
     <commons-io.version>2.22.0</commons-io.version>
     <commons-codec.version>1.23.0</commons-codec.version>
     <commons-collections4.version>4.6.0</commons-collections4.version>
@@ -91,7 +91,7 @@
     <guava.version>33.8.0-jre</guava.version>
     <expiringmap.version>0.5.11</expiringmap.version>
     <bouncycastle.version>1.87</bouncycastle.version>
-    <swagger.version>2.2.55</swagger.version>
+    <swagger.version>2.2.56</swagger.version>
     <antlr4.version>4.13.2</antlr4.version>
     <jericho-html.version>3.4</jericho-html.version>
     <dumbster.version>1.7.1</dumbster.version>
@@ -111,13 +111,13 @@
     <spring-retry.version>2.0.13</spring-retry.version>
 
     <!-- MongoDB -->
-    <mongo.java.driver.version>5.14.0</mongo.java.driver.version>
+    <mongo.java.driver.version>5.15.0</mongo.java.driver.version>
     <quartz.version>2.3.2</quartz.version>
     <quartz.mongodb.version>2.2.0-rc2</quartz.mongodb.version>
 
     <!-- OpenSearch -->
     <opensearch.version>3.11.0</opensearch.version>
-    <opensearch.rest.version>3.9.0</opensearch.rest.version>
+    <opensearch.rest.version>3.10.1</opensearch.rest.version>
     <parsson.version>1.1.9</parsson.version>
 
     <!-- Apache -->
