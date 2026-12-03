@@ -37,9 +37,6 @@ class ContentTypesTest {
         assertTrue(ContentTypes.isWellFormed("application/pdf"));
         assertTrue(ContentTypes.isWellFormed("application/vnd.oasis.opendocument.text"));
         assertTrue(ContentTypes.isWellFormed("application/vnd.api+json; version=1"));
-        // a parameter with no value is dropped rather than rejected, and the result still serves, so the check
-        // follows that: this is about what can be sent back, not about pedantic tidiness
-        assertTrue(ContentTypes.isWellFormed(TEXT_PLAIN + "; charset"));
         // well formed, but see below: being well formed is not the same as being safe to render
         assertTrue(ContentTypes.isWellFormed("image/svg+xml"));
     }
@@ -61,6 +58,8 @@ class ContentTypesTest {
         // malformed and unusable parameters, which are part of the value the header is built from
         assertFalse(ContentTypes.isWellFormed(TEXT_PLAIN + "; charset=\"unterminated"));
         assertFalse(ContentTypes.isWellFormed(TEXT_PLAIN + "; charset=no-such-charset"));
+        // a parameter with no value, which Spring dropped before 7.1 and now refuses
+        assertFalse(ContentTypes.isWellFormed(TEXT_PLAIN + "; charset"));
         // a wildcard parses, but the response header cannot be built from one
         assertFalse(ContentTypes.isWellFormed("*/*"));
         assertFalse(ContentTypes.isWellFormed("text/*"));
