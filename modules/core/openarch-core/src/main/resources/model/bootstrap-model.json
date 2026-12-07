@@ -345,6 +345,9 @@
         "sysrendition_blob": {
           "type": "blob"
         },
+        "sysrendition_blobDigest": {
+          "type": "string"
+        },
         "sysrendition_blobPath": {
           "type": "string"
         },

@@ -1120,7 +1120,7 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
     }
 
     /**
-     * Migrates existing sysrendition schema to add isExternal and blobPath fields if missing.
+     * Migrates existing sysrendition schema to add isExternal, blobDigest and blobPath fields if missing.
      */
     @SuppressWarnings("unchecked")
     private boolean migrateRenditionSchema(Map<String, Object> schemas) {
@@ -1142,9 +1142,10 @@ public class MongoDBRepository extends DBSRepositoryBase implements Configuratio
         int sizeBefore = fields.size();
         fields.computeIfAbsent("sysrendition_isExternal", k -> BooleanType.ID);
         fields.computeIfAbsent("sysrendition_blobPath", k -> StringType.ID);
+        fields.computeIfAbsent("sysrendition_blobDigest", k -> StringType.ID);
         boolean migrated = fields.size() > sizeBefore;
         if (migrated) {
-            log.info("Migrated sysrendition schema to include isExternal and blobPath fields");
+            log.info("Migrated sysrendition schema to include isExternal, blobDigest and blobPath fields");
         }
         return migrated;
     }

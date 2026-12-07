@@ -57,4 +57,6 @@ public class RenditionsConstants {
     public static final String RENDITION_PROPERTY_IS_EXTERNAL = RENDITION_PREFIX + PREFIX_SEPARATOR + "isExternal";
 
     public static final String RENDITION_PROPERTY_BLOB_PATH = RENDITION_PREFIX + PREFIX_SEPARATOR + "blobPath";
+
+    public static final String RENDITION_PROPERTY_BLOB_DIGEST = RENDITION_PREFIX + PREFIX_SEPARATOR + "blobDigest";
 }
