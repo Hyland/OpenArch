@@ -54,6 +54,7 @@ import java.util.Base64;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
@@ -69,6 +70,7 @@ import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.comparator.CustomComparator;
 import org.skyscreamer.jsonassert.comparator.JSONComparator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -84,6 +86,7 @@ import net.minidev.json.JSONArray;
 
 @Import({ UploadAPI.class, UploadServiceConfiguration.class, UploadHandlerCleaner.class,
         UploadStoreTestConfiguration.class })
+@ImportAutoConfiguration(MalwareScanAutoConfiguration.class)
 public abstract class AbstractUploadAPITest extends APITest {
 
     private static final String PATH_CREATE = PATH + "/create";
@@ -592,6 +595,31 @@ public abstract class AbstractUploadAPITest extends APITest {
         HttpHeaders headers = contentType(TEXT_PLAIN);
         checkResponseWithPayload(BAD_REQUEST, POST, headers, "test content",
                 PATH + "?fileName={fileName}&chunked=true&chunkIndex=0", "testfile.txt");
+    }
+
+    @Test
+    public void testChunkCountChangeIsRejected() throws Exception {
+        // a chunk may not change the chunk count of an upload: announcing a smaller count for an index already
+        // recorded would otherwise make the upload look complete without ever concatenating or scanning its chunks,
+        // and the attach would then bind unscanned content (HXCS-8294)
+        HttpHeaders headers = contentType(TEXT_PLAIN);
+        var result = checkResponseWithPayload(ACCEPTED, POST, headers, "first ",
+                PATH + "?fileName={fileName}&chunked=true&chunkCount=2&chunkIndex=0", "testfile.txt");
+        String uploadId = getJsonPath(result, "id");
+
+        // index 0 again, this time announcing a single chunk: must be rejected, not accepted as a completion
+        checkResponseWithPayload(BAD_REQUEST, POST, headers, "first ",
+                PATH + "?id={id}&chunked=true&chunkCount=1&chunkIndex=0", uploadId);
+
+        // the upload is untouched: still incomplete, still waiting for its second chunk
+        getUploadInfo(uploadId, ACCEPTED).andExpect(jsonPath("chunkCount").value(2))
+                .andExpect(jsonPath("chunksCompleted").value(false));
+
+        // the real last chunk completes it as usual
+        checkResponseWithPayload(CREATED, POST, headers, "last",
+                PATH + "?id={id}&chunked=true&chunkCount=2&chunkIndex=1", uploadId)
+                .andExpect(jsonPath("status").value("READY"));
+        assertEquals("first last", handler.getUpload(uploadId).getBlob().getString());
     }
 
     @Test

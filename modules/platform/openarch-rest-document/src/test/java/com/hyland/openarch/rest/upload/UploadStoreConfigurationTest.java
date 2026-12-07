@@ -33,10 +33,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.autoconfiguration.UploadStoreAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobProviderOptions;
 import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobProvider;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
@@ -50,6 +52,8 @@ import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConf
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.upload.test.UploadStoreTestConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.malware.MalwareScanSettings;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import com.hyland.openarch.rest.upload.handler.DefaultUploadHandler;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
@@ -59,6 +63,7 @@ class UploadStoreConfigurationTest {
     @Test
     void uploadHandlerRequiresTransientStoreService() {
         new ApplicationContextRunner().withUserConfiguration(UploadHandlerConfig.class)
+                .withConfiguration(AutoConfigurations.of(MalwareScanAutoConfiguration.class))
                 .withBean("uploadTransientStoreDefinition", TransientStoreConfiguration.class,
                         () -> mock(TransientStoreConfiguration.class))
                 .withBean("uploadTransientBlobProvider", BlobProviderConfiguration.class,
@@ -112,7 +117,8 @@ class UploadStoreConfigurationTest {
                 "bucket.prefix", "repository/", "path", "repository", "keyStrategy", "digest",
                 "custom-setting", "repository-only"));
         var defaults = new BlobProviderConfiguration("default", () -> mock(LocalBlobProvider.class), properties);
-        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(UploadStoreAutoConfiguration.class))
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(UploadStoreAutoConfiguration.class,
+                MalwareScanAutoConfiguration.class))
                 .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
                 .withBean(KeyValueService.class, () -> mock(KeyValueService.class))
                 .withBean(BlobService.class, () -> mock(BlobService.class))
@@ -121,14 +127,64 @@ class UploadStoreConfigurationTest {
                     assertThat(context).hasNotFailed();
                     var uploads = context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class);
                     assertThat(uploads.factory()).isSameAs(defaults.factory());
-                    assertThat(uploads.properties()).hasSize(connectionSettings.size() + 4)
+                    assertThat(uploads.properties()).hasSize(connectionSettings.size() + 5)
                             .containsAllEntriesOf(connectionSettings)
                             .containsEntry("path", directory.resolve("binaries/uploadTransient").toString())
                             .containsEntry("bucket.prefix", "uploadTransient/")
                             .containsEntry("transient", "true")
-                            .containsEntry("keyStrategy", "managed")
+                            .containsEntry("keyStrategy", "random")
+                            .containsEntry(BlobProviderOptions.MALWARE_SCAN, "false")
                             .doesNotContainKeys("record", "key", "namespace", "custom-setting");
                 });
+    }
+
+    @Test
+    void uploadProviderIsScannedForMalwareWhenEnabled(@TempDir Path directory) {
+        var defaults = new BlobProviderConfiguration("default", () -> mock(LocalBlobProvider.class), Map.of());
+        new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(UploadStoreAutoConfiguration.class,
+                MalwareScanAutoConfiguration.class))
+                .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
+                .withBean(KeyValueService.class, () -> mock(KeyValueService.class))
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withPropertyValues("nuxeo.binarystores.root=" + directory,
+                        MalwareScanSettings.ENABLED_PROPERTY + "=true")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var uploads = context.getBean("uploadTransientBlobProvider", BlobProviderConfiguration.class);
+                    assertThat(uploads.properties()).containsEntry(BlobProviderOptions.MALWARE_SCAN,
+                            "true");
+                });
+    }
+
+    @Test
+    void scannedUploadProviderMustStoreEachBlobUnderAKeyOfItsOwn(@TempDir Path directory) {
+        // e.g. replaced by another bean that keeps the key of a direct upload, chosen by the client
+        var uploads = new BlobProviderConfiguration("uploadTransientBlobProvider",
+                () -> mock(LocalBlobProvider.class), Map.of("keyStrategy", "managed"));
+        uploadStoreWith(directory, uploads).withPropertyValues(MalwareScanSettings.ENABLED_PROPERTY + "=true")
+                .run(context -> assertThat(context).hasFailed()
+                .getFailure()
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("uploadTransientBlobProvider")
+                .hasMessageContaining("keyStrategy=random"));
+    }
+
+    @Test
+    void unscannedUploadProviderMayKeepTheKeysOfManagedBlobs(@TempDir Path directory) {
+        var uploads = new BlobProviderConfiguration("uploadTransientBlobProvider",
+                () -> mock(LocalBlobProvider.class), Map.of("keyStrategy", "managed"));
+        uploadStoreWith(directory, uploads).run(context -> assertThat(context).hasNotFailed());
+    }
+
+    protected static ApplicationContextRunner uploadStoreWith(Path directory, BlobProviderConfiguration uploads) {
+        var defaults = new BlobProviderConfiguration("default", () -> mock(LocalBlobProvider.class), Map.of());
+        return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(
+                UploadStoreAutoConfiguration.class, MalwareScanAutoConfiguration.class))
+                .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
+                .withBean("uploadTransientBlobProvider", BlobProviderConfiguration.class, () -> uploads)
+                .withBean(KeyValueService.class, () -> mock(KeyValueService.class))
+                .withBean(BlobService.class, () -> mock(BlobService.class))
+                .withPropertyValues("nuxeo.binarystores.root=" + directory);
     }
 
     @Test
@@ -136,7 +192,7 @@ class UploadStoreConfigurationTest {
         new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                 DefaultLocalBlobProviderAutoConfiguration.class, BlobServiceAutoConfiguration.class,
                 BlobStoreServicesAutoConfiguration.class, TransientStoreAutoConfiguration.class,
-                UploadStoreAutoConfiguration.class))
+                UploadStoreAutoConfiguration.class, MalwareScanAutoConfiguration.class))
                 .withPropertyValues("nuxeo.binarystores.root=" + directory, "nuxeo.data.dir=" + directory,
                         "nuxeo.core.binarymanager_key=repository-test-key")
                 .run(context -> {
@@ -188,7 +244,7 @@ class UploadStoreConfigurationTest {
         var stores = mock(TransientStoreService.class);
         var store = mock(TransientStore.class);
         when(stores.getStore("uploadTransientStore")).thenReturn(store);
-        var handler = new UploadHandlerConfig().handler(stores);
+        var handler = new UploadHandlerConfig().handler(stores, mock(UploadMalwareScanGate.class));
         assertThat(handler).isExactlyInstanceOf(DefaultUploadHandler.class);
         assertThat(handler.getTransientStore()).isSameAs(store);
     }
@@ -196,7 +252,8 @@ class UploadStoreConfigurationTest {
     private ApplicationContextRunner runner(Path directory) {
         return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
-                TransientStoreAutoConfiguration.class, UploadStoreAutoConfiguration.class))
+                TransientStoreAutoConfiguration.class, UploadStoreAutoConfiguration.class,
+                MalwareScanAutoConfiguration.class))
                 .withUserConfiguration(Storage.class)
                 .withPropertyValues("nuxeo.binarystores.root=" + directory);
     }

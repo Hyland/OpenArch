@@ -21,11 +21,12 @@ import org.apache.logging.log4j.Logger;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 
 /**
- * Configuration for {@link UploadHandler} bean injection.
+ * Configuration for {@link UploadHandler} bean injection, with the malware scan gate of the
+ * {@link com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration}.
  */
 @Configuration
 public class UploadHandlerConfig {
@@ -40,8 +41,8 @@ public class UploadHandlerConfig {
 
     @Bean
     @ConditionalOnMissingBean(UploadHandler.class)
-    public UploadHandler handler(TransientStoreService stores) {
-        return new DefaultUploadHandler(stores);
+    public UploadHandler handler(TransientStoreService stores, UploadMalwareScanGate malwareScanGate) {
+        return new DefaultUploadHandler(stores, malwareScanGate);
     }
 
 }

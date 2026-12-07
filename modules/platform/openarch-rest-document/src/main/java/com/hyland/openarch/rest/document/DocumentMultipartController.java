@@ -71,6 +71,7 @@ public class DocumentMultipartController extends AbstractDocumentAPI {
     @ApiResponse404ParentDocumentNotFound
     @ApiResponse409DuplicateDocumentName
     @ApiResponse422ValidationError
+    @ApiResponse503UploadTimeout
     public DocumentDTO createDocumentByIdMultiPart(
             @PathVariable("docId") @Parameter(description = "The parent document id.") String parentId,
             @RequestParam(name = ENFORCE_SYS_NAME, defaultValue = "false") @ParameterEnforceSysName boolean enforceSysName,
@@ -88,6 +89,7 @@ public class DocumentMultipartController extends AbstractDocumentAPI {
     @ApiResponse404ParentDocumentNotFound
     @ApiResponse409DuplicateDocumentName
     @ApiResponse422ValidationError
+    @ApiResponse503UploadTimeout
     public DocumentDTO createDocumentByPathMultiPart(
             @RequestParam(name = ENFORCE_SYS_NAME, defaultValue = "false") @ParameterEnforceSysName boolean enforceSysName,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
@@ -104,6 +106,7 @@ public class DocumentMultipartController extends AbstractDocumentAPI {
     @ApiResponse400SingleAcePerPrincipal
     @ApiResponse404DocumentNotFound
     @ApiResponse422ValidationError
+    @ApiResponse503UploadTimeout
     public DocumentDTO updateDocumentByIdMultiPart(@PathVariable("docId") @ParameterDocId String docId,
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
@@ -119,6 +122,7 @@ public class DocumentMultipartController extends AbstractDocumentAPI {
     @ApiResponse400SingleAcePerPrincipal
     @ApiResponse404DocumentNotFound
     @ApiResponse422ValidationError
+    @ApiResponse503UploadTimeout
     public DocumentDTO updateDocumentByPathMultiPart(
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,

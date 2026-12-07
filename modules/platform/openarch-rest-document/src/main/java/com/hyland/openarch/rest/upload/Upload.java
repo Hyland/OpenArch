@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +66,20 @@ public class Upload {
 
     /** Parameter set on uploads whose blob storage has been freed after a successful attach. */
     public static final String RELEASED_PARAM_NAME = "released";
+
+    /** Parameter holding the key of the stored blob that waits for its malware scan result. */
+    public static final String MALWARE_SCAN_PENDING_PARAM_NAME = "malwareScanPending";
+
+    /**
+     * Parameter holding the key of the stored blob whose malware scan came back clean, or {@link #MALWARE_SCAN_EXEMPT}
+     * (the upload is READY).
+     */
+    public static final String MALWARE_SCAN_CLEAN_PARAM_NAME = "malwareScanClean";
+
+    /**
+     * {@link #MALWARE_SCAN_CLEAN_PARAM_NAME} value of an upload exempt from malware scanning; it can't be a blob scan key.
+     */
+    public static final String MALWARE_SCAN_EXEMPT = "\u0000exempt";
 
     @Schema(name = "id", description = "Upload identifier.")
     private final String id;
@@ -219,6 +234,15 @@ public class Upload {
     }
 
     public void addBlob(Blob blob) {
+        // a new blob replaces the stored content: a clean scan verdict bound to the old content no longer applies. Drop
+        // it and demote a READY upload to PROCESSING before the new blob is recorded, so a concurrent attach (or GET)
+        // can't inherit the stale verdict in the window before the scan gate re-binds the new blob. The new blob is
+        // stored under a new key (see UploadStoreAutoConfiguration), so an attach that already passed the gate never
+        // gets the new bytes: it copies the old, scanned blob, or fails if the transient store has garbage-collected
+        // it meanwhile.
+        if (getMalwareScanClean() != null) {
+            transientStore.putParameters(id, malwareScanParameters(UploadStatus.PROCESSING, null, null));
+        }
         transientStore.putBlob(id, blob);
         // mark upload as non-chunked
         transientStore.putParameter(id, ChunkInfo.CHUNKED_PARAM_NAME, false);
@@ -232,8 +256,8 @@ public class Upload {
      *
      * @return {@code true} if this call stored the last missing chunk, i.e. the caller completed the upload and is
      *         responsible for concatenating the chunks. At most one call returns {@code true} for a given upload, even
-     *         under concurrency or when a chunk is uploaded twice. Once the upload is complete, its chunks can no longer
-     *         change: a chunk uploaded then, typically a retry whose first attempt succeeded, is ignored.
+     *         under concurrency or when a chunk is uploaded twice. Once the upload is complete, its chunks can no
+     *         longer change: a chunk uploaded then, typically a retry whose first attempt succeeded, is ignored.
      */
     public boolean addChunk(Blob blob, String fileName, String mimeType, String encoding, int chunkCount,
             int chunkIndex) {
@@ -277,11 +301,11 @@ public class Upload {
         // store TTL
         params.put(String.valueOf(chunkIndex), chunkEntryKey);
         // the state before the merge is read atomically with it, so only one request can see its own chunk as the
-        // last missing one; the merge only happens while the upload is incomplete, so the chunks the completing
-        // request concatenates cannot change anymore; and the request completing the upload marks it PROCESSING in
-        // that same merge, so no one can ever observe a complete upload as INCOMPLETE
+        // last missing one; the merge only happens while the upload is incomplete and its chunk count is unchanged, so
+        // the chunks the completing request concatenates cannot change anymore; and the request completing the upload
+        // marks it PROCESSING in that same merge, so no one can ever observe a complete upload as INCOMPLETE
         Map<String, Object> previous = transientStore.getAndPutParameters(id, current -> {
-            if (isNonChunked(current) || ChunkInfo.isComplete(current)) {
+            if (isNonChunked(current) || ChunkInfo.isComplete(current) || !chunkCountMatches(current, chunkCount)) {
                 return Map.of();
             }
             if (!completesUpload(current, chunkIndex, chunkCount)) {
@@ -296,6 +320,14 @@ public class Upload {
             // this chunk was never recorded, so nothing else can reference its blob
             transientStore.remove(chunkEntryKey);
             throw new RepositoryException("Cannot add a chunk to a non chunked file entry.", BAD_REQUEST.value());
+        } else if (!chunkCountMatches(previous, chunkCount)) {
+            // this chunk was never recorded, so nothing else can reference its blob; a chunk may not change the
+            // chunk count, which would otherwise mark the upload complete without concatenating or scanning it
+            transientStore.remove(chunkEntryKey);
+            throw new RepositoryException(
+                    String.format("Cannot add chunk with chunk count %d to file entry %s as its chunk count is %s.",
+                            chunkCount, id, previous.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME)),
+                    BAD_REQUEST.value());
         } else if (ChunkInfo.isComplete(previous)) {
             // this chunk was never recorded, so nothing else can reference its blob
             transientStore.remove(chunkEntryKey);
@@ -321,6 +353,12 @@ public class Upload {
     private boolean completesUpload(Map<String, Object> incompleteParameters, int chunkIndex, int chunkCount) {
         Map<Integer, String> chunks = new ChunkInfo(id, incompleteParameters).getChunks();
         return !chunks.containsKey(chunkIndex) && chunks.size() + 1 == chunkCount;
+    }
+
+    /** Whether the chunk count already recorded for the upload, if any, is the one of this chunk. */
+    private static boolean chunkCountMatches(Map<String, Object> parameters, int chunkCount) {
+        return !(parameters.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME) instanceof Number recorded)
+                || recorded.longValue() == chunkCount;
     }
 
     @JsonIgnore
@@ -488,6 +526,80 @@ public class Upload {
     @JsonIgnore
     public boolean isReleased() {
         return Boolean.TRUE.equals(transientStore.getParameter(id, RELEASED_PARAM_NAME));
+    }
+
+    /** Gets the key of the stored blob that waits for its malware scan result, or {@code null}. */
+    @JsonIgnore
+    public String getMalwareScanPending() {
+        return transientStore.getParameter(id, MALWARE_SCAN_PENDING_PARAM_NAME) instanceof String key ? key : null;
+    }
+
+    /**
+     * Gets the key of the stored blob whose malware scan came back clean, {@link #MALWARE_SCAN_EXEMPT} if the upload is
+     * exempt from malware scanning, or {@code null}.
+     */
+    @JsonIgnore
+    public String getMalwareScanClean() {
+        return transientStore.getParameter(id, MALWARE_SCAN_CLEAN_PARAM_NAME) instanceof String key ? key : null;
+    }
+
+    /**
+     * Sets the status together with the key of the stored blob that waits for its malware scan result
+     * ({@code null} if none), in a single write.
+     */
+    public void setStatus(UploadStatus newStatus, String malwareScanPending) {
+        log.debug("Marking upload as {}, id: {}, malware scan pending: {}", newStatus, id, malwareScanPending);
+        transientStore.putParameters(id, malwareScanParameters(newStatus, malwareScanPending, null));
+    }
+
+    /**
+     * Marks the upload {@link UploadStatus#READY} without a malware scan. Its content is bound like a clean result, so
+     * a new blob added later drops the exemption, see {@link #addBlob}.
+     */
+    public void setMalwareScanExempt() {
+        log.debug("Marking upload as exempt from malware scanning, id: {}", id);
+        transientStore.putParameters(id, malwareScanParameters(UploadStatus.READY, null, MALWARE_SCAN_EXEMPT));
+    }
+
+    /**
+     * Stores the malware scan result of the given stored blob, unless the upload stopped waiting for it in the
+     * meantime: the result was already stored, or another blob was uploaded.
+     *
+     * @return {@code true} if the result was stored
+     */
+    public boolean resolveMalwareScan(String malwareScanPending, UploadStatus newStatus) {
+        Predicate<Map<String, Object>> waiting = current -> malwareScanPending.equals(
+                current.get(MALWARE_SCAN_PENDING_PARAM_NAME))
+                && UploadStatus.PROCESSING.toString().equals(current.get(UPLOAD_STATUS_FIELD_NAME));
+        // a clean result binds the scanned blob's key, so the attach can check the bound blob is still the current one
+        String malwareScanClean = newStatus == UploadStatus.READY ? malwareScanPending : null;
+        // checked atomically with the write, so concurrent requests (or nodes) store a result only once
+        return waiting.test(transientStore.getAndPutParameters(id,
+                malwareScanParameters(newStatus, null, malwareScanClean), waiting));
+    }
+
+    /**
+     * Drops a stale {@link UploadStatus#READY} verdict whose clean blob is not the upload's current blob, re-binding
+     * the current blob (its {@code scanKey}) for scanning, and returns the resulting status.
+     * <p>
+     * Applied atomically only while the upload is still {@code READY}, so a concurrent resolution of the correct blob
+     * is not clobbered. Unlike returning the demotion without storing it, this makes a GET and a concurrent attach
+     * agree on the status.
+     */
+    public UploadStatus rebindForScan(String scanKey) {
+        Predicate<Map<String, Object>> stillReady = current -> UploadStatus.READY.toString()
+                .equals(current.get(UPLOAD_STATUS_FIELD_NAME));
+        transientStore.getAndPutParameters(id, malwareScanParameters(UploadStatus.PROCESSING, scanKey, null),
+                stillReady);
+        return getStatus();
+    }
+
+    protected static Map<String, Object> malwareScanParameters(UploadStatus status, String malwareScanPending,
+            String malwareScanClean) {
+        // false rather than null when not set: not every transient store accepts null values
+        return Map.of(UPLOAD_STATUS_FIELD_NAME, status.toString(), MALWARE_SCAN_PENDING_PARAM_NAME,
+                malwareScanPending == null ? Boolean.FALSE : malwareScanPending, MALWARE_SCAN_CLEAN_PARAM_NAME,
+                malwareScanClean == null ? Boolean.FALSE : malwareScanClean);
     }
 
     public void setStatus(UploadStatus newStatus) {

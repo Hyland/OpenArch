@@ -18,6 +18,7 @@ package com.hyland.openarch.rest.upload.config;
 import com.hyland.openarch.rest.upload.UploadDnsResolver;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import org.apache.http.conn.DnsResolver;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -37,8 +38,8 @@ public class UploadServiceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(UploadService.class)
-    public UploadService uploadService(Environment environment,
+    public UploadService uploadService(Environment environment, UploadMalwareScanGate malwareScanGate,
             @Qualifier(UPLOAD_DNS_RESOLVER_BEAN) ObjectProvider<DnsResolver> dnsResolver) {
-        return new UploadServiceImpl(environment, dnsResolver.getIfAvailable(UploadDnsResolver::new));
+        return new UploadServiceImpl(environment, malwareScanGate, dnsResolver.getIfAvailable(UploadDnsResolver::new));
     }
 }

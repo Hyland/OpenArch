@@ -15,13 +15,16 @@
  */
 package com.hyland.openarch.rest.upload.test.config;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 
 @TestConfiguration
 @Import({ UploadServiceConfiguration.class, UploadHandlerConfig.class })
+@ImportAutoConfiguration(MalwareScanAutoConfiguration.class)
 public class UploadApiTestConfiguration {
 
 }

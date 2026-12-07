@@ -48,6 +48,9 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
     /** @since 11.2 */
     public static final String DIGEST_KEY_STRATEGY = "digest";
 
+    /** Key strategy storing every written blob under a new random key, see {@link KeyStrategyRandom}. */
+    public static final String RANDOM_KEY_STRATEGY = "random";
+
     private BlobStore store;
 
     protected final BlobStoreServices services;
@@ -72,8 +75,11 @@ public abstract class BlobStoreBlobProvider extends AbstractBlobProvider {
             keyStrategy = KeyStrategyDocId.instance();
         } else {
             String strKeyStrategy = getProperties().getOrDefault(KEY_STRATEGY_PROPERTY, DIGEST_KEY_STRATEGY);
-            keyStrategy = MANAGED_KEY_STRATEGY.equals(strKeyStrategy) ? new KeyStrategyManaged()
-                    : new KeyStrategyDigest(getDigestAlgorithm());
+            keyStrategy = switch (strKeyStrategy) {
+                case MANAGED_KEY_STRATEGY -> new KeyStrategyManaged();
+                case RANDOM_KEY_STRATEGY -> new KeyStrategyRandom();
+                default -> new KeyStrategyDigest(getDigestAlgorithm());
+            };
         }
         return keyStrategy;
     }

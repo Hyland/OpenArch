@@ -15,9 +15,11 @@
  */
 package com.hyland.openarch.rest.upload.test;
 
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
@@ -25,5 +27,6 @@ import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
 @TestConfiguration(proxyBeanMethods = false)
 @Import({ UploadServiceConfiguration.class, UploadHandlerConfig.class, UploadHandlerCleaner.class,
         UploadStoreTestConfiguration.class })
+@ImportAutoConfiguration(MalwareScanAutoConfiguration.class)
 public class UploadTestConfiguration {
 }

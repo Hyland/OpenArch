@@ -16,7 +16,9 @@
 package com.hyland.openarch.rest.upload;
 
 public enum UploadStatus {
-    INCOMPLETE, PROCESSING, READY, ERROR;
+    INCOMPLETE, PROCESSING, READY, ERROR,
+    /** The malware scan found a threat or could not scan the upload, it can't be attached to a document. */
+    ERROR_MALWARE;
 
     public static UploadStatus parse(Object value) {
         if (!(value instanceof String string)) {

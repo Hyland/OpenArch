@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.rest.document.test;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.document.DocumentManager;
@@ -24,7 +25,9 @@ import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 import com.hyland.openarch.rest.vocabulary.config.VocabularyAPIConfig;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 
@@ -34,10 +37,12 @@ import org.springframework.context.annotation.Import;
         ACLMapper.class, //
         DocumentMapper.class, //
         DocumentManager.class, //
+        UploadReadinessWaiter.class, //
         ObjectMapperConfiguration.class, //
         UploadHandlerConfig.class, //
         UploadHandlerCleaner.class, //
         UploadServiceConfiguration.class, //
         VocabularyAPIConfig.class}) //
+@ImportAutoConfiguration(MalwareScanAutoConfiguration.class)
 public class DocumentAPITestConfiguration {
 }

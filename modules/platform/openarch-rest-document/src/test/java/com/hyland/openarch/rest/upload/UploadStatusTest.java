@@ -32,6 +32,7 @@ class UploadStatusTest {
         assertEquals(UploadStatus.PROCESSING, UploadStatus.parse("PROCESSING"));
         assertEquals(UploadStatus.READY, UploadStatus.parse("READY"));
         assertEquals(UploadStatus.ERROR, UploadStatus.parse("ERROR"));
+        assertEquals(UploadStatus.ERROR_MALWARE, UploadStatus.parse("ERROR_MALWARE"));
     }
 
     @Test

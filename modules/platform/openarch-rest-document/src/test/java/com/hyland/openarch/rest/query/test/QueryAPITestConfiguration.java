@@ -29,6 +29,8 @@ import com.hyland.openarch.rest.query.conf.DefaultNamedQueryRegistry;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -65,6 +67,16 @@ public class QueryAPITestConfiguration {
     @Bean
     UploadHandler uploadHandler() {
         return Mockito.mock(UploadHandler.class);
+    }
+
+    @Bean
+    UploadReadinessWaiter uploadReadinessWaiter() {
+        return Mockito.mock(UploadReadinessWaiter.class);
+    }
+
+    @Bean
+    UploadMalwareScanGate uploadMalwareScanGate() {
+        return Mockito.mock(UploadMalwareScanGate.class);
     }
 
 }

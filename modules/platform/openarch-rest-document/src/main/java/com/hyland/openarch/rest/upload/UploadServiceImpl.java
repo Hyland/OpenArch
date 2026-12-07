@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.rest.upload;
 
+import static com.hyland.openarch.logging.LogMarkers.BYPASS_CONDENSING;
 import static jakarta.ws.rs.core.Response.Status.BAD_REQUEST;
 import static jakarta.ws.rs.core.Response.Status.NOT_FOUND;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -28,6 +29,7 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
@@ -38,6 +40,7 @@ import org.apache.commons.codec.CodecPolicy;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.binary.Base64InputStream;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.time.StopWatch;
 import org.apache.http.HeaderElement;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -56,6 +59,7 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.rest.blob.ContentTypes;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import com.hyland.openarch.runtime.httpclient.HttpClientBuilderFactory;
 
 public class UploadServiceImpl implements UploadService {
@@ -70,6 +74,8 @@ public class UploadServiceImpl implements UploadService {
 
     private final Environment environment;
 
+    private final UploadMalwareScanGate malwareScanGate;
+
     private boolean started;
 
     private CloseableHttpClient httpClient;
@@ -82,12 +88,13 @@ public class UploadServiceImpl implements UploadService {
     private final DnsResolver dnsResolver;
 
     @Autowired
-    public UploadServiceImpl(Environment environment) {
-        this(environment, new UploadDnsResolver());
+    public UploadServiceImpl(Environment environment, UploadMalwareScanGate malwareScanGate) {
+        this(environment, malwareScanGate, new UploadDnsResolver());
     }
 
-    public UploadServiceImpl(Environment environment, DnsResolver dnsResolver) {
+    public UploadServiceImpl(Environment environment, UploadMalwareScanGate malwareScanGate, DnsResolver dnsResolver) {
         this.environment = environment;
+        this.malwareScanGate = Objects.requireNonNull(malwareScanGate);
         this.dnsResolver = Objects.requireNonNull(dnsResolver);
         properties = environment::getProperty;
     }
@@ -142,6 +149,7 @@ public class UploadServiceImpl implements UploadService {
 
     private Upload processUpload(UploadHandler handler, String mediaType, UploadDTO uploadDTO, InputStream input,
             TemporaryUploadBlob temporary) throws IOException {
+        StopWatch stopWatch = StopWatch.createStarted();
         Upload upload = getUploadFromId(handler, uploadDTO.id());
 
         String mimeType;
@@ -186,6 +194,7 @@ public class UploadServiceImpl implements UploadService {
 
             blob = temporary.read(input);
         }
+        long received = stopWatch.getTime(TimeUnit.MILLISECONDS);
         if (StringUtils.isBlank(mimeType)) {
             if (mediaType == null || mediaType.isBlank()) {
                 mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
@@ -240,7 +249,9 @@ public class UploadServiceImpl implements UploadService {
                     // addChunk has already marked the upload PROCESSING, atomically with storing the last chunk
                     awaitProcessingStatusBarrier();
                     upload.getBlob(); // trigger chunks concatenation, which takes some time
-                    upload.setStatus(UploadStatus.READY);
+                    long stored = stopWatch.getTime(TimeUnit.MILLISECONDS);
+                    malwareScanGate.onBlobStored(upload);
+                    logStored(upload, uploadedSize, stopWatch, received, stored);
                 }
             } else {
                 log.debug("Uploading file {} ({})", filenameSanitized, uploadedSize);
@@ -251,10 +262,23 @@ public class UploadServiceImpl implements UploadService {
                 blob.setMimeType(mimeType);
                 blob.setEncoding(encoding);
                 upload.addBlob(blob);
-                upload.setStatus(UploadStatus.READY);
+                long stored = stopWatch.getTime(TimeUnit.MILLISECONDS);
+                malwareScanGate.onBlobStored(upload);
+                logStored(upload, uploadedSize, stopWatch, received, stored);
             }
         }
         return upload;
+    }
+
+    private static void logStored(Upload upload, long size, StopWatch stopWatch, long received, long stored) {
+        if (log.isDebugEnabled()) {
+            long total = stopWatch.getTime(TimeUnit.MILLISECONDS);
+            // the last step sets PROCESSING (waiting for the malware scan) or READY, it doesn't include the scan itself
+            log.debug(BYPASS_CONDENSING,
+                    "Upload {} ({} bytes) stored in {} ms: upload created and content read {} ms, "
+                            + "content written to the transient store {} ms, upload status set {} ms", upload.getId(),
+                    size, total, received, stored - received, total - stored);
+        }
     }
 
     /** Lets tests observe the {@link UploadStatus#PROCESSING} status while the chunks are being concatenated. */

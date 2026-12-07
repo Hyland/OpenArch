@@ -24,18 +24,24 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSGOV_HAS_LEGA
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSGOV_IS_RECORD;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSGOV_RETAIN_UNTIL;
 import static com.hyland.openarch.ecm.core.api.event.DocumentEventTypes.DOCUMENT_VIEWED;
+import static com.hyland.openarch.logging.LogMarkers.BYPASS_CONDENSING;
 import static com.hyland.openarch.rest.document.DocumentMapper.UPLOAD_ID_MARKER;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.time.StopWatch;
 import com.hyland.openarch.ecm.core.api.ConcurrentUpdateException;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
@@ -57,12 +63,17 @@ import com.hyland.openarch.ecm.core.schema.types.primitives.DateType;
 import com.hyland.openarch.ecm.core.utils.BlobUtils;
 import com.hyland.openarch.rest.bulkimport.BulkImportUploadDTO;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
+import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadDTO;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareRejectedException;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -96,6 +107,10 @@ public class DocumentManager {
 
     UploadService uploadService;
 
+    private final UploadReadinessWaiter uploadReadinessWaiter;
+
+    private final UploadMalwareScanGate malwareScanGate;
+
     private final Function<String, CoreSession> sessions;
 
     private final EventService events;
@@ -103,12 +118,15 @@ public class DocumentManager {
     @Autowired
     public DocumentManager(DocumentMapper documentMapper, ACLChangesHandler aclChangesHandler,
             UploadHandler uploadHandler, ObjectMapper objectMapper, UploadService uploadService,
+            UploadReadinessWaiter uploadReadinessWaiter, UploadMalwareScanGate malwareScanGate,
             CoreSessionAccess sessions, EventService events) {
         this.documentMapper = documentMapper;
         this.aclChangesHandler = aclChangesHandler;
         this.uploadHandler = uploadHandler;
         this.objectMapper = objectMapper;
         this.uploadService = uploadService;
+        this.uploadReadinessWaiter = uploadReadinessWaiter;
+        this.malwareScanGate = malwareScanGate;
         this.sessions = sessions::getSession;
         this.events = events;
     }
@@ -153,6 +171,43 @@ public class DocumentManager {
                        .toList());
         fireViewAuditEvent(session, session.getDocument(docRef));
         return ancestorsDTO;
+    }
+
+    /**
+     * Waits for the malware scan of the uploads, then runs the operation, logging both durations with the ids of the
+     * document and the uploads: at INFO if the request waited, one line per such request, at DEBUG otherwise.
+     *
+     * @param target the document id, or its parent's for a creation
+     */
+    private static <T> T afterScans(String operation, String target, Supplier<Set<String>> awaitScans,
+            Supplier<T> action, Function<T, DocumentDTO> document) {
+        StopWatch stopWatch = StopWatch.createStarted();
+        try {
+            Set<String> waitedFor = awaitScans.get();
+            long waited = stopWatch.getTime(TimeUnit.MILLISECONDS);
+            T result = action.get();
+            log.atLevel(waitedFor.isEmpty() ? Level.DEBUG : Level.INFO)
+               .addMarker(BYPASS_CONDENSING)
+               .log("Document {} {} in {} ms, after waiting {} ms for the malware scan of uploads {}",
+                       document.apply(result).getId(), operation, stopWatch.getTime(TimeUnit.MILLISECONDS) - waited,
+                       waited, waitedFor);
+            return result;
+        } catch (UploadMalwareRejectedException e) {
+            logRejected(operation, target, e, stopWatch.getTime(TimeUnit.MILLISECONDS));
+            throw e;
+        }
+    }
+
+    // a 422 isn't logged elsewhere (a 503 is)
+    private static void logRejected(String operation, String target, UploadMalwareRejectedException rejected,
+            long elapsed) {
+        log.info(BYPASS_CONDENSING, "Document {} not {}: upload {} rejected by the malware scan, after {} ms", target,
+                operation, rejected.getUploadId(), elapsed);
+    }
+
+    // a path holds folder and document names, which may be personal data
+    static String loggable(DocumentRef ref) {
+        return ref instanceof IdRef idRef ? idRef.value : "(a path)";
     }
 
     public DocumentDTO createDocument(String repoId, DocumentRef parentRef, DocumentDTO doc, boolean enforceSysName) {
@@ -203,6 +258,18 @@ public class DocumentManager {
         session.save();
         docModel.refresh();
         return documentMapper.documentModelToDocumentDTO(docModel);
+    }
+
+    /**
+     * Creates a document, first waiting for the malware scan of the uploads it references if needed.
+     *
+     * @param waitBlobReady {@code false} to answer a 202 instead of waiting
+     */
+    public DocumentDTO createDocument(String repoId, DocumentRef parentRef, DocumentDTO doc, boolean enforceSysName,
+            boolean waitBlobReady) {
+        return afterScans("created", "in " + loggable(parentRef),
+                () -> uploadReadinessWaiter.awaitReady(doc.getProperties(), waitBlobReady),
+                () -> createDocument(repoId, parentRef, doc, enforceSysName), Function.identity());
     }
 
     /**
@@ -308,6 +375,43 @@ public class DocumentManager {
         throw new IllegalStateException("Upsert by path requires a PathRef parent, got: " + parentRef);
     }
 
+    /**
+     * Updates a document, first waiting for the malware scan of the uploads it references if needed.
+     *
+     * @param waitBlobReady {@code false} to answer a 202 instead of waiting
+     */
+    public DocumentDTO updateDocument(String repoId, DocumentRef docRef, DocumentDTO doc, UpdateCondition condition,
+            boolean userChange, boolean waitBlobReady) {
+        return afterScans("updated", loggable(docRef),
+                () -> uploadReadinessWaiter.awaitReady(doc.getProperties(), waitBlobReady),
+                () -> updateDocument(repoId, docRef, doc, condition, userChange), Function.identity());
+    }
+
+    /**
+     * Creates-or-updates a document, first waiting for the malware scan of the uploads it references if needed.
+     *
+     * @param waitBlobReady {@code false} to answer a 202 instead of waiting
+     */
+    public UpsertDocumentResult upsertDocument(String repoId, DocumentRef parentRef, DocumentDTO doc,
+            boolean matchById, boolean userChange, boolean waitBlobReady) {
+        return afterScans("upserted", "in " + loggable(parentRef),
+                () -> doc == null ? Set.of() : uploadReadinessWaiter.awaitReady(doc.getProperties(), waitBlobReady),
+                () -> upsertDocument(repoId, parentRef, doc, matchById, userChange), UpsertDocumentResult::document);
+    }
+
+    /**
+     * Patches a document, first waiting for the malware scan of the uploads the patch references if needed.
+     *
+     * @param waitBlobReady {@code false} to answer a 202 instead of waiting
+     */
+    public DocumentDTO patchDocument(String repoId, DocumentRef docRef, String patchString, UpdateCondition condition,
+            boolean userChange, boolean waitBlobReady) throws JacksonException {
+        return afterScans("patched", loggable(docRef),
+                () -> uploadReadinessWaiter.awaitReady(objectMapper.readValue(patchString, Object.class),
+                        waitBlobReady), () -> patchDocument(repoId, docRef, patchString, condition, userChange),
+                Function.identity());
+    }
+
     public DocumentDTO patchDocument(String repoId, DocumentRef docRef, String patchString, UpdateCondition condition,
             boolean userChange) throws JacksonException {
         // TODO transform patch "test" statements into conditional updates, for better atomicity
@@ -411,16 +515,43 @@ public class DocumentManager {
         return documentMapper.documentModelToDocumentDTO(doc);
     }
 
+    // the parts are uploaded by the request itself, so it always waits for their malware scan (a client retrying
+    // after a 503 would upload them again), without checking them first: their scan is very unlikely to be done yet
     public DocumentDTO uploadAndCreateDocument(String repoId, DocumentRef parentRef, DocumentDTO doc,
             boolean enforceSysName, Collection<Part> multiParts) {
-        uploadMultiParts(doc, multiParts);
-        return createDocument(repoId, parentRef, doc, enforceSysName);
+        return afterMultipartUploadAndScans("created", "in " + loggable(parentRef), doc, multiParts,
+                () -> createDocument(repoId, parentRef, doc, enforceSysName));
     }
 
     public DocumentDTO uploadAndUpdateDocument(String repoId, DocumentRef docRef, DocumentDTO doc,
             Collection<Part> multiParts, boolean userChange) {
-        uploadMultiParts(doc, multiParts);
-        return updateDocument(repoId, docRef, doc, null, userChange);
+        return afterMultipartUploadAndScans("updated", loggable(docRef), doc, multiParts,
+                () -> updateDocument(repoId, docRef, doc, null, userChange));
+    }
+
+    /**
+     * Stores the multipart files, waits for their malware scan, then runs the operation, logging the three durations
+     * with the ids of the document and the uploads in one line per request, at INFO.
+     */
+    private DocumentDTO afterMultipartUploadAndScans(String operation, String target, DocumentDTO doc,
+            Collection<Part> multiParts, Supplier<DocumentDTO> action) {
+        StopWatch stopWatch = StopWatch.createStarted();
+        Set<String> stored = uploadMultiParts(doc, multiParts);
+        long storing = stopWatch.getTime(TimeUnit.MILLISECONDS);
+        try {
+            uploadReadinessWaiter.awaitFreshUploads(doc.getProperties(), stored);
+            long waited = stopWatch.getTime(TimeUnit.MILLISECONDS) - storing;
+            DocumentDTO result = action.get();
+            log.info(BYPASS_CONDENSING,
+                    "Document {} {} in {} ms, after storing {} multipart files {} in {} ms and waiting {} ms for"
+                            + " their malware scan",
+                    result.getId(), operation, stopWatch.getTime(TimeUnit.MILLISECONDS) - storing - waited,
+                    stored.size(), stored, storing, waited);
+            return result;
+        } catch (UploadMalwareRejectedException e) {
+            logRejected(operation, target, e, stopWatch.getTime(TimeUnit.MILLISECONDS));
+            throw e;
+        }
     }
 
     /**
@@ -431,25 +562,27 @@ public class DocumentManager {
      *
      * @param doc The document to which the parts are to be uploaded.
      * @param multiParts The parts of the request.
-     * @return The updated document with the new upload IDs.
+     * @return The IDs of the uploads created for the parts.
      * @throws RepositoryException If there is an error reading a part.
      */
-    private DocumentDTO uploadMultiParts(DocumentDTO doc, Collection<Part> multiParts) {
+    private Set<String> uploadMultiParts(DocumentDTO doc, Collection<Part> multiParts) {
         // Filter out parts that are not files.
         List<Part> fileParts = multiParts.stream().skip(1).toList();
 
         // Create a new upload for each file part in the multipart and update the document
+        Set<String> uploadIds = new LinkedHashSet<>();
         for (Part part : fileParts) {
             try (InputStream inputStream = part.getInputStream()) {
                 String uploadId = getUpload(part.getSubmittedFileName(), BlobUtils.getMimeType(part.getContentType()),
                         BlobUtils.getCharset(part.getContentType()), inputStream);
                 // update the document with the new upload ID, replacing those that match the original multipart name.
                 findAndReplaceUploadId(doc.getProperties(), part.getName(), uploadId);
+                uploadIds.add(uploadId);
             } catch (IOException e) {
                 throw new RepositoryException("Error reading part", BAD_REQUEST.getStatusCode());
             }
         }
-        return doc;
+        return uploadIds;
     }
 
     private void applyGovernance(CoreSession session, DocumentModel docModel, DocumentDTO doc){
@@ -497,9 +630,14 @@ public class DocumentManager {
 
     public String getUpload(String fileName, String mimeType, String fileEncoding, InputStream inputStream)
             throws IOException {
+        return uploadSingleStep(fileName, mimeType, fileEncoding, inputStream).getId();
+    }
+
+    protected Upload uploadSingleStep(String fileName, String mimeType, String fileEncoding, InputStream inputStream)
+            throws IOException {
         // create UploadDTO for single step and send for process upload.
         UploadDTO uploadDTO = new UploadDTO(null, fileName, mimeType, fileEncoding, null, false, 0, 0);
-        return uploadService.processUpload(uploadHandler, mimeType, uploadDTO, inputStream).getId();
+        return uploadService.processUpload(uploadHandler, mimeType, uploadDTO, inputStream);
     }
 
     @SuppressWarnings("unchecked")
@@ -541,8 +679,11 @@ public class DocumentManager {
 
     public DocumentDTO importDocument(DocumentDTO dto, String repoId, DocumentRef docRef, BulkImportUploadDTO uploadDTO,
             InputStream inputStream) throws IOException {
-        String uploadId = getUpload(uploadDTO.filename(), uploadDTO.mimeType(), uploadDTO.encoding(), inputStream);
+        Upload upload = uploadSingleStep(uploadDTO.filename(), uploadDTO.mimeType(), uploadDTO.encoding(),
+                inputStream);
+        String uploadId = upload.getId();
         log.debug("Upload ID: {}", uploadId);
+        malwareScanGate.exempt(upload);
         Map<String, String> uploadMap = Map.of(UPLOAD_ID_MARKER, uploadId);
         dto.getProperties().put(SYSFILE_BLOB, uploadMap);
         return createDocument(repoId, docRef, dto, false);

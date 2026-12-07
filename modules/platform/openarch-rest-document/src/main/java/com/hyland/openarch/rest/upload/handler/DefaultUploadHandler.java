@@ -31,6 +31,7 @@ import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreService;
 import com.hyland.openarch.rest.upload.ChunkInfo;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadStatus;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 
 /**
  * Default upload handler: common code.
@@ -41,8 +42,16 @@ public class DefaultUploadHandler implements UploadHandler {
 
     private final TransientStoreService stores;
 
-    public DefaultUploadHandler(TransientStoreService stores) {
+    private final UploadMalwareScanGate malwareScanGate;
+
+    public DefaultUploadHandler(TransientStoreService stores, UploadMalwareScanGate malwareScanGate) {
         this.stores = Objects.requireNonNull(stores);
+        this.malwareScanGate = Objects.requireNonNull(malwareScanGate);
+    }
+
+    /** The malware scan gate, for subclasses storing uploads themselves (e.g. completing a direct upload). */
+    protected UploadMalwareScanGate getMalwareScanGate() {
+        return malwareScanGate;
     }
 
     @Override

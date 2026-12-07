@@ -57,4 +57,11 @@ public class QueryParameters {
      */
     public static final String USER_CHANGE = "userChange";
 
+    /**
+     * Document create/update parameter, used when malware scanning of uploads is enabled. When true (the default), the
+     * request waits until the uploads it references have been scanned. When false, a 202 with a Location and a
+     * Retry-After header is returned immediately if an upload has not been scanned yet.
+     */
+    public static final String WAIT_BLOB_READY = "waitBlobReady";
+
 }

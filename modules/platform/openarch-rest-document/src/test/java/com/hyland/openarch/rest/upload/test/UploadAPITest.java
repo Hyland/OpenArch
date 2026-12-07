@@ -106,6 +106,18 @@ public class UploadAPITest extends AbstractUploadAPITest {
                 """.formatted(uploadId), response);
     }
 
+    /**
+     * Without malware scanning (the default), an upload is ready as soon as it is stored. With malware scanning, see
+     * {@link UploadAPIMalwareScanTest}.
+     */
+    @Test
+    public void testUploadIsReadyWhenScanningDisabled() throws Exception {
+        var result = checkResponseWithPayload(CREATED, POST, headers(Versions.APP_HXCS_JSON_V1, "text/plain"),
+                "content", PATH + "?fileName={fileName}", "test.txt");
+
+        assertEquals(UploadStatus.READY.toString(), getJsonPath(result, Upload.UPLOAD_STATUS_FIELD_NAME));
+    }
+
     @Test
     public void testCreateV1() throws Exception {
         var result = checkResponse(CREATED, POST, accept(Versions.APP_HXCS_JSON_V1), PATH + "/create");

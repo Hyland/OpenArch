@@ -20,6 +20,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
 import static jakarta.servlet.http.HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE;
 import static jakarta.servlet.http.HttpServletResponse.SC_SERVICE_UNAVAILABLE;
 import static jakarta.ws.rs.core.HttpHeaders.CONTENT_TYPE;
+import static jakarta.ws.rs.core.HttpHeaders.LOCATION;
 import static jakarta.ws.rs.core.HttpHeaders.RETRY_AFTER;
 import static com.hyland.openarch.ecm.core.schema.types.resolver.ObjectResolver.NAME_KEY;
 import static org.skyscreamer.jsonassert.JSONCompareMode.NON_EXTENSIBLE;
@@ -30,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ch.qos.logback.classic.Level;
@@ -38,6 +40,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -112,6 +115,11 @@ class RepositoryExceptionControllerTest extends IdentityAPITest {
         @GetMapping("/serviceunavailRetryAfterHint")
         public void serviceunvailRetryAfterHint() {
             throw new RetryAfterHintException("breaker open", 30);
+        }
+
+        @GetMapping("/uploadNotReady")
+        public void uploadNotReady() {
+            throw new UploadNotReadyException("upload1", "PROCESSING", "/api/upload/upload1", Duration.ofMillis(4500));
         }
 
         @GetMapping("/runtime")
@@ -238,6 +246,25 @@ class RepositoryExceptionControllerTest extends IdentityAPITest {
         public int getRetryAfterSeconds() {
             return retryAfterSeconds;
         }
+    }
+
+    @Test
+    public void testUploadNotReadyIsAccepted() throws Exception {
+        mvc.perform(get("/exception/uploadNotReady"))
+           .andExpect(status().isAccepted())
+           .andExpect(header().string(LOCATION, "/api/upload/upload1"))
+           .andExpect(header().string(RETRY_AFTER, "5"))
+           .andExpect(jsonPath("$.uploadId").value("upload1"))
+           .andExpect(jsonPath("$.status").value("PROCESSING"));
+    }
+
+    @Test
+    public void testUploadNotReadyAcceptedIsNotAnErrorEnvelope() throws Exception {
+        mvc.perform(get("/exception/uploadNotReady"))
+           .andExpect(header().string(CONTENT_TYPE, org.hamcrest.Matchers.containsString("json")))
+           .andExpect(jsonPath("$.errors").doesNotExist())
+           .andExpect(jsonPath("$.message").doesNotExist())
+           .andExpect(jsonPath("$.entity-type").doesNotExist());
     }
 
     @Test

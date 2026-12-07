@@ -50,6 +50,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.api.DocumentSecurityException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
@@ -256,7 +257,7 @@ class UploadPipelineTest {
     private ApplicationContextRunner runner(String backend, Path temporary, Path data) {
         return new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(KeyValueAutoConfiguration.class,
                 BlobServiceAutoConfiguration.class, BlobStoreServicesAutoConfiguration.class,
-                TransientStoreAutoConfiguration.class))
+                TransientStoreAutoConfiguration.class, MalwareScanAutoConfiguration.class))
                 .withUserConfiguration(UploadHandlerConfig.class, UploadServiceConfiguration.class, Storage.class)
                 .withPropertyValues("test.upload.backend=" + backend,
                         "test.upload.data=" + data);

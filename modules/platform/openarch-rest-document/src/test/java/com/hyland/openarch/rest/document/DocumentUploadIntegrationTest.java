@@ -15,6 +15,7 @@
  */
 package com.hyland.openarch.rest.document;
 
+import com.hyland.openarch.autoconfiguration.MalwareScanAutoConfiguration;
 import com.hyland.openarch.ecm.core.storage.dbs.DBSRepositoryConfiguration;
 
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
@@ -75,6 +76,7 @@ import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -189,9 +191,10 @@ class DocumentUploadIntegrationTest {
         return new ApplicationContextRunner().withUserConfiguration(ImperativeTransactionAutoConfiguration.class,
                 SpringRepositoryTestConfiguration.class,
                 Storage.class, DocumentMapper.class, DocumentManager.class, ACEMapper.class, ACLMapper.class,
-                ACLChangesHandler.class, UploadHandlerConfig.class, UploadHandlerCleaner.class, UploadServiceImpl.class)
+                ACLChangesHandler.class, UploadHandlerConfig.class, UploadHandlerCleaner.class, UploadServiceImpl.class,
+                UploadReadinessWaiter.class)
                 .withConfiguration(AutoConfigurations.of(BlobStoreServicesAutoConfiguration.class,
-                        TransientStoreAutoConfiguration.class))
+                        TransientStoreAutoConfiguration.class, MalwareScanAutoConfiguration.class))
                 .withBean(UserManager.class, () -> users)
                 .withBean(ObjectMapper.class, ObjectMapper::new);
     }

@@ -98,7 +98,9 @@ import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.upload.UploadAttachStatus;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
+import com.hyland.openarch.rest.upload.UploadIdCollector;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import com.hyland.openarch.rest.user.UserDTO;
 import com.hyland.openarch.rest.validation.io.ValidationErrorDTO;
 import org.slf4j.Logger;
@@ -117,11 +119,13 @@ public class DocumentMapper {
 
     public static final String ID = "id";
 
-    public static final String UPLOAD_ID_MARKER = "uploadId";
+    public static final String UPLOAD_ID_MARKER = UploadIdCollector.UPLOAD_ID_MARKER;
 
     public static final String ALLOW_SET_ID_ON_CREATION = "hxpr.core.allowSetIdOnCreation";
 
     private final UploadHandler handler;
+
+    private final UploadMalwareScanGate malwareScanGate;
 
     private final ACLMapper aclMapper;
 
@@ -139,9 +143,10 @@ public class DocumentMapper {
     public static volatile CyclicBarrier _testAttachStatusBarrier;
 
     @Autowired
-    public DocumentMapper(UploadHandler handler, ACLMapper aclMapper, UserManager users,
-            EventService events, UploadHandlerCleaner cleaner) {
+    public DocumentMapper(UploadHandler handler, UploadMalwareScanGate malwareScanGate, ACLMapper aclMapper,
+            UserManager users, EventService events, UploadHandlerCleaner cleaner) {
         this.handler = handler;
+        this.malwareScanGate = Objects.requireNonNull(malwareScanGate);
         this.aclMapper = aclMapper;
         this.users = Objects.requireNonNull(users);
         this.events = Objects.requireNonNull(events);
@@ -378,6 +383,7 @@ public class DocumentMapper {
             if (upload == null) {
                 throw new DocumentValidationException("No blob found for upload id '%s'".formatted(uploadId));
             }
+            malwareScanGate.checkAttachable(upload);
             cleaner.add(uploadId);
             blobsContext.uploads().add(upload);
             blob = upload.getBlob();

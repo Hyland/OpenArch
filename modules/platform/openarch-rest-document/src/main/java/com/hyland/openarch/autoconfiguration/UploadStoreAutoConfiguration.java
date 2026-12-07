@@ -20,15 +20,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
+import com.hyland.openarch.ecm.core.blob.BlobProviderOptions;
 import com.hyland.openarch.ecm.core.blob.BlobService;
+import com.hyland.openarch.ecm.core.blob.BlobStoreBlobProvider;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfig;
 import com.hyland.openarch.ecm.core.transientstore.api.TransientStoreConfiguration;
@@ -36,6 +39,7 @@ import com.hyland.openarch.ecm.core.transientstore.config.TransientStoreAutoConf
 import com.hyland.openarch.ecm.core.transientstore.keyvalueblob.KeyValueBlobTransientStore;
 import com.hyland.openarch.rest.upload.config.UploadStoreProperties;
 import com.hyland.openarch.rest.upload.handler.UploadHandlerConfig;
+import com.hyland.openarch.rest.upload.malware.MalwareScanSettings;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 
 @AutoConfiguration(before = { BlobServiceAutoConfiguration.class, TransientStoreAutoConfiguration.class })
@@ -64,7 +68,7 @@ public class UploadStoreAutoConfiguration {
     @ConditionalOnMissingBean(name = BLOB_PROVIDER_NAME)
     BlobProviderConfiguration uploadTransientBlobProvider(
             @Qualifier("defaultBlobProvider") BlobProviderConfiguration defaultProvider,
-            @Value("${nuxeo.binarystores.root:/tmp}") Path directory) {
+            @Value("${nuxeo.binarystores.root:/tmp}") Path directory, MalwareScanSettings malwareScan) {
         var properties = new HashMap<String, String>();
         for (String name : INHERITED_STORAGE_PROPERTIES) {
             String value = defaultProvider.properties().get(name);
@@ -72,9 +76,37 @@ public class UploadStoreAutoConfiguration {
                 properties.put(name, value);
             }
         }
+        // each upload blob gets a key of its own, even one copied from another blob provider with a key chosen by
+        // the client (S3 direct upload): a stored (and scanned) upload blob is never overwritten by another upload
         properties.putAll(Map.of("path", directory.resolve("binaries/uploadTransient").toString(),
-                "transient", "true", "keyStrategy", "managed", "bucket.prefix", "uploadTransient/"));
+                "transient", "true", BlobStoreBlobProvider.KEY_STRATEGY_PROPERTY,
+                BlobStoreBlobProvider.RANDOM_KEY_STRATEGY, "bucket.prefix", "uploadTransient/",
+                // uploads are scanned by GuardDuty when the provider is S3: read its scan result (S3 object tag)
+                BlobProviderOptions.MALWARE_SCAN, String.valueOf(malwareScan.enabled())));
         return new BlobProviderConfiguration(BLOB_PROVIDER_NAME, defaultProvider.factory(), properties);
+    }
+
+    /**
+     * With malware scanning, each upload blob must be stored under a key of its own, as configured by
+     * {@link #uploadTransientBlobProvider}: otherwise a direct upload completed with the key of another, already
+     * scanned, upload overwrites its blob. Fails at startup when the upload blob provider is configured otherwise, e.g.
+     * replaced by another bean.
+     */
+    @Bean
+    @ConditionalOnBooleanProperty(MalwareScanSettings.ENABLED_PROPERTY)
+    SmartInitializingSingleton uploadBlobProviderKeyStrategyCheck(
+            @Qualifier(BLOB_PROVIDER_NAME) BlobProviderConfiguration uploadBlobProvider) {
+        return () -> checkKeyStrategy(uploadBlobProvider);
+    }
+
+    protected static void checkKeyStrategy(BlobProviderConfiguration uploadBlobProvider) {
+        String keyStrategy = uploadBlobProvider.properties().get(BlobStoreBlobProvider.KEY_STRATEGY_PROPERTY);
+        if (!BlobStoreBlobProvider.RANDOM_KEY_STRATEGY.equals(keyStrategy)) {
+            throw new IllegalStateException(("Malware scanning of uploads requires the blob provider %s to store each "
+                    + "upload blob under a key of its own (%s=%s), but its %s is: %s").formatted(BLOB_PROVIDER_NAME,
+                    BlobStoreBlobProvider.KEY_STRATEGY_PROPERTY, BlobStoreBlobProvider.RANDOM_KEY_STRATEGY,
+                    BlobStoreBlobProvider.KEY_STRATEGY_PROPERTY, keyStrategy));
+        }
     }
 
     public static TransientStoreConfig descriptor(UploadStoreProperties properties) {

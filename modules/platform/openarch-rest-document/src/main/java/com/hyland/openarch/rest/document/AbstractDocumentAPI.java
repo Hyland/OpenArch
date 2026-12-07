@@ -19,9 +19,12 @@ import static jakarta.ws.rs.core.MediaType.MULTIPART_FORM_DATA;
 import static com.hyland.openarch.rest.utils.QueryParameters.CONDITION;
 import static com.hyland.openarch.rest.utils.QueryParameters.IF;
 import static com.hyland.openarch.rest.utils.QueryParameters.UPSERT;
+import static jakarta.ws.rs.core.HttpHeaders.LOCATION;
+import static jakarta.ws.rs.core.HttpHeaders.RETRY_AFTER;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.media.SchemaProperty;
@@ -34,13 +37,16 @@ import java.lang.annotation.Target;
 
 import org.apache.commons.lang3.StringUtils;
 import com.hyland.openarch.ecm.core.api.UpdateCondition;
+import com.hyland.openarch.rest.exception.UploadNotReadyResponse;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse200;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse201;
+import com.hyland.openarch.rest.swagger.annotation.ApiResponse202;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse204;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse400;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse404;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse409;
 import com.hyland.openarch.rest.swagger.annotation.ApiResponse422;
+import com.hyland.openarch.rest.swagger.annotation.ApiResponse503;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.http.HttpStatus;
@@ -175,7 +181,43 @@ public abstract class AbstractDocumentAPI {
     protected @interface ApiResponse422ValidationError {
         @AliasFor(annotation = ApiResponse422.class, attribute = "description")
         String description() default "A property value failed validation: it could not be converted to the property"
-                + " type, violated a schema constraint, or referenced an unknown upload id or blob key.";
+                + " type, violated a schema constraint, or referenced an unknown upload id or blob key, or an upload"
+                + " rejected by the malware scan (message key upload.malware.rejected).";
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Inherited
+    @ApiResponse202()
+    protected @interface ApiResponse202UploadNotReady {
+        @AliasFor(annotation = ApiResponse202.class, attribute = "description")
+        String description() default "A referenced upload has not been scanned for malware yet (waitBlobReady=false)."
+                + " The request was not served: poll the upload at Location, after Retry-After, until it is scanned,"
+                + " then send the request again.";
+
+        @AliasFor(annotation = ApiResponse202.class, attribute = "headers")
+        Header[] headers() default {
+                @Header(name = LOCATION, description = "The upload to poll.", schema = @Schema(type = "string")),
+                @Header(name = RETRY_AFTER, description = "Seconds to wait before polling.",
+                        schema = @Schema(type = "integer")) };
+
+        @AliasFor(annotation = ApiResponse202.class, attribute = "content")
+        Content[] content() default @Content(schema = @Schema(implementation = UploadNotReadyResponse.class));
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Inherited
+    @ApiResponse503()
+    protected @interface ApiResponse503UploadTimeout {
+        @AliasFor(annotation = ApiResponse503.class, attribute = "description")
+        String description() default "A referenced upload has not been scanned for malware in time, or too many"
+                + " requests are already waiting for scans. The request was not served and can be retried; Retry-After"
+                + " gives a delay in seconds.";
+
+        @AliasFor(annotation = ApiResponse503.class, attribute = "headers")
+        Header[] headers() default @Header(name = RETRY_AFTER, description = "Seconds to wait before retrying.",
+                schema = @Schema(type = "integer"));
     }
 
     @Target(ElementType.METHOD)

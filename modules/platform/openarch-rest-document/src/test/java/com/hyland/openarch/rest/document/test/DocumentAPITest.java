@@ -31,11 +31,14 @@ import com.hyland.openarch.rest.query.test.QueryDocumentModelConfiguration;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 
 @Import({ DocumentAPI.class, DocumentManager.class, DocumentMapper.class, ACLMapper.class, ACEMapper.class,
         ACLChangesHandler.class, UploadHandlerCleaner.class, QueryDocumentModelConfiguration.class,
         DocumentAPITest.VersionableModel.class })
-@MockitoBean(types = { UploadService.class, UploadHandler.class })
+@MockitoBean(types = { UploadService.class, UploadHandler.class, UploadReadinessWaiter.class,
+        UploadMalwareScanGate.class })
 public abstract class DocumentAPITest extends APITest {
 
     @TestConfiguration(proxyBeanMethods = false)

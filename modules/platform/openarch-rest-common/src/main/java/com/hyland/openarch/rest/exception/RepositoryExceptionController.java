@@ -16,6 +16,7 @@
 package com.hyland.openarch.rest.exception;
 
 import static jakarta.servlet.http.HttpServletResponse.SC_SERVICE_UNAVAILABLE;
+import static jakarta.ws.rs.core.HttpHeaders.LOCATION;
 import static jakarta.ws.rs.core.HttpHeaders.RETRY_AFTER;
 
 import java.time.format.DateTimeParseException;
@@ -283,6 +284,19 @@ public class RepositoryExceptionController {
     @ExceptionHandler(UnsupportedOperationException.class)
     public ResponseEntity<RepositoryErrorResponse> handleUnsupportedOperationException(UnsupportedOperationException cause) {
         return createRepositoryErrorResponseResponseEntity(HttpStatus.NOT_IMPLEMENTED.value(), HttpStatus.NOT_IMPLEMENTED.getReasonPhrase(), cause);
+    }
+
+    /**
+     * Not an error: the request is accepted but not served, the client polls the upload, then sends it again. Still
+     * resolved from an exception, so the request transaction is rolled back.
+     */
+    @ExceptionHandler(value = UploadNotReadyException.class)
+    public ResponseEntity<UploadNotReadyResponse> handleUploadNotReadyException(UploadNotReadyException cause) {
+        log.debug(cause.getMessage());
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                             .header(LOCATION, cause.getLocation())
+                             .header(RETRY_AFTER, getRetryAfterDelay(cause))
+                             .body(new UploadNotReadyResponse(cause.getUploadId(), cause.getUploadStatus()));
     }
 
     @ExceptionHandler(value = Throwable.class)

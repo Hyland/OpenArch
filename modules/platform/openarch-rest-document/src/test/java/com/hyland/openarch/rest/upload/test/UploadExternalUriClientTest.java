@@ -81,6 +81,8 @@ import com.hyland.openarch.rest.upload.UploadDnsResolver;
 import com.hyland.openarch.rest.upload.UploadExternalUriClient;
 import com.hyland.openarch.rest.upload.UploadServiceImpl;
 import com.hyland.openarch.rest.upload.config.UploadServiceConfiguration;
+import com.hyland.openarch.rest.upload.malware.TestMalwareScanSettings;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 
 @ExtendWith(MockitoExtension.class)
 public class UploadExternalUriClientTest {
@@ -106,6 +108,7 @@ public class UploadExternalUriClientTest {
                     "hxpr.httpclient.pool.max-total", "80",
                     "hxpr.httpclient.pool.max-per-route", "40")));
             context.register(UploadServiceConfiguration.class);
+            context.registerBean(UploadMalwareScanGate.class, UploadExternalUriClientTest::disabledGate);
             context.refresh();
             Mockito.verify(builder).setMaxConnTotal(80);
             Mockito.verify(builder).setMaxConnPerRoute(40);
@@ -133,6 +136,7 @@ public class UploadExternalUriClientTest {
             context.registerBean("otherDnsResolver", DnsResolver.class, () -> Mockito.mock(DnsResolver.class));
             context.registerBean(UPLOAD_DNS_RESOLVER_BEAN, DnsResolver.class, () -> dnsResolver);
             context.register(UploadServiceConfiguration.class);
+            context.registerBean(UploadMalwareScanGate.class, UploadExternalUriClientTest::disabledGate);
             context.refresh();
             Mockito.verify(builder).setDnsResolver(dnsResolver);
         }
@@ -153,7 +157,7 @@ public class UploadExternalUriClientTest {
                     .withProperty("hxpr.httpclient.timeout.connection-request", "2000")
                     .withProperty("hxpr.httpclient.timeout.socket", "3000")
                     .withProperty("hxpr.httpclient.pool.max-total", "80")
-                    .withProperty("hxpr.httpclient.pool.max-per-route", "40"));
+                    .withProperty("hxpr.httpclient.pool.max-per-route", "40"), disabledGate());
             service.start();
 
             Mockito.verify(builder).setMaxConnTotal(80);
@@ -183,7 +187,7 @@ public class UploadExternalUriClientTest {
         when(builder.build()).thenReturn(httpClient);
         try (MockedStatic<HttpClients> clients = Mockito.mockStatic(HttpClients.class)) {
             clients.when(HttpClients::custom).thenReturn(builder);
-            UploadServiceImpl service = new UploadServiceImpl(new MockEnvironment());
+            UploadServiceImpl service = new UploadServiceImpl(new MockEnvironment(), disabledGate());
             service.start();
 
             Mockito.verify(builder).setMaxConnTotal(50);
@@ -211,7 +215,8 @@ public class UploadExternalUriClientTest {
 
     @Test
     void shouldRejectNonPositivePoolLimits() {
-        var service = new UploadServiceImpl(new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0"));
+        var service = new UploadServiceImpl(new MockEnvironment().withProperty("hxpr.httpclient.pool.max-total", "0"),
+                disabledGate());
         assertThrows(IllegalArgumentException.class, service::start);
     }
 
@@ -300,7 +305,7 @@ public class UploadExternalUriClientTest {
         server.start();
 
         environment.withProperty(UPLOAD_URI_SCHEME_ALLOW_INSECURE_PROPERTY, "true");
-        UploadServiceImpl service = new UploadServiceImpl(environment);
+        UploadServiceImpl service = new UploadServiceImpl(environment, disabledGate());
         try {
             // UploadDnsResolver rejects loopback (covered by UploadDnsResolverTest); skip it so the production
             // client configuration can reach the local server and its redirect handling can be verified
@@ -634,5 +639,9 @@ public class UploadExternalUriClientTest {
 
     private InputStream getInputStream(String body) {
         return new ByteArrayInputStream(body.getBytes(UTF_8));
+    }
+    /** These tests don't store uploads: the malware scan gate is never asked. */
+    private static UploadMalwareScanGate disabledGate() {
+        return new UploadMalwareScanGate(TestMalwareScanSettings.defaults(), null);
     }
 }

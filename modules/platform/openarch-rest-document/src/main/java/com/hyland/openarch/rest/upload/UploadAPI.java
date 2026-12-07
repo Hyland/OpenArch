@@ -57,6 +57,7 @@ import com.hyland.openarch.rest.swagger.annotation.ApiResponse501;
 import com.hyland.openarch.rest.swagger.annotation.Authenticated;
 import com.hyland.openarch.rest.swagger.annotation.SwaggerRequestBody;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -99,10 +100,13 @@ public class UploadAPI {
 
     private final UploadHandler handler;
 
+    private final UploadMalwareScanGate malwareScanGate;
+
     protected UploadService uploadService;
 
-    public UploadAPI(UploadHandler handler, UploadService uploadService) {
+    public UploadAPI(UploadHandler handler, UploadMalwareScanGate malwareScanGate, UploadService uploadService) {
         this.handler = handler;
+        this.malwareScanGate = malwareScanGate;
         this.uploadService = uploadService;
     }
 
@@ -182,6 +186,7 @@ public class UploadAPI {
         if (!upload.hasContent()) {
             return ResponseEntity.noContent().build();
         }
+        malwareScanGate.refresh(upload);
         if (upload.isChunked() && !upload.isChunksCompleted()) { // NOSONAR
             return ResponseEntity.accepted().body(upload);
         }

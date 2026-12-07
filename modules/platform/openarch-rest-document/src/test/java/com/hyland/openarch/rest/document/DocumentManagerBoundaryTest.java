@@ -29,6 +29,8 @@ import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,8 +43,10 @@ class DocumentManagerBoundaryTest {
                 .withBean(DocumentMapper.class, () -> mock(DocumentMapper.class))
                 .withBean(ACLChangesHandler.class, () -> mock(ACLChangesHandler.class))
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
+                .withBean(UploadMalwareScanGate.class, () -> mock(UploadMalwareScanGate.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new)
                 .withBean(UploadService.class, () -> mock(UploadService.class))
+                .withBean(UploadReadinessWaiter.class, () -> mock(UploadReadinessWaiter.class))
                 .withBean(EventService.class, () -> mock(EventService.class));
         runner.run(context -> assertThat(context).hasFailed().getFailure()
                 .hasRootCauseInstanceOf(NoSuchBeanDefinitionException.class).hasMessageContaining("CoreSessionAccess"));

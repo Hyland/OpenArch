@@ -30,6 +30,8 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.BlobService.UsageHint;
 import com.hyland.openarch.ecm.core.blob.apps.AppLink;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.malware.MalwareScanResult;
+import com.hyland.openarch.ecm.core.blob.malware.MalwareScanTag;
 
 /**
  * Interface for a provider of {@link Blob}s, which knows how to read and write them.
@@ -178,6 +180,20 @@ public interface BlobProvider {
      */
     default BlobStatus getStatus(ManagedBlob blob) throws IOException {
         return new BlobStatus();
+    }
+
+    /**
+     * Gets the malware scan result stored with a blob.
+     * <p>
+     * Reads only the scan result (a single storage call), so it can be polled cheaply while a scan is in progress.
+     *
+     * @param blob the blob
+     * @return the scan result, with {@link MalwareScanTag#ABSENT} if the blob is missing, or {@code null} if this blob
+     *         provider does not store malware scan results
+     * @throws IOException if the storage can't be read
+     */
+    default MalwareScanResult getMalwareScanResult(ManagedBlob blob) throws IOException {
+        return null;
     }
 
     /**

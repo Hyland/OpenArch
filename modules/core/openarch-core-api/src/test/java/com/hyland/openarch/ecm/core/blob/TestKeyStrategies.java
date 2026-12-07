@@ -22,12 +22,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSFILE_BLOB;
 
 import java.io.IOException;
 import java.io.OutputStream;
 
 import org.junit.jupiter.api.Test;
+import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.blob.KeyStrategy.WriteObserver;
 
 public class TestKeyStrategies {
@@ -98,5 +101,46 @@ public class TestKeyStrategies {
         // equals
         KeyStrategy ks2 = new KeyStrategyDocId();
         assertEquals(ks, ks2);
+    }
+
+    @Test
+    public void testKeyStrategyManagedKeepsTheKeyOfAManagedBlob() {
+        KeyStrategy ks = new KeyStrategyManaged();
+
+        assertEquals("abc", ks.getBlobWriteContext(new BlobContext(managedBlob("source", "source:abc"))).getKey());
+    }
+
+    @Test
+    public void testKeyStrategyRandom() {
+        KeyStrategy ks = new KeyStrategyRandom();
+
+        assertFalse(ks.useDeDuplication());
+        assertNull(ks.getDigestFromKey("deadbeef"));
+        assertNull(ks.getBlobWriteContext(new BlobContext(new StringBlob(ABC))).writeObserver);
+
+        // a managed blob doesn't keep its key: each write gets a new one
+        ManagedBlob blob = managedBlob("source", "source:abc");
+        String key1 = ks.getBlobWriteContext(new BlobContext(blob)).getKey();
+        String key2 = ks.getBlobWriteContext(new BlobContext(blob)).getKey();
+        assertNotEquals("abc", key1);
+        assertNotEquals(key1, key2);
+        // a random positive number, suffixed so that it can't be taken for a digest
+        assertTrue(key1.matches("\\d+-0"), key1);
+        assertFalse(new KeyStrategyDigest("MD5").isValidDigest(key1));
+        // a key is computed once per write
+        BlobWriteContext c = ks.getBlobWriteContext(new BlobContext(new StringBlob(ABC)));
+        assertEquals(c.getKey(), c.getKey());
+
+        // equals
+        assertEquals(ks, new KeyStrategyRandom());
+        assertEquals(ks.hashCode(), new KeyStrategyRandom().hashCode());
+        assertNotEquals(ks, new KeyStrategyManaged());
+    }
+
+    protected static ManagedBlob managedBlob(String providerId, String key) {
+        ManagedBlob blob = mock(ManagedBlob.class);
+        when(blob.getProviderId()).thenReturn(providerId);
+        when(blob.getKey()).thenReturn(key);
+        return blob;
     }
 }

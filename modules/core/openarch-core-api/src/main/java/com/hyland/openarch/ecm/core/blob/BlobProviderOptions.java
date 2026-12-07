@@ -81,6 +81,12 @@ public final class BlobProviderOptions {
      */
     public static final String CREATE_FROM_KEY_GROUPS = "createFromKey.groups";
 
+    /**
+     * Flags this blob provider as storing blobs that are scanned for malware: it then reads their scan result, see
+     * {@link BlobProvider#getMalwareScanResult(ManagedBlob)}. Ignored by blob providers that don't store scan results.
+     */
+    public static final String MALWARE_SCAN = "malwareScan";
+
     private BlobProviderOptions() {
     }
 }

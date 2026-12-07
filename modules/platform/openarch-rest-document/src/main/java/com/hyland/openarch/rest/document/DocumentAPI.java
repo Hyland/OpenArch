@@ -24,6 +24,7 @@ import static com.hyland.openarch.rest.utils.QueryParameters.ENFORCE_SYS_NAME;
 import static com.hyland.openarch.rest.utils.QueryParameters.IF;
 import static com.hyland.openarch.rest.utils.QueryParameters.UPSERT;
 import static com.hyland.openarch.rest.utils.QueryParameters.USER_CHANGE;
+import static com.hyland.openarch.rest.utils.QueryParameters.WAIT_BLOB_READY;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_JSON;
 import static com.hyland.openarch.rest.utils.Versions.APP_HXCS_JSON_V1;
 import static org.springframework.http.MediaType.ALL_VALUE;
@@ -55,6 +56,7 @@ import com.hyland.openarch.rest.swagger.annotation.ParameterEnforceSysName;
 import com.hyland.openarch.rest.swagger.annotation.ParameterRepoId;
 import com.hyland.openarch.rest.swagger.annotation.ParameterUpsert;
 import com.hyland.openarch.rest.swagger.annotation.ParameterUserChange;
+import com.hyland.openarch.rest.swagger.annotation.ParameterWaitBlobReady;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -128,12 +130,15 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse404ParentDocumentNotFound
     @ApiResponse409DuplicateDocumentName
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public DocumentDTO createDocumentById(
             @PathVariable("docId") @Parameter(description = "The parent document id.") String parentId,
             @RequestParam(name = ENFORCE_SYS_NAME, defaultValue = "false") @ParameterEnforceSysName boolean enforceSysName,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @RequestBody DocumentDTO doc) {
-        return documentManager.createDocument(repoId, new IdRef(parentId), doc, enforceSysName);
+        return documentManager.createDocument(repoId, new IdRef(parentId), doc, enforceSysName, waitBlobReady);
     }
 
     @PostMapping(path = DOC_PATH + "/{*docPath}", consumes = APPLICATION_JSON_VALUE)
@@ -142,12 +147,16 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse404ParentDocumentNotFound
     @ApiResponse409DuplicateDocumentName
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public DocumentDTO createDocumentByPath(
             @RequestParam(name = ENFORCE_SYS_NAME, defaultValue = "false") @ParameterEnforceSysName boolean enforceSysName,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @PathVariable() @ParameterDocPath String docPath,
             @RequestBody DocumentDTO doc) {
-        return documentManager.createDocument(repoId, PathRefUtils.getPathRef(docPath), doc, enforceSysName);
+        return documentManager.createDocument(repoId, PathRefUtils.getPathRef(docPath), doc, enforceSysName,
+                waitBlobReady);
     }
 
     @PutMapping(path = "/{docId}", consumes = APPLICATION_JSON_VALUE)
@@ -159,11 +168,14 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse409(description = "Upsert conflict: re-parenting attempted, or a concurrent modification.")
     @ApiResponse412(description = "Condition evaluated to false.")
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public ResponseEntity<DocumentDTO> updateDocumentById(@PathVariable("docId") @ParameterDocId String docId,
             @RequestParam(name = CONDITION, defaultValue = "") @ParameterCondition String hxql,
             @RequestParam(name = IF, defaultValue = "") @ParameterIf String expr,
             @RequestParam(name = UPSERT, defaultValue = "false") @ParameterUpsert boolean upsert,
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @RequestBody DocumentDTO doc) {
         if (upsert) {
@@ -171,12 +183,12 @@ public class DocumentAPI extends AbstractDocumentAPI {
             // create-or-update matched by id; creating one needs the parent id and the name from the body
             doc.setId(docId);
             UpsertDocumentResult result = documentManager.upsertDocument(repoId, new IdRef(doc.getParentId()), doc,
-                    true, userChange);
+                    true, userChange, waitBlobReady);
             return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.document());
         } else {
             return ResponseEntity.ok(
                     documentManager.updateDocument(repoId, new IdRef(docId), doc, toUpdateCondition(hxql, expr),
-                            userChange));
+                            userChange, waitBlobReady));
         }
     }
 
@@ -189,11 +201,14 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse409(description = "Upsert conflict: re-parenting attempted, or a concurrent modification.")
     @ApiResponse412(description = "Condition evaluated to false.")
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public ResponseEntity<DocumentDTO> updateDocumentByPath(
             @RequestParam(name = CONDITION, defaultValue = "") @ParameterCondition String hxql,
             @RequestParam(name = IF, defaultValue = "") @ParameterIf String expr,
             @RequestParam(name = UPSERT, defaultValue = "false") @ParameterUpsert boolean upsert,
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @PathVariable() @ParameterDocPath String docPath,
             @RequestBody DocumentDTO doc) {
@@ -211,11 +226,12 @@ public class DocumentAPI extends AbstractDocumentAPI {
             }
             doc.setName(name);
             PathRef parentRef = PathRefUtils.getPathRef(parentPath);
-            UpsertDocumentResult result = documentManager.upsertDocument(repoId, parentRef, doc, false, userChange);
+            UpsertDocumentResult result = documentManager.upsertDocument(repoId, parentRef, doc, false, userChange,
+                    waitBlobReady);
             return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.document());
         } else {
             return ResponseEntity.ok(documentManager.updateDocument(repoId, PathRefUtils.getPathRef(docPath), doc,
-                    toUpdateCondition(hxql, expr), userChange));
+                    toUpdateCondition(hxql, expr), userChange, waitBlobReady));
         }
     }
 
@@ -227,14 +243,17 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse404DocumentNotFound
     @ApiResponse412(description = "Condition evaluated to false.")
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public DocumentDTO patchDocumentById(@PathVariable("docId") @ParameterDocId String docId,
             @RequestParam(name = CONDITION, defaultValue = "") @ParameterCondition String hxql,
             @RequestParam(name = IF, defaultValue = "") @ParameterIf String expr,
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @RequestBody Object patch) throws JacksonException {
         return documentManager.patchDocument(repoId, new IdRef(docId), mapper.writeValueAsString(patch),
-                toUpdateCondition(hxql, expr), userChange);
+                toUpdateCondition(hxql, expr), userChange, waitBlobReady);
     }
 
     @PatchMapping(path = DOC_PATH + "/{*docPath}", consumes = APPLICATION_JSON_PATCH_JSON)
@@ -245,15 +264,18 @@ public class DocumentAPI extends AbstractDocumentAPI {
     @ApiResponse404DocumentNotFound
     @ApiResponse412(description = "Condition evaluated to false.")
     @ApiResponse422ValidationError
+    @ApiResponse202UploadNotReady
+    @ApiResponse503UploadTimeout
     public DocumentDTO patchDocumentByPath(
             @RequestParam(name = CONDITION, defaultValue = "") @ParameterCondition String hxql,
             @RequestParam(name = IF, defaultValue = "") @ParameterIf String expr,
             @RequestParam(name = USER_CHANGE, defaultValue = "true") @ParameterUserChange boolean userChange,
+            @RequestParam(name = WAIT_BLOB_READY, defaultValue = "true") @ParameterWaitBlobReady boolean waitBlobReady,
             @RequestHeader(name = HXCS_REPOSITORY, defaultValue = DEFAULT_REPOSITORY_ID) @ParameterRepoId String repoId,
             @PathVariable() @ParameterDocPath String docPath,
             @RequestBody Object patch) throws JacksonException {
         return documentManager.patchDocument(repoId, PathRefUtils.getPathRef(docPath),
-                mapper.writeValueAsString(patch), toUpdateCondition(hxql, expr), userChange);
+                mapper.writeValueAsString(patch), toUpdateCondition(hxql, expr), userChange, waitBlobReady);
     }
 
     @DeleteMapping(path = "/{docId}", consumes = ALL_VALUE)

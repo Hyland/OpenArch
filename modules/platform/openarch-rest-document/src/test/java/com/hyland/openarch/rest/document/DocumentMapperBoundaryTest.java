@@ -25,6 +25,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import com.hyland.openarch.ecm.core.event.EventService;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
 
 class DocumentMapperBoundaryTest {
 
@@ -33,6 +34,7 @@ class DocumentMapperBoundaryTest {
         new ApplicationContextRunner()
                 .withBean(DocumentMapper.class)
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
+                .withBean(UploadMalwareScanGate.class, () -> mock(UploadMalwareScanGate.class))
                 .withBean(ACLMapper.class, () -> mock(ACLMapper.class))
                 .withBean(EventService.class, () -> mock(EventService.class))
                 .run(context -> assertThat(context).hasFailed().getFailure()

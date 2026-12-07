@@ -26,7 +26,12 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import javax.transaction.xa.XAResource;
 
+import org.apache.commons.lang3.reflect.FieldUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
 import jakarta.transaction.HeuristicMixedException;
 import jakarta.transaction.HeuristicRollbackException;
 import jakarta.transaction.NotSupportedException;
@@ -38,12 +43,6 @@ import jakarta.transaction.Transaction;
 import jakarta.transaction.TransactionManager;
 import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.UserTransaction;
-import javax.transaction.xa.XAResource;
-
-import org.apache.commons.lang3.reflect.FieldUtils;
-import com.hyland.openarch.runtime.jtajca.RepositoryContainer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Utilities to work with transactions.
@@ -528,6 +527,56 @@ public class TransactionHelper {
      */
     public static <R> R runInNewTransaction(Supplier<R> supplier) {
         return runWithoutTransaction(() -> runInTransaction(supplier));
+    }
+
+    /**
+     * Runs the given {@link Runnable} between two transactions, on the current thread.
+     *
+     * @param runnable the {@link Runnable}
+     * @see #runOutsideTransaction(Supplier)
+     * @since 12.0
+     */
+    public static void runOutsideTransaction(Runnable runnable) {
+        runOutsideTransaction(() -> { runnable.run(); return null; });
+    }
+
+    /**
+     * Calls the given {@link Supplier} between two transactions, on the current thread: ends the current transaction
+     * (commits it, or rolls it back if it is marked rollback-only), calls the supplier without a transaction, then
+     * starts a new transaction with the default timeout, for the caller to finalize. Without a current transaction,
+     * just calls the supplier.
+     * <p>
+     * Meant for long waits that must not happen inside a transaction, whose timeout would keep running and which would
+     * hold its resources (e.g. a pooled repository session). Unlike {@link #runWithoutTransaction(Supplier)}, which
+     * calls the supplier on another thread while the current transaction stays open, this ends the current
+     * transaction: what it did is committed before the supplier is called.
+     * <p>
+     * The new transaction is marked rollback-only if the current one was, so that rolled back work is not followed by
+     * a commit, or if the supplier fails.
+     *
+     * @param supplier the {@link Supplier}
+     * @return the supplier's result
+     */
+    public static <R> R runOutsideTransaction(Supplier<R> supplier) {
+        boolean transaction = isTransactionActiveOrMarkedRollback();
+        // a transaction marked rollback-only is rolled back here, so the new one must not commit either
+        boolean rollbackOnly = transaction && isTransactionMarkedRollback();
+        if (transaction) {
+            commitOrRollbackTransaction();
+        }
+        boolean completedAbruptly = true;
+        try {
+            R result = supplier.get();
+            completedAbruptly = false;
+            return result;
+        } finally {
+            if (transaction) {
+                startTransaction();
+                if (completedAbruptly || rollbackOnly) {
+                    setTransactionRollbackOnly();
+                }
+            }
+        }
     }
 
     /**

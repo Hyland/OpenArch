@@ -54,6 +54,8 @@ import com.hyland.openarch.rest.document.utils.ACLChangesHandler;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadService;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
+import com.hyland.openarch.rest.upload.malware.UploadMalwareScanGate;
+import com.hyland.openarch.rest.upload.malware.UploadReadinessWaiter;
 import com.hyland.openarch.runtime.api.login.LoginService;
 import com.hyland.openarch.runtime.jtajca.config.ImperativeTransactionAutoConfiguration;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -78,7 +80,9 @@ class DocumentServicesTest {
                 Assembly.class, DocumentMapper.class, DocumentManager.class, UploadHandlerCleaner.class)
                 .withBean(UserManager.class, () -> users)
                 .withBean(UploadHandler.class, () -> mock(UploadHandler.class))
+                .withBean(UploadMalwareScanGate.class, () -> mock(UploadMalwareScanGate.class))
                 .withBean(UploadService.class, () -> mock(UploadService.class))
+                .withBean(UploadReadinessWaiter.class, () -> mock(UploadReadinessWaiter.class))
                 .withBean(ACLMapper.class, () -> mock(ACLMapper.class))
                 .withBean(ACLChangesHandler.class, () -> mock(ACLChangesHandler.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new)
