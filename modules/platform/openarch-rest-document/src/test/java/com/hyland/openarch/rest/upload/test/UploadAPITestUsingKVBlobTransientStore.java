@@ -125,6 +125,12 @@ public class UploadAPITestUsingKVBlobTransientStore extends APITest {
         assertTrue(blob.getFile().exists());
     }
 
+    /** Same as the contract's, on a store that serialises the merges by compare-and-set rather than a lock. */
+    @Test
+    public void testExactlyOnceCompletionWithRandomCountsAndRetries() throws Exception {
+        UploadHandlerContract.assertExactlyOnceCompletion(handler, 6, 100);
+    }
+
     private HttpHeaders contentType(String contentType) {
         HttpHeaders headers = new HttpHeaders();
         headers.add(CONTENT_TYPE, contentType);

@@ -599,27 +599,58 @@ public abstract class AbstractUploadAPITest extends APITest {
 
     @Test
     public void testChunkCountChangeIsRejected() throws Exception {
-        // a chunk may not change the chunk count of an upload: announcing a smaller count for an index already
-        // recorded would otherwise make the upload look complete without ever concatenating or scanning its chunks,
-        // and the attach would then bind unscanned content (HXCS-8294)
+        // a chunk may lower the chunk count, but not below a chunk already recorded: that would drop uploaded chunks
         HttpHeaders headers = contentType(TEXT_PLAIN);
         var result = checkResponseWithPayload(ACCEPTED, POST, headers, "first ",
-                PATH + "?fileName={fileName}&chunked=true&chunkCount=2&chunkIndex=0", "testfile.txt");
+                PATH + "?fileName={fileName}&chunked=true&chunkCount=3&chunkIndex=0", "testfile.txt");
         String uploadId = getJsonPath(result, "id");
+        checkResponseWithPayload(ACCEPTED, POST, headers, "second ",
+                PATH + "?id={id}&chunked=true&chunkCount=3&chunkIndex=1", uploadId);
 
-        // index 0 again, this time announcing a single chunk: must be rejected, not accepted as a completion
+        // index 0 again, this time announcing a single chunk while chunk 1 exists: rejected
         checkResponseWithPayload(BAD_REQUEST, POST, headers, "first ",
                 PATH + "?id={id}&chunked=true&chunkCount=1&chunkIndex=0", uploadId);
+        // a chunk can't raise the count either: its index must stay below the recorded one
+        checkResponseWithPayload(BAD_REQUEST, POST, headers, "fourth",
+                PATH + "?id={id}&chunked=true&chunkCount=4&chunkIndex=3", uploadId);
 
-        // the upload is untouched: still incomplete, still waiting for its second chunk
-        getUploadInfo(uploadId, ACCEPTED).andExpect(jsonPath("chunkCount").value(2))
+        // the upload is untouched: still incomplete, still waiting for its third chunk
+        getUploadInfo(uploadId, ACCEPTED).andExpect(jsonPath("chunkCount").value(3))
                 .andExpect(jsonPath("chunksCompleted").value(false));
 
         // the real last chunk completes it as usual
         checkResponseWithPayload(CREATED, POST, headers, "last",
-                PATH + "?id={id}&chunked=true&chunkCount=2&chunkIndex=1", uploadId)
+                PATH + "?id={id}&chunked=true&chunkCount=3&chunkIndex=2", uploadId)
                 .andExpect(jsonPath("status").value("READY"));
-        assertEquals("first last", handler.getUpload(uploadId).getBlob().getString());
+        assertEquals("first second last", handler.getUpload(uploadId).getBlob().getString());
+    }
+
+    @Test
+    public void testChunkCountKnownOnlyByLastChunk() throws Exception {
+        // a client streaming content it doesn't know the length of announces a count it can't exceed, and the real
+        // one with its last chunk; that last chunk may well be stored before the previous one
+        HttpHeaders headers = contentType(TEXT_PLAIN);
+        int unknown = Integer.MAX_VALUE;
+        var result = checkResponseWithPayload(ACCEPTED, POST, headers, "first ",
+                PATH + "?fileName={fileName}&chunked=true&chunkCount={count}&chunkIndex=0", "testfile.txt", unknown);
+        String uploadId = getJsonPath(result, "id");
+        checkResponseWithPayload(ACCEPTED, POST, headers, "last",
+                PATH + "?id={id}&chunked=true&chunkCount=3&chunkIndex=2", uploadId);
+        getUploadInfo(uploadId, ACCEPTED).andExpect(jsonPath("chunkCount").value(3))
+                                         .andExpect(jsonPath("status").value("INCOMPLETE"));
+
+        checkResponseWithPayload(CREATED, POST, headers, "second ",
+                PATH + "?id={id}&chunked=true&chunkCount={count}&chunkIndex=1", uploadId, unknown)
+                .andExpect(jsonPath("status").value("READY"))
+                .andExpect(jsonPath("chunkCount").value(3));
+        assertEquals("first second last", handler.getUpload(uploadId).getBlob().getString());
+
+        // a late retry is ignored, but a chunk beyond the count tells the client its file was cut short
+        checkResponseWithPayload(CREATED, POST, headers, "second ",
+                PATH + "?id={id}&chunked=true&chunkCount={count}&chunkIndex=1", uploadId, unknown);
+        checkResponseWithPayload(BAD_REQUEST, POST, headers, "more",
+                PATH + "?id={id}&chunked=true&chunkCount={count}&chunkIndex=3", uploadId, unknown);
+        assertEquals("first second last", handler.getUpload(uploadId).getBlob().getString());
     }
 
     @Test

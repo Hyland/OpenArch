@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -283,6 +284,44 @@ public class Upload {
             beforeChunkCommit.accept(blob);
         }
 
+        Map<String, Object> params = chunkParameters(fileName, mimeType, encoding, chunkIndex, chunkEntryKey);
+        // the chunk count is an upper bound that a chunk may lower but never raise, so a client that doesn't know it
+        // in advance can send e.g. Integer.MAX_VALUE and announce the real count with its last chunk only.
+        // The state before the merge is read atomically with it, so only one request can see its own chunk as the
+        // last missing one, whatever the order the chunks and the count arrive in; the merge only happens while the
+        // upload is incomplete and every chunk is below the count, so the chunks the completing request concatenates
+        // cannot change anymore; and the request completing the upload marks it PROCESSING in that same merge, so no
+        // one can ever observe a complete upload as INCOMPLETE
+        Map<String, Object> previous = transientStore.getAndPutParameters(id, current -> {
+            ChunkOutcome outcome = chunkOutcome(current, chunkIndex, chunkCount);
+            if (!outcome.recorded) {
+                return Map.of();
+            }
+            Map<String, Object> merge = new HashMap<>(params);
+            merge.put(ChunkInfo.CHUNK_COUNT_PARAM_NAME, effectiveChunkCount(current, chunkCount));
+            if (outcome == ChunkOutcome.COMPLETED) {
+                merge.put(UPLOAD_STATUS_FIELD_NAME, UploadStatus.PROCESSING.toString());
+            }
+            return merge;
+        });
+        ChunkOutcome outcome = chunkOutcome(previous, chunkIndex, chunkCount);
+        if (!outcome.recorded) {
+            // this chunk was never recorded, so nothing else can reference its blob
+            transientStore.remove(chunkEntryKey);
+            rejectUnrecorded(outcome, previous, chunkIndex, chunkCount);
+        }
+
+        // the re-read and the assignment are atomic together, so for callers sharing this instance the thread that
+        // assigns last is also the one that read last, i.e. the one that saw every committed chunk
+        synchronized (this) {
+            chunkInfo = new ChunkInfo(id, transientStore.getParameters(id));
+        }
+        return outcome == ChunkOutcome.COMPLETED;
+    }
+
+    /** The parameters recording a chunk, but its chunk count, which depends on the upload's state. */
+    private static Map<String, Object> chunkParameters(String fileName, String mimeType, String encoding,
+            int chunkIndex, String chunkEntryKey) {
         Map<String, Object> params = new HashMap<>();
         // mark entry as chunked (idempotent, so no need to read it first)
         params.put(ChunkInfo.CHUNKED_PARAM_NAME, true);
@@ -295,70 +334,81 @@ public class Upload {
         if (encoding != null) {
             params.put(ChunkInfo.ENCODING_PARAM_NAME, encoding);
         }
-        params.put(ChunkInfo.CHUNK_COUNT_PARAM_NAME, (long) chunkCount);
         // one parameter per chunk, holding its entry key (with its size) and no shared counter: a retry overwrites
         // its own parameter instead of adding to it, and the superseded version is left to expire with the transient
         // store TTL
         params.put(String.valueOf(chunkIndex), chunkEntryKey);
-        // the state before the merge is read atomically with it, so only one request can see its own chunk as the
-        // last missing one; the merge only happens while the upload is incomplete and its chunk count is unchanged, so
-        // the chunks the completing request concatenates cannot change anymore; and the request completing the upload
-        // marks it PROCESSING in that same merge, so no one can ever observe a complete upload as INCOMPLETE
-        Map<String, Object> previous = transientStore.getAndPutParameters(id, current -> {
-            if (isNonChunked(current) || ChunkInfo.isComplete(current) || !chunkCountMatches(current, chunkCount)) {
-                return Map.of();
-            }
-            if (!completesUpload(current, chunkIndex, chunkCount)) {
-                return params;
-            }
-            Map<String, Object> completing = new HashMap<>(params);
-            completing.put(UPLOAD_STATUS_FIELD_NAME, UploadStatus.PROCESSING.toString());
-            return completing;
-        });
-        boolean completedUpload;
-        if (isNonChunked(previous)) {
-            // this chunk was never recorded, so nothing else can reference its blob
-            transientStore.remove(chunkEntryKey);
-            throw new RepositoryException("Cannot add a chunk to a non chunked file entry.", BAD_REQUEST.value());
-        } else if (!chunkCountMatches(previous, chunkCount)) {
-            // this chunk was never recorded, so nothing else can reference its blob; a chunk may not change the
-            // chunk count, which would otherwise mark the upload complete without concatenating or scanning it
-            transientStore.remove(chunkEntryKey);
-            throw new RepositoryException(
-                    String.format("Cannot add chunk with chunk count %d to file entry %s as its chunk count is %s.",
-                            chunkCount, id, previous.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME)),
-                    BAD_REQUEST.value());
-        } else if (ChunkInfo.isComplete(previous)) {
-            // this chunk was never recorded, so nothing else can reference its blob
-            transientStore.remove(chunkEntryKey);
-            log.debug("Ignoring chunk {} of upload {}: the upload is already complete", chunkIndex, id);
-            completedUpload = false;
-        } else {
-            completedUpload = completesUpload(previous, chunkIndex, chunkCount);
-        }
+        return params;
+    }
 
-        // the re-read and the assignment are atomic together, so for callers sharing this instance the thread that
-        // assigns last is also the one that read last, i.e. the one that saw every committed chunk
-        synchronized (this) {
-            chunkInfo = new ChunkInfo(id, transientStore.getParameters(id));
+    /** Throws the error of a chunk that was not recorded, unless it was ignored as the upload was already complete. */
+    private void rejectUnrecorded(ChunkOutcome outcome, Map<String, Object> previous, int chunkIndex,
+            int chunkCount) {
+        switch (outcome) {
+            case NON_CHUNKED -> throw new RepositoryException("Cannot add a chunk to a non chunked file entry.",
+                    BAD_REQUEST.value());
+            case INDEX_BEYOND_COUNT -> throw new RepositoryException(
+                    String.format("Cannot add chunk with index %d to file entry %s as its chunk count is %d.",
+                            chunkIndex, id, effectiveChunkCount(previous, chunkCount)), BAD_REQUEST.value());
+            case COUNT_BELOW_CHUNK -> throw new RepositoryException(
+                    String.format("Cannot set chunk count %d on file entry %s as it already has chunk %d.",
+                            chunkCount, id, Collections.max(ChunkInfo.chunkIndexes(previous))),
+                    BAD_REQUEST.value());
+            case ALREADY_COMPLETE ->
+                log.debug("Ignoring chunk {} of upload {}: the upload is already complete", chunkIndex, id);
+            default -> throw new IllegalStateException("Chunk was recorded: " + outcome);
         }
-        return completedUpload;
+    }
+
+    /** What adding a chunk does to an upload. */
+    private enum ChunkOutcome {
+        NON_CHUNKED(false), INDEX_BEYOND_COUNT(false), COUNT_BELOW_CHUNK(false), ALREADY_COMPLETE(false),
+        RECORDED(true), COMPLETED(true);
+
+        final boolean recorded;
+
+        ChunkOutcome(boolean recorded) {
+            this.recorded = recorded;
+        }
+    }
+
+    /**
+     * Decides what adding the given chunk does to an upload in the given state, the one right before the merge. Pure
+     * and cheap, as it is evaluated on every compare-and-set attempt of a chunk upload: it parses no chunk entry key.
+     */
+    private static ChunkOutcome chunkOutcome(Map<String, Object> parameters, int chunkIndex, int chunkCount) {
+        if (isNonChunked(parameters)) {
+            return ChunkOutcome.NON_CHUNKED;
+        }
+        long effectiveCount = effectiveChunkCount(parameters, chunkCount);
+        // checked before completeness: a chunk beyond the count of a complete upload is no late retry, its client
+        // must learn that its file was cut short
+        if (chunkIndex >= effectiveCount) {
+            return ChunkOutcome.INDEX_BEYOND_COUNT;
+        }
+        Set<Integer> indexes = ChunkInfo.chunkIndexes(parameters);
+        if (!indexes.isEmpty() && Collections.max(indexes) >= effectiveCount) {
+            // lowering the count would drop chunks already uploaded
+            return ChunkOutcome.COUNT_BELOW_CHUNK;
+        }
+        // from here on every index is below the count, so reaching the count means no chunk is missing
+        if (parameters.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME) instanceof Number recorded
+                && indexes.size() >= recorded.longValue()) {
+            return ChunkOutcome.ALREADY_COMPLETE;
+        }
+        // a chunk lowering the count, even a retry of a recorded index, may be the one completing the upload
+        int recordedAfter = indexes.size() + (indexes.contains(chunkIndex) ? 0 : 1);
+        return recordedAfter == effectiveCount ? ChunkOutcome.COMPLETED : ChunkOutcome.RECORDED;
     }
 
     private static boolean isNonChunked(Map<String, Object> parameters) {
         return Boolean.FALSE.equals(parameters.get(ChunkInfo.CHUNKED_PARAM_NAME));
     }
 
-    /** Tells whether adding the given chunk to an incomplete upload in the given state stores its last missing chunk. */
-    private boolean completesUpload(Map<String, Object> incompleteParameters, int chunkIndex, int chunkCount) {
-        Map<Integer, String> chunks = new ChunkInfo(id, incompleteParameters).getChunks();
-        return !chunks.containsKey(chunkIndex) && chunks.size() + 1 == chunkCount;
-    }
-
-    /** Whether the chunk count already recorded for the upload, if any, is the one of this chunk. */
-    private static boolean chunkCountMatches(Map<String, Object> parameters, int chunkCount) {
-        return !(parameters.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME) instanceof Number recorded)
-                || recorded.longValue() == chunkCount;
+    /** The chunk count once this chunk is recorded: the lowest one announced so far. */
+    private static long effectiveChunkCount(Map<String, Object> parameters, int chunkCount) {
+        return parameters.get(ChunkInfo.CHUNK_COUNT_PARAM_NAME) instanceof Number recorded
+                ? Math.min(recorded.longValue(), chunkCount) : chunkCount;
     }
 
     @JsonIgnore

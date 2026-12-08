@@ -31,17 +31,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
+import java.util.function.IntUnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -517,6 +521,12 @@ public interface UploadHandlerContract {
      * one {@code addChunk} call reported the upload as completed, and returns the total size of the chunks added.
      */
     default long addChunksConcurrently(int nbChunks, IntFunction<Upload> uploadSupplier) throws Exception {
+        return addChunksConcurrently(nbChunks, uploadSupplier, chunkIndex -> nbChunks);
+    }
+
+    /** Same as above, each chunk announcing the chunk count {@code chunkCount} returns for its index. */
+    default long addChunksConcurrently(int nbChunks, IntFunction<Upload> uploadSupplier, IntUnaryOperator chunkCount)
+            throws Exception {
         ThreadPoolExecutor tpe = new ThreadPoolExecutor(5, 5, 500L, TimeUnit.MILLISECONDS,
                 new LinkedBlockingQueue<>(nbChunks + 1));
 
@@ -528,7 +538,8 @@ public interface UploadHandlerContract {
             expectedSize += content.getBytes(StandardCharsets.UTF_8).length;
             completions.add(tpe.submit(() -> uploadSupplier.apply(chunkIndex)
                                                            .addChunk(Blobs.createBlob(content), "MyChunkedFile.txt",
-                                                                   TEXT_PLAIN, UTF_8, nbChunks, chunkIndex)));
+                                                                   TEXT_PLAIN, UTF_8,
+                                                                   chunkCount.applyAsInt(chunkIndex), chunkIndex)));
         }
         tpe.shutdown();
         boolean finish = tpe.awaitTermination(20, TimeUnit.SECONDS);
@@ -543,6 +554,118 @@ public interface UploadHandlerContract {
         }
         assertEquals(1, nbCompleted, "exactly one addChunk call must report the upload as completed");
         return expectedSize;
+    }
+
+    /** Concurrent chunks of an upload whose count only its last chunk knows: it is still completed exactly once. */
+    @Test
+    default void testChunkConcurrencyCountKnownOnlyByLastChunk() throws Exception {
+        String uploadId = uploadHandler().newUpload().getId();
+        RepositoryPrincipal testUser = RepositoryPrincipal.getCurrent();
+        int nbChunks = 5;
+        long expectedSize = addChunksConcurrently(nbChunks, chunkIndex -> {
+            try (var _ = uploadLogins().loginPrincipal(testUser)) {
+                return uploadHandler().getUpload(uploadId);
+            }
+        }, chunkIndex -> chunkIndex == nbChunks - 1 ? nbChunks : Integer.MAX_VALUE);
+        assertChunksAssembled(uploadHandler().getUpload(uploadId), nbChunks, expectedSize);
+    }
+
+    @Test
+    default void testChunkLoweringCount() throws IOException {
+        Upload upload = uploadHandler().newUpload();
+        assertFalse(upload.addChunk(Blobs.createBlob("a"), "f.txt", TEXT_PLAIN, UTF_8, Integer.MAX_VALUE, 0));
+        assertFalse(upload.addChunk(Blobs.createBlob("b"), "f.txt", TEXT_PLAIN, UTF_8, Integer.MAX_VALUE, 1));
+        long storageSize = ((TransientStoreProvider) uploadHandler().getTransientStore()).getStorageSize();
+        Map<String, Object> params = uploadHandler().getTransientStore().getParameters(upload.getId());
+
+        // below a recorded chunk: rejected, and nothing recorded
+        Blob tooFew = Blobs.createBlob("x");
+        assertThrows(RepositoryException.class, () -> upload.addChunk(tooFew, "f.txt", TEXT_PLAIN, UTF_8, 1, 0));
+        assertEquals(params, uploadHandler().getTransientStore().getParameters(upload.getId()));
+        assertEquals(storageSize, ((TransientStoreProvider) uploadHandler().getTransientStore()).getStorageSize());
+
+        // a retry of a recorded chunk announcing the real count completes the upload, as nothing is missing
+        assertTrue(upload.addChunk(Blobs.createBlob("B"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        assertEquals(UploadStatus.PROCESSING, upload.getStatus());
+        assertEquals("aB", upload.getBlob().getString());
+    }
+
+    /**
+     * A client raising the chunk count along the way gets its upload completed at the lowest count it announced: a
+     * chunk beyond that count must then be rejected, not ignored as a late retry would be, or the client would never
+     * learn that its file was cut short.
+     */
+    @Test
+    default void testChunkBeyondCountOfCompleteUploadIsRejected() throws IOException {
+        Upload upload = uploadHandler().newUpload();
+        assertFalse(upload.addChunk(Blobs.createBlob("a"), "f.txt", TEXT_PLAIN, UTF_8, 2, 0));
+        assertTrue(upload.addChunk(Blobs.createBlob("b"), "f.txt", TEXT_PLAIN, UTF_8, 3, 1));
+        long storageSize = ((TransientStoreProvider) uploadHandler().getTransientStore()).getStorageSize();
+
+        Blob beyond = Blobs.createBlob("c");
+        assertThrows(RepositoryException.class, () -> upload.addChunk(beyond, "f.txt", TEXT_PLAIN, UTF_8, 3, 2));
+        assertEquals(storageSize, ((TransientStoreProvider) uploadHandler().getTransientStore()).getStorageSize(),
+                "the rejected chunk's blob is removed");
+        assertEquals("ab", upload.getBlob().getString());
+    }
+
+    /** A late retry of a chunk of a complete upload is ignored, even though it doesn't know the chunk count. */
+    @Test
+    default void testRetryWithUnknownCountAfterCompletionIsIgnored() throws IOException {
+        Upload upload = uploadHandler().newUpload();
+        assertFalse(upload.addChunk(Blobs.createBlob("a"), "f.txt", TEXT_PLAIN, UTF_8, Integer.MAX_VALUE, 0));
+        assertTrue(upload.addChunk(Blobs.createBlob("b"), "f.txt", TEXT_PLAIN, UTF_8, 2, 1));
+        Map<String, Object> params = uploadHandler().getTransientStore().getParameters(upload.getId());
+
+        assertFalse(upload.addChunk(Blobs.createBlob("A"), "f.txt", TEXT_PLAIN, UTF_8, Integer.MAX_VALUE, 0));
+        assertEquals(params, uploadHandler().getTransientStore().getParameters(upload.getId()));
+        assertEquals("ab", upload.getBlob().getString());
+    }
+
+    /**
+     * Random interleavings of chunks announcing the real or an unknown count, each sent twice, half of them through a
+     * shared {@link Upload} instance and half through one of their own: every upload is completed exactly once.
+     */
+    @Test
+    default void testExactlyOnceCompletionWithRandomCountsAndRetries() throws Exception {
+        assertExactlyOnceCompletion(uploadHandler(), 4, 100);
+    }
+
+    /** See {@link #testExactlyOnceCompletionWithRandomCountsAndRetries()}. */
+    static void assertExactlyOnceCompletion(UploadHandler handler, int nbChunks, int nbUploads) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            for (int u = 0; u < nbUploads; u++) {
+                Upload shared = handler.newUpload();
+                String expected = "";
+                List<Callable<Boolean>> calls = new ArrayList<>();
+                for (int i = 0; i < nbChunks; i++) {
+                    int chunkIndex = i;
+                    expected += "x" + i;
+                    for (int retry = 0; retry < 2; retry++) {
+                        // the last chunk always knows the count, the others only sometimes
+                        int chunkCount = i == nbChunks - 1 || ThreadLocalRandom.current().nextBoolean() ? nbChunks
+                                : Integer.MAX_VALUE;
+                        // getUpload checks the principal, so it is called here rather than in the executor
+                        Upload upload = retry == 0 ? shared : handler.getUpload(shared.getId());
+                        calls.add(() -> upload.addChunk(Blobs.createBlob("x" + chunkIndex), "f.txt", TEXT_PLAIN,
+                                UTF_8, chunkCount, chunkIndex));
+                    }
+                }
+                Collections.shuffle(calls);
+                int nbCompleted = 0;
+                for (Future<Boolean> completion : executor.invokeAll(calls, 20, TimeUnit.SECONDS)) {
+                    nbCompleted += Boolean.TRUE.equals(completion.get()) ? 1 : 0;
+                }
+                assertEquals(1, nbCompleted, "exactly one addChunk call must report upload " + u + " as completed");
+                Upload reloaded = handler.getUpload(shared.getId());
+                assertEquals(UploadStatus.PROCESSING, reloaded.getStatus());
+                assertEquals((Integer) nbChunks, reloaded.getChunkCount());
+                assertEquals(expected, reloaded.getBlob().getString());
+            }
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     /** Checks that the given upload sees all of its chunks and assembles them into the expected blob. */

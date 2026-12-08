@@ -16,7 +16,9 @@
 package com.hyland.openarch.rest.upload;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -133,20 +135,17 @@ public final class ChunkInfo {
     }
 
     /**
-     * Tells whether the given upload parameters record all of the upload's chunks. Cheaper than building a
-     * {@code ChunkInfo}, as it is evaluated on every compare-and-set attempt of a chunk upload.
+     * Returns the indexes of the chunks the given upload parameters record. Cheaper than building a {@code ChunkInfo},
+     * as it parses no entry key: it is evaluated on every compare-and-set attempt of a chunk upload.
      */
-    public static boolean isComplete(Map<String, Object> parameters) {
-        if (!(parameters.get(CHUNK_COUNT_PARAM_NAME) instanceof Number expected)) {
-            return false;
-        }
-        long recorded = 0;
+    public static Set<Integer> chunkIndexes(Map<String, Object> parameters) {
+        Set<Integer> indexes = new HashSet<>();
         for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
             if (parameter.getValue() instanceof String && NumberUtils.isDigits(parameter.getKey())) {
-                recorded++;
+                indexes.add(Integer.parseInt(parameter.getKey()));
             }
         }
-        return recorded >= expected.longValue();
+        return indexes;
     }
 
     /** Returns the size recorded in the given chunk entry key, or {@code -1} for a legacy one, which records none. */

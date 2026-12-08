@@ -160,7 +160,7 @@ public class UploadAPI {
             @RequestParam(value = "encoding", required = false) @Parameter(description = "The file encoding (for text files).") String queryEncoding,
             @RequestParam(value = "bodyEncoding", required = false) @Parameter(description = "The body encoding (only base64 allowed).") String bodyEncoding,
             @RequestParam(value = "chunked", required = false, defaultValue = "false") @Parameter(description = "Indicates that the upload is chunked.") boolean chunked,
-            @RequestParam(value = "chunkCount", required = false) @Parameter(description = "The total number of chunks.") Integer chunkCount,
+            @RequestParam(value = "chunkCount", required = false) @Parameter(description = "The total number of chunks. If unknown in advance, send an upper bound (e.g. 2147483647) and the real count with the last chunk: a chunk may lower the count, never raise it.") Integer chunkCount,
             @RequestParam(value = "chunkIndex", required = false) @Parameter(description = "This chunk index, starting at 0..") Integer chunkIndex,
             HttpServletRequest request) throws IOException {
         if (headers == null || headers.getFirst(HttpHeaders.CONTENT_TYPE) == null) {
