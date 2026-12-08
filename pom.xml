@@ -125,7 +125,7 @@
     <avro.version>1.12.2</avro.version>
 
     <!-- Test dependencies -->
-    <mockito-core.version>5.24.0</mockito-core.version>
+    <mockito-core.version>5.25.0</mockito-core.version>
     <rest-assured.version>6.3.0</rest-assured.version>
 
     <!-- Test properties -->
