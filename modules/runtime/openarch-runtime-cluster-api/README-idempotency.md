@@ -26,7 +26,7 @@ Ensures that state-mutating operations are executed at most once, even when call
 
 ```
 hxpr-commands → openarch-runtime-cluster-api → openarch-runtime-kv
-hxpr-async-tasks-aws → openarch-runtime-cluster-api → openarch-runtime-kv
+hxpr-runtime-cloud → openarch-runtime-cluster-api → openarch-runtime-kv
 ```
 
 ## Usage
