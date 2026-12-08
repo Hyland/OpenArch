@@ -37,7 +37,9 @@ public interface MessageBusService {
     void publish(String topic, CloudEvent event);
 
     /**
-     * Publishes a CloudEvent with explicit FIFO metadata.
+     * Publishes a CloudEvent with explicit message group and deduplication metadata.
+     * On AWS standard topics, a group ID identifies the tenant for subscribed SQS standard fair queues;
+     * omit the deduplication ID. It does not impose ordering.
      * AWS FIFO topics require both IDs, even when content-based deduplication is enabled. IDs must contain
      * 1-128 printable, non-space ASCII characters. Reuse the deduplication ID when retrying the same message;
      * use a distinct ID for each intended message. AWS standard topics do not accept deduplication IDs.
@@ -46,7 +48,7 @@ public interface MessageBusService {
      *
      * @param topic the topic name
      * @param event the event to publish
-     * @param messageGroupId the ordering group
+     * @param messageGroupId the tenant group for standard topics, or the ordering group for FIFO topics
      * @param messageDeduplicationId the message's deduplication ID
      */
     default void publish(String topic, CloudEvent event, String messageGroupId, String messageDeduplicationId) {

@@ -85,6 +85,15 @@ public class InMemoryMessageBusProvider implements MessageBusService, AutoClosea
         }
     }
 
+    /** Tenant groups do not affect in-memory delivery; FIFO deduplication remains unsupported. */
+    @Override
+    public void publish(String topic, CloudEvent event, String messageGroupId, String messageDeduplicationId) {
+        if (messageDeduplicationId != null) {
+            throw new UnsupportedOperationException("In-memory MessageBus does not support deduplication");
+        }
+        publish(topic, event);
+    }
+
     @Override
     public void publish(String topic, String message, Map<String, String> messageAttributes, String messageGroupId,
             boolean throwOnError) {

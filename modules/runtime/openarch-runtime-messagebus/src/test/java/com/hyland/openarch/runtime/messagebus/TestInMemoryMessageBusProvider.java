@@ -54,6 +54,22 @@ public class TestInMemoryMessageBusProvider {
     }
 
     @Test
+    public void testPublishesWithOptionalTenantGroupWithoutChangingDelivery() {
+        try (var provider = new InMemoryMessageBusProvider()) {
+            provider.addTopicQueueSubscription("topic-a", "queue-a");
+            List<CloudEvent> received = new ArrayList<>();
+            provider.registerConsumer("queue-a", received::add);
+            CloudEvent first = event("event-a");
+            CloudEvent second = event("event-b");
+
+            provider.publish("topic-a", first, "env-42", null);
+            provider.publish("topic-a", second, null, null);
+
+            assertEquals(List.of(first, second), received);
+        }
+    }
+
+    @Test
     public void testDoesNotDeliverWhenTopicHasNoQueueSubscription() {
         InMemoryMessageBusProvider provider = new InMemoryMessageBusProvider();
         List<CloudEvent> received = new ArrayList<>();
