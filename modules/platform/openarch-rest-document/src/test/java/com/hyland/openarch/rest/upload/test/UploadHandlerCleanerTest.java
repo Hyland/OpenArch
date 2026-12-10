@@ -17,6 +17,7 @@ package com.hyland.openarch.rest.upload.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.TEXT_PLAIN;
 import static com.hyland.openarch.ecm.core.api.impl.blob.AbstractBlob.UTF_8;
@@ -29,6 +30,7 @@ import com.hyland.openarch.ecm.core.api.Blobs;
 import com.hyland.openarch.ecm.core.transientstore.TransientStoreServiceImpl;
 import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.rest.upload.Upload;
+import com.hyland.openarch.rest.upload.UploadAttachStatus;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.handler.UploadHandler;
 import com.hyland.openarch.runtime.transaction.TransactionHelper;
@@ -92,6 +94,104 @@ public class UploadHandlerCleanerTest extends SpringRepositoryTest {
 
         // whatever the outcome, nothing is left for the next request running on this thread to release
         assertEquals(Set.of(), cleaner.get());
+    }
+
+    @Test
+    public void testAttachedUploadIsReadyOnceTheTransactionCommits() {
+        Upload upload = newAttachedUpload();
+        // not settled while the document may still fail to save
+        assertEquals(UploadAttachStatus.PENDING, upload.getAttachStatus());
+
+        endTransaction();
+
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+        assertEquals("doc-id", upload.getAttachDocId());
+    }
+
+    @Test
+    public void testAttachedUploadIsInErrorWhenTheTransactionRollsBack() {
+        Upload upload = newAttachedUpload();
+
+        TransactionHelper.setTransactionRollbackOnly();
+        endTransaction();
+
+        assertEquals(UploadAttachStatus.ERROR, upload.getAttachStatus());
+        assertNull(upload.getAttachDocId());
+    }
+
+    @Test
+    public void testAttachedUploadIsInErrorWhenTheTransactionIsAlreadyRollbackOnly() {
+        Upload upload = handler.getUpload(newUpload());
+
+        // marked before the upload is tracked: add() registers nothing for a transaction that is not active
+        TransactionHelper.setTransactionRollbackOnly();
+        cleaner.add(upload.getId());
+        cleaner.attached(upload, "doc-id");
+
+        // reported right away, nothing is left to settle it when the transaction ends
+        assertEquals(UploadAttachStatus.ERROR, upload.getAttachStatus());
+        assertNull(upload.getAttachDocId());
+        endTransaction();
+        assertEquals(UploadAttachStatus.ERROR, upload.getAttachStatus());
+        assertNull(upload.getAttachDocId());
+    }
+
+    @Test
+    public void testAttachedUploadIsReadyRightAwayWithoutTransaction() {
+        Upload upload = handler.getUpload(newUpload());
+
+        TransactionHelper.commitOrRollbackTransaction();
+        try {
+            cleaner.add(upload.getId());
+            cleaner.attached(upload, "doc-id");
+
+            assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+            assertEquals("doc-id", upload.getAttachDocId());
+        } finally {
+            TransactionHelper.startTransaction();
+        }
+    }
+
+    @Test
+    public void testLateRollbackDoesNotOverwriteACommittedAttachment() throws Exception {
+        Upload upload = newAttachedUpload();
+        endTransaction();
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+
+        // an overlapping request that resolved the same upload before the first one committed, and rolls back later
+        Thread other = new Thread(() -> {
+            TransactionHelper.startTransaction();
+            cleaner.add(upload.getId());
+            cleaner.attached(upload, "other-doc-id");
+            TransactionHelper.setTransactionRollbackOnly();
+            TransactionHelper.commitOrRollbackTransaction();
+        });
+        other.start();
+        other.join();
+
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+        assertEquals("doc-id", upload.getAttachDocId());
+    }
+
+    @Test
+    public void testCommittedAttachmentIsNotRevertedByLaterWrites() {
+        Upload upload = newAttachedUpload();
+        endTransaction();
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+
+        // what an overlapping request that fetched the upload before the commit would still write
+        upload.markAttachProcessing();
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+        upload.markAttachError();
+        assertEquals(UploadAttachStatus.READY, upload.getAttachStatus());
+        assertEquals("doc-id", upload.getAttachDocId());
+    }
+
+    protected Upload newAttachedUpload() {
+        Upload upload = handler.getUpload(newUpload());
+        cleaner.add(upload.getId());
+        cleaner.attached(upload, "doc-id");
+        return upload;
     }
 
     protected String newUpload() {

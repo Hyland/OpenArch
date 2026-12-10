@@ -15,8 +15,10 @@
  */
 package com.hyland.openarch.rest.upload;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -32,6 +34,10 @@ import jakarta.transaction.Synchronization;
 /**
  * Releases the blob storage of the uploads consumed by the current request, once its transaction has committed. A
  * request that rolls back releases nothing, so its uploads stay whole and can be attached again.
+ * <p>
+ * It also settles the attach status of those uploads when the transaction ends: {@link UploadAttachStatus#READY} (with
+ * the id of the document) on commit, {@link UploadAttachStatus#ERROR} on rollback. The attachment only holds once the
+ * document is saved, which can still fail after the upload was mapped (e.g. an update condition that is not met).
  * <p>
  * The upload entries themselves are kept alive (with their parameters: status, attachStatus, attachDocId, ...) so
  * clients can poll the upload info endpoint to observe the attach phase outcome. They will eventually be cleaned up by
@@ -68,6 +74,35 @@ public class UploadHandlerCleaner {
         tracked.ids.add(id);
     }
 
+    /**
+     * Records that the blob of the upload has been set on the document. The upload is reported
+     * {@link UploadAttachStatus#READY} once the current transaction commits, or {@link UploadAttachStatus#ERROR} if it
+     * rolls back. Without a transaction to wait for, it is reported READY right away, unless the transaction is already
+     * marked rollback-only: it is then reported ERROR right away, since nothing is registered to correct it later.
+     */
+    public void attached(Upload upload, String docId) {
+        TrackedUploads tracked = tracking.get();
+        if (tracked.cleanupRegistered) {
+            tracked.attachments.add(new Attachment(upload, docId));
+        } else {
+            // a rollback-only transaction is not "active", so add() did not register for it: it can only roll back
+            settle(new Attachment(upload, docId), !TransactionHelper.isTransactionMarkedRollback());
+        }
+    }
+
+    /** Settles the attach status atomically in the store, see {@link Upload#markAttachReady} and {@link Upload#markAttachError}. */
+    protected void settle(Attachment attachment, boolean committed) {
+        try {
+            if (committed) {
+                attachment.upload().markAttachReady(attachment.docId());
+            } else {
+                attachment.upload().markAttachError();
+            }
+        } catch (RuntimeException e) {
+            log.error("Failed to settle the attach status of upload {}", attachment.upload().getId(), e);
+        }
+    }
+
     public Set<String> get() {
         return Collections.unmodifiableSet(tracking.get().ids);
     }
@@ -81,10 +116,16 @@ public class UploadHandlerCleaner {
                       .forEach(Upload::releaseBlobs);
     }
 
+    /** An upload whose blob was set on the document with the given id. */
+    protected record Attachment(Upload upload, String docId) {
+    }
+
     /** The upload ids consumed by the request running on this thread, and whether their cleanup is registered. */
     protected static final class TrackedUploads {
 
         protected final Set<String> ids = new HashSet<>();
+
+        protected final List<Attachment> attachments = new ArrayList<>();
 
         protected boolean cleanupRegistered;
     }
@@ -103,8 +144,10 @@ public class UploadHandlerCleaner {
 
         @Override
         public void afterCompletion(int status) {
+            boolean committed = status == Status.STATUS_COMMITTED;
             try {
-                if (status == Status.STATUS_COMMITTED) {
+                tracking.get().attachments.forEach(attachment -> settle(attachment, committed));
+                if (committed) {
                     releaseBlobs();
                 }
             } catch (RuntimeException e) {

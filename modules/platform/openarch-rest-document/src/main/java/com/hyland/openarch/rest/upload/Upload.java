@@ -670,10 +670,48 @@ public class Upload {
         return attachStatus;
     }
 
-    public void setAttachStatus(UploadAttachStatus newAttachStatus) {
-        log.debug("Marking upload attach as {}, id: {}", newAttachStatus, id);
-        transientStore.putParameter(id, ATTACH_STATUS_FIELD_NAME, newAttachStatus.toString());
-        this.attachStatus = newAttachStatus;
+    /**
+     * Marks the upload as {@link UploadAttachStatus#PROCESSING}, unless an overlapping request already attached it
+     * ({@link UploadAttachStatus#READY}), which must not be reverted.
+     */
+    public void markAttachProcessing() {
+        writeAttachStatus(UploadAttachStatus.PROCESSING, null);
+    }
+
+    /**
+     * Marks the upload as {@link UploadAttachStatus#ERROR}, unless an overlapping request already attached it
+     * ({@link UploadAttachStatus#READY}), which must not be reverted.
+     */
+    public void markAttachError() {
+        writeAttachStatus(UploadAttachStatus.ERROR, null);
+    }
+
+    /**
+     * Marks the upload as {@link UploadAttachStatus#READY} with the id of the document it was attached to.
+     */
+    public void markAttachReady(String docId) {
+        writeAttachStatus(UploadAttachStatus.READY, docId);
+    }
+
+    /**
+     * Writes the attach status (and the document id, if any) in a single write, atomic in the store (so also across
+     * nodes). READY is final for every other status: overlapping requests can consume the same upload, and a late
+     * PROCESSING or ERROR (e.g. a rollback) must not turn an attachment that already committed, and released the blobs,
+     * into a failure. READY itself always applies.
+     */
+    private void writeAttachStatus(UploadAttachStatus newStatus, String docId) {
+        Predicate<Map<String, Object>> writable = current -> newStatus == UploadAttachStatus.READY
+                || !UploadAttachStatus.READY.toString().equals(current.get(ATTACH_STATUS_FIELD_NAME));
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put(ATTACH_STATUS_FIELD_NAME, newStatus.toString());
+        if (docId != null) {
+            parameters.put(ATTACH_DOC_ID_FIELD_NAME, docId);
+        }
+        Map<String, Object> previous = transientStore.getAndPutParameters(id, parameters, writable);
+        if (writable.test(previous)) {
+            log.debug("Marking upload attach as {}, id: {}", newStatus, id);
+            this.attachStatus = newStatus;
+        }
     }
 
     @JsonInclude(Include.NON_NULL)
@@ -681,12 +719,6 @@ public class Upload {
     public String getAttachDocId() {
         this.attachDocId = (String) transientStore.getParameter(id, ATTACH_DOC_ID_FIELD_NAME);
         return attachDocId;
-    }
-
-    public void setAttachDocId(String docId) {
-        log.debug("Marking upload attach doc id as {}, id: {}", docId, id);
-        transientStore.putParameter(id, ATTACH_DOC_ID_FIELD_NAME, docId);
-        this.attachDocId = docId;
     }
 
 }

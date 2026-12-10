@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static com.hyland.openarch.ecm.core.api.CoreSession.RETAIN_UNTIL_INDETERMINATE_ISO;
@@ -865,6 +866,48 @@ public abstract class AbstractDocumentAPITest extends APITest {
         assertFalse(additionalUploadAfter.isReleased());
         assertEquals(UploadAttachStatus.PENDING, additionalUploadAfter.getAttachStatus());
         assertEquals(Set.of(), cleaner.get());
+    }
+
+    @Test
+    public void testUploadBlobConditionalUpdateFailed() throws Exception {
+        String creationJson = """
+                {
+                  "sys_primaryType": "SysFile",
+                  "sys_title": "file.txt"
+                }
+                """;
+        var result = checkResponseWithPayload(OK, POST, REPO_ID, creationJson, getRootApiPath());
+        String id = getJsonPath(result, SYS_ID);
+        String path = getJsonPath(result, SYS_PATH);
+
+        Upload upload = handler.newUpload();
+        String uploadId = upload.getId();
+        upload.addBlob(Blobs.createBlob("test content", TEXT_PLAIN, UTF_8, "test.txt"));
+
+        // update with an upload, but with a condition that does not match: 412
+        String updateJson = """
+                {
+                  "sysfile_blob": {
+                    "uploadId": "%s",
+                    "filename": "test.txt",
+                    "mimeType": "text/plain"
+                  }
+                }
+                """.formatted(uploadId);
+        String condition = "sys_title = 'no-such-title'";
+        checkResponseWithPayload(PRECONDITION_FAILED, PUT, REPO_ID, updateJson,
+                getApiPath(id, path) + "?" + CONDITION + "=" + condition);
+
+        // the attachment did not happen: upload is in error, with no document id, and its blob is not released
+        Upload uploadAfter = handler.getUpload(uploadId);
+        assertNotNull(uploadAfter);
+        assertEquals(UploadAttachStatus.ERROR, uploadAfter.getAttachStatus());
+        assertNull(uploadAfter.getAttachDocId());
+        assertFalse(uploadAfter.isReleased());
+
+        // the document was not changed
+        DocumentModel document = coreSession.getDocument(new IdRef(id));
+        assertNull(document.getPropertyValue(SYSFILE_BLOB));
     }
 
     @Test

@@ -55,6 +55,7 @@ import com.hyland.openarch.ecm.core.test.SpringRepositoryTest;
 import com.hyland.openarch.ecm.platform.usermanager.test.UserManagerMock;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.ecm.platform.usermanager.config.UserManagerResolverAutoConfiguration;
+import com.hyland.openarch.runtime.transaction.TransactionHelper;
 import com.hyland.openarch.rest.acl.ACLMapper;
 import com.hyland.openarch.rest.acl.ACEMapper;
 import com.hyland.openarch.rest.document.DocumentDTO;
@@ -370,7 +371,9 @@ public class DocumentMapperTest extends SpringRepositoryTest {
         docDTO.setProperties(Map.of(SYSFILE_BLOB, Map.of(UPLOAD_ID_MARKER, upload.getId())));
         mapper.updateDocumentModel(doc, docDTO);
 
-        // after mapping: attachStatus should be READY (setPropertyValue succeeded)
+        // after mapping: the document is not saved yet, so the attachment is only reported once the transaction commits
+        assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.PROCESSING);
+        endTransaction();
         assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
         assertThat(upload.getAttachDocId()).isEqualTo(doc.getId());
     }
@@ -395,6 +398,7 @@ public class DocumentMapperTest extends SpringRepositoryTest {
                         Collections.singletonMap(BLOB_TYPE, Map.of(UPLOAD_ID_MARKER, upload02.getId())))));
         mapper.updateDocumentModel(doc, docDTO);
 
+        endTransaction();
         assertThat(upload01.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
         assertThat(upload02.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
         assertThat(upload01.getAttachDocId()).isEqualTo(doc.getId());
@@ -446,8 +450,33 @@ public class DocumentMapperTest extends SpringRepositoryTest {
         // the status observed mid-update must have been PROCESSING
         assertThat(futureStatus.get(10, SECONDS)).isEqualTo(UploadAttachStatus.PROCESSING);
 
-        // after update: attachStatus should be READY
+        // after update and commit: attachStatus should be READY
+        endTransaction();
         assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
+    }
+
+    @Test
+    public void committedAttachmentIsNotRevertedByAnOverlappingFailedMapping() throws Exception {
+        DocumentModel doc = session.createDocumentModel("/", "test", SYS_FILE);
+        doc.create();
+        Upload upload = uploadService.handleUpload(handler, "text/plain",
+                new UploadDTO(null, "test.txt", "text/plain", null, null, false, 0, 0),
+                new ByteArrayInputStream("test content".getBytes(UTF_8))).getBody();
+        var docDTO = new DocumentDTO();
+        docDTO.setProperties(Map.of(SYSFILE_BLOB, Map.of(UPLOAD_ID_MARKER, upload.getId())));
+        mapper.updateDocumentModel(doc, docDTO);
+        endTransaction();
+        assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
+        String attachedDocId = upload.getAttachDocId();
+
+        // an overlapping request that was still mapping the same upload when the first one committed: its blobs are
+        // released by now, so it fails, and the failure must not turn the committed attachment into an error
+        DocumentModel other = session.createDocumentModel("/", "other", SYS_FILE);
+        other.create();
+        assertThrows(DocumentValidationException.class, () -> mapper.updateDocumentModel(other, docDTO));
+
+        assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
+        assertThat(upload.getAttachDocId()).isEqualTo(attachedDocId);
     }
 
     @Test
@@ -488,8 +517,38 @@ public class DocumentMapperTest extends SpringRepositoryTest {
         docDTO.setPrimaryType(SYS_FILE);
         DocumentModel doc = mapper.createDocumentModel(session, new PathRef("/"), docDTO, false);
 
+        endTransaction();
         assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.READY);
         assertThat(upload.getAttachDocId()).isEqualTo(doc.getId());
+    }
+
+    @Test
+    public void updateDocumentModelReportsErrorWhenTheTransactionRollsBack() throws Exception {
+        UploadDTO uploadDTO = new UploadDTO(null, "test.txt", "text/plain", null, null, false, 0, 0);
+        Upload upload = uploadService.handleUpload(handler, "text/plain", uploadDTO,
+                new ByteArrayInputStream("test content".getBytes(UTF_8))).getBody();
+        DocumentModel doc = session.createDocumentModel("/", "rollback", SYS_FILE);
+        doc.create();
+
+        var docDTO = new DocumentDTO();
+        docDTO.setProperties(Map.of(SYSFILE_BLOB, Map.of(UPLOAD_ID_MARKER, upload.getId())));
+        mapper.updateDocumentModel(doc, docDTO);
+        // e.g. an update condition that is not met when the session is saved
+        TransactionHelper.setTransactionRollbackOnly();
+        endTransaction();
+
+        // nothing was attached, and the upload can still be used again
+        assertThat(upload.getAttachStatus()).isEqualTo(UploadAttachStatus.ERROR);
+        assertThat(handler.getUpload(upload.getId()).isReleased()).isFalse();
+    }
+
+    /** Commits or rolls back, then opens a fresh transaction for assertions and teardown. */
+    private void endTransaction() {
+        if (TransactionHelper.isTransactionActive()) {
+            session.save();
+        }
+        TransactionHelper.commitOrRollbackTransaction();
+        TransactionHelper.startTransaction();
     }
 
 }

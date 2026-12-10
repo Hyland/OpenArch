@@ -95,7 +95,6 @@ import com.hyland.openarch.ecm.platform.usermanager.RepositoryPrincipalImpl;
 import com.hyland.openarch.ecm.platform.usermanager.UserManager;
 import com.hyland.openarch.rest.acl.ACEDTO;
 import com.hyland.openarch.rest.acl.ACLMapper;
-import com.hyland.openarch.rest.upload.UploadAttachStatus;
 import com.hyland.openarch.rest.upload.Upload;
 import com.hyland.openarch.rest.upload.UploadHandlerCleaner;
 import com.hyland.openarch.rest.upload.UploadIdCollector;
@@ -302,14 +301,13 @@ public class DocumentMapper {
                 docModel.create();
                 // for the creation case we know the doc id only now
             }
-            blobsContext.uploads().forEach(upload -> {
-                upload.setAttachDocId(docModel.getId());
-                upload.setAttachStatus(UploadAttachStatus.READY);
-            });
+            // don't set READY here: the cleaner reports it (or ERROR) once the transaction outcome is known,
+            // because the document can still fail to be saved after this point
+            blobsContext.uploads().forEach(upload -> cleaner.attached(upload, docModel.getId()));
             completedAbruptly = false;
         } finally {
             if (completedAbruptly) {
-                blobsContext.uploads().forEach(upload -> upload.setAttachStatus(UploadAttachStatus.ERROR));
+                blobsContext.uploads().forEach(Upload::markAttachError);
             }
             // then let exception bubble up
         }
@@ -393,7 +391,7 @@ public class DocumentMapper {
             }
             updateBlobFileName(blob, value);
             fireEventforUploadUsage(blob);
-            upload.setAttachStatus(UploadAttachStatus.PROCESSING);
+            upload.markAttachProcessing();
             if (_testAttachStatusBarrier != null) {
                 try {
                     // inform test thread that attach status is set
