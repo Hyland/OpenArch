@@ -47,8 +47,10 @@ public class DocumentSetRepositoryInit extends DefaultRepositoryInit {
     static {
         // with SIZE = 3 AND DOC_BY_SIZE = 5, 195 documents are created
         int total = 0;
+        int levelSize = 1;
         for (int i = 1; i <= SIZE; i++) {
-            total += DOC_BY_SIZE * Math.pow(SIZE, i);
+            levelSize *= SIZE;
+            total += DOC_BY_SIZE * levelSize;
         }
         CREATED_TOTAL = total;
     }
