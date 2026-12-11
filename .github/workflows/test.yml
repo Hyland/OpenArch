@@ -11,6 +11,9 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
+permissions:
+  contents: read
+  packages: read
 env:
   LIGHTWEIGHT_TEST_COVERAGE_UPLOAD: lightweight-coverage-execs
   INTEGRATION_COMMON_TEST_COVERAGE_UPLOAD: integration-common-coverage-execs
