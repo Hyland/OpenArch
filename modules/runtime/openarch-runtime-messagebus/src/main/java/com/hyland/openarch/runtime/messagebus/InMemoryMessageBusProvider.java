@@ -32,9 +32,12 @@ import java.util.function.Consumer;
  */
 public class InMemoryMessageBusProvider implements MessageBusService, AutoCloseable {
 
+    private record Registration(Consumer<CloudEvent> consumer, Consumer<String> legacyConsumer) {
+    }
+
     private final Map<String, Set<String>> queuesByTopic = new ConcurrentHashMap<>();
 
-    private final Map<String, List<Consumer<CloudEvent>>> consumersByQueue = new ConcurrentHashMap<>();
+    private final Map<String, List<Registration>> consumersByQueue = new ConcurrentHashMap<>();
 
     /**
      * Adds an in-memory topic-to-queue subscription.
@@ -78,9 +81,9 @@ public class InMemoryMessageBusProvider implements MessageBusService, AutoClosea
             return;
         }
         for (String queue : queues) {
-            List<Consumer<CloudEvent>> consumers = consumersByQueue.get(queue);
+            List<Registration> consumers = consumersByQueue.get(queue);
             if (consumers != null) {
-                consumers.forEach(consumer -> consumer.accept(event));
+                consumers.forEach(registration -> registration.consumer().accept(event));
             }
         }
     }
@@ -97,18 +100,54 @@ public class InMemoryMessageBusProvider implements MessageBusService, AutoClosea
     @Override
     public void publish(String topic, String message, Map<String, String> messageAttributes, String messageGroupId,
             boolean throwOnError) {
-        throw new UnsupportedOperationException("In-memory MessageBus does not support raw String messages");
+        Objects.requireNonNull(topic);
+        Objects.requireNonNull(message);
+        Objects.requireNonNull(messageAttributes);
+        Set<String> queues = queuesByTopic.get(topic);
+        if (queues == null) {
+            return;
+        }
+        for (String queue : queues) {
+            List<Registration> consumers = consumersByQueue.get(queue);
+            if (consumers == null || consumers.isEmpty()) {
+                continue;
+            }
+            List<Registration> registrations = List.copyOf(consumers);
+            if (registrations.stream().anyMatch(registration -> registration.legacyConsumer() == null)) {
+                throw new IllegalStateException("Legacy message received without a fallback on logical queue " + queue);
+            }
+            registrations.forEach(registration -> registration.legacyConsumer().accept(message));
+        }
+    }
+
+    @Override
+    public void publish(String topic, String message, Map<String, String> messageAttributes, String messageGroupId,
+            String messageDeduplicationId, boolean throwOnError) {
+        if (messageDeduplicationId != null) {
+            throw new UnsupportedOperationException("In-memory MessageBus does not support deduplication");
+        }
+        publish(topic, message, messageAttributes, messageGroupId, throwOnError);
     }
 
     @Override
     public void registerConsumer(String queue, Consumer<CloudEvent> consumer) {
         Objects.requireNonNull(queue);
         Objects.requireNonNull(consumer);
+        register(queue, new Registration(consumer, null));
+    }
+
+    @Override
+    public void registerConsumer(String queue, Consumer<CloudEvent> consumer, Consumer<String> legacyConsumer) {
+        register(queue, new Registration(Objects.requireNonNull(consumer), Objects.requireNonNull(legacyConsumer)));
+    }
+
+    private void register(String queue, Registration registration) {
+        Objects.requireNonNull(queue);
         consumersByQueue.compute(queue, (key, consumers) -> {
             if (consumers == null) {
                 consumers = new CopyOnWriteArrayList<>();
             }
-            consumers.add(consumer);
+            consumers.add(registration);
             return consumers;
         });
     }
@@ -117,8 +156,18 @@ public class InMemoryMessageBusProvider implements MessageBusService, AutoClosea
     public void unregisterConsumer(String queue, Consumer<CloudEvent> consumer) {
         Objects.requireNonNull(queue);
         Objects.requireNonNull(consumer);
+        unregister(queue, new Registration(consumer, null));
+    }
+
+    @Override
+    public void unregisterConsumer(String queue, Consumer<CloudEvent> consumer, Consumer<String> legacyConsumer) {
+        unregister(queue, new Registration(Objects.requireNonNull(consumer), Objects.requireNonNull(legacyConsumer)));
+    }
+
+    private void unregister(String queue, Registration registration) {
+        Objects.requireNonNull(queue);
         consumersByQueue.computeIfPresent(queue, (key, consumers) -> {
-            consumers.remove(consumer);
+            consumers.remove(registration);
             return consumers.isEmpty() ? null : consumers;
         });
     }

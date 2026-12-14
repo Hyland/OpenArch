@@ -234,17 +234,37 @@ public class TestInMemoryMessageBusProvider {
             service.unregisterConsumer("queue-a", consumer);
             service.publish("topic-a", event("event-b"));
             assertEquals(List.of(event), received);
-            assertThrows(UnsupportedOperationException.class, () -> service.publish("topic-a", "raw payload"));
-            assertThrows(UnsupportedOperationException.class,
-                    () -> service.publish("topic-a", event, "group", "deduplication-id"));
-            Map<String, String> attributes = Map.of();
-            assertThrows(UnsupportedOperationException.class,
-                    () -> service.publish("topic-a", "raw payload", attributes, "group", "deduplication-id", true));
-            Consumer<String> legacyConsumer = _ -> {};
-            assertThrows(UnsupportedOperationException.class,
-                    () -> service.registerConsumer("queue-a", consumer, legacyConsumer));
-            assertThrows(UnsupportedOperationException.class,
-                    () -> service.unregisterConsumer("queue-a", consumer, legacyConsumer));
+            List<String> receivedPayloads = new ArrayList<>();
+            Consumer<String> legacyConsumer = receivedPayloads::add;
+            service.registerConsumer("queue-a", consumer, legacyConsumer);
+            service.publish("topic-a", "legacy payload");
+            service.publish("topic-a", "raw payload", Map.of(), null, false);
+            assertEquals(List.of(event), received);
+            assertEquals(List.of("legacy payload", "raw payload"), receivedPayloads);
+            service.unregisterConsumer("queue-a", consumer, legacyConsumer);
+            service.publish("topic-a", "after unregister");
+            assertEquals(List.of("legacy payload", "raw payload"), receivedPayloads);
         }
+    }
+
+    @Test
+    public void testRawPublishFailsWhenAQueueConsumerHasNoLegacyHandler() {
+        InMemoryMessageBusProvider provider = new InMemoryMessageBusProvider();
+        provider.addTopicQueueSubscription("topic-a", "queue-a");
+        List<String> received = new ArrayList<>();
+        provider.registerConsumer("queue-a", event -> {}, received::add);
+        provider.registerConsumer("queue-a", event -> {});
+
+        assertThrows(IllegalStateException.class,
+                () -> provider.publish("topic-a", "raw payload", Map.of(), null, false));
+        assertTrue(received.isEmpty());
+    }
+
+    @Test
+    public void testRawFifoPublishRejectsDeduplicationMetadata() {
+        InMemoryMessageBusProvider provider = new InMemoryMessageBusProvider();
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> provider.publish("topic-a", "raw payload", Map.of(), "group", "deduplication-id", false));
     }
 }
