@@ -21,9 +21,12 @@ import static com.hyland.openarch.ecm.core.model.EmbeddingModel.VECTOR_SIZE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_HAS_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_VECTOR;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
@@ -45,6 +48,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.security.test.context.support.WithMockUser;
 import com.hyland.openarch.ecm.core.SysEmbeddingsPolicies;
 import com.hyland.openarch.ecm.core.api.Blob;
+import com.hyland.openarch.ecm.core.api.PathRef;
 import com.hyland.openarch.ecm.core.api.impl.blob.FileBlob;
 import com.hyland.openarch.ecm.core.api.security.ACE;
 import com.hyland.openarch.ecm.core.api.security.SecurityConstants;
@@ -347,6 +351,7 @@ public class EmbeddingQueryAPITest extends SpringQueryAPITest {
         var original = new IndexedEmbedding(response.index(), id, response.source().getProperties());
         Map<String, Object> orphan = new HashMap<>(original.source());
         orphan.put(SYS_ID, MISSING_PARENT_ID);
+        orphan.put(EMBEDDING_PROPERTY_DOCUMENT_ID, MISSING_PARENT_ID);
         client.index(IndexRequest.of(b -> b.index(original.index()).id(ORPHAN_ID).document(JsonData.of(orphan))));
         client.refresh(original.index());
         return original;
@@ -355,5 +360,49 @@ public class EmbeddingQueryAPITest extends SpringQueryAPITest {
     private void deleteOrphan(IndexedEmbedding original) {
         search.getClient().delete(original.index(), ORPHAN_ID);
         search.getClient().refresh(original.index());
+    }
+
+    /**
+     * "elephant" appears in the generated phrase of exactly 3 of the 10 embeddings of each of the 10 docs
+     * (doc0..doc9), i.e. 30 embeddings total across the fixture. See {@link #createEmbedding} for the
+     * deterministic phrase generation this count is derived from.
+     */
+    @Test
+    public void testFtsOnlyQuery() throws Exception {
+        Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "chunkFTS", "elephant", "limit", 100,
+                "trackTotalCount", true);
+        var result = checkResponse(OK, POST, postBodyData);
+        result.andExpect(jsonPath("embeddings").isArray())
+              .andExpect(jsonPath("embeddings[0].sysembed_id").exists())
+              .andExpect(jsonPath("embeddings[0].sysembed_text").exists())
+              .andExpect(jsonPath("embeddings[0].sysembed_location").exists())
+              .andExpect(jsonPath("embeddings[0].sysembed_score").exists())
+              .andExpect(jsonPath("count").value(30))
+              .andExpect(jsonPath("totalCount").value(30));
+    }
+
+    /** Same search as {@link #testFtsOnlyQuery}, but the alternative user only has READ access to doc2, which has
+     * exactly 3 of the 30 matching embeddings. Every returned embedding must belong to doc2. */
+    @Test
+    @WithMockUser(username = ALT_USER_WITH_RESTRICTED_ACCESS)
+    public void testFtsOnlyQueryWithAltUser() throws Exception {
+        String doc2Id = session.getDocument(new PathRef("/doc2")).getId();
+        Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "chunkFTS", "elephant", "limit", 100,
+                "trackTotalCount", true);
+        var result = checkResponse(OK, POST, postBodyData);
+        result.andExpect(jsonPath("embeddings").isArray())
+              .andExpect(jsonPath("count").value(3))
+              .andExpect(jsonPath("totalCount").value(3))
+              .andExpect(jsonPath("embeddings[*].sysembed_docId", everyItem(is(doc2Id))));
+    }
+
+    @Test
+    public void testFtsOnlyQueryWithEmbeddingTypeFilter() throws Exception {
+        String embeddingTypeWildcard = EMBEDDING_TYPE.substring(0, 3) + "*";
+        Map<String, Object> postBodyData = Map.of("query", SELECT_ALL_QUERY, "embeddingType", embeddingTypeWildcard,
+                "chunkFTS", "elephant", "limit", 2);
+        var result = checkResponse(OK, POST, postBodyData);
+        result.andExpect(jsonPath("embeddings").isArray())
+              .andExpect(jsonPath("embeddings[0].sysembed_type").value(EMBEDDING_TYPE));
     }
 }

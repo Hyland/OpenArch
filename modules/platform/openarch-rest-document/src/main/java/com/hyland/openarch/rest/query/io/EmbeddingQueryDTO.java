@@ -18,7 +18,6 @@ package com.hyland.openarch.rest.query.io;
 import static com.hyland.openarch.rest.query.io.DocumentQueryDTO.DEFAULT_LIMIT_VALUE;
 import static com.hyland.openarch.rest.query.spec.QueryAssembler.DEFAULT_SELECT_STATEMENT;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -35,10 +34,9 @@ public record EmbeddingQueryDTO( //
                                  String repositoryId,
                                  @Schema(name = "embeddingType", description = "A wildcard query for the embedding type.", defaultValue = "*") //
                                  String embeddingType,
-                                 @JsonProperty(required = true)
-                                 @Schema(name = "vector", description = "The vector to search for.") //
+                                 @Schema(name = "vector", description = "The vector to search for. Optional if chunkFTS is provided.") //
                                  List<Double> vector,
-                                 @Schema(name = "chunkFTS", description = "An optional space-separated list of terms to search for in the chunk.") //
+                                 @Schema(name = "chunkFTS", description = "An optional space-separated list of terms to search for in the chunk. FTS-only queries (without vector) match cloud-resident chunks only.") //
                                  String chunkFTS,
                                  @Schema(name = "query", description = "The query used to filter the embeddings by the corresponding document, in the syntax given by the syntax field.", example = DEFAULT_SELECT_STATEMENT, defaultValue = DEFAULT_SELECT_STATEMENT) //
                                  String query,
@@ -54,13 +52,13 @@ public record EmbeddingQueryDTO( //
                                  @Schema(name = "trackTotalCountUpTo", description = "Max number of embeddings to count. This can be set to -1 to remove the limit but it will be expensive on large indexes.", example = "100") //
                                  Integer trackTotalCountUpTo) {
     public EmbeddingQueryDTO {
-        // @JsonProperty(required = true) rejects the field being absent; it accepts an explicit null. Without
-        // this, {"vector": null} deserialised happily and the search ran with no vector at all -- which is not
-        // an embedding query any more: the builder leaves osOnly false and the embedding path then resolves a
-        // null document id. Thrown from the creator, Jackson reports it as a databind failure, so the caller
-        // gets the same 400 as the absent field rather than a 500 (HXCS-8835).
-        if (vector == null) {
-            throw new IllegalArgumentException("Missing required field: vector");
+        // A missing/null vector deserialises happily on its own, and the search then ran with no search input at
+        // all -- which is not an embedding query any more: the builder leaves osOnly false and the embedding path
+        // then resolves a null document id. Thrown from the creator, Jackson reports it as a databind failure, so
+        // the caller gets a 400 rather than a 500 (HXCS-8835). vector is optional when chunkFTS is provided
+        // (CIN-15544), so only reject the request when neither search input is present.
+        if (vector == null && StringUtils.isBlank(chunkFTS)) {
+            throw new IllegalArgumentException("Missing required field: vector (or chunkFTS)");
         }
         syntax = QuerySyntax.defaulted(syntax);
         if (StringUtils.isBlank(query)) {

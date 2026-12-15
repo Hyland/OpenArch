@@ -18,6 +18,7 @@ package com.hyland.openarch.opensearch.query;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.CIN_SOURCE_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY_ON_PREM;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_BLOB_REF;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_ID;
@@ -37,6 +38,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.CoreSession;
@@ -377,6 +379,35 @@ public class OpenSearchQueryBuilder {
                         log.debug("Building vector-only query (knn) with k={}", k);
                         osQuery = knnQuery;
                     }
+                } else if (StringUtils.isNotBlank(chunkFtsQuery)) {
+                    log.debug("Building FTS-only query for chunkFtsQuery={} (cloud-resident chunks only)", chunkFtsQuery);
+                    Query residencyFilter = QueryBuilders.bool()
+                                                         .mustNot(QueryBuilders.term()
+                                                                               .field(SYSEMB_RESIDENCY)
+                                                                               .value(FieldValue.of(SYSEMB_RESIDENCY_ON_PREM))
+                                                                               .build()
+                                                                               .toQuery())
+                                                         .build()
+                                                         .toQuery();
+                    docFilterQuery = QueryBuilders.bool().filter(residencyFilter, docFilterQuery).build().toQuery();
+                    if (embeddingType != null) {
+                        Query embeddingTypeQuery = QueryBuilders.wildcard()
+                                                                .field(EMBEDDING_PROPERTY_TYPE)
+                                                                .wildcard(embeddingType)
+                                                                .build()
+                                                                .toQuery();
+                        docFilterQuery = QueryBuilders.bool().filter(embeddingTypeQuery, docFilterQuery).build().toQuery();
+                    }
+                    Query ftsQuery = QueryBuilders.bool()
+                                                  .must(QueryBuilders.match()
+                                                                     .field(EMBEDDING_PROPERTY_TEXT)
+                                                                     .query(FieldValue.of(chunkFtsQuery))
+                                                                     .build()
+                                                                     .toQuery())
+                                                  .filter(docFilterQuery)
+                                                  .build()
+                                                  .toQuery();
+                    osQuery = ftsQuery;
                 } else {
                     log.debug("Building embedding-id query for embeddingId={}", embeddingId);
                     Query embeddingIdQuery = QueryBuilders.match()
@@ -617,11 +648,14 @@ public class OpenSearchQueryBuilder {
         hxql(hxql);
         this.embeddingId = null;
         this.embeddingType = embeddingType;
-        this.embeddingVector = vector;
-        this.chunkFtsQuery = chunkFtsQuery;
-        // Enable OpenSearch-only response mode only for actual embedding queries.
-        // Keeping osOnly=false for null vector preserves no-op/reset behavior.
-        this.osOnly = vector != null;
+        // normalize an empty (non-null) vector to null so every downstream `embeddingVector != null` check
+        // correctly treats it as absent
+        this.embeddingVector = (vector == null || vector.isEmpty()) ? null : vector;
+        // normalize a blank chunkFtsQuery to null so isHybridQuery()'s `chunkFtsQuery != null`
+        // check correctly treats it as absent (matches isEmbeddingQuery()'s isNotBlank check)
+        this.chunkFtsQuery = StringUtils.isNotBlank(chunkFtsQuery) ? chunkFtsQuery : null;
+        // Enable OpenSearch-only response mode for actual embedding queries (vector, FTS, or both).
+        this.osOnly = this.embeddingVector != null || this.chunkFtsQuery != null;
         return this;
     }
 
@@ -651,21 +685,22 @@ public class OpenSearchQueryBuilder {
     }
 
     /**
-     * Returns true if this query is an embedding query (vector, hybrid, or embedding ID query).
+     * Returns true if this query is an embedding query (vector, hybrid, FTS-only, or embedding ID query).
      * <p>
      * Embedding queries target the embeddings index with denormalized data instead of the main
      * document index. This includes:
      * <ul>
      *   <li>Vector similarity queries (with optional type filter)</li>
      *   <li>Hybrid queries (vector + full-text search)</li>
+     *   <li>Full-text search only on chunk text</li>
      *   <li>Embedding ID lookup queries</li>
      * </ul>
      * When this returns true, the query will be routed to the {@code {repository}_embeddings} index
      * and will not use expensive parent-child joins.
      *
-     * @return true if this is an embedding query (has vector or embedding ID), false otherwise
+     * @return true if this is an embedding query (has vector, FTS terms, or embedding ID), false otherwise
      */
     public boolean isEmbeddingQuery() {
-        return embeddingVector != null || embeddingId != null;
+        return embeddingVector != null || embeddingId != null || StringUtils.isNotBlank(chunkFtsQuery);
     }
 }

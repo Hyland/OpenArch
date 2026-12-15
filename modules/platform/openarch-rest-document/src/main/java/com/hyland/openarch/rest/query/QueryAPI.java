@@ -178,7 +178,7 @@ public class QueryAPI {
     }
 
     @PostMapping("/embeddings")
-    @Operation(summary = "Vector search.", operationId = "getEmbeddingsByQuery")
+    @Operation(summary = "Search embeddings by vector similarity and/or full-text search.", operationId = "getEmbeddingsByQuery")
     @ApiResponse200(description = "Returns the nearest embeddings for given query.")
     @ApiResponse503(description = "The search index is unreachable. The request was not served and can be retried; Retry-After gives a delay in seconds.", //
             headers = @Header(name = RETRY_AFTER, description = "Seconds to wait before retrying.", schema = @Schema(type = "integer")))

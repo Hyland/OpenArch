@@ -201,6 +201,11 @@ public abstract class AbstractQueryManager implements QueryManager {
 
     @Override
     public EmbeddingQueryResultDTO getResults(EmbeddingQueryDTO query) {
+        if (query == null
+                || ((query.vector() == null || query.vector().isEmpty()) && StringUtils.isBlank(query.chunkFTS()))) {
+            throw new RepositoryException("Either vector or chunkFTS must be provided for embedding search",
+                    BAD_REQUEST.value());
+        }
         StopWatch watch = new StopWatch();
         watch.start();
         EmbeddingQueryResultDTO result = executeEmbeddingQuery(query);

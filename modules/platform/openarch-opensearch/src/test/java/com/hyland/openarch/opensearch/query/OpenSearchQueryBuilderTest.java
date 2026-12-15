@@ -23,8 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_ID;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TYPE;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_VECTOR;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY;
+import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY_ON_PREM;
 
 import java.io.StringWriter;
 import java.util.Arrays;
@@ -286,6 +289,32 @@ public class OpenSearchQueryBuilderTest {
     }
 
     @Test
+    public void testEmbeddingVectorQueryEmptyListDoesNotTriggerKnn() {
+        String nxql = "SELECT * FROM SysContent";
+
+        builder.embeddingQuery(EMBEDDING_TYPE, List.of(), null, nxql);
+
+        assertFalse(builder.isEmbeddingQuery(), "An empty vector should be treated as absent");
+        assertTrue(builder.returnsDocuments());
+        assertFalse(builder.returnsRows());
+    }
+
+    @Test
+    public void testEmbeddingQueryEmptyVectorWithChunkFtsUsesFtsOnlyNotKnn() {
+        String nxql = "SELECT * FROM SysContent";
+        String chunkFtsQuery = "elephant bear";
+
+        builder.embeddingQuery(EMBEDDING_TYPE, List.of(), chunkFtsQuery, nxql);
+        prepareBuilderToReturnOSQuery(nxql);
+
+        Query query = builder.makeQuery();
+
+        assertFalse(builder.isHybridQuery(), "An empty vector must not make the query hybrid/knn");
+        String queryJson = serialiseQuery(query);
+        assertFalse(queryJson.contains("knn"), "Query must not contain a knn clause when vector is empty");
+    }
+
+    @Test
     public void testIsHybridQueryFalseWhenChunkQueryMissing() {
         String nxql = "SELECT * FROM SysContent";
         List<Double> embeddingVector = List.of(0.1, 0.2, 0.3);
@@ -293,6 +322,20 @@ public class OpenSearchQueryBuilderTest {
         builder.embeddingQuery(EMBEDDING_TYPE, embeddingVector, null, nxql);
 
         assertFalse(builder.isHybridQuery());
+    }
+
+    @Test
+    public void testEmbeddingQueryVectorWithBlankChunkFtsIsVectorOnlyNotHybrid() {
+        String nxql = "SELECT * FROM SysContent";
+        List<Double> embeddingVector = List.of(0.1, 0.2, 0.3);
+
+        builder.embeddingQuery(EMBEDDING_TYPE, embeddingVector, "   ", nxql);
+        prepareBuilderToReturnOSQuery(nxql);
+
+        Query query = builder.makeQuery();
+
+        assertFalse(builder.isHybridQuery(), "A blank chunkFtsQuery must not make the query hybrid");
+        assertFalse(query.isHybrid(), "A blank chunkFtsQuery must not produce a hybrid OpenSearch query");
     }
 
     @Test
@@ -308,6 +351,86 @@ public class OpenSearchQueryBuilderTest {
 
         assertNotNull(query);
         assertTrue(query.isHybrid(), "Expected hybrid OpenSearch query");
+    }
+
+    @Test
+    public void testFtsOnlyEmbeddingQuery() {
+        String nxql = "SELECT * FROM SysContent";
+        String chunkFtsQuery = "search terms";
+
+        builder.embeddingQuery(null, null, chunkFtsQuery, nxql);
+
+        assertTrue(builder.isEmbeddingQuery(), "FTS-only should be considered an embedding query");
+        assertFalse(builder.isHybridQuery(), "FTS-only is not a hybrid query");
+        assertFalse(builder.returnsDocuments(), "Should use OpenSearch-only response mode");
+    }
+
+    @Test
+    public void testFtsOnlyEmbeddingQueryMakesValidQuery() {
+        String nxql = "SELECT * FROM SysContent";
+        String chunkFtsQuery = "elephant bear";
+
+        builder.embeddingQuery(EMBEDDING_TYPE, null, chunkFtsQuery, nxql);
+        Query nxqlQuery = prepareBuilderToReturnOSQuery(nxql);
+
+        Query query = builder.makeQuery();
+
+        Query embeddingTypeQuery = QueryBuilders.wildcard()
+                                                .field(EMBEDDING_PROPERTY_TYPE)
+                                                .wildcard(EMBEDDING_TYPE)
+                                                .build()
+                                                .toQuery();
+        Query residencyFilter = QueryBuilders.bool()
+                                             .mustNot(QueryBuilders.term()
+                                                                   .field(SYSEMB_RESIDENCY)
+                                                                   .value(FieldValue.of(SYSEMB_RESIDENCY_ON_PREM))
+                                                                   .build()
+                                                                   .toQuery())
+                                             .build()
+                                             .toQuery();
+        Query docFilterQuery = QueryBuilders.bool()
+                                            .filter(embeddingTypeQuery,
+                                                    QueryBuilders.bool().filter(residencyFilter, nxqlQuery).build().toQuery())
+                                            .build()
+                                            .toQuery();
+        Query matchQuery = QueryBuilders.match()
+                                        .field(EMBEDDING_PROPERTY_TEXT)
+                                        .query(FieldValue.of(chunkFtsQuery))
+                                        .build()
+                                        .toQuery();
+        Query expectedQuery = QueryBuilders.bool()
+                                          .must(matchQuery)
+                                          .filter(docFilterQuery)
+                                          .build()
+                                          .toQuery();
+
+        assertEquals(serialiseQuery(expectedQuery), serialiseQuery(query));
+    }
+
+    @Test
+    public void testFtsOnlyEmbeddingQueryExcludesOnPremResidency() {
+        String nxql = "SELECT * FROM SysContent";
+        String chunkFtsQuery = "elephant bear";
+
+        builder.embeddingQuery(null, null, chunkFtsQuery, nxql);
+        prepareBuilderToReturnOSQuery(nxql);
+
+        Query query = builder.makeQuery();
+
+        String queryJson = serialiseQuery(query);
+        assertTrue(queryJson.contains("must_not"), "FTS-only query should have must_not clause");
+        assertTrue(queryJson.contains(SYSEMB_RESIDENCY), "FTS-only query should filter on residency field");
+        assertTrue(queryJson.contains(SYSEMB_RESIDENCY_ON_PREM), "FTS-only query should exclude on-prem value");
+    }
+
+    @Test
+    public void testFtsOnlyWithBlankChunkFtsKeepsDocumentMaterializationEnabled() {
+        String nxql = "SELECT * FROM SysContent";
+
+        builder.embeddingQuery(null, null, "  ", nxql);
+
+        assertFalse(builder.isEmbeddingQuery(), "Blank chunkFTS should not trigger embedding query mode");
+        assertTrue(builder.returnsDocuments(), "Should keep document materialization enabled");
     }
 
     @Test

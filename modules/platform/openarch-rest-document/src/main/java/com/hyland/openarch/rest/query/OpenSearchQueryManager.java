@@ -22,6 +22,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENC
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY_ON_PREM;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_BLOB_REF;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_LOCATION;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TYPE;
@@ -492,8 +493,14 @@ public class OpenSearchQueryManager extends AbstractQueryManager {
     @SuppressWarnings("unchecked")
     EmbeddingRestDTO embeddingFromHit(Hit<com.hyland.openarch.opensearch.io.DocumentDTO> hit) {
         Map<String, Object> properties = hit.source().getProperties();
+        String docId = (String) properties.get(EMBEDDING_PROPERTY_DOCUMENT_ID);
+        if (docId == null) {
+            // embeddings indexed before EMBEDDING_PROPERTY_DOCUMENT_ID was introduced only carry the
+            // older denormalized SYS_ID field
+            docId = (String) properties.get(SYS_ID);
+        }
         return new EmbeddingRestDTO(hit.id(),
-                (String) properties.get(SYS_ID),
+                docId,
                 (String) properties.get(EMBEDDING_PROPERTY_TYPE),
                 (List<Double>) properties.get(EMBEDDING_PROPERTY_VECTOR),
                 (String) properties.get(EMBEDDING_PROPERTY_TEXT),

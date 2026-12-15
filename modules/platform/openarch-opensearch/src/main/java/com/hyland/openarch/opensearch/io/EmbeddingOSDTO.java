@@ -31,6 +31,7 @@ import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_FIEL
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_FIELD_LOCATION_TIMESTAMP;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_FIELD_LOCATION_TOP;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_BLOB_REF;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_LOCATION;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
@@ -114,6 +115,7 @@ public class EmbeddingOSDTO implements JsonpSerializable {
 
         // Write embedding-specific fields
         jg.write(EMBEDDING_PROPERTY_ID, embedding.id());
+        jg.write(EMBEDDING_PROPERTY_DOCUMENT_ID, embedding.docId());
         jg.write(EMBEDDING_PROPERTY_TYPE, embedding.type());
 
         // onPrem: chunk text lives in the EV Store, fetched on the read path.
