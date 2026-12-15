@@ -366,6 +366,24 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
     }
 
     /**
+     * A transient failure of a write is answered 503, not 500: it is OpenSearch declining writes for now (a disk
+     * flood-stage block, an overloaded or unreachable node), not a defect in the request. The 503 tells the async
+     * task runner to leave the task's message on the queue, so it is redelivered until the write succeeds.
+     * <p>
+     * The message is fixed, as in {@link #search}. The REST layer replaces a message only for 500, where it may
+     * describe an internal fault; for any other status it assumes the message was written for the caller and
+     * returns it verbatim. A 503 is therefore not masked, and the cause's message names the configured search host
+     * and port, so it would reach the caller. The fixed message says only that the index is unavailable. The
+     * cause still travels for the log.
+     */
+    private static RepositoryException writeFailure(Throwable t) {
+        if (OpenSearchRetryFactory.isRetryable(t)) {
+            return new RepositoryException(SEARCH_UNAVAILABLE_MESSAGE, t, HttpStatus.SC_SERVICE_UNAVAILABLE);
+        }
+        return new RepositoryException(t);
+    }
+
+    /**
      * Performs an Open request using the low level client, exposed since 11.5 for internal use only.
      */
     public Response performRequestWithTracing(Request request) {
@@ -479,7 +497,7 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
                                                  .id(docId)
                                                  .timeout(tb -> tb.time(LONG_TIMEOUT))));
         } catch (IOException | OpenSearchException e) {
-            throw new RepositoryException(e);
+            throw writeFailure(e);
         }
     }
 
@@ -558,8 +576,11 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
             if (e.status() == HttpStatus.SC_CONFLICT) {
                 throw new ConcurrentUpdateException(e);
             }
-            throw new RepositoryException(e);
+            throw writeFailure(e);
         } catch (IOException | OpenSearchException e) {
+            if (OpenSearchRetryFactory.isRetryable(e)) {
+                throw writeFailure(e);
+            }
             String message = e.getMessage();
             if (message != null && message.contains("Preview of field")) {
                 // Remove PII from the preview section while keeping the rest of the error

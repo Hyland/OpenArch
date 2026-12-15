@@ -19,17 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.util.function.Function;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -52,6 +56,7 @@ import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.opensearch.client.opensearch.core.IndexRequest;
 import org.opensearch.client.opensearch.core.IndexResponse;
 import org.opensearch.client.opensearch.core.SearchRequest;
+import org.opensearch.client.transport.httpclient5.ResponseException;
 
 @ExtendWith(MockitoExtension.class)
 class OpenSearchRestClientTest {
@@ -347,6 +352,96 @@ class OpenSearchRestClientTest {
             assertThrows(RepositoryException.class, () -> restClient.index(request));
         }
         verify(mockClient, times(5)).index(any(IndexRequest.class));
+    }
+
+    @Test
+    void testIndexOfTransientStatusIsServiceUnavailable() throws Exception {
+        IndexRequest<DocumentDTO> request = IndexRequest.of(
+                b -> b.index(TEST_INDEX).id(DOC_ID).document(new DocumentDTO()));
+        OpenSearchException tooManyRequests = newOpenSearchException("Too many requests",
+                HttpStatus.SC_TOO_MANY_REQUESTS);
+        when(mockClient.index(any(IndexRequest.class))).thenThrow(tooManyRequests);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertSame(tooManyRequests, exception.getCause());
+    }
+
+    /**
+     * RepositoryExceptionController masks the message only for 500, so a 503 must not carry the transport's, which
+     * names the configured host and port; the cause is kept for the log.
+     */
+    @Test
+    void testIndexWhenOpenSearchIsUnreachableDoesNotExposeTransportDetails() throws Exception {
+        IndexRequest<DocumentDTO> request = IndexRequest.of(
+                b -> b.index(TEST_INDEX).id(DOC_ID).document(new DocumentDTO()));
+        IOException unreachable = new IOException("Connect to http://opensearch-host:9200 failed: Connection refused");
+        when(mockClient.index(any(IndexRequest.class))).thenThrow(unreachable);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertEquals("The search index is unavailable", exception.getMessage());
+        assertSame(unreachable, exception.getCause());
+    }
+
+    @Test
+    void testIndexOfNonTransientStatusIsServerError() throws Exception {
+        IndexRequest<DocumentDTO> request = IndexRequest.of(
+                b -> b.index(TEST_INDEX).id(DOC_ID).document(new DocumentDTO()));
+        OpenSearchException badMapping = newOpenSearchException("Bad mapping", HttpStatus.SC_BAD_REQUEST);
+        when(mockClient.index(any(IndexRequest.class))).thenThrow(badMapping);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
+
+        assertEquals(HttpStatus.SC_INTERNAL_SERVER_ERROR, exception.getStatusCode());
+    }
+
+    @Test
+    void testIndexOfTransientResponseExceptionIsServiceUnavailable() throws Exception {
+        IndexRequest<DocumentDTO> request = IndexRequest.of(
+                b -> b.index(TEST_INDEX).id(DOC_ID).document(new DocumentDTO()));
+        ResponseException tooManyRequests = responseExceptionWithStatus(HttpStatus.SC_TOO_MANY_REQUESTS);
+        when(mockClient.index(any(IndexRequest.class))).thenThrow(tooManyRequests);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertSame(tooManyRequests, exception.getCause());
+    }
+
+    @Test
+    void testIndexOfNonTransientResponseExceptionIsServerError() throws Exception {
+        IndexRequest<DocumentDTO> request = IndexRequest.of(
+                b -> b.index(TEST_INDEX).id(DOC_ID).document(new DocumentDTO()));
+        ResponseException notFound = responseExceptionWithStatus(HttpStatus.SC_NOT_FOUND);
+        when(mockClient.index(any(IndexRequest.class))).thenThrow(notFound);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
+
+        assertEquals(HttpStatus.SC_INTERNAL_SERVER_ERROR, exception.getStatusCode());
+    }
+
+    /** ResponseException cannot be constructed outside its package; its stack trace is stubbed so it can be thrown. */
+    private static ResponseException responseExceptionWithStatus(int status) {
+        ResponseException exception = mock(ResponseException.class);
+        when(exception.status()).thenReturn(status);
+        lenient().when(exception.getStackTrace()).thenReturn(new StackTraceElement[0]);
+        return exception;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testDeleteOfTransientStatusIsServiceUnavailable() throws Exception {
+        OpenSearchException overloaded = newOpenSearchException("Overloaded", HttpStatus.SC_SERVICE_UNAVAILABLE);
+        when(mockClient.delete(any(Function.class))).thenThrow(overloaded);
+
+        RepositoryException exception = assertThrows(RepositoryException.class,
+                () -> restClient.delete(TEST_INDEX, DOC_ID));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertEquals("The search index is unavailable", exception.getMessage());
     }
 
     @AfterEach
