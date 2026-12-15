@@ -99,6 +99,7 @@ import com.hyland.openarch.opensearch.api.OpenSearchIndexStoreStats;
 import com.hyland.openarch.opensearch.api.OpenSearchResult;
 import com.hyland.openarch.opensearch.api.OpenSearchScrollResult;
 import com.hyland.openarch.opensearch.api.OpenSearchService;
+import com.hyland.openarch.opensearch.client.OpenSearchRetryFactory;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
 import com.hyland.openarch.opensearch.config.OpenSearchIndexConfig;
@@ -897,6 +898,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
 
     void logBulkFailure(BulkResponse response, boolean isCommandReindexing) {
         boolean isError = false;
+        boolean allErrorsTransient = true;
         StringBuilder sb = new StringBuilder();
         sb.append("Ignore indexing of some docs more recent versions has already been indexed");
         for (BulkResponseItem item : response.items()) {
@@ -905,6 +907,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
                     sb.append("\n  ").append(item.error().type());
                 } else {
                     isError = true;
+                    allErrorsTransient &= OpenSearchRetryFactory.isRetryableStatus(item.status());
                 }
             }
         }
@@ -922,6 +925,11 @@ public class OpenSearchServiceImpl implements OpenSearchService {
                         String errorInfo = item.error().type() + ": " + item.error().reason();
                         errors.put(id, errorInfo);
                     });
+            if (allErrorsTransient) {
+                // e.g. 429 cluster_block_exception once a node crosses the disk flood-stage watermark: nothing is
+                // wrong with the documents, so answer 503 and let the task be redelivered rather than aborted.
+                throw new RepositoryException("Bulk indexing was rejected by OpenSearch", HttpStatus.SC_SERVICE_UNAVAILABLE);
+            }
             throw new BulkIndexingException("Bulk indexing task failed in OpenSearch: " + errors);
         } else {
             log.debug(sb);
@@ -1250,7 +1258,7 @@ public class OpenSearchServiceImpl implements OpenSearchService {
                     BulkRequest bulkRequest = BulkRequest.of(b -> b.operations(bulkOperations));
                     log.debug("Bulk delete request on {} elements", bulkRequest.operations().size());
                     // Run bulk delete request
-                    getClient().bulk(bulkRequest);
+                    sendBulkCommand(bulkRequest, false);
                 }
                 response = runNextScroll(response, keepAlive);
             }

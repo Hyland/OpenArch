@@ -16,6 +16,7 @@
 package com.hyland.openarch.opensearch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -146,6 +148,40 @@ class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends Spri
         assertThat(output.getAll()).contains("OpenSearchService indexing task failed. Runtime Indexing");
     }
 
+    @Test
+    void answersServiceUnavailableWhenBulkItemsAreRejectedWithATransientStatus() {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        configureBulkError(HttpStatus.SC_TOO_MANY_REQUESTS);
+
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        List<IndexingCommand> commands = List.of(badCommand(doc), command);
+        RepositoryException exception = assertThrows(RepositoryException.class,
+                () -> search.indexNonRecursive(commands, false));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+    }
+
+    @Test
+    void abortsWhenATransientBulkItemIsFollowedByAPermanentOne() {
+        assertBulkItemStatusesAbortTheTask(HttpStatus.SC_TOO_MANY_REQUESTS, HttpStatus.SC_BAD_REQUEST);
+    }
+
+    @Test
+    void abortsWhenAPermanentBulkItemIsFollowedByATransientOne() {
+        assertBulkItemStatusesAbortTheTask(HttpStatus.SC_BAD_REQUEST, HttpStatus.SC_TOO_MANY_REQUESTS);
+    }
+
+    private void assertBulkItemStatusesAbortTheTask(int firstStatus, int secondStatus) {
+        DocumentModel doc = createDocument();
+        useMockClient();
+        configureBulkError(firstStatus, secondStatus);
+
+        IndexingCommand command = new IndexingCommand(doc, IndexingCommand.Type.INSERT, false, false);
+        List<IndexingCommand> commands = List.of(badCommand(doc), command);
+        assertThrows(BulkIndexingException.class, () -> search.indexNonRecursive(commands, false));
+    }
+
     private DocumentModel createDocument() {
         DocumentModel doc = session.createDocumentModel("/", "File1", "SysFile");
         doc.create();
@@ -161,9 +197,19 @@ class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends Spri
     }
 
     private void configureBulkError() {
+        configureBulkError(HttpStatus.SC_BAD_REQUEST);
+    }
+
+    /** A bulk response with one failed item per given status. */
+    private void configureBulkError(int... statuses) {
         BulkResponse response = mock(BulkResponse.class);
-        BulkResponseItem item = mock(BulkResponseItem.class);
-        ErrorCause cause = mock(ErrorCause.class);
+        List<BulkResponseItem> items = new ArrayList<>();
+        for (int status : statuses) {
+            BulkResponseItem item = mock(BulkResponseItem.class);
+            when(item.error()).thenReturn(mock(ErrorCause.class));
+            when(item.status()).thenReturn(status);
+            items.add(item);
+        }
         JsonProvider jsonProvider = mock(JsonProvider.class);
         JsonpMapper mapper = mock(JsonpMapper.class);
         JsonGenerator generator = mock(JsonGenerator.class);
@@ -173,8 +219,6 @@ class OpenSearchServiceCommandAndRuntimeIndexingLogsDistinctionTest extends Spri
         when(jsonProvider.createGenerator(any(Writer.class))).thenReturn(generator);
         when(mockClient.bulk(any())).thenReturn(response);
         when(response.errors()).thenReturn(true);
-        when(response.items()).thenReturn(List.of(item));
-        when(item.error()).thenReturn(cause);
-        when(item.status()).thenReturn(HttpStatus.SC_BAD_REQUEST);
+        when(response.items()).thenReturn(items);
     }
 }

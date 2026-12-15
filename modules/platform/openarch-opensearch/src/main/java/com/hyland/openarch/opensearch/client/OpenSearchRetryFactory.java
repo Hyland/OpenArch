@@ -134,9 +134,17 @@ public final class OpenSearchRetryFactory {
     static boolean isRetryable(Throwable t) {
         int status = extractStatus(t);
         if (status != -1) {
-            return RETRYABLE_STATUS.contains(status);
+            return isRetryableStatus(status);
         }
         return t instanceof IOException;
+    }
+
+    /**
+     * @return {@code true} if an HTTP status reported by OpenSearch, e.g. on one item of a bulk response, denotes a
+     *         transient failure
+     */
+    public static boolean isRetryableStatus(int status) {
+        return RETRYABLE_STATUS.contains(status);
     }
 
     private static int extractStatus(Throwable t) {

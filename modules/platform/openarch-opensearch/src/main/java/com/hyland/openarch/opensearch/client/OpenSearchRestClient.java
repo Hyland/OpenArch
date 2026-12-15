@@ -78,7 +78,7 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
     // @since 11.5
     public static final String LONG_TIMEOUT = "120s";
 
-    private static final String SEARCH_UNAVAILABLE_MESSAGE = "The search index is unavailable";
+    public static final String SEARCH_UNAVAILABLE_MESSAGE = "The search index is unavailable";
 
     protected final JsonProvider jsonProvider;
 
@@ -486,7 +486,7 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
             BulkRequest finalRequest = request;
             return withRetry(() -> client.bulk(finalRequest));
         } catch (IOException | OpenSearchException e) {
-            throw new RepositoryException(e);
+            throw writeFailure(e);
         }
     }
 
@@ -510,7 +510,7 @@ public class OpenSearchRestClient implements com.hyland.openarch.opensearch.api.
             }
             return client.deleteByQuery(request);
         } catch (IOException | OpenSearchException e) {
-            throw new RepositoryException(e);
+            throw writeFailure(e);
         }
     }
 

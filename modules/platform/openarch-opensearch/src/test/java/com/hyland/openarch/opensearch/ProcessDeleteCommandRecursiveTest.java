@@ -18,6 +18,8 @@ package com.hyland.openarch.opensearch;
 import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -32,10 +34,12 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.hc.core5.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,17 +48,20 @@ import com.hyland.openarch.ecm.core.api.CoreSessionAccess;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentNotFoundException;
 import com.hyland.openarch.ecm.core.api.IdRef;
+import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.opensearch.api.OpenSearchClient;
 import com.hyland.openarch.opensearch.commands.IndexingCommand;
 import com.hyland.openarch.opensearch.commands.IndexingCommand.Type;
 import com.hyland.openarch.opensearch.io.DocumentDTO;
 import com.hyland.openarch.opensearch.io.EmbeddingsParser;
 import io.dropwizard.metrics5.MetricRegistry;
+import org.opensearch.client.opensearch._types.ErrorCause;
 import org.opensearch.client.opensearch._types.query_dsl.TermQuery;
 import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.BulkResponse;
 import org.opensearch.client.opensearch.core.SearchRequest;
 import org.opensearch.client.opensearch.core.SearchResponse;
+import org.opensearch.client.opensearch.core.bulk.BulkResponseItem;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.opensearch.client.opensearch.core.search.HitsMetadata;
 import org.opensearch.client.opensearch.core.search.TotalHits;
@@ -102,6 +109,9 @@ public class ProcessDeleteCommandRecursiveTest {
         doReturn(DOC_PATH).when(service).getPathOfDocFromEs(REPO, DOC_ID);
         doReturn(false).when(service).hasEmbeddingsIndex(REPO);
         doNothing().when(service).postDeletionGhostDocumentCheck(any(), anyString());
+        BulkResponse acceptedBulk = mock(BulkResponse.class);
+        when(acceptedBulk.errors()).thenReturn(false);
+        when(client.bulk(any())).thenReturn(acceptedBulk);
 
         DocumentModel doc = mock(DocumentModel.class);
         when(doc.getId()).thenReturn(DOC_ID);
@@ -259,6 +269,28 @@ public class ProcessDeleteCommandRecursiveTest {
         invokeProcessDeleteCommandRecursive();
 
         verify(client, times(1)).clearScroll(SCROLL_ID);
+    }
+
+    @Test
+    public void mainScroll_bulkDeleteRejectedWithATransientStatus_answersServiceUnavailable() {
+        ErrorCause errorCause = mock(ErrorCause.class);
+        BulkResponseItem rejected = mock(BulkResponseItem.class);
+        when(rejected.error()).thenReturn(errorCause);
+        when(rejected.status()).thenReturn(HttpStatus.SC_TOO_MANY_REQUESTS);
+        BulkResponse bulkResponse = mock(BulkResponse.class);
+        when(bulkResponse.errors()).thenReturn(true);
+        when(bulkResponse.items()).thenReturn(List.of(rejected));
+        SearchResponse<DocumentDTO> withHits = searchResponseWithHit(DOC_ID, SCROLL_ID);
+        SearchResponse<DocumentDTO> emptyWithScroll = emptyScrollResponse(SCROLL_ID);
+        when(client.search(any())).thenReturn(withHits);
+        when(client.searchScroll(any())).thenReturn(emptyWithScroll);
+        when(client.bulk(any())).thenReturn(bulkResponse);
+
+        InvocationTargetException thrown = assertThrows(InvocationTargetException.class,
+                this::invokeProcessDeleteCommandRecursive);
+
+        RepositoryException cause = assertInstanceOf(RepositoryException.class, thrown.getCause());
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, cause.getStatusCode());
     }
 
     // -----------------------------------------------------------------------

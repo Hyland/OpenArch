@@ -53,6 +53,8 @@ import org.opensearch.client.json.jackson3.JacksonJsonpMapper;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch._types.ErrorResponse;
 import org.opensearch.client.opensearch._types.OpenSearchException;
+import org.opensearch.client.opensearch.core.BulkRequest;
+import org.opensearch.client.opensearch.core.DeleteByQueryRequest;
 import org.opensearch.client.opensearch.core.IndexRequest;
 import org.opensearch.client.opensearch.core.IndexResponse;
 import org.opensearch.client.opensearch.core.SearchRequest;
@@ -123,7 +125,7 @@ class OpenSearchRestClientTest {
         // RepositoryExceptionController replaces the message only for 500, so whatever this carries reaches the
         // caller. An IOException from the client names the configured host and port, which is ours to know and
         // not the caller's, so the message is fixed here and the cause is kept for the log.
-        assertEquals("The search index is unavailable", exception.getMessage());
+        assertEquals(OpenSearchRestClient.SEARCH_UNAVAILABLE_MESSAGE, exception.getMessage());
         assertFalse(exception.getMessage().contains("9200"));
         assertEquals(IOException.class, exception.getCause().getClass());
     }
@@ -382,7 +384,7 @@ class OpenSearchRestClientTest {
         RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.index(request));
 
         assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
-        assertEquals("The search index is unavailable", exception.getMessage());
+        assertEquals(OpenSearchRestClient.SEARCH_UNAVAILABLE_MESSAGE, exception.getMessage());
         assertSame(unreachable, exception.getCause());
     }
 
@@ -432,6 +434,18 @@ class OpenSearchRestClientTest {
     }
 
     @Test
+    void testBulkOfTransientStatusIsServiceUnavailable() throws Exception {
+        BulkRequest request = BulkRequest.of(b -> b.operations(o -> o.delete(d -> d.index(TEST_INDEX).id(DOC_ID))));
+        OpenSearchException overloaded = newOpenSearchException("Overloaded", HttpStatus.SC_SERVICE_UNAVAILABLE);
+        when(mockClient.bulk(any(BulkRequest.class))).thenThrow(overloaded);
+
+        RepositoryException exception = assertThrows(RepositoryException.class, () -> restClient.bulk(request));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertEquals(OpenSearchRestClient.SEARCH_UNAVAILABLE_MESSAGE, exception.getMessage());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void testDeleteOfTransientStatusIsServiceUnavailable() throws Exception {
         OpenSearchException overloaded = newOpenSearchException("Overloaded", HttpStatus.SC_SERVICE_UNAVAILABLE);
@@ -441,7 +455,22 @@ class OpenSearchRestClientTest {
                 () -> restClient.delete(TEST_INDEX, DOC_ID));
 
         assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
-        assertEquals("The search index is unavailable", exception.getMessage());
+        assertEquals(OpenSearchRestClient.SEARCH_UNAVAILABLE_MESSAGE, exception.getMessage());
+    }
+
+    @Test
+    void testDeleteByQueryOfTransientStatusIsServiceUnavailable() throws Exception {
+        DeleteByQueryRequest request = DeleteByQueryRequest.of(b -> b.index(TEST_INDEX).query(q -> q.matchAll(m -> m)));
+        // Not newOpenSearchException: deleteByQuery is not retried, so nothing reads the message it stubs.
+        OpenSearchException overloaded = new OpenSearchException(ErrorResponse.of(
+                b -> b.error(e -> e.type("exception").reason("Overloaded")).status(HttpStatus.SC_SERVICE_UNAVAILABLE)));
+        when(mockClient.deleteByQuery(any(DeleteByQueryRequest.class))).thenThrow(overloaded);
+
+        RepositoryException exception = assertThrows(RepositoryException.class,
+                () -> restClient.deleteByQuery(request));
+
+        assertEquals(HttpStatus.SC_SERVICE_UNAVAILABLE, exception.getStatusCode());
+        assertEquals(OpenSearchRestClient.SEARCH_UNAVAILABLE_MESSAGE, exception.getMessage());
     }
 
     @AfterEach
