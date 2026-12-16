@@ -28,6 +28,7 @@ import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENC
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY_CLOUD;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_RESIDENCY_ON_PREM;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
+import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_LOCATION;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TYPE;
@@ -116,6 +117,20 @@ class TestOpenSearchQueryManager {
 
         assertEquals(new EmbeddingRestDTO(HIT_ID, "doc-123", "test-type",
                 List.of(0.1, 0.2), "sample text", null, new LocationModel(3, 5), HIT_SCORE), dto);
+    }
+
+    @Test
+    void legacyJoinFieldInDocIdPropertyIsIgnored() {
+        when(hit.id()).thenReturn(HIT_ID);
+        when(hit.score()).thenReturn(HIT_SCORE);
+        when(hit.source()).thenReturn(new DocumentDTO(Map.of(
+                SYS_ID, "doc-123",
+                EMBEDDING_PROPERTY_DOCUMENT_ID, Map.of("name", "document"),
+                EMBEDDING_PROPERTY_VECTOR, List.of(0.1, 0.2))));
+
+        EmbeddingRestDTO dto = manager.embeddingFromHit(hit);
+
+        assertEquals("doc-123", dto.docId());
     }
 
     @Test

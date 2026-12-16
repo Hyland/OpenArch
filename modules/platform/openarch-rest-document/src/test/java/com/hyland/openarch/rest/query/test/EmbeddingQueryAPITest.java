@@ -21,7 +21,6 @@ import static com.hyland.openarch.ecm.core.model.EmbeddingModel.VECTOR_SIZE;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYSEMB_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.schema.MixinNames.SYS_HAS_EMBEDDINGS;
 import static com.hyland.openarch.ecm.core.api.DocumentConstants.SYS_ID;
-import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_DOCUMENT_ID;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_TEXT;
 import static com.hyland.openarch.ecm.core.api.EmbeddingConstants.EMBEDDING_PROPERTY_VECTOR;
 import static org.hamcrest.Matchers.contains;
@@ -351,7 +350,6 @@ public class EmbeddingQueryAPITest extends SpringQueryAPITest {
         var original = new IndexedEmbedding(response.index(), id, response.source().getProperties());
         Map<String, Object> orphan = new HashMap<>(original.source());
         orphan.put(SYS_ID, MISSING_PARENT_ID);
-        orphan.put(EMBEDDING_PROPERTY_DOCUMENT_ID, MISSING_PARENT_ID);
         client.index(IndexRequest.of(b -> b.index(original.index()).id(ORPHAN_ID).document(JsonData.of(orphan))));
         client.refresh(original.index());
         return original;

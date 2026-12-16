@@ -28,6 +28,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import org.json.JSONException;
+import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.model.EmbeddingModel;
@@ -83,6 +84,21 @@ public class EmbeddingOSDTOTest extends SpringRepositoryTest {
                     }
                 """.formatted(embeddingId, vectorAsString);
         JSONAssert.assertEquals("Unexpected JSON received", expected, writer.toString(), false);
+    }
+
+    @Test
+    public void testSerializeDoesNotWriteDocIdProperty() throws JSONException {
+        StringWriter writer = new StringWriter();
+        JsonGenerator jg = MAPPER.jsonProvider().createGenerator(writer);
+        List<Double> vector = IntStream.range(0, VECTOR_SIZE).mapToObj(Double::valueOf).toList();
+        EmbeddingModel embedding = new EmbeddingModel(UUID.randomUUID().toString(), "repository", "docId", "type",
+                vector, "text", null, null);
+
+        new EmbeddingOSDTO(embedding, createTestParentDoc(), null).serialize(jg, MAPPER);
+        jg.flush();
+
+        assertFalse(new JSONObject(writer.toString()).has("sysembed_docId"),
+                "legacy indices map sysembed_docId as a join object, so a plain id must not be written to it");
     }
 
     @Test
