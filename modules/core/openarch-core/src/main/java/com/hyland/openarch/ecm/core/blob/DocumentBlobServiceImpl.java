@@ -70,8 +70,6 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
     // public for tests
     public BlobDispatcher blobDispatcher;
 
-    protected static final int BINARY_GC_TX_TIMEOUT_SEC = 86_400; // 1 day
-
     private final Supplier<BlobService> blobService;
 
     private final BlobDispatcher configuredDispatcher;
@@ -541,7 +539,7 @@ public class DocumentBlobServiceImpl implements DocumentBlobService {
                 }
                 throw e;
             }
-        }, BINARY_GC_TX_TIMEOUT_SEC);
+        }, gcOptions.timeoutSeconds());
     }
 
     /**

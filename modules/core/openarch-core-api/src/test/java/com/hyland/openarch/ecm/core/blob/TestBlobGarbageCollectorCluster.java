@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -71,8 +73,6 @@ public class TestBlobGarbageCollectorCluster {
     private Duration previousActiveCache;
 
     private Duration previousDeletionWait;
-
-    private Duration previousMarkTTL;
 
     /**
      * A garbage collector for an in-memory set of blobs, standing in for a node of a cluster.
@@ -150,7 +150,6 @@ public class TestBlobGarbageCollectorCluster {
                 AbstractBlobGarbageCollector.GC_KV_STORE_NAME_PREFIX + UUID.randomUUID());
         previousActiveCache = AbstractBlobGarbageCollector.GC_ACTIVE_CACHE;
         previousDeletionWait = AbstractBlobGarbageCollector.GC_DELETION_WAIT;
-        previousMarkTTL = AbstractBlobGarbageCollector.GC_MARK_TTL;
         // don't slow down the tests; correctness doesn't depend on the value
         AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = Duration.ZERO;
     }
@@ -162,7 +161,6 @@ public class TestBlobGarbageCollectorCluster {
         } finally {
             AbstractBlobGarbageCollector.GC_ACTIVE_CACHE = previousActiveCache;
             AbstractBlobGarbageCollector.GC_DELETION_WAIT = previousDeletionWait;
-            AbstractBlobGarbageCollector.GC_MARK_TTL = previousMarkTTL;
         }
     }
 
@@ -328,13 +326,59 @@ public class TestBlobGarbageCollectorCluster {
         Node node1 = newNode(KEY1);
         node1.start(true);
         // simulate this node's run lasting longer than the TTL of the marks protecting keys written on other nodes
-        AbstractBlobGarbageCollector.GC_MARK_TTL = Duration.ZERO;
+        node1.startTime -= Duration.ofSeconds(gcOptions().timeoutSeconds()).toNanos();
         node1.stop(true);
 
         // the whole stop() is aborted without touching anything, as a mark may have expired and a key referenced on
         // another node would then look unmarked; the blob is left for the next garbage collection run to consider
         assertEquals(List.of(), node1.deleted);
         assertEquals(Set.of(KEY1), node1.blobs);
+    }
+
+    @Test
+    public void testExtendedRunBudgetAllowsDeletionAfterOneDay() {
+        Node node = newNode(KEY1);
+        BlobGCOptions defaults = gcOptions();
+        node.setOptions(new BlobGCOptions(defaults.slotPrefixLength(), defaults.disk(), defaults.diskMaxMemory(),
+                defaults.diskMaxTmpFiles(), 172_800));
+        node.start(true);
+        node.startTime -= Duration.ofHours(25).toNanos();
+        node.stop(true);
+        assertEquals(List.of(KEY1), node.deleted);
+    }
+
+    @Test
+    public void testExtendedRunBudgetStillAbortsAfterTwoDays() {
+        Node node = newNode(KEY1);
+        BlobGCOptions defaults = gcOptions();
+        node.setOptions(new BlobGCOptions(defaults.slotPrefixLength(), defaults.disk(), defaults.diskMaxMemory(),
+                defaults.diskMaxTmpFiles(), 172_800));
+        node.start(true);
+        node.startTime -= Duration.ofHours(48).toNanos();
+        node.stop(true);
+        assertEquals(List.of(), node.deleted);
+        assertEquals(Set.of(KEY1), node.blobs);
+    }
+
+    @Test
+    public void testExtendedMarkLifetimeOnRemoteWriterAndDeletionClaims() {
+        sharedStore = spy(sharedStore);
+        Node collector = newNode(KEY1, KEY2);
+        Node writer = newNode();
+        BlobGCOptions defaults = gcOptions();
+        BlobGCOptions extended = new BlobGCOptions(defaults.slotPrefixLength(), defaults.disk(),
+                defaults.diskMaxMemory(), defaults.diskMaxTmpFiles(), 172_800);
+        collector.setOptions(extended);
+        writer.setOptions(extended);
+        collector.start(true);
+        assertTrue(writer.markForWrite(KEY1));
+        verify(sharedStore).compareAndSet(collector.getMarkKey(collector.runCounter, KEY1), null,
+                AbstractBlobGarbageCollector.MARK_IN_USE, 172_800);
+        collector.stop(true);
+        verify(sharedStore).compareAndSet(collector.getMarkKey("1", KEY2), null,
+                AbstractBlobGarbageCollector.MARK_DELETING, 172_800);
+        verify(sharedStore).put(collector.getMarkKey("1", KEY2), AbstractBlobGarbageCollector.MARK_DELETED, 172_800);
+        assertEquals(List.of(KEY2), collector.deleted);
     }
 
     @Test

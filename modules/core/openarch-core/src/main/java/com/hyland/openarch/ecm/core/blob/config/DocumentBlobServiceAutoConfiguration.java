@@ -19,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -58,14 +57,7 @@ public class DocumentBlobServiceAutoConfiguration {
 
         @Bean
         static DocumentBlobServiceImpl documentBlobService(BlobService blobs, BlobDispatcher dispatcher,
-                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention,
-                @Value("${hxpr.blob.gc.slot.prefix.length:" + BlobGCOptions.DEFAULT_SLOT_PREFIX_LENGTH
-                        + "}") int gcSlotPrefixLength,
-                @Value("${hxpr.blob.gc.disk:" + BlobGCOptions.DEFAULT_DISK + "}") boolean gcDisk,
-                @Value("${hxpr.blob.gc.disk.max.memory:" + BlobGCOptions.DEFAULT_DISK_MAX_MEMORY + "}") long gcDiskMaxMemory,
-                @Value("${hxpr.blob.gc.disk.max.tmp.files:" + BlobGCOptions.DEFAULT_DISK_MAX_TMP_FILES
-                        + "}") int gcDiskMaxTmpFiles) {
-            var gcOptions = new BlobGCOptions(gcSlotPrefixLength, gcDisk, gcDiskMaxMemory, gcDiskMaxTmpFiles);
+                ObjectProvider<RepositoryService> repositories, RetentionAccessPolicy retention, BlobGCOptions gcOptions) {
             return new DocumentBlobServiceImpl(blobs, dispatcher, repositories::getObject, retention, gcOptions);
         }
     }

@@ -28,12 +28,14 @@ import org.springframework.core.annotation.Order;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.ecm.core.api.repository.RepositoryManager;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 
 class BlobDispatcherConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(BlobServiceAutoConfiguration.class,
+                    DocumentBlobServiceAutoConfiguration.class))
             .withBean(BlobService.class, () -> mock(BlobService.class))
             .withBean(RepositoryManager.class, () -> mock(RepositoryManager.class));
 

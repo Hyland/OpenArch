@@ -207,12 +207,6 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      */
     public static long GC_WRITE_TTL_SECONDS = 3_600; // NOSONAR
 
-    // TTL of a cluster-wide mark; it only has to outlive the garbage collection run that it protects a key from, as
-    // marks are scoped to a run and are therefore meaningless once the run is over. A run that lasts longer than this
-    // aborts instead of deleting (see #marksMayHaveExpired), as its marks can no longer be trusted to be complete.
-    // Not final so that tests don't have to wait for it.
-    protected static Duration GC_MARK_TTL = Duration.ofDays(1); // NOSONAR
-
     // How long a node caches its view of whether a garbage collection is in progress on this store, to avoid a
     // key/value store read on every blob write. This is also the minimum delay between the acquisition of the lock and
     // the computation of the deletion candidates, so that all nodes see the garbage collection before it snapshots.
@@ -480,12 +474,12 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
      * Checks whether this run has been going on for long enough that the cluster-wide marks written at its beginning
      * may already have expired.
      * <p>
-     * Marks protect keys written on other nodes for {@link #GC_MARK_TTL} only, while the lock is heartbeated for as
-     * long as the run lasts. A run that outlives its own marks would see a referenced key as unmarked and delete its
-     * blob, so it must stop being destructive instead; the remaining blobs are left to the next run.
+     * Marks protect keys written on other nodes for {@link BlobGCOptions#timeoutSeconds()} only, while the lock is
+     * heartbeated for as long as the run lasts. A run that outlives its own marks would see a referenced key as unmarked
+     * and delete its blob, so it must stop being destructive instead; the remaining blobs are left to the next run.
      */
     protected boolean marksMayHaveExpired() {
-        return System.nanoTime() - startTime >= GC_MARK_TTL.toNanos();
+        return System.nanoTime() - startTime >= Duration.ofSeconds(options.timeoutSeconds()).toNanos();
     }
 
     /**
@@ -753,7 +747,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
         do {
             // the mark is set atomically, so that it is either seen by the garbage collecting node before it claims
             // the key for deletion, or refused because that node claimed it first; there is no window in between
-            if (store.compareAndSet(markKey, null, MARK_IN_USE, GC_MARK_TTL.toSeconds())) {
+            if (store.compareAndSet(markKey, null, MARK_IN_USE, options.timeoutSeconds())) {
                 return MarkResult.MARKED;
             }
             String current = store.getString(markKey);
@@ -816,7 +810,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
             return false; // marked in use on this node
         }
         KeyValueStore store = getKVStore();
-        if (!store.compareAndSet(getMarkKey(runCounter, key), null, MARK_DELETING, GC_MARK_TTL.toSeconds())) {
+        if (!store.compareAndSet(getMarkKey(runCounter, key), null, MARK_DELETING, options.timeoutSeconds())) {
             // marked in use on another node; drop the local claim so that the key is simply left alone
             marked.put(key, MARK_IN_USE);
             return false;
@@ -824,7 +818,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
         // A writer may have published protection since the batch lookup, before noticing this run's deletion claim.
         if (store.getString(getWriteKey(key)) != null) {
             marked.put(key, MARK_IN_USE);
-            store.put(getMarkKey(runCounter, key), MARK_IN_USE, GC_MARK_TTL.toSeconds());
+            store.put(getMarkKey(runCounter, key), MARK_IN_USE, options.timeoutSeconds());
             return false;
         }
         return true;
@@ -848,7 +842,7 @@ public abstract class AbstractBlobGarbageCollector implements BinaryGarbageColle
         // strategy, or a scalable filter;
         // - run with smaller slots, so that each run deletes fewer keys.
         markingState.marked().put(key, MARK_DELETED);
-        getKVStore().put(getMarkKey(runCounter, key), MARK_DELETED, GC_MARK_TTL.toSeconds());
+        getKVStore().put(getMarkKey(runCounter, key), MARK_DELETED, options.timeoutSeconds());
     }
 
     /**

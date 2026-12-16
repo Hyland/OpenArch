@@ -28,9 +28,12 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.time.Instant;
+import java.util.Date;
+import java.util.TimeZone;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.quartz.CronExpression;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -126,6 +129,21 @@ class CoreSchedulesAutoConfigurationTest {
                 "hxpr.blob.delete.scheduler.enabled=false").run(context -> {
                     assertThat(context).hasNotFailed().doesNotHaveBean(ScheduleDefinition.class);
                 });
+    }
+
+    @Test
+    void supportsOddDayGarbageCollectionAtTwoAmUtcIncludingMonthBoundary() throws Exception {
+        runner().withPropertyValues("hxpr.blob.gc.scheduler.cron=0 0 2 1/2 * ?").run(context -> {
+            assertThat(context).hasNotFailed();
+            var schedule = context.getBean("blobGarbageCollectorScheduler", ScheduleDefinition.class);
+            assertThat(schedule.cronExpression()).isEqualTo("0 0 2 1/2 * ?");
+        });
+        var cron = new CronExpression("0 0 2 1/2 * ?");
+        cron.setTimeZone(TimeZone.getTimeZone("UTC"));
+        assertThat(cron.getNextValidTimeAfter(Date.from(Instant.parse("2026-12-15T02:00:00Z"))).toInstant())
+                .isEqualTo(Instant.parse("2026-12-17T02:00:00Z"));
+        assertThat(cron.getNextValidTimeAfter(Date.from(Instant.parse("2026-12-31T02:00:00Z"))).toInstant())
+                .isEqualTo(Instant.parse("2027-01-01T02:00:00Z"));
     }
 
     @Test

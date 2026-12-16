@@ -38,6 +38,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.KeyValueStore;
 import com.hyland.openarch.runtime.kv.KeyValueStoreProvider;
@@ -81,6 +82,8 @@ public class BlobServiceImpl implements BlobService {
 
     private final Clock clock;
 
+    private final BlobGCOptions gcOptions;
+
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay) {
         this(configurations, keyValueService, deletionDelay, Clock.systemUTC());
@@ -88,10 +91,16 @@ public class BlobServiceImpl implements BlobService {
 
     public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
             Duration deletionDelay, Clock clock) {
+        this(configurations, keyValueService, deletionDelay, clock, BlobGCOptions.DEFAULT);
+    }
+
+    public BlobServiceImpl(Collection<BlobProviderConfiguration> configurations, KeyValueService keyValueService,
+            Duration deletionDelay, Clock clock, BlobGCOptions gcOptions) {
         this.configurations = indexConfigurations(configurations);
         this.keyValueService = Objects.requireNonNull(keyValueService);
         this.deletionDelay = Objects.requireNonNull(deletionDelay);
         this.clock = Objects.requireNonNull(clock);
+        this.gcOptions = Objects.requireNonNull(gcOptions);
     }
 
     private static Map<String, BlobProviderConfiguration> indexConfigurations(
@@ -188,6 +197,11 @@ public class BlobServiceImpl implements BlobService {
         }
         try {
             blobProvider.initialize(providerId, properties);
+            // Writer-only nodes must retain their marks for the same budget as the collector node.
+            BinaryGarbageCollector gc = blobProvider.getBinaryGarbageCollector();
+            if (gc != null) {
+                gc.setOptions(gcOptions);
+            }
         } catch (IOException | RuntimeException e) {
             ExceptionUtils.runCleanup(e, blobProvider::close);
             if (e instanceof IOException) {

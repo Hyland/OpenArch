@@ -38,6 +38,7 @@ import com.hyland.openarch.ecm.core.blob.BlobStoreServices;
 import com.hyland.openarch.ecm.core.blob.LocalBlobStoreConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DefaultLocalBlobProviderAutoConfiguration;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.storage.mongodb.config.FulltextBlobProviderAutoConfiguration;
 class FulltextBlobProviderConfigurationTest {
@@ -99,7 +100,8 @@ class FulltextBlobProviderConfigurationTest {
         var repositories = mock(RepositoryManager.class);
         var names = List.of("default_vocabularies", "default_configuration", "default", "custom");
         when(repositories.getRepositoryNames()).thenReturn(names);
-        runner.withConfiguration(AutoConfigurations.of(DocumentBlobServiceAutoConfiguration.class))
+        runner.withConfiguration(AutoConfigurations.of(BlobServiceAutoConfiguration.class,
+                DocumentBlobServiceAutoConfiguration.class))
                 .withBean("defaultBlobProvider", BlobProviderConfiguration.class, () -> defaults)
                 .withBean(BlobService.class, () -> mock(BlobService.class))
                 .withBean(RepositoryManager.class, () -> repositories)

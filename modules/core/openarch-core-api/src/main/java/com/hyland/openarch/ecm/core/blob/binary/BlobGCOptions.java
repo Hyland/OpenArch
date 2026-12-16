@@ -15,6 +15,9 @@
  */
 package com.hyland.openarch.ecm.core.blob.binary;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 /**
  * Options of blob garbage collection.
  *
@@ -26,8 +29,13 @@ package com.hyland.openarch.ecm.core.blob.binary;
  *            Used with {@link BlobKeySlot#ALL}, as partitioning the key space is then not needed to bound memory.
  * @param diskMaxMemory maximum heap in bytes used for sorting a key file when {@code disk} is set
  * @param diskMaxTmpFiles maximum number of temporary files used for sorting a key file when {@code disk} is set
+ * @param timeoutSeconds maximum transaction duration and lifetime of cluster-wide marks, in seconds; non-positive
+ *            values log a warning and use {@link #DEFAULT_TIMEOUT_SECONDS}
  */
-public record BlobGCOptions(int slotPrefixLength, boolean disk, long diskMaxMemory, int diskMaxTmpFiles) {
+public record BlobGCOptions(int slotPrefixLength, boolean disk, long diskMaxMemory, int diskMaxTmpFiles,
+        int timeoutSeconds) {
+
+    private static final Logger log = LogManager.getLogger(BlobGCOptions.class);
 
     public static final int DEFAULT_SLOT_PREFIX_LENGTH = 1;
 
@@ -37,8 +45,14 @@ public record BlobGCOptions(int slotPrefixLength, boolean disk, long diskMaxMemo
 
     public static final int DEFAULT_DISK_MAX_TMP_FILES = 1024;
 
+    public static final int DEFAULT_TIMEOUT_SECONDS = 86_400;
+
     public static final BlobGCOptions DEFAULT = new BlobGCOptions(DEFAULT_SLOT_PREFIX_LENGTH, DEFAULT_DISK,
             DEFAULT_DISK_MAX_MEMORY, DEFAULT_DISK_MAX_TMP_FILES);
+
+    public BlobGCOptions(int slotPrefixLength, boolean disk, long diskMaxMemory, int diskMaxTmpFiles) {
+        this(slotPrefixLength, disk, diskMaxMemory, diskMaxTmpFiles, DEFAULT_TIMEOUT_SECONDS);
+    }
 
     public BlobGCOptions {
         // validates the length
@@ -49,9 +63,13 @@ public record BlobGCOptions(int slotPrefixLength, boolean disk, long diskMaxMemo
         if (diskMaxTmpFiles <= 0) {
             throw new IllegalArgumentException("Invalid blob GC disk max temporary files: " + diskMaxTmpFiles);
         }
+        if (timeoutSeconds <= 0) {
+            log.warn("Invalid blob GC timeout seconds: {}; using default: {}", timeoutSeconds, DEFAULT_TIMEOUT_SECONDS);
+            timeoutSeconds = DEFAULT_TIMEOUT_SECONDS;
+        }
     }
 
     public BlobGCOptions withSlotPrefixLength(int slotPrefixLength) {
-        return new BlobGCOptions(slotPrefixLength, disk, diskMaxMemory, diskMaxTmpFiles);
+        return new BlobGCOptions(slotPrefixLength, disk, diskMaxMemory, diskMaxTmpFiles, timeoutSeconds);
     }
 }

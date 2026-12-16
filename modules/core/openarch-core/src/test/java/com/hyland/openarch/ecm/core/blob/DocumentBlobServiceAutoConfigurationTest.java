@@ -24,6 +24,8 @@ import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -36,13 +38,15 @@ import com.hyland.openarch.ecm.core.api.repository.config.RepositoryManagerAutoC
 import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
 import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.blob.config.DocumentBlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 
 class DocumentBlobServiceAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(
-                    AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, DocumentBlobServiceAutoConfiguration.class));
+                    AutoConfigurations.of(RepositoryManagerAutoConfiguration.class, BlobServiceAutoConfiguration.class,
+                            DocumentBlobServiceAutoConfiguration.class));
 
     @Test
     void dispatchesOverlappingRulesInSpringOrderRatherThanRegistrationOrder() {
@@ -181,6 +185,27 @@ class DocumentBlobServiceAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcOptions()).isEqualTo(BlobGCOptions.DEFAULT);
         });
+    }
+
+    @Test
+    void configuresExtendedGarbageCollectionTimeout() {
+        runner.withPropertyValues("hxpr.blob.gc.timeout.seconds=172800")
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcOptions().timeoutSeconds())
+                          .isEqualTo(172_800);
+              });
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = { 0, -1, Integer.MIN_VALUE })
+    void defaultsNonPositiveGarbageCollectionTimeout(int timeoutSeconds) {
+        runner.withPropertyValues("hxpr.blob.gc.timeout.seconds=" + timeoutSeconds)
+              .withBean(BlobService.class, () -> mock(BlobService.class)).run(context -> {
+                  assertThat(context).hasNotFailed();
+                  assertThat(context.getBean(DocumentBlobServiceImpl.class).getGcOptions().timeoutSeconds())
+                          .isEqualTo(BlobGCOptions.DEFAULT_TIMEOUT_SECONDS);
+              });
     }
 
     @Test

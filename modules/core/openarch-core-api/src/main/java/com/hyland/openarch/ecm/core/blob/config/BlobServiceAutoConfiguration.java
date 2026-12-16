@@ -15,8 +15,10 @@
  */
 package com.hyland.openarch.ecm.core.blob.config;
 
+import java.time.Clock;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -25,6 +27,7 @@ import org.springframework.context.annotation.Bean;
 import com.hyland.openarch.ecm.core.blob.BlobProviderConfiguration;
 import com.hyland.openarch.ecm.core.blob.BlobService;
 import com.hyland.openarch.ecm.core.blob.BlobServiceImpl;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.runtime.kv.KeyValueService;
 import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 
@@ -34,10 +37,21 @@ import com.hyland.openarch.runtime.kv.config.KeyValueAutoConfiguration;
 public class BlobServiceAutoConfiguration {
 
     @Bean
+    @ConditionalOnMissingBean(BlobGCOptions.class)
+    public BlobGCOptions blobGCOptions(
+            @Value("${hxpr.blob.gc.slot.prefix.length:" + BlobGCOptions.DEFAULT_SLOT_PREFIX_LENGTH + "}") int prefixLength,
+            @Value("${hxpr.blob.gc.disk:" + BlobGCOptions.DEFAULT_DISK + "}") boolean disk,
+            @Value("${hxpr.blob.gc.disk.max.memory:" + BlobGCOptions.DEFAULT_DISK_MAX_MEMORY + "}") long maxMemory,
+            @Value("${hxpr.blob.gc.disk.max.tmp.files:" + BlobGCOptions.DEFAULT_DISK_MAX_TMP_FILES + "}") int maxTmpFiles,
+            @Value("${hxpr.blob.gc.timeout.seconds:" + BlobGCOptions.DEFAULT_TIMEOUT_SECONDS + "}") int timeoutSeconds) {
+        return new BlobGCOptions(prefixLength, disk, maxMemory, maxTmpFiles, timeoutSeconds);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(BlobService.class)
     public BlobServiceImpl blobService(List<BlobProviderConfiguration> configurations,
-            KeyValueService keyValueService, BlobDeletionProperties properties) {
-        return new BlobServiceImpl(configurations, keyValueService, properties.getDelay());
+            KeyValueService keyValueService, BlobDeletionProperties properties, BlobGCOptions gcOptions) {
+        return new BlobServiceImpl(configurations, keyValueService, properties.getDelay(), Clock.systemUTC(), gcOptions);
     }
 
 }

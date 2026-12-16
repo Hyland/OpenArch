@@ -16,6 +16,7 @@
 package com.hyland.openarch.ecm.core.blob;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.io.IOException;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 import com.hyland.openarch.ecm.core.api.Blob;
@@ -31,11 +33,29 @@ import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.security.RetentionAccessPolicy;
 import com.hyland.openarch.ecm.core.model.InternalDocument;
 import com.hyland.openarch.ecm.core.repository.RepositoryService;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
+import com.hyland.openarch.ecm.core.blob.binary.BlobKeySlot;
 
 /**
  * Unit tests for the blob-provider resolution logic of {@link DocumentBlobServiceImpl}.
  */
 class DocumentBlobServiceImplTest {
+
+    @Test
+    void usesConfiguredTimeoutForTheGarbageCollectionTransaction() {
+        var defaults = BlobGCOptions.DEFAULT;
+        var options = new BlobGCOptions(defaults.slotPrefixLength(), defaults.disk(), defaults.diskMaxMemory(),
+                defaults.diskMaxTmpFiles(), 172_800);
+        var service = new DocumentBlobServiceImpl(mock(BlobService.class), mock(BlobDispatcher.class),
+                () -> mock(RepositoryService.class), RetentionAccessPolicy.DEFAULT, options) {
+            @Override
+            protected <R> R runInTransaction(Supplier<R> supplier, int timeout) {
+                assertEquals(172_800, timeout);
+                return null;
+            }
+        };
+        service.garbageCollectBinaries(true, BlobKeySlot.ALL);
+    }
 
     @Test
     void repeatedLifecycleCallsRestoreTheConfiguredDispatcher() {

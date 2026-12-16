@@ -21,6 +21,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.time.Clock;
@@ -39,6 +40,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.hyland.openarch.ecm.core.blob.config.BlobDeletionProperties;
 import com.hyland.openarch.ecm.core.blob.config.BlobServiceAutoConfiguration;
+import com.hyland.openarch.ecm.core.blob.binary.BinaryGarbageCollector;
+import com.hyland.openarch.ecm.core.blob.binary.BlobGCOptions;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.impl.blob.StringBlob;
 import com.hyland.openarch.runtime.kv.KeyValueService;
@@ -51,6 +54,21 @@ class BlobServiceAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(KeyValueAutoConfiguration.class, BlobServiceAutoConfiguration.class));
+
+    @Test
+    void configuresMarkLifetimeOnLazyWriterProvidersWithoutStartingGarbageCollection() {
+        var provider = mock(BlobProvider.class);
+        var gc = mock(BinaryGarbageCollector.class);
+        when(provider.getBinaryGarbageCollector()).thenReturn(gc);
+        runner.withPropertyValues("hxpr.blob.gc.timeout.seconds=172800")
+              .withBean(BlobProviderConfiguration.class,
+                      () -> new BlobProviderConfiguration("default", () -> provider, Map.of()))
+              .run(context -> {
+                  assertThat(context).hasNotFailed();
+                  context.getBean(BlobService.class).getBlobProvider("default");
+                  verify(gc).setOptions(new BlobGCOptions(1, false, 64L * 1024 * 1024, 1024, 172_800));
+              });
+    }
 
     @Test
     void createsProvidersLazilyAndCopiesNamespacedAndTransientProperties() {
