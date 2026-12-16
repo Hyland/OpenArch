@@ -29,8 +29,10 @@ import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -245,6 +247,32 @@ public class InMemoryBlobStore extends AbstractBlobStore {
     public void deleteBlob(String key) {
         map.remove(key);
         legalHold.remove(key);
+    }
+
+    @Override
+    public boolean exists(String key) {
+        if (allowByteRange) {
+            // a readable key may hold a byte range suffix, resolve it like the reads do
+            MutableObject<String> keyHolder = new MutableObject<>(key);
+            getByteRangeFromKey(keyHolder);
+            key = keyHolder.getValue();
+        }
+        return map.containsKey(key);
+    }
+
+    @Override
+    public Optional<InputStream> openStream(String key) {
+        return Optional.ofNullable(getStreamInternal(key));
+    }
+
+    @Override
+    public Stream<String> listKeys(String prefix) {
+        return map.keySet().stream().filter(key -> key.startsWith(prefix)).sorted();
+    }
+
+    @Override
+    public void deleteByPrefix(String prefix) {
+        listKeys(prefix).toList().forEach(this::deleteBlob);
     }
 
     @Override

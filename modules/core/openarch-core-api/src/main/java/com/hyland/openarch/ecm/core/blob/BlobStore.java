@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import jakarta.validation.constraints.NotNull;
 
@@ -268,6 +269,62 @@ public interface BlobStore {
      * @param key the blob key
      */
     void deleteBlob(String key);
+
+    /**
+     * Checks whether a blob exists in this store.
+     * <p>
+     * Like the other key-based methods, it must be called on the lowest-level store (see {@link #unwrap}).
+     *
+     * @param key the blob key, relative to the store
+     * @return {@code true} if the blob exists
+     * @throws UnsupportedOperationException if the store does not support this operation
+     */
+    default boolean exists(String key) {
+        throw new UnsupportedOperationException("exists is not supported by " + getClass().getName());
+    }
+
+    /**
+     * Opens a stream on the content of a blob, read directly from the storage: unlike {@link #getStream}, the content
+     * is neither cached nor first downloaded to a local file.
+     * <p>
+     * The caller must close the stream, which may hold a connection to the storage until then. Like the other key-based
+     * methods, it must be called on the lowest-level store (see {@link #unwrap}).
+     *
+     * @param key the blob key, relative to the store
+     * @return the blob stream, or empty if the blob does not exist
+     * @throws IOException if the blob cannot be read
+     * @throws UnsupportedOperationException if the store does not support this operation
+     */
+    default Optional<InputStream> openStream(String key) throws IOException {
+        throw new UnsupportedOperationException("openStream is not supported by " + getClass().getName());
+    }
+
+    /**
+     * Lists the keys of the blobs whose key starts with the given prefix.
+     * <p>
+     * The returned stream may hold resources and should be closed. It must be called on the lowest-level store (see
+     * {@link #unwrap}).
+     *
+     * @param prefix the key prefix, relative to the store
+     * @return the matching keys, relative to the store
+     * @throws UnsupportedOperationException if the store does not support this operation
+     */
+    default Stream<String> listKeys(String prefix) {
+        throw new UnsupportedOperationException("listKeys is not supported by " + getClass().getName());
+    }
+
+    /**
+     * Deletes all the blobs whose key starts with the given prefix, including all their versions if the store is
+     * versioned. No error occurs if there is no such blob.
+     * <p>
+     * It must be called on the lowest-level store (see {@link #unwrap}).
+     *
+     * @param prefix the key prefix, relative to the store
+     * @throws UnsupportedOperationException if the store does not support this operation
+     */
+    default void deleteByPrefix(String prefix) {
+        throw new UnsupportedOperationException("deleteByPrefix is not supported by " + getClass().getName());
+    }
 
     /**
      * Returns the binary garbage collector (GC).
