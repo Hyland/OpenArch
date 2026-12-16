@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:7.0.39@sha256:9bdaeb6dac6e7e762e84e2f84103d1f9bb078fa1ba6bde8bb9d2274f655ad173
+    image: mongo:7.0.50@sha256:3210401160ca092340cc794e2c26a428032b9b7b17cefc96a7e347d894bb1e02
     hostname: mongo
     command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
@@ -11,7 +11,7 @@ services:
   # a replica set is required for MongoDB sessions and transactions, even with a single node
   # the replica set advertises mongo:27017, so clients outside Docker need "mongo" to resolve to 127.0.0.1
   mongodb-init:
-    image: mongo:7.0.39@sha256:9bdaeb6dac6e7e762e84e2f84103d1f9bb078fa1ba6bde8bb9d2274f655ad173
+    image: mongo:7.0.50@sha256:3210401160ca092340cc794e2c26a428032b9b7b17cefc96a7e347d894bb1e02
     depends_on:
       - mongodb
     restart: "no"
@@ -28,7 +28,7 @@ services:
         mongosh --host mongo:27017 --quiet --eval 'try { rs.status().ok; } catch (error) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}); }'
 
   opensearch:
-    image: opensearchproject/opensearch:2.19.6@sha256:8690b204fe914c60ca76d451ac73bc0481e034d32d3779944c8caca56a2b003f
+    image: opensearchproject/opensearch:2.19.8@sha256:0171f36eee4c50f5251e858458216612c4b86bbf4cba4eb28e3b0708944266cf
     hostname: opensearch
     environment:
       - "discovery.type=single-node"
