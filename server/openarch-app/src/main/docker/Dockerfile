@@ -24,7 +24,7 @@
 #
 ###
 # kics-scan disable=b03a748a-542d-44f4-bb86-9199ab4fd2d5
-FROM amazoncorretto:25-alpine3.23@sha256:6198a628ef255ef0804ce8240303968d417eb30d6286f58857fea9ece3af1963 AS builder
+FROM amazoncorretto:27-alpine3.23@sha256:f39fe7675003449077e07f9a8c486b1c0f1ee4e99d3797e449cec6013a084747 AS builder
 
 ARG RUN_JAVA_VERSION=1.3.8
 
@@ -64,7 +64,7 @@ RUN addgroup -g ${GROUP_ID} ${GROUP_NAME} && \
     sed -i 's/#networkaddress.cache.ttl=-1/networkaddress.cache.ttl=0/' $JAVA_HOME/conf/security/java.security
 
 # kics-scan disable=b03a748a-542d-44f4-bb86-9199ab4fd2d5
-FROM amazoncorretto:25-alpine3.23@sha256:6198a628ef255ef0804ce8240303968d417eb30d6286f58857fea9ece3af1963
+FROM amazoncorretto:27-alpine3.23@sha256:f39fe7675003449077e07f9a8c486b1c0f1ee4e99d3797e449cec6013a084747
 
 ARG BUILD_DATE
 ARG COMMIT_SHA
