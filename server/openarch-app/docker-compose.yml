@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:7.0.50@sha256:3210401160ca092340cc794e2c26a428032b9b7b17cefc96a7e347d894bb1e02
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     hostname: mongo
     command: [ "mongod", "--replSet", "rs0", "--bind_ip_all" ]
     ports:
@@ -11,7 +11,7 @@ services:
   # a replica set is required for MongoDB sessions and transactions, even with a single node
   # the replica set advertises mongo:27017, so clients outside Docker need "mongo" to resolve to 127.0.0.1
   mongodb-init:
-    image: mongo:7.0.50@sha256:3210401160ca092340cc794e2c26a428032b9b7b17cefc96a7e347d894bb1e02
+    image: mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     depends_on:
       - mongodb
     restart: "no"
