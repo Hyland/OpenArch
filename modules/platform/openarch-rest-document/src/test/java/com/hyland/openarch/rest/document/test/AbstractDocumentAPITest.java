@@ -574,7 +574,7 @@ public abstract class AbstractDocumentAPITest extends APITest {
         // invalid property
         json = getInvalidCreationJson3();
         result = checkResponseWithPayload(BAD_REQUEST, POST, REPO_ID, json, getRootApiPath());
-        checkErrorResponse(BAD_REQUEST, "dc_foo", result);
+        checkErrorResponse(BAD_REQUEST, "Property 'dc_foo' does not exist on document type 'SysFolder'", result);
         // invalid json
         json = getInvalidCreationJson4();
         result = checkResponseWithPayload(BAD_REQUEST, POST, REPO_ID, json, getRootApiPath());
@@ -603,7 +603,7 @@ public abstract class AbstractDocumentAPITest extends APITest {
         // invalid property
         String json = getInvalidUpdateJson();
         var result = checkResponseWithPayload(BAD_REQUEST, PUT, REPO_ID, json, getRootApiPath());
-        checkErrorResponse(BAD_REQUEST, "dc_foo", result);
+        checkErrorResponse(BAD_REQUEST, "Property 'dc_foo' does not exist on document type 'SysRoot'", result);
     }
 
     @Test
@@ -1321,7 +1321,7 @@ public abstract class AbstractDocumentAPITest extends APITest {
 
         String creationJson = getInvalidBlobCreationJson(uploadId);
         var result = checkResponseWithPayload(BAD_REQUEST, POST, REPO_ID, creationJson, getRootApiPath());
-        checkErrorResponse(BAD_REQUEST, "sysfile_blob", result);
+        checkErrorResponse(BAD_REQUEST, "Property 'sysfile_blob' does not exist on document type 'SysFolder'", result);
 
         // check that upload handler did not clean up the upload after unsuccessful creation
         assertNotNull(handler.getUpload(uploadId));

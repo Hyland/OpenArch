@@ -240,7 +240,7 @@ public class DocumentAPIIntegrationTest extends AbstractSpringTest {
         // invalid property
         json = getInvalidCreationJson3();
         r = checkResponseWithPayload(BAD_REQUEST, POST, json, "/{parentId}", ROOT_ID);
-        checkErrorResponse(BAD_REQUEST, "dc_foo", r);
+        checkErrorResponse(BAD_REQUEST, "Property 'dc_foo' does not exist on document type 'SysFolder'", r);
     }
 
     @Test
@@ -248,7 +248,7 @@ public class DocumentAPIIntegrationTest extends AbstractSpringTest {
         // invalid property
         String json = getInvalidUpdateJson();
         Response r = checkResponseWithPayload(BAD_REQUEST, PUT, json, "/{docId}", ROOT_ID);
-        checkErrorResponse(BAD_REQUEST, "dc_foo", r);
+        checkErrorResponse(BAD_REQUEST, "Property 'dc_foo' does not exist on document type 'SysRoot'", r);
     }
 
     private Response postWithContentType(String contentType) {

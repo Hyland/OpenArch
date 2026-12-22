@@ -77,6 +77,7 @@ import com.hyland.openarch.ecm.core.api.Blob;
 import com.hyland.openarch.ecm.core.api.CoreSession;
 import com.hyland.openarch.ecm.core.api.DocumentModel;
 import com.hyland.openarch.ecm.core.api.DocumentRef;
+import com.hyland.openarch.ecm.core.api.PropertyException;
 import com.hyland.openarch.ecm.core.api.RepositoryException;
 import com.hyland.openarch.ecm.core.api.RepositoryPrincipal;
 import com.hyland.openarch.ecm.core.api.ValuesVisitor;
@@ -346,6 +347,9 @@ public class DocumentMapper {
                 docModel.setPropertyValue(name, propertyValue);
             } catch (PropertyConversionException e) {
                 errors.add(new ValidationErrorDTO(e.getMessage(), null, null, value, name));
+            } catch (PropertyNotFoundException e) {
+                throw new PropertyException(
+                        "Property '%s' does not exist on document type '%s'".formatted(name, docModel.getType()), e);
             }
         }
         if (!errors.isEmpty()) {
