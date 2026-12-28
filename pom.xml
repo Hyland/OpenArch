@@ -115,7 +115,7 @@
     <mchange-commons-java.version>0.7.1</mchange-commons-java.version>
 
     <!-- OpenSearch -->
-    <opensearch.version>3.11.1</opensearch.version>
+    <opensearch.version>3.10.0</opensearch.version>
     <opensearch.rest.version>3.10.1</opensearch.rest.version>
     <parsson.version>1.1.9</parsson.version>
 
